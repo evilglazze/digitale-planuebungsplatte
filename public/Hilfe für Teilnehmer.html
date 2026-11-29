@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hilfe für Teilnehmer – Digitale Planübungsplatte</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #090d16;
+    color: #e2e8f0;
+    font: 15px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap {
+    max-width: 1020px;
+    margin: auto;
+    padding: 28px 22px 48px;
+  }
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #132524 100%);
+    border: 1px solid #334155;
+    border-left: 5px solid #10b981;
+    border-radius: 18px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  h1 {
+    margin: 6px 0 8px;
+    color: #ffffff;
+    font-size: 26px;
+  }
+  .hero p {
+    margin: 0;
+    color: #cbd5e1;
+  }
+  .toc {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 13px;
+  }
+  .toc a {
+    color: #6ee7b7;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .toc a:hover {
+    text-decoration: underline;
+    color: #a7f3d0;
+  }
+  h2 {
+    color: #6ee7b7;
+    margin-top: 32px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 7px;
+    font-size: 19px;
+  }
+  h3 {
+    color: #fbbf24;
+    margin: 14px 0 6px;
+    font-size: 15.5px;
+  }
+  .card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin: 12px 0;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 12px;
+  }
+  .subcard {
+    background: #131c31;
+    border: 1px solid #293548;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .tip {
+    border-left: 4px solid #22c55e;
+    background: #052e26;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin: 14px 0;
+  }
+  .warn {
+    border-left: 4px solid #f59e0b;
+    background: #2d1b04;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin: 14px 0;
+  }
+  .info {
+    border-left: 4px solid #38bdf8;
+    background: #0c243c;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin: 14px 0;
+  }
+  .tag {
+    display: inline-block;
+    background: #064e3b;
+    border: 1px solid #10b981;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #a7f3d0;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  code {
+    color: #fbbf24;
+    background: #1e293b;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  ul, ol {
+    padding-left: 20px;
+    margin: 8px 0;
+  }
+  li {
+    margin: 0.4em 0;
+  }
+  b { color: #ffffff; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 14px;
+  }
+  th, td {
+    border: 1px solid #334155;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  th {
+    background: #1e293b;
+    color: #6ee7b7;
+    font-weight: 700;
+  }
+  @media (max-width: 700px) {
+    .wrap { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <section class="hero">
+    <span class="tag">Teilnehmeransicht</span>
+    <h1>Hilfe zur Digitalen Planübungsplatte</h1>
+    <p>Praxisleitfaden für Anmeldung, Führungsfunktionen, taktische Lagearbeit, Funkkommunikation und Auswertung (Debriefing).</p>
+  </section>
+
+  <nav class="toc" aria-label="Inhaltsverzeichnis">
+    <a href="#sec-1">1. Beitreten &amp; Alarmierung</a>
+    <a href="#sec-2">2. Führungsfunktionen &amp; Rechte</a>
+    <a href="#sec-3">3. Fahrzeuge &amp; taktische Zeichen</a>
+    <a href="#sec-4">4. Taktische Eintragungen (2D)</a>
+    <a href="#sec-5">5. Erkundung &amp; Bilder</a>
+    <a href="#sec-6">6. Aufträge, Meldungen &amp; Status</a>
+    <a href="#sec-7">7. Karte, 3D &amp; Orientierung</a>
+    <a href="#sec-8">8. Debriefing-Übertragung</a>
+  </nav>
+
+  <h2 id="sec-1">1. Beitreten &amp; Alarmierung</h2>
+  <div class="card">
+    <ol>
+      <li>Die von der Übungsleitung bekannt gegebene <b>Netzwerkadresse</b> im Browser öffnen.</li>
+      <li>Einen eindeutigen <b>Benutzernamen</b> sowie den 6-stelligen <b>Übungscode</b> eingeben und auf <b>Beitreten</b> klicken.</li>
+      <li>Über die Schaltflächen <b>Hilfe</b> und <b>Handbuch</b> in der oberen Leiste können Sie jederzeit diese Kurzanleitung bzw. das ausführliche PDF-Benutzerhandbuch in einem neuen Fenster öffnen.</li>
+    </ol>
+    <p>Sobald die Übungsleitung einen Einsatz auslöst (und Ihr Führungsbereich betroffen ist), erscheint ein bestätigungspflichtiges <b>Alarmierungs-Fenster</b> mit Einsatzstichwort, Einsatzort, Lagebeschreibung und den Ihnen zugewiesenen Fahrzeugen. Erst nach Klick auf <b>Bestätigen</b> wird die Lageplatte für die Bearbeitung freigegeben.</p>
+  </div>
+
+  <h2 id="sec-2">2. Führungsfunktionen &amp; Rechte</h2>
+  <div class="card">
+    <p>Die Übungsleitung kann Ihnen im laufenden Betrieb eine konkrete Funktion zuweisen. Ihre aktive Rolle wird oben mittig auf dem Bildschirm als Badge angezeigt und bestimmt Ihre Bedienrechte:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Funktion</th>
+          <th>Zuständigkeit &amp; Berechtigungen</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Einsatzleiter</b></td>
+          <td>Gesamtleitung des Einsatzes: sieht alle alarmierten Kräfte, stellt sein eigenes Führungsfahrzeug auf (und setzt dessen Digitalfunk-Status), gibt <b>Lagemeldungen</b> an die Leitstelle ab, löst <b>Nachalarme</b> aus und erteilt <b>Aufträge</b> an Einheitsführer.</td>
+        </tr>
+        <tr>
+          <td><b>Einheitsführer</b></td>
+          <td>Führt die Fahrzeuge seiner Einheit (z. B. eines Löschzugs), soweit diese nicht einem eigenen Fahrzeugführer zugewiesen sind. Empfängt Aufträge vom Einsatzleiter, gibt <b>Meldungen</b> nach oben ab und erteilt <b>Aufträge</b> an unterstellte Fahrzeugführer. <i>(Ist kein Einsatzleiter besetzt, darf der Einheitsführer zusätzlich Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen.)</i></td>
+        </tr>
+        <tr>
+          <td><b>Fahrzeugführer</b></td>
+          <td>Stellt sein zugewiesenes Fahrzeug auf, bewegt es auf der Karte, setzt dessen <b>Digitalfunk-Status</b> (inkl. Ausrückstärke bei Status 3), empfängt Aufträge vom Einheitsführer und gibt <b>Meldungen</b> an diesen ab. <i>(Ohne besetzten Einsatz- oder Einheitsführer darf er ebenfalls Lagemeldungen und Nachalarme absetzen.)</i></td>
+        </tr>
+        <tr>
+          <td><b>Observer</b></td>
+          <td>Reiner Beobachtungsmodus ohne eigene Bedienrechte auf der Lagekarte.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="sec-3">3. Fahrzeuge &amp; taktische Zeichen aufstellen</h2>
+  <div class="card">
+    <div class="grid-2">
+      <div class="subcard">
+        <h3>Alarmierte Fahrzeuge (Einsatz-HUD)</h3>
+        <p>Ihre alarmierten Fahrzeuge erscheinen oben im Einsatz-Banner als anklickbare Chips (inkl. aktuellem Funkstatus, z. B. <code>S2</code>). Klicken Sie ein Fahrzeug an und klicken Sie anschließend auf die gewünschte Position auf der Karte, um es dort abzusetzen (<code>ESC</code> bricht die Platzierung ab). Jedes Fahrzeug kann nur einmal aufgestellt werden.</p>
+      </div>
+      <div class="subcard">
+        <h3>Freie taktische Zeichen</h3>
+        <p>In der linken Seitenleiste stehen Ihnen Zeichen aus den Kategorien <b>Einheiten</b> (z. B. Trupp, AGT, Staffel, Gruppe, GF, ASÜ), <b>Führung</b> (z. B. Befehlsstelle, Abschnittsleitung, Bereitstellungsraum, Patientenablage, Sammelplatz) und <b>Material</b> (z. B. Tragkraftspritze, Strahlrohre, Verteiler, Materialablage, Beleuchtung, Steckleiter, Lüfter) zur Verfügung.</p>
+      </div>
+    </div>
+    <h3>Bearbeiten &amp; Eigenschaften</h3>
+    <p>Eigene Fahrzeuge und selbst gesetzte taktische Zeichen lassen sich per Ziehen verschieben. Ein Klick auf ein Zeichen öffnet rechts den <b>Objekt-Inspektor</b> für <i>Bezeichnung</i>, <i>Auftrag / Zusatzinfo</i> (wird direkt unter dem Zeichen eingeblendet), <i>Drehung</i>, <i>Größe</i>, <i>Duplizieren</i> und <i>Entfernen</i>. Fremde Vorgaben der Übungsleitung sind geschützt.</p>
+  </div>
+
+  <h2 id="sec-4">4. Taktische Eintragungen (Zeichenwerkzeuge in 2D)</h2>
+  <div class="card">
+    <p>Über die untere Werkzeugleiste (in der <b>2D-Ansicht</b>) ergänzen Sie taktische Linien und Bereiche direkt auf der Karte:</p>
+    <ul>
+      <li><b>Schlauchleitungen &amp; Pfeile:</b> <i>B-Leitung</i> (blau), <i>C-Leitung</i> (rot) und <i>Pfeil</i> (Angriffsweg / Vornahme).</li>
+      <li><b>Gefahren- &amp; Einsatzbereiche:</b> <i>Arbeitsbereich</i> (rot), <i>Absperrbereich</i> (gelb) und <i>Äußerer Bereich</i> (grün) als gestrichelte Kreise aufziehen.</li>
+      <li><b>Freihand &amp; Notizen:</b> <i>Stift</i> für freie Skizzen und <i>Notiz</i> für kurze Textbeschriftungen direkt auf der Platte.</li>
+    </ul>
+    <p>Im Modus <b>Auswahl</b> können Sie von Ihnen erstellte Zeichnungen anklicken und über die eingeblendete Kontextleiste gezielt wieder löschen. Im späteren Debriefing werden Bereiche, Leitungen und Pfeile automatisch beschriftet dokumentiert.</p>
+  </div>
+
+  <h2 id="sec-5">5. Verdeckte Lageelemente, Erkundung &amp; Bilder</h2>
+  <div class="card">
+    <p>Die Übungsleitung kann Gefahrenpunkte oder besondere <b>Erkundungspunkte (POI)</b> zunächst verdeckt auf der Karte hinterlegen:</p>
+    <ul>
+      <li><b>Automatische Erkundung:</b> Wenn Sie ein erkundungsfähiges Fahrzeug oder eine Einheit (z. B. Trupp, AGT, Gruppenführer, Löschfahrzeug, ELW) nah an ein verdecktes Objekt heranführen (ca. 28 m Umkreis), wird dieses automatisch aufgedeckt.</li>
+      <li><b>Manuelle Freigabe:</b> Manche Lageelemente deckt die Übungsleitung erst nach Ihrer Rückmeldung manuell auf.</li>
+      <li><b>Erkundungsbilder ansehen:</b> Sobald an einem Gefahren- oder POI-Symbol oben rechts ein blaues Bild-Symbol (<code>▣</code>) erscheint, können Sie es anklicken (in 3D über <i>Bild öffnen</i>), um ein hinterlegtes Foto der Lagestelle in Großansicht zu betrachten.</li>
+    </ul>
+  </div>
+
+  <h2 id="sec-6">6. Funkstatus, Befehlskette &amp; Leitstellenmeldungen</h2>
+  <div class="card">
+    <ul>
+      <li><b>Digitalfunk-Status setzen:</b> Über die Schaltfläche <b>Status setzen</b> wählen Sie Ihr Fahrzeug und übermitteln <code>Status 0</code> bis <code>Status 6</code>. Beim Setzen von <b>Status 3</b> (<i>Einsatz übernommen / Anfahrt</i>) geben Sie zusätzlich die konkrete <b>Ausrückstärke</b> (Führungskräfte / Mannschaft / PA-Träger) an. Den aktuellen Status aller alarmierten Fahrzeuge sehen Sie jederzeit rechts unter <i>Alarmierte Fahrzeuge</i>.</li>
+      <li><b>Aufträge empfangen &amp; erteilen (Befehlskette):</b>
+        <ul>
+          <li>Erhalten Sie von Ihrem Vorgesetzten einen <b>Auftrag</b>, öffnen sich ein Popup-Fenster (bestätigungspflichtig) sowie oben unter dem Einsatz-Banner die Leiste <b>Aktueller Auftrag</b>. Nach Ausführung schließen Sie ihn über <b>Erledigt melden</b> (optional mit Meldetext) ab.</li>
+          <li>Als <i>Einsatzleiter</i> oder <i>Einheitsführer</i> erteilen Sie über <b>📋 Auftrag erteilen</b> eigene Aufträge an direkt unterstellte Führungskräfte.</li>
+        </ul>
+      </li>
+      <li><b>Meldung abgeben (Dienstweg nach oben):</b> Über <b>Meldung abgeben</b> senden Sie als Fahrzeug- oder Einheitsführer eine Lagemeldung direkt an Ihren unmittelbaren Vorgesetzten.</li>
+      <li><b>Neue Lagemeldung &amp; Nachalarm (an Leitstelle):</b> Je nach Führungsrolle stehen Ihnen im Einsatz-Banner <b>Neue Lagemeldung</b> (optional mit Vorschlag zur <i>Alarmstufenerhöhung</i>) sowie <b>Nachalarm</b> zur Verfügung. Nachalarmierte Kräfte treffen nach einem 60-Sekunden-Countdown ein und sind anschließend aufstellbar.</li>
+      <li><b>Meldung der Leitstelle:</b> Eingehende Funksprüche oder Lagebilder der Leitstelle erscheinen als Pop-up und müssen mit <b>Meldung bestätigen</b> quittiert werden.</li>
+    </ul>
+  </div>
+
+  <h2 id="sec-7">7. Karte, 3D-Ansicht &amp; Orientierung</h2>
+  <div class="card">
+    <ul>
+      <li><b>Kartenansicht &amp; 3D-Modus:</b> Unten links können Sie zwischen verschiedenen Kartenebenen (<i>Gebäudekarte + Hausnr.</i>, <i>Straßenkarte</i>, <i>Topografisch</i>, <i>Luftbild</i>, <i>Taktik-Brett</i>) sowie dem Planquadrat-Raster (<code>A1–H8</code>) wechseln. Bei aktiver Gebäudekarte lässt sich oben rechts zwischen <b>2D</b> und <b>3D</b> umschalten (rechte Maustaste ziehen zum Drehen/Neigen; <b>Draufsicht</b> setzt die Ausrichtung zurück).</li>
+      <li><b>Zum Einsatzort springen:</b> Ein Klick auf die blaue <b>Einsatzadresse</b> oben im Einsatz-HUD zentriert die Karte direkt auf die Einsatzstelle.</li>
+      <li><b>Platte fixieren:</b> Über <b>Platte fixieren</b> sperren Sie das versehentliche Verschieben der Karte während der taktischen Arbeit.</li>
+      <li><b>Wetter, Wind &amp; Einsatzzeit:</b> Oben rechts sehen Sie die laufende Einsatzzeit, die aktuelle Windrichtung sowie die Wetterlage. Beim Überfahren eines Zeichens mit der Maus zeigt ein Tooltip, von wem es gesetzt wurde.</li>
+    </ul>
+  </div>
+
+  <h2 id="sec-8">8. Debriefing-Übertragung nach Übungsende</h2>
+  <div class="card">
+    <p>Nach Abschluss der Übung kann die Übungsleitung die Auswertung direkt auf Ihr Gerät übertragen. Es öffnet sich automatisch die Ansicht <b>Übungsauswertung (Live-Ansicht der Übungsleitung)</b>, in der Sie den chronologischen Verlauf, alle Funksprüche/Aufträge sowie die 2D- und 3D-Kartenansichten der Nachbesprechung live mitverfolgen können.</p>
+  </div>
+
+  <div class="tip">
+    <b>Tipp bei Verbindungsunterbrechung:</b> Lassen Sie das Browserfenster bei einem kurzen WLAN-Abbruch einfach geöffnet – die Anwendung verbindet sich automatisch neu und synchronisiert den aktuellen Übungsstand.
+  </div>
+
+  <div class="warn">
+    <b>Wichtig für das Einsatzprotokoll:</b> Geben Sie Bezeichnungen oder Aufträge im Objekt-Inspektor vollständig ein und warten Sie danach kurz, damit im Debriefing ein sauber zusammengefasster Eintrag erzeugt wird.
+  </div>
+
+</main>
+</body>
+</html>

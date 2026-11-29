@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 84" width="180" height="84">
+  <defs>
+    <style>
+      .cab { fill: #DC2626; stroke: #111827; stroke-width: 1.5; stroke-linejoin: round; }
+      .body-red { fill: #B91C1C; stroke: #111827; stroke-width: 1.5; stroke-linejoin: round; }
+      .body-white { fill: #F8FAFC; stroke: #111827; stroke-width: 1.5; stroke-linejoin: round; }
+      .body-silver { fill: #CBD5E1; stroke: #111827; stroke-width: 1.5; stroke-linejoin: round; }
+      .red-neon { fill: #EF4444; stroke: #991B1B; stroke-width: 0.7; }
+      .yellow-neon { fill: #FACC15; }
+      .pol-blue { fill: #1D4ED8; stroke: #1E3A8A; stroke-width: 0.8; }
+      .shutter { fill: #E2E8F0; stroke: #334155; stroke-width: 1.1; }
+      .shutter-line { stroke: #94A3B8; stroke-width: 0.75; }
+      .glass { fill: #1E293B; stroke: #0F172A; stroke-width: 1.1; }
+      .stripe { fill: #F8FAFC; }
+      .yellow { fill: #FACC15; stroke: #111827; stroke-width: 0.8; }
+      .blue-light { fill: #2563EB; stroke: #1E3A8A; stroke-width: 0.9; }
+      .chassis { fill: #1F2937; stroke: #0F172A; stroke-width: 1.2; }
+      .tire { fill: #111827; stroke: #030712; stroke-width: 1.4; }
+      .rim { fill: #CBD5E1; stroke: #334155; stroke-width: 1; }
+      .hub { fill: #334155; }
+      .metal { fill: #94A3B8; stroke: #1E293B; stroke-width: 1; }
+      .drop { fill: #38BDF8; stroke: #0369A1; stroke-width: 1; }
+      .rotor { fill: #334155; stroke: #0F172A; stroke-width: 0.8; }
+    </style>
+  </defs>
+
+  <rect x="14" y="59" width="150" height="6" class="chassis"/>
+  <path d="M 12 59 L 12 35 L 18 20 L 56 20 L 56 59 Z" class="cab"/>
+  <polygon points="19,22 30,22 30,36 15,36" class="glass"/>
+  <rect x="35" y="22" width="16" height="14" rx="1" class="glass"/>
+  <rect x="12" y="48" width="44" height="4" class="stripe"/>
+  <rect x="20" y="16" width="7" height="4" rx="1.5" class="blue-light"/>
+  <rect x="58" y="19" width="104" height="40" rx="1.5" class="body-red"/>
+  <rect x="58" y="48" width="104" height="4" class="stripe"/>
+    <rect x="62" y="23" width="29" height="22" rx="1" class="shutter"/>
+  <line x1="63" y1="26.7" x2="90" y2="26.7" class="shutter-line"/>
+  <line x1="63" y1="30.3" x2="90" y2="30.3" class="shutter-line"/>
+  <line x1="63" y1="34.0" x2="90" y2="34.0" class="shutter-line"/>
+  <line x1="63" y1="37.7" x2="90" y2="37.7" class="shutter-line"/>
+  <line x1="63" y1="41.3" x2="90" y2="41.3" class="shutter-line"/>
+    <rect x="95" y="23" width="31" height="22" rx="1" class="shutter"/>
+  <line x1="96" y1="26.7" x2="125" y2="26.7" class="shutter-line"/>
+  <line x1="96" y1="30.3" x2="125" y2="30.3" class="shutter-line"/>
+  <line x1="96" y1="34.0" x2="125" y2="34.0" class="shutter-line"/>
+  <line x1="96" y1="37.7" x2="125" y2="37.7" class="shutter-line"/>
+  <line x1="96" y1="41.3" x2="125" y2="41.3" class="shutter-line"/>
+    <rect x="130" y="23" width="28" height="22" rx="1" class="shutter"/>
+  <line x1="131" y1="26.7" x2="157" y2="26.7" class="shutter-line"/>
+  <line x1="131" y1="30.3" x2="157" y2="30.3" class="shutter-line"/>
+  <line x1="131" y1="34.0" x2="157" y2="34.0" class="shutter-line"/>
+  <line x1="131" y1="37.7" x2="157" y2="37.7" class="shutter-line"/>
+  <line x1="131" y1="41.3" x2="157" y2="41.3" class="shutter-line"/>
+  <rect x="60" y="14.5" width="98" height="4" class="metal"/>
+  <rect x="156" y="15" width="5" height="4" rx="1" class="blue-light"/>
+  <circle cx="165" cy="50" r="6.5" fill="#DC2626" stroke="#111827" stroke-width="1.2"/>
+  <circle cx="165" cy="50" r="2.5" class="metal"/>
+    <circle cx="34" cy="64.5" r="10.5" class="tire"/>
+  <circle cx="34" cy="64.5" r="5.9" class="rim"/>
+  <circle cx="34" cy="64.5" r="2.3" class="hub"/>
+    <circle cx="138" cy="64.5" r="10.5" class="tire"/>
+  <circle cx="138" cy="64.5" r="5.9" class="rim"/>
+  <circle cx="138" cy="64.5" r="2.3" class="hub"/>
+    <path d="M 169 7.5 C 173.2 13.2 175 16 175 19.2 A 6 6 0 1 1 163 19.2 C 163 16 164.8 13.2 169 7.5 Z" class="drop"/>
+
+</svg>

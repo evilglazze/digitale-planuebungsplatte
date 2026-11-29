@@ -1,0 +1,203 @@
+{
+  "formatVersion": 3,
+  "incidentCommand": {
+    "enabled": true,
+    "leaderEnabled": true,
+    "vehicleId": "veh_1795562310151_d2hjid"
+  },
+  "vehicles": [
+    {
+      "id": "veh_1795556613185_1wweiw",
+      "symbolId": "tlf1625",
+      "callSign": "2-23-1",
+      "leaderEnabled": true,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      }
+    },
+    {
+      "id": "veh_1795562242080_o2nav5",
+      "symbolId": "hlf10",
+      "callSign": "2-44-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      }
+    },
+    {
+      "id": "veh_1795562250280_vonfqh",
+      "symbolId": "tlf818",
+      "callSign": "2-22-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 1,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795562259957_ahim0x",
+      "symbolId": "dlk",
+      "callSign": "2-34-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 2
+      }
+    },
+    {
+      "id": "veh_1795562270107_h7ug9b",
+      "symbolId": "vrw",
+      "callSign": "2-50-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 1,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795562278785_6ew9on",
+      "symbolId": "mzf1",
+      "callSign": "2-71-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795562289509_mxpedz",
+      "symbolId": "elw1",
+      "callSign": "1-11-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 3,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795562302108_ubfaen",
+      "symbolId": "hlf20",
+      "callSign": "1-46-1",
+      "leaderEnabled": true,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      }
+    },
+    {
+      "id": "veh_1795562310151_d2hjid",
+      "symbolId": "kdow",
+      "callSign": "1-10-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 0,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795562316792_lcixw0",
+      "symbolId": "kdow",
+      "callSign": "1-10-2",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 0,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795562329873_m3sfvq",
+      "symbolId": "dlk",
+      "callSign": "1-34-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 2
+      }
+    },
+    {
+      "id": "veh_1795562338804_ghmr01",
+      "symbolId": "hlf20",
+      "callSign": "1-49-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      }
+    },
+    {
+      "id": "veh_1795617692845_rwi6lu",
+      "symbolId": "polizei",
+      "callSign": "POL-01",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1795617701750_43iv4e",
+      "symbolId": "polizei",
+      "callSign": "POL-02",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "unit_1795556637573_757q7t",
+      "name": "Löschzug Musterstadt-West (LZ 2)",
+      "type": "Löschzug",
+      "vehicleIds": [
+        "veh_1795556613185_1wweiw",
+        "veh_1795562242080_o2nav5",
+        "veh_1795562250280_vonfqh",
+        "veh_1795562259957_ahim0x",
+        "veh_1795562270107_h7ug9b",
+        "veh_1795562278785_6ew9on"
+      ],
+      "leaderEnabled": true
+    },
+    {
+      "id": "unit_1795562372066_ha19k8",
+      "name": "Löschzug Musterstadt-Mitte (LZ 1)",
+      "type": "Löschzug",
+      "vehicleIds": [
+        "veh_1795562289509_mxpedz",
+        "veh_1795562302108_ubfaen",
+        "veh_1795562316792_lcixw0",
+        "veh_1795562329873_m3sfvq",
+        "veh_1795562338804_ghmr01"
+      ],
+      "leaderEnabled": true
+    },
+    {
+      "id": "unit_1795617715587_v9yocc",
+      "name": "Polizei Musterstadt",
+      "type": "Polizei",
+      "vehicleIds": [
+        "veh_1795617692845_rwi6lu",
+        "veh_1795617701750_43iv4e"
+      ],
+      "leaderEnabled": false
+    }
+  ]
+}

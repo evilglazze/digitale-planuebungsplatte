@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hilfe zur Startseite – Digitale Planübungsplatte</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #090d16;
+    color: #e2e8f0;
+    font: 15px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap {
+    max-width: 900px;
+    margin: auto;
+    padding: 28px 22px 48px;
+  }
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #172033 100%);
+    border: 1px solid #334155;
+    border-left: 5px solid #38bdf8;
+    border-radius: 18px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  .tag {
+    display: inline-block;
+    background: #1e293b;
+    border: 1px solid #475569;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #7dd3fc;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 8px 0 8px;
+    color: #ffffff;
+    font-size: 25px;
+  }
+  .hero p {
+    margin: 0;
+    color: #cbd5e1;
+  }
+  .card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin: 14px 0;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+    margin: 14px 0;
+  }
+  .grid-2 .card {
+    margin: 0;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    color: #7dd3fc;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 6px;
+  }
+  h2.red { color: #fca5a5; }
+  h2.blue { color: #93c5fd; }
+  code {
+    color: #fbbf24;
+    background: #1e293b;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  ul, ol {
+    padding-left: 20px;
+    margin: 8px 0;
+  }
+  li {
+    margin: 0.4em 0;
+  }
+  b { color: #ffffff; }
+  .hint {
+    background: #0c243c;
+    border-left: 4px solid #38bdf8;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-top: 16px;
+  }
+  .tip {
+    background: #052e26;
+    border-left: 4px solid #22c55e;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-top: 14px;
+  }
+  .warn {
+    background: #2d1b04;
+    border-left: 4px solid #f59e0b;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-top: 14px;
+  }
+  @media (max-width: 700px) {
+    .wrap { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <section class="hero">
+    <span class="tag">Start und Anmeldung</span>
+    <h1>Übung starten oder als Teilnehmer beitreten</h1>
+    <p>Über die Startseite starten Sie eine neue Übungssitzung als Übungsleitung oder treten mit einem Übungscode als Teilnehmer bei – sowohl im lokalen Netzwerk als auch auf einem einzelnen Rechner mit mehreren Browserfenstern.</p>
+  </section>
+
+  <section class="card">
+    <h2>1. Netzwerkadresse &amp; Handbuch</h2>
+    <ul>
+      <li><b>Netzwerkadresse für Teilnehmergeräte:</b> Oben auf der Startseite werden automatisch die erreichbaren IPv4-Adressen des Servers im lokalen Netzwerk (z. B. <code>http://192.168.x.x:8080</code>) angezeigt. Alle teilnehmenden Geräte müssen sich im selben WLAN/LAN befinden und diese Adresse im Browser öffnen.</li>
+      <li><b>PDF-Benutzerhandbuch:</b> Über die Schaltfläche <b>📖 Handbuch</b> oben rechts lässt sich jederzeit die vollständige Dokumentation in einem neuen Browsertab öffnen.</li>
+    </ul>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2 class="red">2. Übungsleitung (Sitzung starten)</h2>
+      <ol>
+        <li>Im Bereich <b>Übungsleitung</b> auf <b>Netzwerkübung starten</b> klicken.</li>
+        <li>Die Anwendung erzeugt einen 6-stelligen <b>Übungscode</b> (z. B. <code>M7L5LL</code>).</li>
+        <li>Auf <b>Übungsleitung öffnen</b> klicken, um die Planübungsplatte in der Ausbilderansicht zu starten.</li>
+        <li>Den <b>Übungscode</b> sowie die oben angezeigte <b>Netzwerkadresse</b> an die Teilnehmenden weitergeben.</li>
+      </ol>
+      <p>Sobald Teilnehmende beitreten, erscheinen sie in der Übungsleitungsansicht unter der Schaltfläche <b>Verbunden</b>, wo ihnen ihre Führungsfunktionen zugewiesen werden können.</p>
+    </section>
+
+    <section class="card">
+      <h2 class="blue">3. Teilnehmende (Sitzung beitreten)</h2>
+      <ol>
+        <li>Die <b>Netzwerkadresse</b> der Übungsleitung im Browser des Teilnehmergeräts öffnen.</li>
+        <li>Einen eindeutigen <b>Benutzernamen</b> eingeben (dieser wird allen Aktionen, Funksprüchen und gesetzten Zeichen zugeordnet).</li>
+        <li>Den 6-stelligen <b>Übungscode</b> eingeben und auf <b>Beitreten</b> klicken.</li>
+      </ol>
+      <p>Nach dem Beitritt wartet die Teilnehmeransicht auf die Rollenzuweisung und Alarmierung durch die Übungsleitung. Alarmierungen, Aufträge und Leitstellenmeldungen erscheinen anschließend als Pop-up-Fenster.</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>4. Betrieb auf einem einzelnen Rechner &amp; Wiederverbindung</h2>
+    <ul>
+      <li><b>Übung auf einem Rechner (z. B. mit Zweitbildschirm/Beamer):</b> Starten Sie oben eine Netzwerkübung und öffnen Sie für Teilnehmer- oder Beamer-Ansichten einfach ein weiteres Browserfenster oder einen neuen Tab mit der Startseite (<code>http://localhost:8080</code>) und treten Sie mit einem eigenen Benutzernamen und dem Übungscode bei. Zusätzlich steht in der Übungsleitung die Schaltfläche <b>Teilnehmer beobachten</b> für ein passives Beobachtungsfenster bereit.</li>
+      <li><b>Wiederverbindung bei Abbruch:</b> Bei einer kurzen WLAN- oder Netzwerkunterbrechung das Browserfenster geöffnet lassen. Die Anwendung verbindet sich automatisch neu und synchronisiert den aktuellen Übungsstand.</li>
+    </ul>
+  </section>
+
+  <div class="tip">
+    <b>Kurz gesagt:</b> Die <b>Übungsleitung</b> klickt auf <i>Netzwerkübung starten</i> → öffnet die Übungsleitung → gibt <i>Netzwerkadresse</i> und <i>Übungscode</i> weiter. <b>Teilnehmende</b> tragen <i>Benutzernamen</i> und <i>Übungscode</i> ein und klicken auf <i>Beitreten</i>.
+  </div>
+
+  <div class="warn">
+    <b>Hinweis zu Benutzernamen:</b> Jeder Benutzername darf innerhalb einer laufenden Übung nur einmal gleichzeitig verbunden sein. Wird die Verbindung kurz unterbrochen, kann derselbe Benutzername beim erneuten Verbinden seine bisherige Führungsfunktion wieder aufnehmen.
+  </div>
+
+</main>
+</body>
+</html>

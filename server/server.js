@@ -1,0 +1,981 @@
+const http = require('http');
+const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { spawn } = require('node:child_process');
+const { WebSocketServer, WebSocket } = require('ws');
+
+const ROOT = path.resolve(__dirname, '..');
+const PUBLIC = path.join(ROOT, 'public');
+const DATA=path.join(ROOT,'data'), PERMANENT_IMAGES=path.join(DATA,'images','permanent'), SESSION_IMAGES=path.join(DATA,'sessions'), IMAGE_LIBRARY_FILE=path.join(DATA,'images','library.json'), SCENARIOS_FILE=path.join(DATA,'scenarios.json'), ORGANIZATION_FILE=path.join(DATA,'organization.json'), DEBRIEFINGS_DIR=path.join(DATA,'debriefings'), MAX_IMAGE_BYTES=8*1024*1024, MAX_SCENARIO_BYTES=20*1024*1024;
+[PERMANENT_IMAGES,SESSION_IMAGES,DEBRIEFINGS_DIR].forEach(d=>fs.mkdirSync(d,{recursive:true}));
+const PORT = Number(process.env.PORT || 8080);
+const sessions = new Map();
+const LOG_DIR = path.join(DATA, 'logs');
+const LOG_MAX_BYTES = 25 * 1024 * 1024;
+const LOG_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
+let serverLogWriteQueue = Promise.resolve();
+let lastServerLogCleanupDate = null;
+
+function localLogDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+async function removeExpiredServerLogs(now = new Date()) {
+  const currentDate = localLogDate(now);
+  if (lastServerLogCleanupDate === currentDate) return;
+  lastServerLogCleanupDate = currentDate;
+  try {
+    const entries = await fs.promises.readdir(LOG_DIR, { withFileTypes: true });
+    const cutoff = now.getTime() - LOG_RETENTION_MS;
+    await Promise.all(entries.filter(entry => entry.isFile() && /^server-\d{4}-\d{2}-\d{2}(?:-\d+)?\.log$/.test(entry.name)).map(async entry => {
+      const file = path.join(LOG_DIR, entry.name);
+      try {
+        const stat = await fs.promises.stat(file);
+        if (stat.mtimeMs < cutoff) await fs.promises.unlink(file);
+      } catch (error) {
+        console.warn(`[LOGGING] Alte Logdatei konnte nicht geprüft oder gelöscht werden: ${error.message}`);
+      }
+    }));
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn(`[LOGGING] Logbereinigung fehlgeschlagen: ${error.message}`);
+  }
+}
+
+async function selectServerLogFile(dateText, nextBytes) {
+  for (let part = 1; ; part += 1) {
+    const suffix = part === 1 ? '' : `-${part}`;
+    const file = path.join(LOG_DIR, `server-${dateText}${suffix}.log`);
+    try {
+      const stat = await fs.promises.stat(file);
+      if (stat.size + nextBytes <= LOG_MAX_BYTES) return file;
+    } catch (error) {
+      if (error.code === 'ENOENT') return file;
+      throw error;
+    }
+  }
+}
+
+function writeServerLog(entry) {
+  const normalized = {
+    timestamp: entry?.timestamp || new Date().toISOString(),
+    level: entry?.level || 'info',
+    category: entry?.category || 'sync',
+    ...entry
+  };
+  let line;
+  try {
+    line = JSON.stringify(normalized) + '\n';
+  } catch (error) {
+    console.warn(`[LOGGING] Logeintrag konnte nicht serialisiert werden: ${error.message}`);
+    return;
+  }
+  serverLogWriteQueue = serverLogWriteQueue.catch(() => {}).then(async () => {
+    try {
+      await fs.promises.mkdir(LOG_DIR, { recursive: true });
+      await removeExpiredServerLogs();
+      const file = await selectServerLogFile(localLogDate(), Buffer.byteLength(line, 'utf8'));
+      await fs.promises.appendFile(file, line, 'utf8');
+    } catch (error) {
+      console.warn(`[LOGGING] Logeintrag konnte nicht gespeichert werden: ${error.message}`);
+    }
+  });
+}
+const VEHICLE_SYMBOLS = new Set(['elw1', 'elw2', 'kdow', 'hlf20', 'hlf10', 'tlf', 'tlf1625', 'tlf818', 'dlk', 'rw', 'gwg', 'mtw', 'rtw', 'nef', 'polizei', 'mzf1', 'mzf2', 'mzf3', 'rtb1', 'rtb2', 'mzb', 'rth', 'vrw', 'mefg', 'mlf', 'tsf', 'tsfw', 'wlf']);
+const SYNC_DIAGNOSTIC_TYPES = new Set(['FULL_SYNC','TOKEN_ADDED','TOKEN_MOVED','TOKENS_SYNC','DRAWINGS_SYNC','VEHICLE_STATUS_CHANGED','STATUS_REPORT_ADDED','REALARM_REQUESTED','CONTROL_CENTER_MESSAGE','CONTROL_CENTER_ACK','INCIDENT_LOG_SYNC','STUDENT_HELLO','STUDENT_ALARM_ACK']);
+function diagnosticVehicleStatus(statuses, callSign, org=readOrganization()) { const vehicle=(org?.vehicles||[]).find(item=>item.callSign===callSign); return vehicle ? statuses?.[vehicle.id] ?? null : null; }
+function summarizeDiagnosticPayload(type,payload={}){const tokens=Array.isArray(payload.tokens)?payload.tokens:[],drawings=Array.isArray(payload.drawings)?payload.drawings:[],incidentLog=Array.isArray(payload.incidentLog)?payload.incidentLog:[],statuses=payload.vehicleStatuses&&typeof payload.vehicleStatuses==='object'?payload.vehicleStatuses:{};if(type==='VEHICLE_STATUS_CHANGED')return{vehicleId:payload.vehicleId||null,callSign:payload.callSign||null,previous:payload.previous??null,code:payload.code??null,vehicleStatusCount:Object.keys(statuses).length,incidentLogCount:incidentLog.length};if(type==='TOKEN_ADDED')return{uid:payload.token?.uid||null,symbolId:payload.token?.symbolId||null,vehicleId:payload.token?.vehicleId||null,ownerRole:payload.token?.ownerRole||null,ownerName:payload.token?.ownerName||null};if(type==='TOKEN_MOVED')return{uid:payload.uid||null,lat:payload.lat??null,lng:payload.lng??null,final:payload.final===true};if(type==='TOKENS_SYNC')return{tokenCount:tokens.length,tokenIds:tokens.map(x=>x?.uid).filter(Boolean),vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean)};if(type==='DRAWINGS_SYNC')return{drawingCount:drawings.length,drawingIds:drawings.map(x=>x?.id).filter(Boolean),drawingTypes:drawings.map(x=>x?.type).filter(Boolean)};if(type==='STATUS_REPORT_ADDED')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),incidentIds:incidentLog.map(x=>x?.id).filter(Boolean)};if(type==='FULL_SYNC')return{tokenCount:tokens.length,vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean),drawingCount:drawings.length,incidentLogCount:incidentLog.length,vehicleStatusCount:Object.keys(statuses).length,vehicleStrengthCount:Object.keys(payload.vehicleStrengths||{}).length,statusByCallSign:{'5-44-1':diagnosticVehicleStatus(statuses,'5-44-1'),'5-23-1':diagnosticVehicleStatus(statuses,'5-23-1'),'5-34-1':diagnosticVehicleStatus(statuses,'5-34-1')}};if(type==='INCIDENT_LOG_SYNC')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),vehicleTransitions:incidentLog.filter(x=>x?.type==='vehicle_status').map(x=>({callSign:x.callSign||null,from:x.from??null,to:x.to??null,time:x.time||null}))};return{keys:Object.keys(payload||{}).sort()};}
+function getServerDiagnosticState(session){const tokens=[...(session?.tokens?.values?.()||[])],drawings=Array.isArray(session?.drawings)?session.drawings:null,incidentLog=Array.isArray(session?.incidentLog)?session.incidentLog:[],statuses=session?.vehicleStatuses||{},snap=session?.lastSnapshot?.payload||{};return{tokenCount:tokens.length,tokenIds:tokens.map(x=>x?.uid).filter(Boolean),tokenVehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean),drawings:{available:Array.isArray(drawings),count:Array.isArray(drawings)?drawings.length:null,ids:Array.isArray(drawings)?drawings.map(x=>x?.id).filter(Boolean):[],types:Array.isArray(drawings)?drawings.map(x=>x?.type).filter(Boolean):[]},vehicleStatuses:{...statuses},statusByCallSign:{'5-44-1':diagnosticVehicleStatus(statuses,'5-44-1'),'5-23-1':diagnosticVehicleStatus(statuses,'5-23-1'),'5-34-1':diagnosticVehicleStatus(statuses,'5-34-1')},incidentLogCount:incidentLog.length,lastIncidentEntries:incidentLog.slice(-3).map(x=>({id:x?.id||null,type:x?.type||null,time:x?.time||null,callSign:x?.callSign||null,from:x?.from??null,to:x?.to??null})),lastSnapshot:{tokenCount:Array.isArray(snap.tokens)?snap.tokens.length:null,drawingCount:Array.isArray(snap.drawings)?snap.drawings.length:null,drawingIds:Array.isArray(snap.drawings)?snap.drawings.map(x=>x?.id).filter(Boolean):[],incidentLogCount:Array.isArray(snap.incidentLog)?snap.incidentLog.length:null,vehicleStatusCount:snap.vehicleStatuses&&typeof snap.vehicleStatuses==='object'?Object.keys(snap.vehicleStatuses).length:null}};}
+function logSyncDiagnostic(direction,session,ws,packet,extra={}){if(!packet||!SYNC_DIAGNOSTIC_TYPES.has(packet.type))return;const entry={timestamp:new Date().toISOString(),direction,sessionCode:ws?.meta?.sessionCode||null,senderId:packet.senderId||ws?.meta?.senderId||null,senderRole:packet.senderRole||ws?.meta?.role||null,senderName:packet.senderName||ws?.meta?.username||null,type:packet.type,messageId:packet.messageId||packet.diagTraceId||null,payload:summarizeDiagnosticPayload(packet.type,packet.payload||{}),...extra};console.log('[SYNC-DIAG]',JSON.stringify(entry));writeServerLog({level:'info',category:'sync',...entry});}
+function logSyncReject(session,ws,packet,reasonCode,details={}){if(!packet)return;const entry={timestamp:new Date().toISOString(),direction:'SERVER_REJECT',sessionCode:ws?.meta?.sessionCode||null,senderId:packet.senderId||ws?.meta?.senderId||null,senderRole:packet.senderRole||ws?.meta?.role||null,senderName:packet.senderName||ws?.meta?.username||null,type:packet.type||null,messageId:packet.messageId||packet.diagTraceId||null,reasonCode:String(reasonCode||'PERMISSION_DENIED'),...details};console.log('[SYNC-DIAG]',JSON.stringify(entry));writeServerLog({level:'info',category:'sync',...entry});}
+function syncRejectReasonCode(message){const text=String(message||'');if(text.includes('Status gesetzt'))return 'STATUS_NOT_ALLOWED';if(text.includes('bereits aufgestellt'))return 'VEHICLE_ALREADY_PLACED';if(text.includes('Fahrzeug darf nicht bewegt'))return 'VEHICLE_NOT_OWNED';if(text.includes('eigenen alarmierten Bereich'))return 'VEHICLE_NOT_ALLOWED';if(text.includes('Auftrags-ID')||text.includes('Auftrag')||text.includes('Kommunikationsweg'))return 'INVALID_ASSIGNMENT';if(text.includes('Meldung')||text.includes('Empfänger')||text.includes('Leitstelle'))return 'INVALID_COMMUNICATION';return 'PERMISSION_DENIED';}
+function fullSyncDiagnosticDiff(before,after){const beforeIds=new Set(before?.tokenIds||[]),afterIds=new Set(after?.tokenIds||[]),beforeVehicles=new Set(before?.tokenVehicleIds||[]),afterVehicles=new Set(after?.tokenVehicleIds||[]);return{lostTokenIds:[...beforeIds].filter(x=>!afterIds.has(x)),lostVehicleIds:[...beforeVehicles].filter(x=>!afterVehicles.has(x)),incidentLogCountBefore:before?.incidentLogCount??null,incidentLogCountAfter:after?.incidentLogCount??null,vehicleStatusesBefore:before?.vehicleStatuses||{},vehicleStatusesAfter:after?.vehicleStatuses||{}};}
+
+const PARTICIPANT_FREE_SYMBOLS = new Set([
+  'trupp', 'staffel', 'gruppe', 'zug', 'einsatzleiter', 'abschnittsleiter', 'gruppenfuehrer', 'agt', 'asue',
+  'geraetehaus', 'befehlsstelle', 'abschnittsleitung', 'bereitstellung', 'patientenablage', 'sammelplatz',
+  'ts', 'crohr', 'drohr', 'brohr', 'schaum', 'verteiler', 'materialablage', 'schrottablage', 'beleuchtung', 'steckleiter', 'luefter'
+]);
+function cleanUnits(value) {
+  const result = {};
+  if (!value || typeof value !== 'object') return result;
+  for (const [id, count] of Object.entries(value)) {
+    const n = Math.max(0, Math.min(100, Number(count) || 0));
+    if (n) result[id] = n;
+  }
+  return result;
+}
+function cleanIds(value, limit=1000){return [...new Set((Array.isArray(value)?value:[]).map(x=>String(x).slice(0,100)).filter(Boolean))].slice(0,limit)}
+function cleanText(value, limit=1500){return String(value??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,limit)}
+const ASSIGNMENT_MESSAGE_EVENTS=new Set(['ASSIGNMENT_CREATED','ASSIGNMENT_ACK','ASSIGNMENT_COMPLETED','ASSIGNMENT_COMPLETION_ACK']);
+const MESSAGE_STATUS_VALUES=new Set(['sent','acknowledged','active','completion_sent','closed']);
+function cleanCommunicationContext(value={}){
+  const targetId=value.targetId==null||value.targetId===''?null:cleanText(value.targetId,100);
+  return{
+    participantId:cleanText(value.participantId??value.senderId,100)||null,
+    participantName:cleanText(value.participantName??value.username,120)||null,
+    role:cleanText(value.role,80)||null,
+    roleLabel:cleanText(value.roleLabel,180)||null,
+    targetId,
+    unitId:cleanText(value.unitId,100)||null,
+    unitName:cleanText(value.unitName,180)||null,
+    vehicleId:cleanText(value.vehicleId,100)||null,
+    vehicleCallSign:cleanText(value.vehicleCallSign,120)||null
+  };
+}
+function cleanRecipientContext(value={}){
+  const type=['participant','role','unit','broadcast','direct_superior'].includes(value.type)?value.type:'participant';
+  return{type,...cleanCommunicationContext(value)};
+}
+function normalizeCommunicationMessage(value={},fallback={}){
+  const id=cleanText(value.id??fallback.id,120); if(!id)return null;
+  const type=cleanText(value.type??fallback.type??'order',80)||'order';
+  const createdAt=cleanText(value.createdAt??fallback.createdAt,50)||new Date().toISOString();
+  const status=MESSAGE_STATUS_VALUES.has(value.status)?value.status:(MESSAGE_STATUS_VALUES.has(fallback.status)?fallback.status:'sent');
+  return{
+    id,type,createdAt,exerciseSeconds:Number.isFinite(Number(value.exerciseSeconds))?Number(value.exerciseSeconds):null,
+    sender:cleanCommunicationContext(value.sender??fallback.sender??{}),
+    recipient:cleanRecipientContext(value.recipient??fallback.recipient??{}),
+    resolvedRecipientIds:cleanIds(value.resolvedRecipientIds,500),
+    text:cleanText(value.text??fallback.text,1500),requiresAck:value.requiresAck!==false,status,
+    acknowledgedAt:cleanText(value.acknowledgedAt,50)||null,completedAt:cleanText(value.completedAt,50)||null,
+    parentMessageId:cleanText(value.parentMessageId,120)||null,threadId:cleanText(value.threadId,120)||id,
+    completionText:cleanText(value.completionText??fallback.completionText,1500)||null
+  };
+}
+function legacyAssignmentMessage(eventType,payload={}){
+  const previous=payload.communicationMessage&&typeof payload.communicationMessage==='object'?payload.communicationMessage:{};
+  const status=eventType==='ASSIGNMENT_ACK'?'acknowledged':eventType==='ASSIGNMENT_COMPLETED'?'completion_sent':eventType==='ASSIGNMENT_COMPLETION_ACK'?'closed':(payload.status??previous.status??(payload.requiresAck===false?'active':'sent'));
+  return normalizeCommunicationMessage({...previous,id:payload.id??previous.id,type:'order',text:payload.text??previous.text,requiresAck:payload.requiresAck??previous.requiresAck,status,completionText:payload.completionText??previous.completionText,sender:{...(previous.sender||{}),participantId:payload.senderId??previous.sender?.participantId,participantName:payload.senderName??previous.sender?.participantName,roleLabel:payload.senderRoleLabel??previous.sender?.roleLabel},recipient:{type:'participant',...(previous.recipient||{}),participantId:payload.recipientId??previous.recipient?.participantId,participantName:payload.recipientName??previous.recipient?.participantName,roleLabel:payload.recipientRoleLabel??previous.recipient?.roleLabel}});
+}
+function storeCompatibilityMessage(session,eventType,payload={}){
+  if(!ASSIGNMENT_MESSAGE_EVENTS.has(eventType)||!session?.messages)return payload;
+  const incoming=legacyAssignmentMessage(eventType,payload); if(!incoming)return payload;
+  const old=session.messages.get(incoming.id)||{};
+  const message=normalizeCommunicationMessage({...old,...incoming,sender:{...(old.sender||{}),...(incoming.sender||{})},recipient:{...(old.recipient||{}),...(incoming.recipient||{})}});
+  if(!message)return payload;
+  const now=new Date().toISOString(); if(eventType==='ASSIGNMENT_ACK')message.acknowledgedAt=message.acknowledgedAt||now;if(eventType==='ASSIGNMENT_COMPLETED')message.completedAt=message.completedAt||now;
+  session.messages.set(message.id,message);
+  return{...payload,communicationMessage:message};
+}
+
+function roleLabelForContext(role,targetId,org=readOrganization()){
+  if(role==='incident_commander')return'Einsatzleiter';
+  if(role==='unit_leader')return`Einheitsführer · ${org.units.find(u=>u.id===targetId)?.name||'Einheit'}`;
+  if(role==='vehicle_leader')return`Fahrzeugführer · ${org.vehicles.find(v=>v.id===targetId)?.callSign||'Fahrzeug'}`;
+  if(role==='observer')return'Observer';
+  return null;
+}
+function messageSenderContext(session,ws,org=readOrganization()){
+  if(!session||!ws?.meta||ws.meta.role!=='student')return null;
+  const assignment=session.roleAssignments.get(ws.meta.senderId);if(!assignment)return null;
+  const context={participantId:ws.meta.senderId,participantName:ws.meta.username,role:assignment.role,roleLabel:roleLabelForContext(assignment.role,assignment.targetId,org),targetId:assignment.targetId??null,unitId:null,unitName:null,vehicleId:null,vehicleCallSign:null};
+  if(assignment.role==='unit_leader'){const unit=org.units.find(u=>u.id===assignment.targetId);if(!unit)return null;context.unitId=unit.id;context.unitName=unit.name;}
+  if(assignment.role==='vehicle_leader'){const vehicle=org.vehicles.find(v=>v.id===assignment.targetId),unit=org.units.find(u=>u.vehicleIds.includes(assignment.targetId));if(!vehicle)return null;context.vehicleId=vehicle.id;context.vehicleCallSign=vehicle.callSign;context.unitId=unit?.id||null;context.unitName=unit?.name||null;}
+  if(assignment.role==='incident_commander'){const vehicle=org.vehicles.find(v=>v.id===org.incidentCommand.vehicleId);context.vehicleId=vehicle?.id||null;context.vehicleCallSign=vehicle?.callSign||null;}
+  return cleanCommunicationContext(context);
+}
+function contextForParticipant(session,participantId,org=readOrganization()){
+  const assignment=session?.roleAssignments?.get(participantId);if(!assignment)return null;
+  const client=connectedStudent(session,participantId),fake={meta:{role:'student',senderId:participantId,username:client?.meta?.username||assignment.username||''}};
+  return messageSenderContext(session,fake,org);
+}
+function directSuperior(session,context,org=readOrganization()){
+  if(!context)return null;const assignments=[...session.roleAssignments.values()];
+  if(context.role==='unit_leader'){const a=assignments.find(x=>x.role==='incident_commander');return a?contextForParticipant(session,a.senderId,org):null;}
+  if(context.role==='vehicle_leader'){const unit=org.units.find(u=>u.vehicleIds.includes(context.vehicleId));const a=unit&&assignments.find(x=>x.role==='unit_leader'&&x.targetId===unit.id);return a?contextForParticipant(session,a.senderId,org):null;}
+  return null;
+}
+function directSubordinates(session,context,org=readOrganization()){
+  if(!context)return[];const assignments=[...session.roleAssignments.values()];
+  if(context.role==='incident_commander')return assignments.filter(x=>x.role==='unit_leader').map(x=>contextForParticipant(session,x.senderId,org)).filter(Boolean);
+  if(context.role==='unit_leader'){const unit=org.units.find(u=>u.id===context.unitId);if(!unit)return[];return assignments.filter(x=>x.role==='vehicle_leader'&&unit.vehicleIds.includes(x.targetId)).map(x=>contextForParticipant(session,x.senderId,org)).filter(Boolean);}
+  return[];
+}
+function resolveMessageRecipients(session,senderContext,recipient={},org=readOrganization()){
+  const requested=cleanRecipientContext(recipient),allowed=directSubordinates(session,senderContext,org),up=directSuperior(session,senderContext,org),matches=[];
+  const add=c=>{if(c&&!matches.some(x=>x.participantId===c.participantId))matches.push(c)};
+  if(requested.type==='participant'){const c=contextForParticipant(session,requested.participantId,org);if(c)add(c);}
+  else if(requested.type==='role')for(const a of [...session.roleAssignments.values()].filter(x=>x.role===requested.role&&(requested.targetId==null||x.targetId===requested.targetId)))add(contextForParticipant(session,a.senderId,org));
+  else if(requested.type==='unit')for(const a of [...session.roleAssignments.values()].filter(x=>(x.role==='unit_leader'&&x.targetId===requested.unitId)||(x.role==='vehicle_leader'&&org.units.find(u=>u.id===requested.unitId)?.vehicleIds.includes(x.targetId))))add(contextForParticipant(session,a.senderId,org));
+  else if(requested.type==='broadcast')for(const c of allowed)add(c);
+  return{requested,recipients:matches,directSubordinates:allowed,directSuperior:up};
+}
+function canSendOrder(session,senderContext,recipients,org=readOrganization()){
+  if(!senderContext||!Array.isArray(recipients)||recipients.length!==1)return false;const allowed=new Set(directSubordinates(session,senderContext,org).map(x=>x.participantId));return allowed.has(recipients[0].participantId);
+}
+function canSendReport(session,senderContext,recipients,org=readOrganization()){
+  if(!senderContext||!Array.isArray(recipients)||recipients.length!==1)return false;const superior=directSuperior(session,senderContext,org);return !!superior&&recipients[0].participantId===superior.participantId;
+}
+function canSendMessage(session,senderContext,message,recipients,org=readOrganization()){
+  return message?.type==='order'?canSendOrder(session,senderContext,recipients,org):message?.type==='report'?canSendReport(session,senderContext,recipients,org):false;
+}
+function canAcknowledgeMessage(message,actorContext){return !!message&&!!actorContext&&message.requiresAck===true&&message.status==='sent'&&message.resolvedRecipientIds.includes(actorContext.participantId);}
+function canCompleteOrder(message,actorContext){return !!message&&!!actorContext&&message.type==='order'&&['acknowledged','active'].includes(message.status)&&message.resolvedRecipientIds.includes(actorContext.participantId);}
+function canAcknowledgeCompletion(message,actorContext){return !!message&&!!actorContext&&message.status==='completion_sent'&&message.sender?.participantId===actorContext.participantId;}
+function authorizeAssignmentEvent(session,ws,eventType,payload={},org=readOrganization()){
+  const actor=messageSenderContext(session,ws,org);if(!actor)return{ok:false,error:'Für Kommunikationsaktionen ist eine gültige Führungsfunktion erforderlich.'};
+  const id=cleanText(payload.id??payload.communicationMessage?.id,120);if(!id)return{ok:false,error:'Ungültige Auftrags-ID.'};
+  if(eventType==='ASSIGNMENT_CREATED'){
+    if(session.messages.has(id))return{ok:false,error:'Diese Auftrags-ID ist bereits vergeben.'};
+    const raw=legacyAssignmentMessage(eventType,payload);if(!raw||!raw.text)return{ok:false,error:'Der Auftrag enthält keinen gültigen Text.'};
+    const resolved=resolveMessageRecipients(session,actor,raw.recipient,org);if(!canSendMessage(session,actor,raw,resolved.recipients,org))return{ok:false,error:'Dieser Kommunikationsweg ist für die Führungsfunktion nicht zulässig.'};
+    const recipient=resolved.recipients[0],existing=[...session.messages.values()].find(m=>m?.type==='order'&&m?.resolvedRecipientIds?.includes(recipient.participantId)&&m.status!=='closed');if(existing)return{ok:false,error:`${recipient.roleLabel||recipient.participantName||'Diese Führungsfunktion'} hat bereits einen offenen Auftrag.`};const message=normalizeCommunicationMessage({...raw,sender:actor,recipient:{type:'participant',...recipient},resolvedRecipientIds:[recipient.participantId],status:raw.requiresAck===false?'active':'sent',acknowledgedAt:null,completedAt:null});
+    session.messages.set(id,message);return{ok:true,payload:{...payload,id:message.id,text:message.text,senderId:actor.participantId,senderName:actor.participantName,senderRoleLabel:actor.roleLabel,recipientId:recipient.participantId,recipientName:recipient.participantName,recipientRoleLabel:recipient.roleLabel,status:message.status,communicationMessage:message}};
+  }
+  const previous=session.messages.get(id);if(!previous)return{ok:false,error:'Der ursprüngliche Auftrag wurde serverseitig nicht gefunden.'};
+  let allowed=false,status=previous.status;if(eventType==='ASSIGNMENT_ACK'){allowed=canAcknowledgeMessage(previous,actor);status='acknowledged';}
+  else if(eventType==='ASSIGNMENT_COMPLETED'){allowed=canCompleteOrder(previous,actor);status='completion_sent';}
+  else if(eventType==='ASSIGNMENT_COMPLETION_ACK'){allowed=canAcknowledgeCompletion(previous,actor);status='closed';}
+  if(!allowed)return{ok:false,error:'Diese Aktion passt nicht zum ursprünglichen Auftragskontext oder aktuellen Status.'};
+  const now=new Date().toISOString(),message=normalizeCommunicationMessage({...previous,status,acknowledgedAt:eventType==='ASSIGNMENT_ACK'?(previous.acknowledgedAt||now):previous.acknowledgedAt,completedAt:eventType==='ASSIGNMENT_COMPLETED'?(previous.completedAt||now):previous.completedAt,completionText:eventType==='ASSIGNMENT_COMPLETED'?cleanText(payload.completionText,1500):previous.completionText});
+  session.messages.set(id,message);return{ok:true,payload:{...payload,id:message.id,text:message.text,senderId:message.sender.participantId,senderName:message.sender.participantName,senderRoleLabel:message.sender.roleLabel,recipientId:message.recipient.participantId,recipientName:message.recipient.participantName,recipientRoleLabel:message.recipient.roleLabel,status:message.status,completionText:message.completionText,communicationMessage:message,actionActor:actor}};
+}
+
+function authorizeCommunicationReport(session,ws,payload={},org=readOrganization()){
+ const actor=messageSenderContext(session,ws,org);if(!actor)return{ok:false,error:'Für Meldungen ist eine gültige Führungsfunktion erforderlich.'};
+ if(actor.role==='incident_commander')return{ok:false,error:'Der Einsatzleiter nutzt Neue Lagemeldung.'};
+ const raw=normalizeCommunicationMessage(payload.communicationMessage||payload);if(!raw||raw.type!=='report'||!raw.text)return{ok:false,error:'Die Meldung enthält keinen gültigen Text.'};
+ const superior=directSuperior(session,actor,org);if(!superior)return{ok:false,error:'Der unmittelbare Vorgesetzte ist nicht besetzt.'};
+ const recipient=cleanRecipientContext({type:'direct_superior',...superior}),message=normalizeCommunicationMessage({...raw,sender:actor,recipient,resolvedRecipientIds:[superior.participantId],requiresAck:false,status:'closed'});session.messages.set(message.id,message);return{ok:true,payload:{...payload,communicationMessage:message}};
+}
+
+function communicationLogEntry(eventType,message,actionActor=null){
+ const recipient=message.recipient?.roleLabel||message.recipient?.participantName||'Vorgesetzter';
+ if(eventType==='COMMUNICATION_REPORT_CREATED')return{type:'communication_report',id:message.id,time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),text:message.text,actor:message.sender?.participantName||'Führungskraft',sourceRole:message.sender?.roleLabel||message.sender?.role||null,recipient,recipientRole:message.recipient?.roleLabel||message.recipient?.role||null,direction:'sent'};
+ const recipientAction=eventType==='ASSIGNMENT_ACK'||eventType==='ASSIGNMENT_COMPLETED',actor=actionActor|| (recipientAction?message.recipient:message.sender);let text=message.text||'';if(eventType==='ASSIGNMENT_COMPLETED'&&message.completionText)text=`Auftrag: ${message.text||''}
+Erledigtmeldung: ${message.completionText}`;
+ const target=(eventType==='ASSIGNMENT_ACK'||eventType==='ASSIGNMENT_COMPLETED')?message.sender:message.recipient;return{type:'assignment',assignmentEvent:eventType,id:message.id,time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),text,actor:actor?.participantName||'',sourceRole:actor?.roleLabel||actor?.role||null,recipient:target?.participantName||'',recipientRole:target?.roleLabel||target?.role||'',status:eventType};
+}
+function appendCommunicationLog(session,entry){if(!entry)return;const exists=(session.incidentLog||[]).some(e=>e.type===entry.type&&e.id===entry.id&&e.assignmentEvent===entry.assignmentEvent);if(!exists)session.incidentLog.push(entry);if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];}
+
+function controlCenterRecipientContext(session,participantId,org=readOrganization()){
+  const client=connectedStudent(session,participantId);if(!client)return null;
+  const assignment=session.roleAssignments.get(participantId)||null;
+  return{participantId,participantName:client.meta.username,role:assignment?.role||null,roleLabel:assignment?roleLabelForContext(assignment.role,assignment.targetId,org):'Teilnehmer',targetId:assignment?.targetId??null};
+}
+function authorizeControlCenterMessage(session,ws,payload={},org=readOrganization()){
+  if(!session||ws?.meta?.role!=='trainer'||session.trainerId!==ws.meta.senderId)return{ok:false,error:'Nur die Übungsleitung darf Leitstellenmeldungen senden.'};
+  const id=cleanText(payload.id,120),text=cleanText(payload.text,1000),image=payload.image&&typeof payload.image==='object'?payload.image:null;
+  if(!id||(!text&&!image))return{ok:false,error:'Die Leitstellenmeldung ist leer oder ungültig.'};
+  if(session.controlCenterMessages.has(id))return{ok:false,error:'Diese Leitstellenmeldungs-ID ist bereits vergeben.'};
+  const recipientMode=payload.recipientMode==='selected'?'selected':payload.recipientMode==='broadcast'?'broadcast':null;
+  if(!recipientMode)return{ok:false,error:'Ungültiger Empfängermodus.'};
+  const connected=[...session.clients].filter(c=>c.meta?.role==='student'&&c.readyState===WebSocket.OPEN);
+  const validIds=new Set(connected.map(c=>c.meta.senderId));
+  const requested=cleanIds(payload.requestedRecipientIds,500);
+  if(recipientMode==='selected'){
+    if(!requested.length)return{ok:false,error:'Bitte mindestens einen Empfänger auswählen.'};
+    if(requested.some(id=>!validIds.has(id)))return{ok:false,error:'Mindestens ein ausgewählter Empfänger gehört nicht zur aktuellen Sitzung oder ist nicht verbunden.'};
+  }
+  const resolvedRecipientIds=recipientMode==='broadcast'?[...validIds]:requested;
+  const recipients=resolvedRecipientIds.map(id=>controlCenterRecipientContext(session,id,org)).filter(Boolean);
+  if(!resolvedRecipientIds.length)return{ok:false,error:'Für die Leitstellenmeldung ist kein Empfänger verfügbar.'};
+  const message={id,time:cleanText(payload.time,30)||new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),text,image,recipientMode,requestedRecipientIds:recipientMode==='selected'?requested:[],resolvedRecipientIds,recipients,acknowledgedBy:[]};
+  session.controlCenterMessages.set(id,message);
+  const recipientLabel=recipientMode==='broadcast'?'alle Teilnehmer':recipients.map(r=>`${r.roleLabel||'Teilnehmer'} - ${r.participantName}`).join(', ');
+  const entry={type:'controlcenter',id:message.id,time:message.time,text:message.text,image:message.image,recipientMode,resolvedRecipientIds:[...resolvedRecipientIds],recipients:recipients.map(r=>({...r})),recipientLabel,acknowledged:false,acknowledgedBy:[]};
+  session.incidentLog.push(entry);if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
+  return{ok:true,payload:{...message,incidentLog:[...session.incidentLog]}};
+}
+function authorizeControlCenterAck(session,ws,payload={}){
+  if(!session||ws?.meta?.role!=='student')return{ok:false,error:'Nur adressierte Teilnehmer dürfen Leitstellenmeldungen bestätigen.'};
+  const id=cleanText(payload.id,120),message=session.controlCenterMessages.get(id);if(!message)return{ok:false,error:'Die Leitstellenmeldung wurde serverseitig nicht gefunden.'};
+  if(!message.resolvedRecipientIds.includes(ws.meta.senderId))return{ok:false,error:'Diese Leitstellenmeldung war nicht an diesen Teilnehmer adressiert.'};
+  if(message.acknowledgedBy.includes(ws.meta.senderId))return{ok:false,error:'Diese Leitstellenmeldung wurde bereits bestätigt.'};
+  message.acknowledgedBy.push(ws.meta.senderId);
+  const entry=session.incidentLog.find(e=>e.type==='controlcenter'&&e.id===id);if(entry){entry.acknowledgedBy=[...message.acknowledgedBy];entry.acknowledged=message.acknowledgedBy.length===message.resolvedRecipientIds.length;}
+  if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
+  return{ok:true,payload:{id,actor:ws.meta.username,participantId:ws.meta.senderId,acknowledgedBy:[...message.acknowledgedBy],allAcknowledged:message.acknowledgedBy.length===message.resolvedRecipientIds.length,incidentLog:[...session.incidentLog]}};
+}
+
+function cleanStructuredDispatch(value){const org=readOrganization(),vu=new Set(org.units.map(x=>x.id)),vv=new Set(org.vehicles.map(x=>x.id));const unitIds=cleanIds(value?.unitIds,500).filter(id=>vu.has(id)), selected=new Set(cleanIds(value?.vehicleIds).filter(id=>vv.has(id)));unitIds.forEach(id=>org.units.find(u=>u.id===id)?.vehicleIds.forEach(v=>selected.add(v)));return{unitIds,vehicleIds:[...selected]}}
+function canonicalStructuredDispatch(value){const base=cleanStructuredDispatch(value||{});if(base.vehicleIds.length||base.unitIds.length)return base;const org=readOrganization(),remaining=cleanUnits(value?.units),ids=[];for(const v of org.vehicles){if(Number(remaining[v.symbolId]||0)>0){ids.push(v.id);remaining[v.symbolId]--;}}return{unitIds:[],vehicleIds:ids}}
+function tokenId(token) { return token && typeof token.symbolId === 'string' ? token.symbolId : ''; }
+function vehicleCount(tokens, symbolId) { return [...tokens.values()].filter(token => tokenId(token) === symbolId).length; }
+function normalizeStudentToken(token, ws) {
+  if (!token || typeof token !== 'object' || typeof token.uid !== 'string' || !token.uid || token.uid.length > 100) return null;
+  const symbolId = tokenId(token);
+  if (!PARTICIPANT_FREE_SYMBOLS.has(symbolId) && !VEHICLE_SYMBOLS.has(symbolId)) return null;
+  return { ...token, symbolId, ownerRole: 'student', ownerName: ws.meta.username };
+}
+function updateAuthoritativeState(session, packet) {
+  const payload = packet.payload || {};
+  if (packet.type === 'FULL_SYNC') {
+    if (payload.dispatch?.units) session.dispatchUnits = cleanUnits(payload.dispatch.units);
+    if (payload.dispatch) Object.assign(session, canonicalStructuredDispatch(payload.dispatch));
+    session.vehicleStatuses = payload.vehicleStatuses && typeof payload.vehicleStatuses === 'object' ? {...payload.vehicleStatuses} : {};
+    session.vehicleStrengths = payload.vehicleStrengths && typeof payload.vehicleStrengths === 'object' ? {...payload.vehicleStrengths} : {};
+    session.incidentLog = Array.isArray(payload.incidentLog) ? payload.incidentLog : [];
+    if (Array.isArray(payload.drawings)) session.drawings = JSON.parse(JSON.stringify(payload.drawings));
+    if (Array.isArray(payload.tokens)) session.tokens = new Map(payload.tokens.filter(t => t && typeof t.uid === 'string').map(t => [t.uid, t]));
+  }
+  if ((packet.type === 'DISPATCH_UPDATED' || packet.type === 'ALARM_RECEIVED') && payload.dispatch) {
+    session.dispatchUnits = cleanUnits(payload.dispatch.units);
+    Object.assign(session, canonicalStructuredDispatch(payload.dispatch));
+  }
+}
+
+function code() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.randomBytes(6), b => alphabet[b % alphabet.length]).join('');
+}
+function safeUsername(value) {
+  return String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32);
+}
+function send(ws, value) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  try {
+    const serialized = JSON.stringify(value);
+    ws.send(serialized);
+    return true;
+  } catch (error) {
+    console.warn('[O4.1.2-WS-SEND-FAILED]', { senderId: ws?.meta?.senderId || null, kind: value?.kind || null, message: error?.message || String(error) });
+    writeServerLog({ level:'warn', category:'websocket', direction:'SEND_FAILED', senderId:ws?.meta?.senderId||null, kind:value?.kind||null, message:error?.message||String(error) });
+    return false;
+  }
+}
+function broadcastPresence(session, value, except = null) {
+  for (const client of session.clients) if (client !== except && (client.meta?.role === 'trainer' || isAuthorizedObserver(session,client))) send(client, value);
+}
+function participantList(session) {
+  return [...session.clients].filter(c => c.meta?.role === 'student').map(c => ({ senderId: c.meta.senderId, username: c.meta.username }));
+}
+function connectedStudent(session, senderId) {
+  return [...session.clients].find(c => c.meta?.role === 'student' && c.meta.senderId === senderId) || null;
+}
+const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'osm', 'topo', 'satellite', 'blank']);
+function cleanParticipantViewState(value) {
+  if (!value || !['2d', '3d'].includes(value.mode) || !PARTICIPANT_VIEW_LAYERS.has(value.baseLayer)) return null;
+  const lat=Number(value.center?.lat),lng=Number(value.center?.lng),zoom=Number(value.zoom),pitch=Number(value.pitch??0),bearing=Number(value.bearing??0),revision=Number(value.revision),timestamp=Number(value.timestamp)||Date.now();
+  if (![lat,lng,zoom,pitch,bearing,revision,timestamp].every(Number.isFinite)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || zoom < 0 || zoom > 24 || pitch < 0 || pitch > 85 || revision < 1) return null;
+  return { mode:value.mode, baseLayer:value.baseLayer, center:{lat,lng}, zoom, pitch, bearing, revision, timestamp };
+}
+function logParticipantViewDiagnostic(direction,session,ws,viewState,details={}) {
+  const entry={timestamp:new Date().toISOString(),level:'info',category:'observer-view',direction,sessionCode:ws?.meta?.sessionCode||null,participantId:details.participantId||ws?.meta?.senderId||null,observerId:details.observerId||null,viewTraceId:details.viewTraceId||null,revision:viewState?.revision??null,viewTimestamp:viewState?.timestamp??null,mode:viewState?.mode||null,baseLayer:viewState?.baseLayer||null,center:viewState?.center||null,zoom:viewState?.zoom??null,pitch:viewState?.pitch??null,bearing:viewState?.bearing??null,result:details.result||null};
+  console.log('[OBSERVER-VIEW]',JSON.stringify(entry));
+  writeServerLog(entry);
+}
+const PARTICIPANT_OBSERVER_STATE_MAX_BYTES = 512 * 1024;
+const PARTICIPANT_OBSERVER_STATE_MAX_TOKENS = 2000;
+const PARTICIPANT_OBSERVER_STATE_MAX_DRAWINGS = 1000;
+function participantObserverStateSummary(value, serializedBytes=null) {
+  return {formatVersion:value?.formatVersion??null,incidentActive:value?.incident?.active===true,tokenCount:Array.isArray(value?.tokens)?value.tokens.length:0,drawingCount:Array.isArray(value?.drawings)?value.drawings.length:0,vehicleStatusCount:value?.vehicleStatuses&&typeof value.vehicleStatuses==='object'?Object.keys(value.vehicleStatuses).length:0,vehicleStrengthCount:value?.vehicleStrengths&&typeof value.vehicleStrengths==='object'?Object.keys(value.vehicleStrengths).length:0,rawPendingVehicleCount:Number(value?.participantUi?.realarm?.rawPendingVehicleCount)||0,visiblePendingVehicleCount:Array.isArray(value?.participantUi?.realarm?.pendingVehicleIds)?value.participantUi.realarm.pendingVehicleIds.length:0,realarmActive:value?.participantUi?.realarm?.active===true,countdownVisibleLocally:value?.participantUi?.realarm?.countdownVisibleLocally===true,realarmEndsAt:Number(value?.participantUi?.realarm?.endsAt)||0,popupPresent:!!value?.participantUi?.popup,popupType:value?.participantUi?.popup?.type||null,popupHasImage:!!value?.participantUi?.popup?.image?.url,alarmVehicleCount:value?.participantUi?.popup?.type==='alarm'&&Array.isArray(value?.participantUi?.popup?.vehicles)?value.participantUi.popup.vehicles.length:0,serializedBytes};
+}
+function logParticipantObserverState(direction,session,ws,details={}) {
+  const entry={timestamp:new Date().toISOString(),level:'info',category:'observer-state',direction,sessionCode:ws?.meta?.sessionCode||null,observerId:details.observerId||null,participantId:details.participantId||null,subscriptionId:details.subscriptionId||null,revision:details.revision??null,stateTimestamp:details.stateTimestamp??null,formatVersion:details.formatVersion??null,incidentActive:details.incidentActive??null,tokenCount:details.tokenCount??null,drawingCount:details.drawingCount??null,vehicleStatusCount:details.vehicleStatusCount??null,vehicleStrengthCount:details.vehicleStrengthCount??null,rawPendingVehicleCount:details.rawPendingVehicleCount??null,visiblePendingVehicleCount:details.visiblePendingVehicleCount??null,realarmActive:details.realarmActive??null,countdownVisibleLocally:details.countdownVisibleLocally??null,realarmEndsAt:details.realarmEndsAt??null,popupPresent:details.popupPresent??null,popupType:details.popupType??null,popupHasImage:details.popupHasImage??null,alarmVehicleCount:details.alarmVehicleCount??null,serializedBytes:details.serializedBytes??null,reason:details.reason||null,reasonCode:details.reasonCode||null,result:details.result||null};
+  console.log('[OBSERVER-STATE]',JSON.stringify(entry)); writeServerLog(entry);
+}
+function hasUnsafeSnapshotKey(value,seen=new Set()) {
+  if (!value || typeof value!=='object') return false;
+  if (seen.has(value)) return false; seen.add(value);
+  for (const key of Object.keys(value)) { if (key==='__proto__'||key==='prototype'||key==='constructor') return true; if (hasUnsafeSnapshotKey(value[key],seen)) return true; }
+  return false;
+}
+function cleanParticipantObserverState(value) {
+  if (!value || typeof value!=='object' || Array.isArray(value) || value.formatVersion!==1) return {ok:false,reasonCode:'UNSUPPORTED_FORMAT'};
+  if (hasUnsafeSnapshotKey(value)) return {ok:false,reasonCode:'INVALID_SNAPSHOT'};
+  if (!value.incident || typeof value.incident!=='object' || Array.isArray(value.incident)) return {ok:false,reasonCode:'INVALID_INCIDENT'};
+  if (!value.dispatch || typeof value.dispatch!=='object' || Array.isArray(value.dispatch)) return {ok:false,reasonCode:'INVALID_DISPATCH'};
+  if (!Array.isArray(value.tokens) || !Array.isArray(value.drawings)) return {ok:false,reasonCode:'INVALID_SNAPSHOT'};
+  if (value.tokens.length>PARTICIPANT_OBSERVER_STATE_MAX_TOKENS) return {ok:false,reasonCode:'TOO_MANY_TOKENS'};
+  if (value.drawings.length>PARTICIPANT_OBSERVER_STATE_MAX_DRAWINGS) return {ok:false,reasonCode:'TOO_MANY_DRAWINGS'};
+  let json; try { json=JSON.stringify(value); } catch (_) { return {ok:false,reasonCode:'INVALID_SNAPSHOT'}; }
+  const serializedBytes=Buffer.byteLength(json,'utf8'); if (serializedBytes>PARTICIPANT_OBSERVER_STATE_MAX_BYTES) return {ok:false,reasonCode:'SNAPSHOT_TOO_LARGE',serializedBytes};
+  let clone; try { clone=JSON.parse(json); } catch (_) { return {ok:false,reasonCode:'INVALID_SNAPSHOT'}; }
+  const textChecks=[clone.incident.keyword,clone.incident.alarmLevel,clone.incident.address,clone.incident.description,clone.incident.startedAt];
+  if(textChecks.some(x=>x!=null&&typeof x!=='string')||textChecks.some(x=>typeof x==='string'&&x.length>2000)) return {ok:false,reasonCode:'INVALID_INCIDENT'};
+  if(!Array.isArray(clone.dispatch.unitIds)||!Array.isArray(clone.dispatch.vehicleIds)||clone.dispatch.unitIds.length>500||clone.dispatch.vehicleIds.length>1000) return {ok:false,reasonCode:'INVALID_DISPATCH'};
+  const validToken=token=>token&&typeof token==='object'&&!Array.isArray(token)&&typeof token.uid==='string'&&token.uid.length<=100&&typeof token.symbolId==='string'&&token.symbolId.length<=80&&(!Number.isFinite(Number(token.lat))||(Number(token.lat)>=-90&&Number(token.lat)<=90))&&(!Number.isFinite(Number(token.lng))||(Number(token.lng)>=-180&&Number(token.lng)<=180));
+  if(!clone.tokens.every(validToken)) return {ok:false,reasonCode:'INVALID_SNAPSHOT'};
+  if(clone.participantUi!=null){
+    const ui=clone.participantUi;if(!ui||typeof ui!=='object'||Array.isArray(ui))return{ok:false,reasonCode:'INVALID_PARTICIPANT_UI'};
+    const a=ui.assignment;if(a!=null){if(!a||typeof a!=='object'||Array.isArray(a)||!MESSAGE_STATUS_VALUES.has(a.status)||typeof a.id!=='string'||a.id.length>120||typeof a.text!=='string'||a.text.length>1500)return{ok:false,reasonCode:'INVALID_PARTICIPANT_UI'};}
+    const p=ui.popup;if(p!=null){
+      if(!p||typeof p!=='object'||Array.isArray(p)||!['assignment','control_center_message','alarm','communication_report'].includes(p.type)||typeof p.message!=='string'||p.message.length>1500)return{ok:false,reasonCode:'INVALID_PARTICIPANT_UI'};
+      if(p.type==='alarm'&&p.vehicles!=null){const allowedKeys=new Set(['kind','id','callSign','label']);if(!Array.isArray(p.vehicles)||p.vehicles.length>100||!p.vehicles.every(v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(key=>allowedKeys.has(key))&&(v.kind==='vehicle'||v.kind==='unit')&&typeof v.id==='string'&&v.id.length>0&&v.id.length<=120&&typeof v.callSign==='string'&&v.callSign.length<=120&&typeof v.label==='string'&&v.label.length<=200))return{ok:false,reasonCode:'INVALID_ALARM_VEHICLES'};}
+      if(p.image!=null){
+        if(p.type!=='control_center_message'||!p.image||typeof p.image!=='object'||Array.isArray(p.image)||Object.keys(p.image).some(key=>!['url','label'].includes(key)))return{ok:false,reasonCode:'INVALID_POPUP_IMAGE'};
+        const url=p.image.url,label=p.image.label;if(typeof url!=='string'||!url||url.length>2048||!(/^\/media\/(?:permanent|sessions)\//.test(url))||typeof label!=='string'||label.length>200)return{ok:false,reasonCode:'INVALID_POPUP_IMAGE'};
+      }
+    }
+    const r=ui.realarm;if(r!=null){if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.active!=='boolean'||typeof r.countdownVisibleLocally!=='boolean'||!Array.isArray(r.pendingVehicleIds)||r.pendingVehicleIds.length>1000||!r.pendingVehicleIds.every(id=>typeof id==='string'&&id.length>0&&id.length<=120)||!Number.isFinite(Number(r.endsAt))||!Number.isFinite(Number(r.snapshotAt))||!Number.isFinite(Number(r.rawPendingVehicleCount))||Number(r.rawPendingVehicleCount)<0)return{ok:false,reasonCode:'INVALID_PARTICIPANT_UI'};}
+  }
+  return {ok:true,state:clone,serializedBytes};
+}
+function isAuthorizedObserver(session,ws){return !!session&&!!ws?.meta&&(ws.meta.role==='observer'||(ws.meta.role==='student'&&session.roleAssignments.get(ws.meta.senderId)?.role==='observer'));}
+function connectedObserver(session,senderId){return [...session.clients].find(c=>c.meta?.senderId===senderId&&c.readyState===WebSocket.OPEN&&isAuthorizedObserver(session,c))||null;}
+function isObservableParticipant(session,participantId,observerId=null){const participant=connectedStudent(session,participantId);return !!participant&&participant.readyState===WebSocket.OPEN&&participantId!==observerId&&session.roleAssignments.get(participantId)?.role!=='observer';}
+function roleAssignmentsList(session) {
+  return [...session.roleAssignments.values()];
+}
+function broadcastRoleAssignments(session) {
+  const value = { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) };
+  for (const client of session.clients) send(client, value);
+}
+function roleAssignmentSnapshot(assignment, org = readOrganization()) {
+  if (!assignment) return null;
+  const role = cleanText(assignment.role, 80);
+  const targetId = assignment.targetId == null || assignment.targetId === '' ? null : cleanText(assignment.targetId, 100);
+  const unit = role === 'unit_leader' ? org.units.find(item => item.id === targetId) : null;
+  const vehicle = role === 'vehicle_leader' ? org.vehicles.find(item => item.id === targetId) : null;
+  return {
+    participantId: cleanText(assignment.senderId ?? assignment.participantId, 100) || null,
+    participantName: cleanText(assignment.username ?? assignment.participantName, 120) || null,
+    role: role || null,
+    roleLabel: roleLabelForContext(role, targetId, org),
+    targetId,
+    unitId: unit?.id || null,
+    unitName: unit?.name || null,
+    vehicleId: vehicle?.id || null,
+    vehicleCallSign: vehicle?.callSign || null
+  };
+}
+function currentExerciseSeconds(session) {
+  const timer = session?.lastSnapshot?.payload?.timer;
+  let seconds = Number(timer?.seconds);
+  if (!Number.isFinite(seconds)) seconds = 0;
+  if (timer?.running && Number.isFinite(Number(timer.snapshotAt))) {
+    const speed = Number(timer.speed) || 1;
+    seconds += Math.max(0, Date.now() - Number(timer.snapshotAt)) / 1000 * speed;
+  }
+  return Math.max(0, Math.round(seconds));
+}
+function broadcastRoleAssignmentChanged(session, previousAssignment, newAssignment, actor = 'Übungsleitung') {
+  const org = readOrganization();
+  const timestamp = new Date().toISOString();
+  const event = {
+    id: `role_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    type: 'ROLE_ASSIGNMENT_CHANGED',
+    timestamp,
+    exerciseSeconds: currentExerciseSeconds(session),
+    actor: cleanText(actor, 120) || 'Übungsleitung',
+    previousAssignment: roleAssignmentSnapshot(previousAssignment, org),
+    newAssignment: roleAssignmentSnapshot(newAssignment, org)
+  };
+  for (const client of session.clients) send(client, { kind: 'ROLE_ASSIGNMENT_CHANGED', ...event });
+  return event;
+}
+function effectivePermissions(session, senderId) {
+  const assignment = session.roleAssignments.get(senderId) || null;
+  if (!assignment) return { role:'legacy', targetId:null, incidentCommanderAssigned:false, incidentCommanderFallback:false, canSituationReport:false, canRequestReinforcement:false, canCommunicateUpward:false };
+  const assignments=[...session.roleAssignments.values()],org=readOrganization();
+  const activeIds=new Set([...(session.vehicleIds||[]),...(session.pendingVehicleIds||[])]);
+  const incidentCommanderAssigned=assignments.some(item=>item.role==='incident_commander');
+  const incidentCommander=assignment.role==='incident_commander';
+  const unitLeader=assignment.role==='unit_leader';
+  const vehicleLeader=assignment.role==='vehicle_leader';
+  const unitDef=unitLeader?org.units.find(u=>u.id===assignment.targetId):null;
+  const unitDispatched=!!unitDef&&unitDef.vehicleIds.some(id=>activeIds.has(id));
+  const vehicleActive=vehicleLeader&&activeIds.has(assignment.targetId);
+  const vehicleUnit=vehicleLeader?org.units.find(u=>u.vehicleIds.includes(assignment.targetId)):null;
+  const superiorUnitAssigned=!!vehicleUnit&&assignments.some(a=>a.role==='unit_leader'&&a.targetId===vehicleUnit.id);
+  const unitFallback=unitLeader&&!incidentCommanderAssigned&&unitDispatched;
+  const vehicleFallback=vehicleLeader&&!incidentCommanderAssigned&&!superiorUnitAssigned&&vehicleActive;
+  return {
+    role:assignment.role,targetId:assignment.targetId??null,
+    incidentCommanderAssigned,
+    incidentCommanderFallback:unitFallback||vehicleFallback,
+    canSituationReport:incidentCommander||unitFallback||vehicleFallback,
+    canRequestReinforcement:incidentCommander||unitFallback||vehicleFallback,
+    canCommunicateUpward:incidentCommander||unitLeader||vehicleLeader
+  };
+}
+function assignmentFor(session, senderId){return session.roleAssignments.get(senderId)||null}
+function dispatchSelection(payload){const outer=payload||{},src=outer.dispatch||outer;if(Array.isArray(outer.addedUnitIds)||Array.isArray(outer.addedVehicleIds))return{unitIds:cleanIds(outer.addedUnitIds,500),vehicleIds:cleanIds(outer.addedVehicleIds)};return canonicalStructuredDispatch(src)}
+function isRelevantForParticipant(session, senderId, payload){
+  const assignment=assignmentFor(session,senderId); if(!assignment)return true;
+  if(assignment.role==='observer')return false;
+  if(assignment.role==='incident_commander')return true;
+  const org=readOrganization(), selected=dispatchSelection(payload);
+  if(assignment.role==='vehicle_leader')return selected.vehicleIds.includes(assignment.targetId);
+  if(assignment.role==='unit_leader'){
+    const unit=org.units.find(u=>u.id===assignment.targetId); if(!unit)return false;
+    return selected.unitIds.includes(unit.id)||unit.vehicleIds.some(id=>selected.vehicleIds.includes(id));
+  }
+  return true;
+}
+function assignmentVehicleIds(session,senderId){
+  const assignment=assignmentFor(session,senderId),org=readOrganization(); if(!assignment)return [];
+  if(assignment.role==='incident_commander')return org.incidentCommand.vehicleId?[org.incidentCommand.vehicleId]:[];
+  if(assignment.role==='vehicle_leader')return [assignment.targetId];
+  if(assignment.role==='unit_leader')return org.units.find(u=>u.id===assignment.targetId)?.vehicleIds||[];
+  return [];
+}
+function statusVehicleIds(session,senderId){const assignment=assignmentFor(session,senderId),eligible=new Set([...(session.vehicleIds||[]),...(session.pendingVehicleIds||[])]),scope=assignmentVehicleIds(session,senderId);if(assignment?.role==='incident_commander')return scope;return scope.filter(id=>eligible.has(id))}
+function operationalVehicleIds(session,senderId){const assignment=assignmentFor(session,senderId),scope=assignmentVehicleIds(session,senderId);if(assignment?.role==='incident_commander')return scope;const alarmed=new Set(session.vehicleIds||[]),active=scope.filter(id=>alarmed.has(id));if(assignment?.role!=='unit_leader')return active;const occupied=new Set([...session.roleAssignments.values()].filter(a=>a.role==='vehicle_leader').map(a=>a.targetId));return active.filter(id=>!occupied.has(id))}
+function allowedStatusVehicleIds(session,senderId){
+  const assignment=assignmentFor(session,senderId); if(!assignment)return [];
+  const allowed=statusVehicleIds(session,senderId);
+  if(assignment.role!=='unit_leader')return allowed;
+  const occupied=new Set([...session.roleAssignments.values()].filter(a=>a.role==='vehicle_leader').map(a=>a.targetId));
+  return allowed.filter(id=>!occupied.has(id));
+}
+function canOperateVehicle(session,senderId,vehicleId){return !!vehicleId&&operationalVehicleIds(session,senderId).includes(vehicleId)}
+function rejectPermission(ws, message, reasonCode=syncRejectReasonCode(message), details={}) {
+  const session=ws?.meta?.sessionCode?sessions.get(ws.meta.sessionCode):null,packet=ws?.meta?.diagnosticPacket||null;
+  if(packet)logSyncReject(session,ws,packet,reasonCode,details);
+  send(ws, { kind: 'ERROR', message });
+  return false;
+}
+function validRoleTarget(role, targetId) {
+  const org = readOrganization();
+  if (role === 'incident_commander') return org.incidentCommand.enabled && org.incidentCommand.leaderEnabled && !targetId;
+  if (role === 'unit_leader') return org.units.some(unit => unit.id === targetId && unit.leaderEnabled);
+  if (role === 'vehicle_leader') return org.vehicles.some(vehicle => vehicle.id === targetId && vehicle.leaderEnabled);
+  if (role === 'observer') return targetId == null || targetId === '';
+  return false;
+}
+function openDefaultBrowser(url) {
+  let cmd, args;
+  if (process.platform === 'win32') { cmd = 'cmd'; args = ['/c', 'start', '', url]; }
+  else if (process.platform === 'darwin') { cmd = 'open'; args = [url]; }
+  else { cmd = 'xdg-open'; args = [url]; }
+  try {
+    const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+    child.on('error', err => console.warn(`Browser konnte nicht automatisch geoeffnet werden: ${err.message}`));
+    child.unref();
+  } catch (err) { console.warn(`Browser konnte nicht automatisch geoeffnet werden: ${err.message}`); }
+}
+
+function contentType(file) {
+  return file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.js') ? 'text/javascript; charset=utf-8' : file.endsWith('.css') ? 'text/css; charset=utf-8' : /\.png$/i.test(file) ? 'image/png' : /\.jpe?g$/i.test(file) ? 'image/jpeg' : /\.webp$/i.test(file) ? 'image/webp' : 'application/octet-stream';
+}
+function sendJson(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+function readJsonBody(req){return new Promise((ok,no)=>{let n=0,a=[];req.on('data',c=>{n+=c.length;if(n>12*1024*1024){no(new Error('large'));req.destroy();}else a.push(c)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(a).toString()||'{}'))}catch{no(new Error('json'))}});req.on('error',no);});}
+function readLibrary(){try{const x=JSON.parse(fs.readFileSync(IMAGE_LIBRARY_FILE,'utf8'));return Array.isArray(x)?x:[]}catch{return[]}}
+function writeLibrary(x){fs.mkdirSync(path.dirname(IMAGE_LIBRARY_FILE),{recursive:true});fs.writeFileSync(IMAGE_LIBRARY_FILE,JSON.stringify(x,null,2));}
+function readScenarios(){try{const x=JSON.parse(fs.readFileSync(SCENARIOS_FILE,'utf8'));return Array.isArray(x)?x:[]}catch(e){if(e.code!=='ENOENT')console.warn(`Szenariodatei konnte nicht gelesen werden: ${e.message}`);return[]}}
+function safeDebriefFilename(value,id){const fallback=`${id}.json`,raw=String(value||'');if(!raw||raw!==path.basename(raw)||raw.includes('..')||!/^debrief_[A-Za-z0-9_-]{1,180}\.json$/.test(raw))return fallback;return raw;}
+function availableDebriefFilename(requested){const ext='.json',stem=requested.slice(0,-ext.length);let name=requested,index=2;while(fs.existsSync(path.join(DEBRIEFINGS_DIR,name))){name=`${stem}-${index}${ext}`;index++;}return name;}
+function findDebriefFilesById(id){const legacy=path.join(DEBRIEFINGS_DIR,`${id}.json`);if(fs.existsSync(legacy))return[legacy];const matches=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;const file=path.join(DEBRIEFINGS_DIR,name);try{const d=JSON.parse(fs.readFileSync(file,'utf8'));if(d?.id===id)matches.push(file);}catch{}}return matches;}
+function resolveDebriefFile(id){const matches=findDebriefFilesById(id);if(matches.length>1){console.warn(`[DEBRIEFING] Mehrere Dateien mit interner ID ${id} gefunden.`);const error=new Error('duplicate');error.code='DUPLICATE_DEBRIEF_ID';throw error;}return matches[0]||null;}
+function validateOrganization(value){if(!value||typeof value!=='object'||Array.isArray(value))return null;const rv=Array.isArray(value.vehicles)?value.vehicles:[],ru=Array.isArray(value.units)?value.units:[];if(rv.length>1000||ru.length>500)return null;const vehicleIds=new Set(),vehicles=[];for(const raw of rv){if(!raw||typeof raw!=='object')return null;const id=String(raw.id||'').trim().slice(0,100),symbolId=String(raw.symbolId||'').trim().slice(0,80),callSign=String(raw.callSign||'').trim().slice(0,120);if(!id||!symbolId||!callSign||vehicleIds.has(id))return null;vehicleIds.add(id);vehicles.push({id,symbolId,callSign,leaderEnabled:raw.leaderEnabled===true,defaultStrength:{leaders:Math.max(0,Math.min(99,Number(raw.defaultStrength?.leaders)||0)),crew:Math.max(0,Math.min(99,Number(raw.defaultStrength?.crew)||0)),pa:Math.max(0,Math.min(99,Number(raw.defaultStrength?.pa)||0))}})}const unitIds=new Set(),assigned=new Set(),units=[];for(const raw of ru){if(!raw||typeof raw!=='object')return null;const id=String(raw.id||'').trim().slice(0,100),name=String(raw.name||'').trim().slice(0,160),type=String(raw.type||'').trim().slice(0,80);if(!id||!name||unitIds.has(id)||!Array.isArray(raw.vehicleIds))return null;unitIds.add(id);const refs=[];for(const v of raw.vehicleIds){const vehicleId=String(v);if(!vehicleIds.has(vehicleId)||assigned.has(vehicleId))return null;assigned.add(vehicleId);refs.push(vehicleId)}units.push({id,name,type,vehicleIds:refs,leaderEnabled:raw.leaderEnabled===true})}return{formatVersion:3,incidentCommand:{enabled:value.incidentCommand?.enabled===true,leaderEnabled:value.incidentCommand?.enabled===true&&value.incidentCommand?.leaderEnabled===true,vehicleId:vehicleIds.has(String(value.incidentCommand?.vehicleId||''))?String(value.incidentCommand.vehicleId):null},vehicles,units}}
+function validateScenarioOrganization(value){if(value==null)return undefined;if(typeof value!=='object'||Array.isArray(value))return null;if(Array.isArray(value.vehicles)||Array.isArray(value.units))return validateOrganization(value);const unitIds=[...new Set((Array.isArray(value.unitIds)?value.unitIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,500);const additionalVehicleIds=[...new Set((Array.isArray(value.additionalVehicleIds)?value.additionalVehicleIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,1000),unitLeaderIds=[...new Set((Array.isArray(value.leadership?.unitLeaderIds)?value.leadership.unitLeaderIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,500),vehicleLeaderIds=[...new Set((Array.isArray(value.leadership?.vehicleLeaderIds)?value.leadership.vehicleLeaderIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,1000);return{formatVersion:2,incidentCommand:{enabled:value.incidentCommand?.enabled===true,leaderEnabled:value.incidentCommand?.enabled===true&&value.incidentCommand?.leaderEnabled===true},unitIds,additionalVehicleIds,leadership:{unitLeaderIds,vehicleLeaderIds}}}
+function readOrganization(){try{return validateOrganization(JSON.parse(fs.readFileSync(ORGANIZATION_FILE,'utf8')))||{formatVersion:3,incidentCommand:{enabled:false,leaderEnabled:false,vehicleId:null},vehicles:[],units:[]}}catch(e){if(e.code!=='ENOENT')console.warn(`Organisationsdatei konnte nicht gelesen werden: ${e.message}`);return{formatVersion:3,incidentCommand:{enabled:false,leaderEnabled:false,vehicleId:null},vehicles:[],units:[]}}}
+async function writeOrganizationAtomic(value){fs.mkdirSync(DATA,{recursive:true});const temp=`${ORGANIZATION_FILE}.${process.pid}.${Date.now()}.tmp`,json=JSON.stringify(value,null,2)+'\n';await fs.promises.writeFile(temp,json,{encoding:'utf8',flag:'wx'});try{await fs.promises.rename(temp,ORGANIZATION_FILE)}catch(e){try{await fs.promises.unlink(temp)}catch(_){}throw e}}
+function validateScenarios(x){if(!Array.isArray(x)||x.length>500)return null;const out=[];for(const item of x){if(!item||typeof item!=='object')return null;const id=String(item.id||'').trim().slice(0,120),title=String(item.title||'').trim().slice(0,200);if(!id||!title)return null;const organization=validateScenarioOrganization(item.organization);if(organization===null)return null;const normalized={...item,id,title};if(organization!==undefined)normalized.organization=organization;out.push(normalized)}return out}
+async function writeScenariosAtomic(x){fs.mkdirSync(DATA,{recursive:true});const temp=`${SCENARIOS_FILE}.${process.pid}.${Date.now()}.tmp`,json=JSON.stringify(x,null,2)+'\n';if(Buffer.byteLength(json)>MAX_SCENARIO_BYTES)throw new Error('Szenariodaten sind zu gross.');await fs.promises.writeFile(temp,json,{encoding:'utf8',flag:'wx'});try{await fs.promises.rename(temp,SCENARIOS_FILE)}catch(e){try{await fs.promises.unlink(temp)}catch(_){}throw e}}
+
+function safeSession(v){return String(v||'local').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,32)||'local'}
+function imageKind(b){if(b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return['.png','image/png'];if(b[0]===255&&b[1]===216&&b[2]===255)return['.jpg','image/jpeg'];if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')return['.webp','image/webp'];return null}
+function mediaPath(u){const q=u.split('/').filter(Boolean).map(decodeURIComponent);if(q[0]!=='media')return null;if(q[1]==='permanent'&&q.length===3)return path.join(PERMANENT_IMAGES,path.basename(q[2]));if(q[1]==='sessions'&&q.length===4)return path.join(SESSION_IMAGES,safeSession(q[2]),'images',path.basename(q[3]));return null}
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  if(req.method==='GET'&&url.pathname==='/api/map-export'){
+    const provider=String(url.searchParams.get('provider')||'street');
+    const bbox=String(url.searchParams.get('bbox')||'').split(',').map(Number);
+    const width=Math.max(64,Math.min(2048,Number(url.searchParams.get('width'))||1200)),height=Math.max(64,Math.min(2048,Number(url.searchParams.get('height'))||800));
+    if(!['street','topo','satellite'].includes(provider)||bbox.length!==4||bbox.some(v=>!Number.isFinite(v))){res.writeHead(400);return res.end('Bad map export request')}
+    const services={street:'World_Street_Map',topo:'World_Topo_Map',satellite:'World_Imagery'};
+    const upstream=new URL(`https://services.arcgisonline.com/ArcGIS/rest/services/${services[provider]}/MapServer/export`);
+    upstream.searchParams.set('bbox',bbox.join(','));upstream.searchParams.set('bboxSR','4326');upstream.searchParams.set('imageSR','3857');upstream.searchParams.set('size',`${width},${height}`);upstream.searchParams.set('format',provider==='satellite'?'jpg':'png32');upstream.searchParams.set('transparent','false');upstream.searchParams.set('f','image');
+    const request=https.get(upstream,{headers:{'User-Agent':'Planuebungsplatte/1.0','Accept':'image/*'}},up=>{
+      if(up.statusCode!==200){let chunks=[];up.on('data',c=>chunks.push(c));up.on('end',()=>{res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end(`ArcGIS export failed (${up.statusCode}): ${Buffer.concat(chunks).toString('utf8').slice(0,500)}`)});return}
+      const ct=String(up.headers['content-type']||'');if(!ct.startsWith('image/')){let chunks=[];up.on('data',c=>chunks.push(c));up.on('end',()=>{res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end(`ArcGIS returned ${ct}: ${Buffer.concat(chunks).toString('utf8').slice(0,500)}`)});return}
+      res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Map-Provider':provider});up.pipe(res)
+    });
+    request.setTimeout(15000,()=>request.destroy(new Error('timeout')));request.on('error',err=>{if(!res.headersSent)res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end(`Map export unavailable: ${err.message}`)});return;
+  }
+  if(req.method==='GET'&&url.pathname.startsWith('/api/map-tile/')){
+    const m=url.pathname.match(/^\/api\/map-tile\/(street|topo|satellite)\/(\d+)\/(\d+)\/(\d+)$/);
+    if(!m){res.writeHead(400);return res.end('Bad tile request')}
+    const [,provider,z,yx,yy]=m,x=yx,y=yy;
+    const bases={street:`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,topo:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`,satellite:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`};
+    return https.get(bases[provider],{headers:{'User-Agent':'Planuebungsplatte/1.0','Accept':'image/*'}},up=>{if(up.statusCode!==200){res.writeHead(up.statusCode||502);up.resume();return res.end()}res.writeHead(200,{'Content-Type':up.headers['content-type']||'image/jpeg','Cache-Control':'public, max-age=86400','Access-Control-Allow-Origin':'*'});up.pipe(res)}).on('error',()=>{res.writeHead(502);res.end('Tile unavailable')});
+  }
+  if(req.method==='GET'&&url.pathname==='/api/debriefings'){const items=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;try{const d=JSON.parse(fs.readFileSync(path.join(DEBRIEFINGS_DIR,name),'utf8'));items.push({id:d.id,filename:name,sessionCode:d.sessionCode??null,title:d.title,address:d.address,startedAt:d.startedAt,endedAt:d.endedAt})}catch{}}return sendJson(res,200,{debriefings:items.sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)))})};
+  if(req.method==='POST'&&url.pathname==='/api/debriefings')return readJsonBody(req).then(b=>{const d=b.debrief;if(!d||typeof d!=='object'||!Array.isArray(d.events))return sendJson(res,400,{error:'Ungueltige Debriefing-Daten.'});const id=String(d.id||`debrief_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,120);d.id=id;const json=JSON.stringify(d,null,2);if(Buffer.byteLength(json)>20*1024*1024)return sendJson(res,413,{error:'Debriefing ist groesser als 20 MB.'});const filename=availableDebriefFilename(safeDebriefFilename(b.filename,id));fs.writeFileSync(path.join(DEBRIEFINGS_DIR,filename),json,{flag:'wx'});return sendJson(res,201,{ok:true,id,filename})}).catch(e=>{console.error('Debriefing konnte nicht gespeichert werden:',e);return sendJson(res,400,{error:'Debriefing konnte nicht gespeichert werden.'})});
+  if(req.method==='GET'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});return sendJson(res,200,{debrief:JSON.parse(fs.readFileSync(file,'utf8'))})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});return sendJson(res,404,{error:'Debriefing nicht gefunden.'})}}
+  if(req.method==='DELETE'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});const filename=path.basename(file);fs.unlinkSync(file);return sendJson(res,200,{ok:true,id,filename})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});console.error('Debriefing konnte nicht gelöscht werden:',e);return sendJson(res,500,{error:'Debriefing konnte nicht gelöscht werden.'})}};
+  if(req.method==='GET'&&url.pathname==='/api/organization')return sendJson(res,200,{organization:readOrganization()});
+  if(req.method==='PUT'&&url.pathname==='/api/organization')return readJsonBody(req).then(async b=>{const organization=validateOrganization(b.organization);if(!organization)return sendJson(res,400,{error:'Ungültige Organisationsdaten.'});await writeOrganizationAtomic(organization);return sendJson(res,200,{ok:true,organization})}).catch(e=>{console.error('Organisation konnte nicht gespeichert werden:',e);return sendJson(res,500,{error:'Organisation konnte nicht dauerhaft gespeichert werden.'})});
+  if(req.method==='GET'&&url.pathname==='/api/scenarios')return sendJson(res,200,{scenarios:readScenarios()});
+  if(req.method==='PUT'&&url.pathname==='/api/scenarios')return readJsonBody(req).then(async b=>{const scenarios=validateScenarios(b.scenarios);if(!scenarios)return sendJson(res,400,{error:'Ungueltige Szenariodaten.'});await writeScenariosAtomic(scenarios);return sendJson(res,200,{ok:true,count:scenarios.length})}).catch(e=>{console.error('Szenarien konnten nicht gespeichert werden:',e);return sendJson(res,500,{error:'Szenarien konnten nicht dauerhaft gespeichert werden.'})});
+  if(req.method==='GET'&&url.pathname==='/api/images')return sendJson(res,200,{images:readLibrary()});
+  if(req.method==='POST'&&url.pathname==='/api/images/upload')return readJsonBody(req).then(b=>{const m=String(b.dataUrl||'').match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);if(!m)return sendJson(res,400,{error:'Nur PNG, JPG und WebP sind erlaubt.'});const data=Buffer.from(m[2],'base64'),kind=imageKind(data);if(!data.length||data.length>MAX_IMAGE_BYTES||!kind)return sendJson(res,413,{error:'Ungültiges Bild oder größer als 8 MB.'});const id=`img_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,perm=b.permanent===true,session=safeSession(b.sessionCode),dir=perm?PERMANENT_IMAGES:path.join(SESSION_IMAGES,session,'images'),filename=id+kind[0];fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,filename),data);const label=String(b.label||b.originalName||'Leitstellenbild').replace(/[\x00-\x1f]/g,'').slice(0,120),image={id,label,originalName:String(b.originalName||'').slice(0,120),mime:kind[1],size:data.length,permanent:perm,url:perm?`/media/permanent/${filename}`:`/media/sessions/${session}/${filename}`,createdAt:new Date().toISOString()};if(perm){const lib=readLibrary();lib.unshift(image);writeLibrary(lib)}return sendJson(res,201,{image});}).catch(()=>sendJson(res,400,{error:'Upload konnte nicht verarbeitet werden.'}));
+  if(req.method==='GET'&&url.pathname.startsWith('/media/')){const file=mediaPath(url.pathname);if(!file){res.writeHead(403);return res.end()}return fs.stat(file,(e,st)=>{if(e||!st.isFile()){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':contentType(file),'Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res)});}
+  if (req.method === 'POST' && url.pathname === '/api/sessions') {
+    let sessionCode;
+    do sessionCode = code(); while (sessions.has(sessionCode));
+    sessions.set(sessionCode, { clients: new Set(), trainerId: null, lastSnapshot: null, dispatchUnits: {}, unitIds: [], vehicleIds: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [], drawings: [], pendingVehicleIds: [], pendingUntil: 0, tokens: new Map(), roleAssignments: new Map(), messages: new Map(), controlCenterMessages: new Map(), observerSubscriptions: new Map(), observerStateSubscriptions: new Map(), createdAt: Date.now() });
+    return sendJson(res, 201, { sessionCode });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, sessions: sessions.size });
+  if (req.method === 'GET' && url.pathname === '/api/network-info') {
+    const addresses = [];
+    for (const values of Object.values(os.networkInterfaces())) {
+      for (const item of values || []) {
+        if (item.family === 'IPv4' && !item.internal) addresses.push(`http://${item.address}:${PORT}`);
+      }
+    }
+    return sendJson(res, 200, { local: `http://localhost:${PORT}`, addresses });
+  }
+  let file = url.pathname === '/' ? path.join(PUBLIC, 'start.html') : path.join(PUBLIC, decodeURIComponent(url.pathname));
+  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end('Forbidden'); }
+  fs.stat(file, (err, stat) => {
+    if (err || !stat.isFile()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': contentType(file), 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(res);
+  });
+});
+
+const wss = new WebSocketServer({ server, path: '/ws' });
+wss.on('connection', ws => {
+  ws.meta = null;
+  function notifyParticipantObserverSubscription(session, subscription, active) {
+    if(!session||!subscription)return false;
+    const participant=connectedStudent(session,subscription.participantId);
+    if(participant)send(participant,{kind:'PARTICIPANT_OBSERVER_SUBSCRIPTION_CHANGED',active:active===true,observerId:subscription.observerId,participantId:subscription.participantId,subscriptionId:subscription.subscriptionId});
+    logParticipantObserverState('SUBSCRIPTION_CHANGED',session,ws,{observerId:subscription.observerId,participantId:subscription.participantId,subscriptionId:subscription.subscriptionId,result:active?'ACTIVE':'INACTIVE'});
+    return true;
+  }
+  function cleanupObserverSubscriptionsFor(session, observerId, reason='ROLE_CHANGE') {
+    if(!session||!observerId)return false;
+    const hasViewSubscription=session.observerSubscriptions.has(observerId);
+    const content=session.observerStateSubscriptions.get(observerId);
+    const hasStateSubscription=!!content;
+    console.debug('[O4.1.3-OBSERVER-CLEANUP]',{observerId,technicalRole:ws?.meta?.role||null,hasViewSubscription,hasStateSubscription,reason});
+    if(content?.observerId===observerId)notifyParticipantObserverSubscription(session,content,false);
+    session.observerSubscriptions.delete(observerId);
+    session.observerStateSubscriptions.delete(observerId);
+    return true;
+  }
+  ws.on('message', raw => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    if (msg.kind === 'JOIN') {
+      const sessionCode = String(msg.sessionCode || '').toUpperCase();
+      const session = sessions.get(sessionCode);
+      if (!['trainer', 'student', 'observer'].includes(msg.role)) return send(ws, { kind: 'ERROR', message: 'Ungültiger Verbindungstyp.' });
+      if (!session) return ws.send(JSON.stringify({ kind: 'ERROR', message: 'Übungscode nicht gefunden.' }));
+      if (msg.role === 'trainer' && session.trainerId && session.trainerId !== msg.senderId) return ws.send(JSON.stringify({ kind: 'ERROR', message: 'Diese Übung hat bereits eine Übungsleitung.' }));
+      const username = msg.role === 'student' ? safeUsername(msg.username) : '';
+      if (msg.role === 'student' && !username) return send(ws, { kind: 'ERROR', message: 'Bitte einen Benutzernamen eingeben.' });
+      const senderId = String(msg.senderId || '').slice(0, 100);
+      if (!senderId) return send(ws, { kind: 'ERROR', message: 'Ungültige Teilnehmer-ID.' });
+      if (msg.role === 'student') {
+        const duplicate = [...session.clients].find(client => client.meta?.role === 'student' && client.meta.username === username && client.readyState === WebSocket.OPEN);
+        if (duplicate) return send(ws, { kind: 'ERROR', message: 'Dieser Teilnehmername ist in der Sitzung bereits verbunden.' });
+        const previous = [...session.roleAssignments.entries()].find(([, item]) => item.username === username);
+        if (previous && previous[0] !== senderId) {
+          const [, assignment] = previous;
+          session.roleAssignments.delete(previous[0]);
+          session.roleAssignments.set(senderId, { ...assignment, senderId, username });
+        }
+      }
+      ws.meta = { sessionCode, senderId, role: msg.role, username };
+      session.clients.add(ws);
+      if (msg.role === 'trainer') session.trainerId = senderId;
+      send(ws, { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId });
+      if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) });
+      if (msg.role === 'trainer' || msg.role === 'observer') {
+        send(ws, { kind: 'PRESENCE_LIST', participants: participantList(session) });
+      }
+      if (msg.role === 'student') {
+        broadcastPresence(session, { kind: 'PRESENCE_JOIN', senderId, username });
+        broadcastRoleAssignments(session);
+        if (session.lastSnapshot) send(ws, { kind: 'SYNC', packet: session.lastSnapshot });
+      }
+      return;
+    }
+    if (msg.kind === 'PARTICIPANT_OBSERVER_STATE_SUBSCRIBE' && ws.meta) {
+      const session=sessions.get(ws.meta.sessionCode);
+      if(!session||!isAuthorizedObserver(session,ws)) return send(ws,{kind:'PARTICIPANT_OBSERVER_STATE_REJECTED',reasonCode:'INVALID_OBSERVER'});
+      const participantId=cleanText(msg.participantId,100),participant=connectedStudent(session,participantId);
+      if(!isObservableParticipant(session,participantId,ws.meta.senderId)) return send(ws,{kind:'PARTICIPANT_OBSERVER_STATE_REJECTED',participantId,reasonCode:'PARTICIPANT_DISCONNECTED'});
+      const previous=session.observerStateSubscriptions.get(ws.meta.senderId); if(previous) notifyParticipantObserverSubscription(session,previous,false);
+      const subscriptionId=`obsstate_${Date.now()}_${crypto.randomBytes(8).toString('hex')}`;
+      const subscription={observerId:ws.meta.senderId,participantId,subscriptionId,createdAt:Date.now()};
+      session.observerStateSubscriptions.set(ws.meta.senderId,subscription);
+      logParticipantObserverState('OBSERVER_STATE_SUBSCRIBE',session,ws,{observerId:ws.meta.senderId,participantId,subscriptionId,result:'ACCEPTED'});
+      send(ws,{kind:'PARTICIPANT_OBSERVER_STATE_SUBSCRIBED',participantId,subscriptionId});
+      logParticipantObserverState('SERVER_STATE_SUBSCRIBED',session,ws,{observerId:ws.meta.senderId,participantId,subscriptionId,result:'SUBSCRIBED'});
+      notifyParticipantObserverSubscription(session,subscription,true);
+      send(participant,{kind:'PARTICIPANT_OBSERVER_STATE_REQUEST',observerId:ws.meta.senderId,participantId,subscriptionId,reason:'INITIAL_REQUEST'});
+      logParticipantObserverState('SERVER_STATE_REQUEST',session,ws,{observerId:ws.meta.senderId,participantId,subscriptionId,result:'REQUESTED'});
+      return;
+    }
+    if (msg.kind === 'PARTICIPANT_OBSERVER_STATE_UNSUBSCRIBE' && ws.meta) {
+      const session=sessions.get(ws.meta.sessionCode); if(!session) return;
+      const observerId=ws.meta.senderId;
+      const subscription=session.observerStateSubscriptions.get(observerId);
+      if(subscription?.observerId===observerId) notifyParticipantObserverSubscription(session,subscription,false);
+      session.observerStateSubscriptions.delete(observerId);
+      return;
+    }
+    if (msg.kind === 'PARTICIPANT_OBSERVER_STATE' && ws.meta) {
+      const session=sessions.get(ws.meta.sessionCode),participantId=cleanText(msg.participantId,100),observerId=cleanText(msg.observerId,100),subscriptionId=cleanText(msg.subscriptionId,180);
+      const reject=reasonCode=>{logParticipantObserverState('SERVER_STATE_REJECT',session,ws,{observerId,participantId,subscriptionId,revision:msg.revision,stateTimestamp:msg.timestamp,reasonCode,result:'REJECTED'});const rejection={kind:'PARTICIPANT_OBSERVER_STATE_REJECTED',participantId,subscriptionId,reasonCode};send(ws,rejection);const target=session?connectedObserver(session,observerId):null;if(target)send(target,rejection);return;};
+      if(!session||ws.meta.role!=='student'||participantId!==ws.meta.senderId) return reject('INVALID_PARTICIPANT');
+      const observer=connectedObserver(session,observerId); if(!observer) return reject('OBSERVER_DISCONNECTED');
+      const subscription=session.observerStateSubscriptions.get(observerId);
+      if(!subscription||subscription.subscriptionId!==subscriptionId||subscription.participantId!==participantId) return reject('STALE_SUBSCRIPTION');
+      const revision=Number(msg.revision),stateTimestamp=Number(msg.timestamp),reason=cleanText(msg.reason||'CONTENT_CHANGED',80)||'CONTENT_CHANGED'; if(!Number.isInteger(revision)||revision<1||!Number.isFinite(stateTimestamp)) return reject('INVALID_SNAPSHOT');
+      const cleaned=cleanParticipantObserverState(msg.state); if(!cleaned.ok) return reject(cleaned.reasonCode);
+      const summary=participantObserverStateSummary(cleaned.state,cleaned.serializedBytes);
+      logParticipantObserverState('SERVER_STATE_RECEIVE',session,ws,{observerId,participantId,subscriptionId,revision,stateTimestamp,reason,...summary,result:'ACCEPTED'});
+      send(observer,{kind:'PARTICIPANT_OBSERVER_STATE',observerId,participantId,subscriptionId,revision,timestamp:stateTimestamp,reason,state:cleaned.state});
+      logParticipantObserverState('SERVER_STATE_FORWARD',session,ws,{observerId,participantId,subscriptionId,revision,stateTimestamp,reason,...summary,result:'FORWARDED'});
+      return;
+    }
+    if (msg.kind === 'PARTICIPANT_VIEW_SUBSCRIBE' && ws.meta) {
+      const session=sessions.get(ws.meta.sessionCode);
+      if (!session || !isAuthorizedObserver(session,ws)) return send(ws,{kind:'ERROR',message:'Nur autorisierte Observer dürfen Teilnehmeransichten abonnieren.'});
+      const participantId=cleanText(msg.participantId,100), participant=connectedStudent(session,participantId);
+      if (!isObservableParticipant(session,participantId,ws.meta.senderId)) return send(ws,{kind:'ERROR',message:'Der ausgewählte Teilnehmer ist nicht verbunden oder ungültig.'});
+      session.observerSubscriptions.set(ws.meta.senderId,participantId);
+      send(ws,{kind:'PARTICIPANT_VIEW_SUBSCRIBED',participantId});
+      send(participant,{kind:'PARTICIPANT_VIEW_REQUEST',observerId:ws.meta.senderId});
+      return;
+    }
+    if (msg.kind === 'PARTICIPANT_VIEW_UNSUBSCRIBE' && ws.meta) {
+      const session=sessions.get(ws.meta.sessionCode); if(!session) return;
+      session.observerSubscriptions.delete(ws.meta.senderId);
+      return;
+    }
+    if (msg.kind === 'PARTICIPANT_VIEW_STATE' && ws.meta) {
+      const session=sessions.get(ws.meta.sessionCode);
+      if (!session || ws.meta.role !== 'student') return send(ws,{kind:'ERROR',message:'View-State darf nur von verbundenen Teilnehmern gesendet werden.'});
+      const viewState=cleanParticipantViewState(msg.viewState);
+      if (!viewState) return send(ws,{kind:'ERROR',message:'Ungültiger Teilnehmer-View-State.'});
+      const viewTraceId=cleanText(msg.viewTraceId,220)||`view_${ws.meta.senderId}_${viewState.revision}_${viewState.timestamp}`;
+      logParticipantViewDiagnostic('SERVER_RECEIVE',session,ws,viewState,{participantId:ws.meta.senderId,viewTraceId,result:'ACCEPTED'});
+      for (const client of session.clients) {
+        if (!isAuthorizedObserver(session,client) || client.readyState !== WebSocket.OPEN) continue;
+        if (session.observerSubscriptions.get(client.meta.senderId) !== ws.meta.senderId) continue;
+        send(client,{kind:'PARTICIPANT_VIEW_STATE',participantId:ws.meta.senderId,viewState,viewTraceId});
+        logParticipantViewDiagnostic('SERVER_FORWARD',session,ws,viewState,{participantId:ws.meta.senderId,observerId:client.meta.senderId,viewTraceId,result:'FORWARDED'});
+      }
+      return;
+    }
+    function invalidateObservedParticipant(session, participantId) {
+      for (const [observerId,targetId] of [...session.observerSubscriptions.entries()]) if(targetId===participantId){const observer=connectedObserver(session,observerId);if(observer)send(observer,{kind:'PARTICIPANT_VIEW_UNAVAILABLE',participantId});session.observerSubscriptions.delete(observerId);}
+      for (const [observerId,subscription] of [...session.observerStateSubscriptions.entries()]) if(subscription.participantId===participantId){const observer=connectedObserver(session,observerId);if(observer)send(observer,{kind:'PARTICIPANT_OBSERVER_STATE_REJECTED',participantId,subscriptionId:subscription.subscriptionId,reasonCode:'PARTICIPANT_UNAVAILABLE'});notifyParticipantObserverSubscription(session,subscription,false);session.observerStateSubscriptions.delete(observerId);}
+    }
+    if ((msg.kind === 'ROLE_ASSIGN' || msg.kind === 'ROLE_UNASSIGN') && ws.meta) {
+      const session = sessions.get(ws.meta.sessionCode);
+      if (!session || ws.meta.role !== 'trainer') return send(ws, { kind: 'ERROR', message: 'Nur die Übungsleitung darf Führungsfunktionen zuweisen.' });
+      const participantId = String(msg.participantId || '').slice(0, 100);
+      if (msg.kind === 'ROLE_UNASSIGN') {
+        const previousAssignment = session.roleAssignments.get(participantId) || null;
+        if (previousAssignment?.role === 'observer') cleanupObserverSubscriptionsFor(session, participantId);
+        if (!previousAssignment) return send(ws, { kind: 'ERROR', message: 'Für diesen Teilnehmer besteht keine Führungszuordnung.' });
+        session.roleAssignments.delete(participantId);
+        broadcastRoleAssignments(session);
+        broadcastRoleAssignmentChanged(session, previousAssignment, null, ws.meta.username || 'Übungsleitung');
+        return;
+      }
+      const participant = connectedStudent(session, participantId);
+      if (!participant) return send(ws, { kind: 'ERROR', message: 'Für eine neue Zuordnung muss der Teilnehmer verbunden sein.' });
+      const role = String(msg.role || '');
+      const targetId = msg.targetId == null || msg.targetId === '' ? null : String(msg.targetId).slice(0, 100);
+      if (!validRoleTarget(role, targetId)) return send(ws, { kind: 'ERROR', message: 'Diese Führungsfunktion ist nicht vorhanden oder nicht aktiviert.' });
+      const occupied = role === 'observer' ? null : [...session.roleAssignments.values()].find(item => item.senderId !== participantId && item.role === role && item.targetId === targetId);
+      if (occupied) return send(ws, { kind: 'ERROR', message: `Diese Führungsfunktion ist bereits durch ${occupied.username} besetzt.` });
+      const previousAssignment = session.roleAssignments.get(participantId) || null;
+      const newAssignment = { senderId: participantId, username: participant.meta.username, role, targetId };
+      const unchanged = !!previousAssignment && previousAssignment.role === newAssignment.role && (previousAssignment.targetId ?? null) === (newAssignment.targetId ?? null) && previousAssignment.username === newAssignment.username;
+      if (unchanged) {
+        broadcastRoleAssignments(session);
+        send(participant, { kind: 'ROLE_ASSIGNED', assignment: previousAssignment });
+        return;
+      }
+      if (previousAssignment?.role === 'observer' && newAssignment.role !== 'observer') cleanupObserverSubscriptionsFor(session, participantId);
+      if (newAssignment.role === 'observer') invalidateObservedParticipant(session, participantId);
+      session.roleAssignments.delete(participantId);
+      session.roleAssignments.set(participantId, newAssignment);
+      broadcastRoleAssignments(session);
+      send(participant, { kind: 'ROLE_ASSIGNED', assignment: newAssignment });
+      if (newAssignment.role === 'observer') send(participant, { kind: 'PRESENCE_LIST', participants: participantList(session) });
+      broadcastRoleAssignmentChanged(session, previousAssignment, newAssignment, ws.meta.username || 'Übungsleitung');
+      return;
+    }
+    if (msg.kind !== 'SYNC' || !ws.meta) return;
+    const session = sessions.get(ws.meta.sessionCode);
+    if (!session || msg.sessionCode !== ws.meta.sessionCode || !msg.packet) return;
+    const packet = msg.packet;
+    if (packet.senderRole !== ws.meta.role || packet.senderId !== ws.meta.senderId) return;
+    if (isAuthorizedObserver(session,ws)) {
+      ws.meta.diagnosticPacket = packet;
+      logSyncReject(session, ws, packet, 'OBSERVER_READ_ONLY');
+      return send(ws, { kind: 'ERROR', message: 'Das Beobachtungsfenster ist schreibgeschützt.' });
+    }
+    packet.senderName = ws.meta.role === 'student' ? ws.meta.username : 'Übungsleitung';
+    ws.meta.diagnosticPacket = packet;
+    const diagnosticServerBefore = SYNC_DIAGNOSTIC_TYPES.has(packet.type) ? getServerDiagnosticState(session) : null;
+    logSyncDiagnostic('SERVER_RECEIVE',session,ws,packet,{serverStateBefore:diagnosticServerBefore});
+    const participantAllowed = new Set(['STUDENT_HELLO', 'STUDENT_ALARM_ACK', 'CONTROL_CENTER_ACK', 'REALARM_REQUESTED', 'REALARM_ALERT', 'REALARM_ARRIVED', 'STATUS_REPORT_ADDED', 'VEHICLE_STATUS_CHANGED', 'TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC', 'DRAWINGS_SYNC', 'ASSIGNMENT_CREATED', 'ASSIGNMENT_ACK', 'ASSIGNMENT_COMPLETED', 'ASSIGNMENT_COMPLETION_ACK', 'COMMUNICATION_REPORT_CREATED']);
+    if (ws.meta.role === 'student' && !participantAllowed.has(packet.type)) { logSyncReject(session,ws,packet,'PERMISSION_DENIED'); return; }
+    if (packet.type === 'CONTROL_CENTER_MESSAGE') { const authorization=authorizeControlCenterMessage(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
+    if (packet.type === 'CONTROL_CENTER_ACK') { const authorization=authorizeControlCenterAck(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
+    if (packet.type === 'COMMUNICATION_REPORT_CREATED') { const authorization=authorizeCommunicationReport(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload;const m=packet.payload.communicationMessage;appendCommunicationLog(session,communicationLogEntry(packet.type,m));packet.payload={...packet.payload,incidentLog:[...session.incidentLog]}; }
+    if (ASSIGNMENT_MESSAGE_EVENTS.has(packet.type)) {
+      const authorization=authorizeAssignmentEvent(session,ws,packet.type,packet.payload||{});
+      if(!authorization.ok)return rejectPermission(ws,authorization.error);
+      packet.payload=storeCompatibilityMessage(session,packet.type,authorization.payload);const m=packet.payload.communicationMessage;appendCommunicationLog(session,communicationLogEntry(packet.type,m,packet.payload.actionActor||null));packet.payload={...packet.payload,incidentLog:[...session.incidentLog]};
+    }
+    if (packet.type === 'REALARM_REQUESTED' && ws.meta.role === 'trainer') {
+      packet.payload={...(packet.payload||{}),...canonicalStructuredDispatch(packet.payload||{}),units:cleanUnits(packet.payload?.units)};
+      session.pendingVehicleIds=[...new Set([...(session.pendingVehicleIds||[]),...packet.payload.vehicleIds])];session.pendingUntil=Number(packet.payload?.endsAt)||Date.now()+60000;
+    }
+    if (ws.meta.role === 'student') {
+      const permissions = effectivePermissions(session, ws.meta.senderId);
+      if (packet.type === 'STATUS_REPORT_ADDED' && !permissions.canSituationReport) return rejectPermission(ws, 'Diese Führungsfunktion darf keine Lagemeldung an die Leitstelle abgeben.');
+      if (packet.type === 'REALARM_REQUESTED' && !permissions.canRequestReinforcement) return rejectPermission(ws, 'Diese Führungsfunktion darf keine Nachalarmierung anfordern.');
+      if (packet.type === 'REALARM_REQUESTED') {
+        packet.payload={...(packet.payload||{}),...canonicalStructuredDispatch(packet.payload||{}),units:cleanUnits(packet.payload?.units)};
+        session.pendingVehicleIds=[...new Set([...(session.pendingVehicleIds||[]),...packet.payload.vehicleIds])];session.pendingUntil=Date.now()+60000;
+      }
+    }
+    if (packet.type === 'REALARM_ARRIVED') {
+      const add=dispatchSelection(packet.payload||{});
+      session.unitIds=[...new Set([...(session.unitIds||[]),...add.unitIds])];
+      session.vehicleIds=[...new Set([...(session.vehicleIds||[]),...add.vehicleIds])];
+      if(packet.payload?.dispatch?.units)session.dispatchUnits=cleanUnits(packet.payload.dispatch.units);
+      const arrived=new Set(add.vehicleIds);session.pendingVehicleIds=(session.pendingVehicleIds||[]).filter(id=>!arrived.has(id));if(!session.pendingVehicleIds.length)session.pendingUntil=0;
+    }
+    if (ws.meta.role === 'trainer') {
+      updateAuthoritativeState(session, packet);
+      if (packet.type === 'FULL_SYNC') session.lastSnapshot = packet;
+      if (packet.type === 'ALARM_RECEIVED') {
+        const timerStartedAt = Date.now();
+        packet.payload = { ...packet.payload, timerStartedAt };
+        if (session.lastSnapshot?.payload) {
+          session.lastSnapshot.payload.timer = {
+            running: true,
+            seconds: 0,
+            speed: Number(packet.payload?.timerSpeed) || 1,
+            snapshotAt: timerStartedAt
+          };
+        }
+      }
+    } else if(packet.type==='STATUS_REPORT_ADDED'){
+      const incoming=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog:[],allowedTypes=new Set(['status','alarmlevel','realarm']);
+      const known=new Set((session.incidentLog||[]).map(e=>`${e.type}|${e.time}|${e.actor||''}|${e.text||''}|${e.to||''}`));
+      for(const raw of incoming){if(!raw||!allowedTypes.has(raw.type))continue;const entry={...raw,actor:ws.meta.role==='student'?ws.meta.username:String(raw.actor||'Übungsleitung')};const key=`${entry.type}|${entry.time}|${entry.actor}|${entry.text||''}|${entry.to||''}`;if(!known.has(key)){session.incidentLog.push(entry);known.add(key)}}
+      packet.payload={...(packet.payload||{}),incidentLog:[...session.incidentLog]};if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
+    } else if (packet.type === 'VEHICLE_STATUS_CHANGED') {
+      const code = Number(packet.payload?.code), vehicleId=String(packet.payload?.vehicleId||'');
+      if (![0,1,2,3,4,5,6].includes(code)) { logSyncReject(session,ws,packet,'INVALID_STATUS',{vehicleId:vehicleId||null}); return; }
+      const allowed=allowedStatusVehicleIds(session,ws.meta.senderId);
+      if(!vehicleId||!allowed.includes(vehicleId))return rejectPermission(ws,'Für dieses Fahrzeug darf kein Status gesetzt werden.');
+      const org=readOrganization(), vehicle=org.vehicles.find(v=>v.id===vehicleId); if(!vehicle){logSyncReject(session,ws,packet,'INVALID_STATUS',{vehicleId:vehicleId||null});return;}
+      const actor = ws.meta.username;
+      const previous=Number(session.vehicleStatuses[vehicleId]??2);
+      session.vehicleStatuses[vehicleId]=code;
+       if(code===3&&!session.vehicleStrengths[vehicleId]){const raw=packet.payload?.strength||vehicle.defaultStrength||{};session.vehicleStrengths[vehicleId]={leaders:Math.max(0,Math.min(99,Number(raw.leaders)||0)),crew:Math.max(0,Math.min(99,Number(raw.crew)||0)),pa:Math.max(0,Math.min(99,Number(raw.pa)||0))};}
+       const strength=session.vehicleStrengths[vehicleId]||null;
+      const baseLog=Array.isArray(session.incidentLog)?session.incidentLog:[];
+      const entry={type:'vehicle_status',time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),actor,vehicleId,callSign:vehicle.callSign,from:previous,to:code,label:String(packet.payload?.label||''),strength:strength?{...strength}:null};
+      const incidentLog=[...baseLog,entry];session.incidentLog=incidentLog;
+      packet.payload = { ...packet.payload, actor, code, vehicleId, callSign:vehicle.callSign, previous, vehicleStatuses:{...session.vehicleStatuses}, vehicleStrengths:{...session.vehicleStrengths}, strength:strength?{...strength}:null, incidentLog };
+      if (session.lastSnapshot?.payload) {session.lastSnapshot.payload.vehicleStatuses={...session.vehicleStatuses};session.lastSnapshot.payload.vehicleStrengths={...session.vehicleStrengths};session.lastSnapshot.payload.incidentLog=incidentLog;}
+    } else if (packet.type === 'TOKEN_ADDED') {
+      const token = normalizeStudentToken(packet.payload?.token, ws);
+      if (!token) { logSyncReject(session,ws,packet,'INVALID_TOKEN',{symbolId:packet.payload?.token?.symbolId||null,tokenId:packet.payload?.token?.uid||null}); return send(ws, { kind: 'ERROR', message: 'Dieses taktische Zeichen ist für Teilnehmende nicht freigegeben.' }); }
+      if (VEHICLE_SYMBOLS.has(token.symbolId)) {
+        const vehicleId=String(token.vehicleId||'');
+        if(token.source!=='dispatch_hud'||!canOperateVehicle(session,ws.meta.senderId,vehicleId)||[...session.tokens.values()].some(t=>t.vehicleId===vehicleId))return rejectPermission(ws,'Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich oder ist bereits aufgestellt.');
+      }
+      session.tokens.set(token.uid, token);
+      packet.payload = { ...packet.payload, token, tokens: null };
+    } else if (packet.type === 'TOKEN_MOVED') {
+      const uid = packet.payload?.uid;
+      const existing = session.tokens.get(uid);
+      if (!existing) { logSyncReject(session,ws,packet,'TOKEN_NOT_FOUND',{tokenId:uid||null}); return; }
+      if(VEHICLE_SYMBOLS.has(existing.symbolId)){if(!canOperateVehicle(session,ws.meta.senderId,existing.vehicleId))return rejectPermission(ws,'Dieses Fahrzeug darf nicht bewegt werden.');}
+      else if(existing.ownerRole!=='student'||existing.ownerName!==ws.meta.username){logSyncReject(session,ws,packet,'TOKEN_NOT_EDITABLE',{tokenId:uid||null,symbolId:existing.symbolId||null});return;}
+      Object.assign(existing, { x: packet.payload.x, y: packet.payload.y, lat: packet.payload.lat, lng: packet.payload.lng });
+    } else if (packet.type === 'TOKENS_SYNC') {
+      if (!Array.isArray(packet.payload?.tokens)) { logSyncReject(session,ws,packet,'INVALID_PACKET'); return; }
+      const incoming=new Map(packet.payload.tokens.filter(t=>t&&typeof t.uid==='string').map(t=>[t.uid,t]));
+      for(const [uid,existing] of [...session.tokens]){
+        const vehicle=VEHICLE_SYMBOLS.has(existing.symbolId);
+        const mayEdit=vehicle?canOperateVehicle(session,ws.meta.senderId,existing.vehicleId):(existing.ownerRole==='student'&&existing.ownerName===ws.meta.username);
+        if(!mayEdit)continue;
+        if(!incoming.has(uid)){session.tokens.delete(uid);continue;}
+        const candidate=normalizeStudentToken(incoming.get(uid),ws);if(!candidate||candidate.symbolId!==existing.symbolId)continue;
+        if(vehicle&&(candidate.vehicleId!==existing.vehicleId||!canOperateVehicle(session,ws.meta.senderId,candidate.vehicleId)))continue;
+        session.tokens.set(uid,{...candidate,ownerRole:existing.ownerRole,ownerName:existing.ownerName});
+      }
+      packet.payload={...packet.payload,tokens:[...session.tokens.values()]};
+    }
+    if(packet.type==='REALARM_REQUESTED'){
+      const incomingLogs=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog.filter(e=>e&&e.type==='realarm'):[];for(const raw of incomingLogs){const entry={...raw,actor:String(raw.actor||(ws.meta.role==='student'?ws.meta.username:'Übungsleitung'))};const exists=(session.incidentLog||[]).some(e=>e.type==='realarm'&&e.time===entry.time&&e.actor===entry.actor);if(!exists)session.incidentLog.push(entry)}if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
+      const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
+      for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert});}
+    }
+    if(packet.type==='DRAWINGS_SYNC'&&Array.isArray(packet.payload?.drawings))session.drawings=JSON.parse(JSON.stringify(packet.payload.drawings));
+    if(SYNC_DIAGNOSTIC_TYPES.has(packet.type)){
+      const diagnosticServerAfter=getServerDiagnosticState(session);
+      logSyncDiagnostic('SERVER_ACCEPT',session,ws,packet,{serverStateAfter:diagnosticServerAfter,fullSyncComparison:packet.type==='FULL_SYNC'?{clientPayload:summarizeDiagnosticPayload('FULL_SYNC',packet.payload||{}),serverBefore:diagnosticServerBefore,serverAfter:diagnosticServerAfter,diff:fullSyncDiagnosticDiff(diagnosticServerBefore,diagnosticServerAfter)}:undefined});
+    }
+    const communicationEvent=ASSIGNMENT_MESSAGE_EVENTS.has(packet.type)||packet.type==='COMMUNICATION_REPORT_CREATED'||packet.type==='CONTROL_CENTER_MESSAGE'||packet.type==='CONTROL_CENTER_ACK';
+    if(communicationEvent){
+      const logPacket={senderId:'server',senderRole:'server',senderName:'Server',messageId:`incident_log_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,type:'INCIDENT_LOG_SYNC',payload:{incidentLog:[...(session.incidentLog||[])]},ts:Date.now()};
+      for(const client of session.clients)if(client.readyState===WebSocket.OPEN){logSyncDiagnostic('SERVER_SEND',session,client,logPacket,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});send(client,{kind:'SYNC',packet:logPacket});}
+    }
+    const selectiveCommunication = ASSIGNMENT_MESSAGE_EVENTS.has(packet.type) || packet.type === 'COMMUNICATION_REPORT_CREATED' || packet.type === 'CONTROL_CENTER_MESSAGE';
+    const communicationRecipients = selectiveCommunication
+      ? new Set(packet.type==='CONTROL_CENTER_MESSAGE' ? (packet.payload?.resolvedRecipientIds||[]) : [packet.payload?.communicationMessage?.sender?.participantId, ...(packet.payload?.communicationMessage?.resolvedRecipientIds || [])].filter(Boolean))
+      : null;
+    for (const client of session.clients) {
+      if (client.readyState !== WebSocket.OPEN || (client === ws && packet.type !== 'TOKENS_SYNC' && !selectiveCommunication)) continue;
+      const observerMirrorOnlyType = packet.type === 'ALARM_RECEIVED' || packet.type === 'REALARM_ALERT' || packet.type === 'REALARM_ARRIVED';
+      if (observerMirrorOnlyType && isAuthorizedObserver(session,client)) { console.debug('[O4.1.2-OBSERVER-ROUTING]', { type:packet.type, targetSenderId:client.meta?.senderId||null, targetRole:client.meta?.role||null, reason:'OBSERVER_MIRROR_ONLY' }); continue; }
+      if (client.meta?.role === 'student' && packet.type === 'ALARM_RECEIVED' && !isRelevantForParticipant(session, client.meta.senderId, packet.payload)) continue;
+      if (selectiveCommunication && client.meta?.role === 'student' && !communicationRecipients.has(client.meta.senderId)) continue;
+      if (packet.type === 'CONTROL_CENTER_ACK' && client.meta?.role !== 'trainer') continue;
+      logSyncDiagnostic('SERVER_SEND',session,client,packet,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});
+      send(client,{ kind: 'SYNC', packet });
+    }
+  });
+  ws.on('close', () => {
+    if (!ws.meta) return;
+    const session = sessions.get(ws.meta.sessionCode);
+    if (!session) return;
+    const observerId=ws.meta.senderId;
+    const hasObserverSubscription=session.observerSubscriptions.has(observerId)||session.observerStateSubscriptions.has(observerId);
+    if(isAuthorizedObserver(session,ws)||hasObserverSubscription)cleanupObserverSubscriptionsFor(session,observerId,'SOCKET_CLOSE');
+    if (ws.meta.role === 'student') {
+      for (const [observerId, participantId] of [...session.observerSubscriptions.entries()]) {
+        if (participantId !== ws.meta.senderId) continue;
+        const observer=[...session.clients].find(client=>client.meta?.role==='observer'&&client.meta.senderId===observerId);
+        if (observer) send(observer,{kind:'PARTICIPANT_VIEW_UNAVAILABLE',participantId:ws.meta.senderId,reason:'PARTICIPANT_DISCONNECTED'});
+        session.observerSubscriptions.delete(observerId);
+      }
+      for (const [observerId, subscription] of [...session.observerStateSubscriptions.entries()]) {
+        if (subscription.participantId !== ws.meta.senderId) continue;
+        const observer=connectedObserver(session,observerId);
+        if (observer) send(observer,{kind:'PARTICIPANT_OBSERVER_STATE_REJECTED',participantId:ws.meta.senderId,subscriptionId:subscription.subscriptionId,reasonCode:'PARTICIPANT_DISCONNECTED'});
+        session.observerStateSubscriptions.delete(observerId);
+      }
+    }
+    session.clients.delete(ws);
+    if (ws.meta.role === 'student') {
+      broadcastPresence(session, { kind: 'PRESENCE_LEAVE', senderId: ws.meta.senderId, username: ws.meta.username });
+      broadcastRoleAssignments(session);
+    }
+    if (ws.meta.role === 'trainer' && session.trainerId === ws.meta.senderId) session.trainerId = null;
+  });
+});
+
+if(require.main!==module){module.exports={messageSenderContext,resolveMessageRecipients,directSuperior,directSubordinates,canSendMessage,canSendOrder,canSendReport,canAcknowledgeMessage,canCompleteOrder,canAcknowledgeCompletion,authorizeAssignmentEvent,authorizeCommunicationReport};}
+if(require.main===module)server.listen(PORT, '0.0.0.0', () => {
+  const addresses = [];
+  for (const values of Object.values(os.networkInterfaces())) for (const item of values || []) if (item.family === 'IPv4' && !item.internal) addresses.push(`http://${item.address}:${PORT}`);
+  const localUrl = `http://localhost:${PORT}`;
+  console.log(`Planuebungsplatte gestartet: ${localUrl}`);
+  addresses.forEach(a => console.log(`Im lokalen Netzwerk: ${a}`));
+  setTimeout(() => openDefaultBrowser(localUrl), 300);
+});

@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Technische Dokumentation – Digitale Planübungsplatte</title>
+<style>
+:root{
+  --bg:#08111f;
+  --panel:#0f1b2d;
+  --panel2:#13243a;
+  --text:#e7eef7;
+  --muted:#9fb0c4;
+  --line:#29415e;
+  --red:#dc2626;
+  --amber:#f59e0b;
+  --blue:#38bdf8;
+  --green:#34d399;
+  --purple:#a78bfa;
+  --code:#07101c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+.layout{
+  display:grid;
+  grid-template-columns:295px minmax(0,1fr);
+  min-height:100vh;
+}
+nav{
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow:auto;
+  padding:24px 18px;
+  background:#091523;
+  border-right:1px solid var(--line);
+}
+nav h2{font-size:14px;color:#fff;margin:0 0 14px}
+nav a{
+  display:block;
+  color:var(--muted);
+  text-decoration:none;
+  padding:5px 8px;
+  border-radius:7px;
+  font-size:13px;
+}
+nav a:hover{background:var(--panel2);color:#fff}
+main{
+  max-width:1180px;
+  width:100%;
+  padding:48px 56px 100px;
+}
+.hero{
+  border:1px solid #7f1d1d;
+  background:linear-gradient(135deg,#1e1217,#0d1b2c);
+  padding:30px;
+  border-radius:18px;
+  margin-bottom:34px;
+}
+.hero h1{margin:0;color:#fff;font-size:34px}
+.eyebrow{
+  color:#fca5a5;
+  text-transform:uppercase;
+  font-weight:800;
+  letter-spacing:.12em;
+  font-size:11px;
+}
+.lead{font-size:17px;color:#cbd5e1;max-width:920px}
+h2{margin-top:50px;color:#fff;border-bottom:1px solid var(--line);padding-bottom:8px}
+h3{margin-top:30px;color:#bae6fd}
+h4{color:#fde68a;margin-bottom:5px}
+.card,.note,.flow{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:18px;
+  margin:15px 0;
+}
+.note{border-left:4px solid var(--amber)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.badge{
+  display:inline-block;
+  background:#172554;
+  border:1px solid #1d4ed8;
+  color:#bfdbfe;
+  border-radius:999px;
+  padding:2px 9px;
+  margin:2px;
+  font-size:12px;
+}
+code{
+  font-family:"Cascadia Code","JetBrains Mono",monospace;
+  background:#0b1728;
+  color:#bae6fd;
+  padding:2px 5px;
+  border-radius:5px;
+  font-size:13px;
+}
+pre{
+  background:var(--code);
+  border:1px solid #223854;
+  padding:14px;
+  border-radius:10px;
+  overflow:auto;
+  color:#d7e4f4;
+  line-height:1.5;
+  font-size:13px;
+}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+th{background:#12243a;color:#fff}
+.ok{color:var(--green)}
+.warn{color:#fbbf24}
+.flow{font-family:monospace;white-space:pre-wrap;color:#dbeafe;background:#071525}
+.small{font-size:13px;color:var(--muted)}
+ul{padding-left:22px}
+.toc-title{font-weight:800;color:#f8fafc}
+.file{color:#fca5a5;font-family:monospace}
+.api{color:#93c5fd;font-family:monospace}
+.footer{margin-top:60px;color:#7890aa;border-top:1px solid var(--line);padding-top:18px;font-size:12px}
+.seqwrap{overflow:auto;background:#07101c;border:1px solid #29415e;border-radius:12px;padding:18px;margin:15px 0}
+.seq{display:block;min-width:980px;width:100%;height:auto}
+.seq .actor{fill:#132d49;stroke:#365a7d;stroke-width:2}
+.seq .actorText{fill:#fff;font-size:13px;font-weight:800;text-anchor:middle}
+.seq .life{stroke:#475569;stroke-width:1.5;stroke-dasharray:6 5}
+.seq .msg{stroke:#7dd3fc;stroke-width:2;fill:none}
+.seq .ret{stroke:#94a3b8;stroke-width:1.6;stroke-dasharray:6 4;fill:none}
+.seq .msgText{fill:#dbeafe;font-size:11px}
+.seq .noteBox{fill:#2b2110;stroke:#b7791f}
+.seq .noteText{fill:#fde68a;font-size:11px}
+.seq .alt{fill:#111c2d;stroke:#334155}
+.seq .altText{fill:#a7f3d0;font-size:11px;font-weight:700}
+@media(max-width:900px){
+  .layout{display:block}
+  nav{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  main{padding:28px 18px}
+  .hero h1{font-size:27px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="toc-title">Technische Dokumentation</div>
+  <p class="small">Digitale Planübungsplatte</p>
+  <a href="#zweck">1. Zweck und Scope</a>
+  <a href="#architektur">2. Architekturüberblick</a>
+  <a href="#dateien">3. Dateistruktur</a>
+  <a href="#frontend">4. Frontend, UI &amp; State</a>
+  <a href="#karte">5. Karten &amp; Georeferenzierung</a>
+  <a href="#tokens">6. Taktische Zeichen</a>
+  <a href="#drawing">7. Taktische Zeichnungen</a>
+  <a href="#3d">8. 3D-Ansicht</a>
+  <a href="#scenario">9. Szenarien &amp; Persistenz</a>
+  <a href="#mission">10. Einsatz, Status &amp; Timer</a>
+  <a href="#org">11. Organisation &amp; Führung</a>
+  <a href="#comm">12. Hierarchische Kommunikation</a>
+  <a href="#observer">13. Observer &amp; Live-Spiegelung</a>
+  <a href="#sync">14. Synchronisierung &amp; Logging</a>
+  <a href="#roles">15. Rollen &amp; Rechteprüfung</a>
+  <a href="#poi">16. POI, Bilder &amp; Reveal</a>
+  <a href="#debrief">17. Debriefing &amp; Snapshots</a>
+  <a href="#export">18. PNG-, HTML- &amp; PDF-Exporte</a>
+  <a href="#server">19. Server &amp; Schnittstellen</a>
+  <a href="#data">20. Datenmodelle</a>
+  <a href="#security">21. Validierung &amp; Schutz</a>
+  <a href="#extension">22. Erweiterungspunkte</a>
+  <a href="#flow">23. Kernabläufe &amp; Sequenzen</a>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">Code-Level Referenz</div>
+  <h1>Digitale Planübungsplatte</h1>
+  <p class="lead">Technische System- und Architekturreferenz auf Basis des aktuellen Quellcodes: Zustandsmodell, Karten- und 3D-Rendering, Stammdaten-Organisation, hierarchische Auftragskommunikation, passiver Observer-Modus, WebSocket-Synchronisierung, Debriefing (Format v19) und Server-Persistenz.</p>
+  <div>
+    <span class="badge">Browser-Frontend</span>
+    <span class="badge">Node.js &ge; 20</span>
+    <span class="badge">WebSocket (ws)</span>
+    <span class="badge">Leaflet</span>
+    <span class="badge">MapLibre GL</span>
+    <span class="badge">Canvas / SVG</span>
+  </div>
+</header>
+
+<section id="zweck">
+  <h2>1. Zweck und Scope</h2>
+  <p>Die Anwendung realisiert eine netzwerkfähige digitale Planübungsplatte für die taktische Feuerwehrausbildung. Das Browser-Frontend vereint georeferenzierte 2D- und 3D-Kartenansichten, taktische Zeichen, Freihand- und Vektorzeichnungen, Stammdaten für Fahrzeuge und taktische Einheiten, hierarchische Führungsrollen, Befehlsketten-Kommunikation, Digitalfunk-Status inklusive Ausrückstärken, passive Teilnehmerbeobachtung (Observer) sowie ein historisches Debriefing mit 2D/3D-Replay.</p>
+  <p>Ein schlanker Node.js-HTTP/WebSocket-Server (<code>server/server.js</code>, Standardport <code>8080</code>) liefert die statischen Dateien aus, persistiert Stammdaten, Szenarien, Medien und Debriefings atomar auf dem Dateisystem und autorisiert sämtliche Netzwerkaktionen.</p>
+  <div class="note"><b>Dokumentationsprinzip:</b> Diese Referenz beschreibt die tatsächliche Implementierung der bereitgestellten Dateien (<code>index.html</code>, <code>start.html</code>, <code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>, <code>server.js</code> sowie die JSON-Dateien). Sie ersetzt keine Benutzerhilfe oder End-to-End-Tests.</div>
+</section>
+
+<section id="architektur">
+  <h2>2. Architekturüberblick</h2>
+  <div class="flow">start.html
+   │  Session erzeugen (POST /api/sessions) oder mit Benutzername + Übungscode beitreten
+   ▼
+index.html  ──────────────── Hauptanwendung &amp; Laufzeitzustand (window.state)
+   │   ├─ Leaflet: 2D-Karten-Engine (Gebäude, Straße, Topo, Luftbild, Offline-Brett)
+   │   ├─ MapLibre GL: 3D-Gebäudeansicht &amp; Marker-Projektion
+   │   ├─ HTML5 Canvas: Planquadrat-Raster &amp; 2D-Zeichenfläche
+   │   └─ DOM / SVG: Taktische Zeichen &amp; 3D-Zeichnungs-Overlay
+   │
+   ├── organization.js ───── Stammdaten (Fahrzeuge/Einheiten), Rollenzuweisung &amp; Rechte
+   ├── communication.js ──── Hierarchische Aufträge (Down) &amp; Meldungen (Up)
+   ├── poi_features.js ───── POI-Symbol, Erkundungsbilder &amp; Auto-/Manual-Reveal
+   ├── debriefing.js ─────── Event-Recorder, Snapshots (v19), 2D/3D-Replay &amp; Exporte
+   │
+   └── HTTP + WebSocket ──── server/server.js
+          ├─ data/organization.json        (Stammdaten v3, atomar)
+          ├─ data/scenarios.json           (Szenarien v2, atomar)
+          ├─ data/images/library.json      (Permanente Bildbibliothek + Dateien)
+          ├─ data/debriefings/*.json       (Abgeschlossene Übungsverläufe)
+          ├─ data/logs/server-YYYY-MM-DD.log (Strukturierte Sync-/Observer-Logs)
+          └─ In-Memory-Sessions            (Clients, Tokens, Rollen, Snapshots, Subscriptions)</div>
+  <p>Die Zusatzmodule (<code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>) sind entkoppelt aufgebaut: Sie kommunizieren über definierte globale Schnittstellen (<code>window.planOrganization</code>, <code>window.planOrganizationDispatch</code>, <code>window.planRoleAssignments</code>, <code>window.planPermissions</code>, <code>window.planCommunication</code>, <code>window.Debriefing</code>, <code>window.planDebriefData</code>), Custom Events (<code>plan-role-message</code>, <code>plan-organization-loaded</code>, <code>participant-observer-ui-changed</code>) sowie gezieltes Funktions-Wrapping (z.&nbsp;B. für <code>broadcastLiveSync</code>, <code>handleIncomingSyncMessage</code>, <code>renderAllTokens</code> und <code>updateInspectorPanel</code>).</p>
+</section>
+
+<section id="dateien">
+  <h2>3. Wichtige Dateien und Module</h2>
+  <table>
+    <tr><th>Datei</th><th>Verantwortungsbereich</th></tr>
+    <tr><td class="file">start.html</td><td>Einstiegsseite: Ermittelt erreichbare IPv4-Netzwerkadressen (<code>GET /api/network-info</code>), erzeugt neue Netzwerksitzungen (<code>POST /api/sessions</code>) und leitet Übungsleitung (<code>role=trainer</code>) oder Teilnehmende (<code>role=student</code>) mit Sessioncode an <code>index.html</code> weiter.</td></tr>
+    <tr><td class="file">index.html</td><td>Kern-UI und Basislogik: Tailwind-Layout, <code>TACTICAL_SYMBOLS</code>, globaler <code>state</code>, Leaflet-2D-Karte, MapLibre-3D-Ansicht, Zeichen-Canvas, Einsatz-HUD, Alarmierung, Nachalarm, Digitalfunk-Status, Leitstellenmeldungen und WebSocket-Transport.</td></tr>
+    <tr><td class="file">organization.js</td><td>Verwaltung der Organisations-Stammdaten (<code>organization.json</code>), modalbasierte Pflege von Fahrzeuginstanzen (inkl. <code>defaultStrength</code>), Einheiten und Einsatzleitung, Rollenzuweisung (<code>ROLE_ASSIGN</code> / <code>ROLE_UNASSIGN</code>) sowie clientseitige Rechteberechnung (<code>window.planPermissions</code>).</td></tr>
+    <tr><td class="file">communication.js</td><td>Hierarchische Befehlsketten-Kommunikation: Auftragserteilung von oben nach unten (<code>ASSIGNMENT_CREATED</code>, <code>ASSIGNMENT_ACK</code>, <code>ASSIGNMENT_COMPLETED</code>, <code>ASSIGNMENT_COMPLETION_ACK</code>), Meldungen auf dem Dienstweg nach oben (<code>COMMUNICATION_REPORT_CREATED</code>) sowie Observer-UI-Spiegelung für Auftrags- und Meldungs-Popups.</td></tr>
+    <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
+    <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 19</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
+    <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte, atomare Dateispeicherung, ArcGIS-Kartenexport-Proxy, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
+    <tr><td class="file">organization.json</td><td>Persistierte Organisations-Stammdaten (<code>formatVersion: 3</code>) mit Fahrzeugen, Einheiten und <code>incidentCommand</code>.</td></tr>
+    <tr><td class="file">scenarios.json</td><td>Persistierte Szenarien inklusive <code>mapState</code>, <code>dispatch</code>, <code>boardObjects</code>, <code>drawings</code> und <code>organization</code> (<code>formatVersion: 2</code>).</td></tr>
+  </table>
+</section>
+
+<section id="frontend">
+  <h2>4. Frontend, UI-Ebenen und Zustandsmodell</h2>
+  <h3>4.1 Visuelle Ebenen und Pointer-Routing</h3>
+  <p>Auf der Planübungsplatte liegen mehrere Ebenen exakt deckungsgleich übereinander. Die Interaktionspriorität wird über CSS-Z-Indizes und <code>pointer-events</code> gesteuert:</p>
+  <pre>#map                   (z-index: 1)    → Leaflet-2D-Basiskarte
+#blank-board-bg        (z-index: 5)    → Neutrales Taktik-Brett (Offline-Modus)
+#tactical-grid-overlay (z-index: 10)   → Planquadrat-Raster (A1–H8), pointer-events: none
+#map-3d                (z-index: 11)   → MapLibre-3D-Container (bei aktiver 3D-Ansicht)
+#home-station-overlay  (z-index: 18)   → Fest verankertes Gerätehaus-Symbol
+#drawing-canvas        (z-index: 810)  → 2D-Zeichenfläche (im Zeichenmodus z-index: 850)
+#tokens-layer          (z-index: 820)  → Container der DOM-basierten taktischen Zeichen</pre>
+  <p>Sobald ein Zeichenwerkzeug aktiv ist (<code>body.drawing-mode-active</code>), erhält <code>#drawing-canvas</code> <code>pointer-events: auto</code> und <code>z-index: 850</code>, während <code>.tactical-token</code> auf <code>pointer-events: none</code> geschaltet wird, um Konflikte zwischen Dragging und Zeichnen zu vermeiden.</p>
+
+  <h3>4.2 Rollenabhängige UI-Modi</h3>
+  <ul>
+    <li><b>Trainer-Fenster:</b> Standardansicht mit vollem Zugriff auf Szenarien, Stammdaten, Einsatzanlage, Verdeckt-Steuerung und Debriefing.</li>
+    <li><b>Teilnehmer-Fenster (<code>body.student-window-mode</code>):</b> Blendet Elemente mit der Klasse <code>.trainer-only</code> aus und passt Funktionsbuttons dynamisch anhand von <code>window.planPermissions.current()</code> an.</li>
+    <li><b>Observer-Fenster (<code>body.observer-mode</code>):</b> Wird entweder über <code>?role=observer</code> oder dynamisch durch Zuweisung der Rolle <code>observer</code> aktiviert. Sämtliche Interaktions- und Zeichenwerkzeuge sind gesperrt; einzig die Teilnehmerauswahl (<code>#observer-participant-select</code>) bleibt bedienbar.</li>
+  </ul>
+
+  <h3>4.3 Zentraler Laufzeitzustand (<code>state</code>)</h3>
+  <p>Die Hauptanwendung führt ihren Zustand im globalen Objekt <code>state</code>. Wesentliche Teilbereiche sind:</p>
+  <ul>
+    <li><b>Karten- &amp; Ansichtsstatus:</b> <code>map</code>, <code>map3d</code>, <code>view3dActive</code>, <code>mapLocked</code>, <code>homeStation</code>, <code>mapApiKey</code></li>
+    <li><b>Lageobjekte:</b> <code>tokens[]</code>, <code>drawings[]</code>, <code>selectedTokenId</code>, <code>selectedDrawingId</code>, <code>pendingSymbolPlacement</code></li>
+    <li><b>Einsatz &amp; Kräfte:</b> <code>dispatch</code> (<code>keyword</code>, <code>datetime</code>, <code>address</code>, <code>units</code>, <code>unitIds</code>, <code>vehicleIds</code>), <code>vehicleStatuses</code>, <code>vehicleStrengths</code>, <code>pendingAlarmVehicleIds</code></li>
+    <li><b>Umgebung &amp; Protokoll:</b> <code>timerSeconds</code>, <code>timerRunning</code>, <code>timerSpeed</code>, <code>windAngle</code>, <code>weatherId</code>, <code>incidentLog[]</code>, <code>debrief</code></li>
+  </ul>
+</section>
+
+<section id="karte">
+  <h2>5. Karten, Projektion und Georeferenzierung</h2>
+  <h3>5.1 Unterstützte Kartenebenen</h3>
+  <ul>
+    <li><code>buildings</code>: Gebäudekarte mit Hausnummern via MapLibre-GL-Leaflet-Layer auf Basis von OpenFreeMap (<code>https://tiles.openfreemap.org/styles/liberty</code>) oder optional mit hinterlegtem MapTiler-API-Key.</li>
+    <li><code>osm</code> / <code>topo</code> / <code>satellite</code>: Esri-ArcGIS-Tile-Layer (inkl. automatischem Fallback auf Esri Topo bei Tile-Fehlern und Hybrid-Beschriftungslayer für Luftbilder).</li>
+    <li><code>blank</code>: Neutrales Taktik-Brett für den vollständigen Offline-Betrieb ohne Geokoordinaten.</li>
+  </ul>
+
+  <h3>5.2 Duales Koordinatensystem (Pixel &amp; WGS84)</h3>
+  <p>Taktische Zeichen und Zeichnungen speichern sowohl Bildschirmkoordinaten (<code>x, y</code>) als auch geografische Koordinaten (<code>lat, lng</code>). Bei aktiven Geokarten (<code>isGeoAnchoredMode()</code>) übersetzen <code>screenToGeo()</code>, <code>geoToScreen()</code> sowie <code>geoToTokenScreen()</code> / <code>tokenPointToGeo()</code> (über Leaflets <code>layerPoint</code>) bei jedem Zoom- und Verschiebevorgang alle Positionen neu. Radien von Gefahren- und Absperrbereichen werden zusätzlich in Metern (<code>radiusMeters</code> via <code>metersBetweenGeo()</code>) gesichert, sodass Kreise beim Zoomen maßstabsgetreu skalieren.</p>
+</section>
+
+<section id="tokens">
+  <h2>6. Taktische Zeichen</h2>
+  <h3>6.1 Symbolbibliothek &amp; Darstellung</h3>
+  <p>Alle Symbole sind als Inline-SVGs im Array <code>TACTICAL_SYMBOLS</code> definiert (Kategorien: <code>vehicles</code>, <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code>, <code>hazards</code>). Fahrzeugsymbole verwenden eine einheitliche Seitenansicht (<code>viewBox="0 0 180 84"</code>) mit standardisierter Besatzung (<code>defaultStrength: { leaders, crew, pa }</code>) und werden auf der 2D-Karte mit einem Skalierungsfaktor von <code>0.36</code> gerendert, während taktische Zeichen und Gefahren in voller Symbolgröße erscheinen.</p>
+
+  <h3>6.2 Datenstruktur eines platzierten Tokens</h3>
+  <pre>{
+  uid: "tok_...",
+  symbolId: "hlf20",
+  x, y, lat, lng,
+  label: "1-46-1 · HLF 20 / LF 20",
+  note: "",
+  rotation: 0,
+  scale: 1.0,
+  hidden: false,
+  revealMode: "auto",         // "auto" | "manual"
+  linkedImage: null,          // { id, label, url, mime, permanent }
+  ownerRole: "student",       // "trainer" | "student"
+  ownerName: "Max",
+  source: "dispatch_hud",     // null | "dispatch_hud" | "osm_hydrant"
+  osmId: null,
+  vehicleId: "veh_..."        // Verknüpfung zur Fahrzeuginstanz aus organization.json
+}</pre>
+  <p>Ist ein Token mit einer <code>vehicleId</code> verknüpft, blendet das Label automatisch den aktuellen Digitalfunk-Status ein (z.&nbsp;B. <code>· S4</code>).</p>
+</section>
+
+<section id="drawing">
+  <h2>7. Taktische Zeichnungen</h2>
+  <p>Über die untere Werkzeugleiste stehen folgende Zeichnungstypen zur Verfügung: <code>hose_b</code> (B-Leitung, blau), <code>hose_c</code> (C-Leitung, rot), <code>arrow</code> (Vornahme-/Angriffspfeil), <code>work_zone</code> (Arbeitsbereich, rot), <code>cordon</code> (Absperrbereich, gelb), <code>outer_zone</code> (Äußerer Bereich, grün), <code>pen</code> (Freihand) und <code>note</code> (Textnotiz).</p>
+  <p>Jede Zeichnung besitzt eine eindeutige <code>id</code> sowie <code>ownerRole</code> und <code>ownerName</code>. Im Auswahlmodus (<code>select</code>) ermöglicht <code>selectDrawingAt()</code> auch bei überlappenden Linien oder Kreisen das zyklische Durchschalten der getroffenen Objekte. In der 3D-Ansicht sind Zeichenwerkzeuge bewusst deaktiviert (<code>updateDrawingToolbarForMapMode()</code>); bestehende Zeichnungen können dort jedoch ausgewählt und (bei entsprechender Berechtigung) gelöscht werden.</p>
+</section>
+
+<section id="3d">
+  <h2>8. 3D-Ansicht</h2>
+  <p>Die 3D-Ansicht steht immer dann zur Verfügung, wenn der Basislayer <code>buildings</code> aktiv ist. <code>ensurePrototype3dMap()</code> initialisiert eine zweite MapLibre-Instanz (<code>#map-3d</code>) mit <code>pitch: 45</code> und extrudierten 3D-Gebäudekörpern (<code>addPrototype3dBuildings()</code> aus dem OpenFreeMap-Vektorlayer <code>building</code>).</p>
+  <ul>
+    <li><b>Taktische Zeichen in 3D:</b> <code>refresh3dTokens()</code> erzeugt DOM-basierte <code>maplibregl.Marker</code> mit Drag-and-Drop-Unterstützung und Proximity-Reveal-Prüfung.</li>
+    <li><b>Zeichnungen in 3D:</b> Da extrudierte 3D-Gebäude flache GeoJSON-Linien verdecken können, projiziert <code>render3dDrawingOverlay()</code> sämtliche Zeichnungen, Kreise (<code>circlePolygon3d()</code>) und Pfeilspitzen über ein deckungsgleiches SVG-Overlay (<code>#map3d-drawings-overlay</code>) live in Bildschirmkoordinaten.</li>
+  </ul>
+</section>
+
+<section id="scenario">
+  <h2>9. Szenarien und Persistenz</h2>
+  <p>Szenarien werden über <code>GET /api/scenarios</code> geladen und über <code>PUT /api/scenarios</code> atomar in <code>data/scenarios.json</code> gespeichert (<code>writeScenariosAtomic()</code> schreibt zunächst eine temporäre PID-/Timestamp-Datei und benennt diese per <code>fs.promises.rename()</code> um). Zusätzlich existieren im Frontend vier fest hinterlegte Vorlagen (<code>getBuiltInPresets()</code>), die bei Bedarf überschrieben werden können.</p>
+  <p>Beim Laden eines Szenarios (<code>applyScenarioToBoard()</code>) fragt <code>loadRealHydrantsForScenario()</code> über die Overpass-API (<code>emergency=fire_hydrant</code> im Umkreis von 250&nbsp;m) bis zu zwei reale Hydranten aus OpenStreetMap ab und platziert sie automatisch georeferenziert auf der Karte.</p>
+</section>
+
+<section id="mission">
+  <h2>10. Einsatzablauf, Digitalfunk-Status und Timer</h2>
+  <h3>10.1 Einsatzanlage &amp; Alarmierung</h3>
+  <p>Über das Modal <i>Neuer Einsatz</i> werden Stichwort, Alarmstufe, Einsatzzeit, Adresse (Geocoding via Photon Komoot API mit Nominatim-Fallback), Einsatzmeldung, alarmierte Einheiten/Fahrzeuge sowie das initiale Gefahrensymbol (inklusive <code>revealMode</code> und optionalem Erkundungsbild) festgelegt. Mit Klick auf <b>Alarmieren</b> wird <code>ALARM_RECEIVED</code> gesendet.</p>
+
+  <h3>10.2 Digitalfunk-Status &amp; Ausrückstärke</h3>
+  <p>Für jedes Fahrzeug wird ein Statuscode (<code>0</code> = Prioritärer Sprechwunsch, <code>1</code> = Einsatzbereit über Funk, <code>2</code> = Einsatzbereit auf Wache, <code>3</code> = Einsatz übernommen / Anfahrt, <code>4</code> = Einsatzstelle erreicht, <code>5</code> = Sprechwunsch, <code>6</code> = Nicht einsatzbereit) geführt. Beim erstmaligen Setzen von <b>Status 3</b> erfasst der Client die Ausrückstärke (<code>leaders</code>, <code>crew</code>, <code>pa</code>), die serverseitig in <code>session.vehicleStrengths[vehicleId]</code> bis zum Einsatzende festgeschrieben wird.</p>
+
+  <h3>10.3 Nachalarmierung</h3>
+  <p>Sowohl Übungsleitung als auch berechtigte Führungskräfte können weitere Einheiten oder Einzelfahrzeuge nachalarmieren (<code>REALARM_REQUESTED</code>). Der Server vermerkt diese zunächst als <code>pendingVehicleIds</code> mit einer 60-sekündigen Bereitstellungs-/Anfahrtszeit (<code>REALARM_ALERT</code>); nach Ablauf des Countdowns werden sie über <code>REALARM_ARRIVED</code> endgültig für die Aufstellung freigegeben.</p>
+
+  <h3>10.4 Übungstimer</h3>
+  <p>Der Timer unterstützt Geschwindigkeitsfaktoren (<code>1x</code>, <code>5x</code>, <code>15x</code>). Im Netzwerkmodus berechnet der Server bei Bedarf die verstrichene Übungszeit aus dem letzten Timer-Snapshot (<code>currentExerciseSeconds()</code>), um Rollenwechsel und Kommunikationsereignisse präzise mit Zeitstempeln zu versehen.</p>
+</section>
+
+<section id="org">
+  <h2>11. Organisation und Führung (<code>organization.js</code>)</h2>
+  <p>Das Organisationsmodul trennt dauerhafte Stammdaten von der sitzungsbezogenen Rollenbesetzung:</p>
+  <div class="grid">
+    <div class="card">
+      <h4>Stammdaten (<code>organization.json</code>)</h4>
+      <ul>
+        <li><b>Fahrzeuginstanzen (<code>vehicles[]</code>):</b> Konkrete Fahrzeuge mit <code>id</code>, <code>symbolId</code>, Funkrufname (<code>callSign</code>), <code>leaderEnabled</code> und <code>defaultStrength</code>.</li>
+        <li><b>Einheiten (<code>units[]</code>):</b> Organisatorische Zusammenfassung von Fahrzeugen (<code>vehicleIds[]</code>; jedes Fahrzeug kann maximal einer Einheit angehören) mit <code>leaderEnabled</code>.</li>
+        <li><b>Einsatzleitung (<code>incidentCommand</code>):</b> Optionaler Spitzenknoten mit <code>enabled</code>, <code>leaderEnabled</code> und optionalem Führungsfahrzeug (<code>vehicleId</code>).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Sitzungsrollen (<code>roleAssignments</code>)</h4>
+      <ul>
+        <li><code>incident_commander</code>: Exklusiv (maximal 1× pro Sitzung), <code>targetId: null</code>.</li>
+        <li><code>unit_leader</code>: Maximal 1× pro aktivierter Einheit (<code>targetId: unit.id</code>).</li>
+        <li><code>vehicle_leader</code>: Maximal 1× pro aktiviertem Fahrzeug (<code>targetId: vehicle.id</code>).</li>
+        <li><code>observer</code>: Beliebig oft vergebbar, schaltet das Client-Fenster in den schreibgeschützten Beobachtungsmodus.</li>
+      </ul>
+    </div>
+  </div>
+  <p><b>Dynamische Rückfallberechtigung (<code>effectivePermissions</code>):</b> Ist kein <code>incident_commander</code> besetzt, dürfen Einheitsführer alarmierter Einheiten (bzw. Fahrzeugführer alarmierter Fahrzeuge ohne besetzten Einheitsführer) Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen.</p>
+</section>
+
+<section id="comm">
+  <h2>12. Hierarchische Kommunikation (<code>communication.js</code>)</h2>
+  <p>Zusätzlich zu allgemeinen Lagemeldungen an die Leitstelle und Leitstellenmeldungen der Übungsleitung bildet <code>communication.js</code> den taktischen Dienstweg ab. Der Server validiert jeden Kommunikationsweg streng anhand der aktuellen Organisationsstruktur (<code>server.js</code>):</p>
+  <table>
+    <tr><th>Richtung</th><th>Pakettypen</th><th>Zulässiger Weg &amp; Regeln</th></tr>
+    <tr>
+      <td><b>Befehlskette abwärts (Aufträge)</b></td>
+      <td class="api">ASSIGNMENT_CREATED<br>ASSIGNMENT_ACK<br>ASSIGNMENT_COMPLETED<br>ASSIGNMENT_COMPLETION_ACK</td>
+      <td><code>incident_commander</code> &rarr; besetzte <code>unit_leader</code><br><code>unit_leader</code> &rarr; besetzte <code>vehicle_leader</code> der eigenen Einheit.<br>Pro Empfänger ist immer nur ein offener (nicht geschlossener) Auftrag zulässig.</td>
+    </tr>
+    <tr>
+      <td><b>Dienstweg aufwärts (Meldungen)</b></td>
+      <td class="api">COMMUNICATION_REPORT_CREATED</td>
+      <td><code>vehicle_leader</code> &rarr; <code>unit_leader</code> der eigenen Einheit<br><code>unit_leader</code> &rarr; <code>incident_commander</code>.<br>Der Einsatzleiter nutzt stattdessen <code>STATUS_REPORT_ADDED</code> an die Leitstelle.</td>
+    </tr>
+    <tr>
+      <td><b>Leitstelle &rarr; Teilnehmende</b></td>
+      <td class="api">CONTROL_CENTER_MESSAGE<br>CONTROL_CENTER_ACK</td>
+      <td>Nur <code>trainer</code> darf senden (<code>recipientMode: "broadcast" | "selected"</code>, optional mit Bild). Empfänger quittieren individuell; der Server aggregiert den Bestätigungsstatus.</td>
+    </tr>
+  </table>
+</section>
+
+<section id="observer">
+  <h2>13. Passiver Observer-Modus &amp; Live-Spiegelung</h2>
+  <p>Für Ausbilder-Zweitbildschirme, Beamer oder zugewiesene Observer existiert ein zweistufiges, vollständig schreibgeschütztes Beobachtungssystem:</p>
+  <ul>
+    <li><b>Kamera-Synchronisierung (<code>PARTICIPANT_VIEW_SUBSCRIBE</code> / <code>PARTICIPANT_VIEW_STATE</code>):</b> Der beobachtete Teilnehmer sendet bei Kartenbewegungen in 2D und 3D (inkl. <code>baseLayer</code>, <code>center</code>, <code>zoom</code>, <code>pitch</code>, <code>bearing</code>, <code>revision</code>) seinen View-State über den Server an abonnierte Observer.</li>
+    <li><b>UI- &amp; Inhalts-Spiegelung (<code>PARTICIPANT_OBSERVER_STATE_SUBSCRIBE</code> / <code>PARTICIPANT_OBSERVER_STATE</code>):</b> Überträgt einen validierten Snapshot (<code>formatVersion: 1</code>, max. 512&nbsp;KB) der lokalen Teilnehmer-Oberfläche: sichtbare Tokens, Zeichnungen, Fahrzeugstatus, laufender Nachalarm-Countdown, aktiver Auftrag (<code>assignment</code>) sowie aktuell geöffnete Popups (<code>alarm</code>, <code>assignment</code>, <code>communication_report</code>, <code>control_center_message</code>).</li>
+  </ul>
+</section>
+
+<section id="sync">
+  <h2>14. Synchronisierung &amp; Diagnose-Logging</h2>
+  <p>Die Kommunikation läuft im Netzwerkmodus über WebSocket (<code>WS /ws</code>) mit <code>JOIN</code>-Handshake und <code>SYNC</code>-Umschlägen. Auf demselben Rechner ohne Netzwerkserver steht ergänzend ein lokaler Fallback über <code>BroadcastChannel</code> und <code>localStorage</code> bereit.</p>
+  <ul>
+    <li><b>Selektive Zustellung:</b> Der Server filtert <code>ALARM_RECEIVED</code> (<code>isRelevantForParticipant()</code>) sowie direkte Kommunikationspakete (<code>ASSIGNMENT_*</code>, <code>COMMUNICATION_REPORT_CREATED</code>, <code>CONTROL_CENTER_MESSAGE</code>) auf die tatsächlich betroffenen Empfänger.</li>
+    <li><b>Strukturiertes Server-Logging:</b> Relevante Synchronisierungs-, Ablehnungs- (<code>SERVER_REJECT</code>), Observer-View- und Observer-State-Ereignisse werden als JSON-Zeilen in <code>data/logs/server-YYYY-MM-DD.log</code> protokolliert (Rotation ab 25&nbsp;MB, automatische Bereinigung nach 14 Tagen).</li>
+  </ul>
+</section>
+
+<section id="roles">
+  <h2>15. Rollen- und Rechteprüfung</h2>
+  <p>Der Server unterscheidet die Verbindungstypen <code>trainer</code> (maximal 1 pro Sitzung), <code>student</code> und <code>observer</code>. Alle sicherheits- und ablaufrelevanten Prüfungen erfolgen serverseitig in <code>server/server.js</code>:</p>
+  <ul>
+    <li><b>Sender-Integrität:</b> <code>packet.senderRole</code> und <code>packet.senderId</code> müssen exakt der authentifizierten WebSocket-Verbindung entsprechen; <code>packet.senderName</code> wird serverseitig überschrieben.</li>
+    <li><b>Observer-Schutz:</b> Verbindungen mit Rolle <code>observer</code> oder zugewiesener Observer-Funktion werden bei jedem <code>SYNC</code>-Paket mit <code>OBSERVER_READ_ONLY</code> abgewiesen.</li>
+    <li><b>Teilnehmer-Whitelist:</b> Teilnehmende dürfen ausschließlich Pakettypen aus einer festen Whitelist senden (u.&nbsp;a. <code>STUDENT_HELLO</code>, <code>STUDENT_ALARM_ACK</code>, <code>CONTROL_CENTER_ACK</code>, <code>REALARM_REQUESTED</code>, <code>STATUS_REPORT_ADDED</code>, <code>VEHICLE_STATUS_CHANGED</code>, <code>TOKEN_ADDED</code>, <code>TOKEN_MOVED</code>, <code>TOKENS_SYNC</code>, <code>DRAWINGS_SYNC</code>, <code>ASSIGNMENT_*</code>, <code>COMMUNICATION_REPORT_CREATED</code>).</li>
+    <li><b>Fahrzeug- &amp; Token-Autorisierung:</b> Ein Teilnehmer darf Fahrzeuge nur über <code>dispatch_hud</code> aufstellen, wenn die <code>vehicleId</code> seinem eigenen Führungsbereich zugeordnet ist (<code>canOperateVehicle()</code>) und noch nicht auf der Platte steht. Ist ein Fahrzeug einer Einheit bereits einem <code>vehicle_leader</code> zugewiesen, verliert der übergeordnete <code>unit_leader</code> das direkte Bedien- und Statusrecht für dieses Einzelfahrzeug.</li>
+  </ul>
+</section>
+
+<section id="poi">
+  <h2>16. POI, Erkundungsbilder und Aufdeckung (<code>poi_features.js</code>)</h2>
+  <p><code>poi_features.js</code> ergänzt die Symboldatenbank um <code>poi</code> (<code>trainerOnly: true</code>) und verknüpft Gefahren- sowie Erkundungspunkte mit Bildern und Aufdeckungslogik:</p>
+  <ul>
+    <li><b>Bildspeicherung:</b> Uploads (PNG, JPEG, WebP bis 8&nbsp;MB) werden über <code>POST /api/images/upload</code> entweder sitzungsbezogen unter <code>data/sessions/&lt;SESSION&gt;/images/</code> oder dauerhaft unter <code>data/images/permanent/</code> inklusive Eintrag in <code>data/images/library.json</code> gespeichert.</li>
+    <li><b>Proximity-Reveal:</b> Beim Aufstellen oder Verschieben eines erkundungsfähigen Symbols (<code>RECON_SYMBOL_IDS</code>) prüft <code>checkProximityReveal()</code> den Abstand zu allen verdeckten Objekten mit <code>revealMode !== "manual"</code> (Schwellwert: 28&nbsp;Meter georeferenziert bzw. 90&nbsp;px im Offline-Modus) und deckt erreichte Objekte automatisch auf.</li>
+  </ul>
+</section>
+
+<section id="debrief">
+  <h2>17. Debriefing und Snapshots (<code>debriefing.js</code>)</h2>
+  <p><code>debriefing.js</code> (aktuell <code>FORMAT_VERSION = 19</code>) zeichnet alle relevanten Ereignisse in <code>state.debrief</code> auf:</p>
+  <pre>Debriefing (v19) = {
+  formatVersion: 19,
+  id, sessionCode, startedAt, endedAt,
+  title, address,
+  organizationInitial,
+  messages: { [messageId]: CommunicationMessage },
+  leadershipEvents: [ ... ],
+  events: [ { id, timestamp, exerciseSeconds, type, category, actor, label, payload, context } ],
+  snapshots: [ { eventIndex, exerciseSeconds, state: fullSnapshot() } ],
+  finalImage: "data:image/jpeg;base64,..."
+}</pre>
+  <ul>
+    <li><b>Ereignisverdichtung:</b> <code>queueTokenEdit()</code> bündelt schnelle Text-/Notizänderungen an Tokens über ein 1000-ms-Zeitfenster; <code>TOKEN_MOVED</code> wird nur bei <code>final === true</code> und Bewegungen &gt; 3&nbsp;px protokolliert.</li>
+    <li><b>Mehrkriterien-Filterung:</b> Im Debriefing-Viewer lassen sich Ereignisse nach Ereignisart (<code>leadership</code>, <code>orders</code>, <code>messages</code>, <code>status</code>, <code>situation</code>, <code>alarm</code>), Organisationsbezug (Einsatzleitung, konkrete Einheit oder einzelnes Fahrzeug) sowie über <i>Nur Kommunikation</i> filtern.</li>
+    <li><b>Live-Übertragung an Teilnehmende:</b> Über <i>An Teilnehmer senden</i> (<code>DEBRIEFING_REMOTE_OPEN</code>, <code>DEBRIEFING_REMOTE_STATE</code>, <code>DEBRIEFING_REMOTE_CAMERA</code>, <code>DEBRIEFING_REMOTE_CLOSE</code>) steuert die Übungsleitung die Debriefing-Ansicht inklusive 2D/3D-Kameraposition synchron auf allen Teilnehmergeräten.</li>
+  </ul>
+</section>
+
+<section id="export">
+  <h2>18. PNG-, HTML-, JSON- und PDF-Exporte</h2>
+  <ul>
+    <li><b>Lagebild-PNG (<code>renderBoardImage()</code>):</b> Kombiniert einen serverseitig über <code>GET /api/map-export</code> (ArcGIS MapServer Export) erzeugten Kartenhintergrund mit einem per <code>html2canvas</code> gerenderten Overlay aller taktischen Zeichen und Zeichnungen.</li>
+    <li><b>Debriefing-Archiv &amp; JSON:</b> Beim Start des Debriefings werden alle verknüpften Erkundungs- und Leitstellenbilder als komprimierte JPEG-Data-URLs (<code>createEmbeddedThumbnail()</code>) eingebettet und per <code>POST /api/debriefings</code> dauerhaft unter <code>data/debriefings/debrief_&lt;titel&gt;_&lt;datum&gt;_&lt;session&gt;.json</code> abgelegt.</li>
+    <li><b>Eigenständiger HTML- &amp; PDF-Export:</b> <code>buildReportHtml()</code> generiert eine eigenständige HTML-Datei mit eingebetteter Leaflet/MapLibre-Karte, Abschlussbild und kompletter Timeline; <code>printDebrief()</code> erstellt zusätzlich ein hochauflösendes Druckbild der aktuellen Replay-Karte für den Browser-PDF-Druck (A4 Querformat).</li>
+  </ul>
+</section>
+
+<section id="server">
+  <h2>19. Server und REST-/WebSocket-Schnittstellen (<code>server.js</code>)</h2>
+  <table>
+    <tr><th>Methode / Pfad</th><th>Funktion</th></tr>
+    <tr><td class="api">GET /api/health</td><td>Statusabfrage und Anzahl aktiver In-Memory-Sitzungen.</td></tr>
+    <tr><td class="api">GET /api/network-info</td><td>Liefert <code>localhost</code>-URL sowie alle externen IPv4-Adressen des Hosts.</td></tr>
+    <tr><td class="api">POST /api/sessions</td><td>Erzeugt einen 6-stelligen Sitzungscode und initialisiert den Session-Container.</td></tr>
+    <tr><td class="api">GET / PUT /api/organization</td><td>Liest bzw. validiert und speichert <code>data/organization.json</code> atomar.</td></tr>
+    <tr><td class="api">GET / PUT /api/scenarios</td><td>Liest bzw. validiert und speichert <code>data/scenarios.json</code> atomar (max. 20&nbsp;MB).</td></tr>
+    <tr><td class="api">GET /api/images</td><td>Liefert die permanente Bildbibliothek aus <code>data/images/library.json</code>.</td></tr>
+    <tr><td class="api">POST /api/images/upload</td><td>Prüft Data-URL, Magic-Bytes (PNG/JPEG/WebP) und Größe (&le; 8&nbsp;MB) und speichert das Bild.</td></tr>
+    <tr><td class="api">GET /media/...</td><td>Liefert permanente oder sitzungsbezogene Bilddateien mit <code>X-Content-Type-Options: nosniff</code> aus.</td></tr>
+    <tr><td class="api">GET / POST /api/debriefings</td><td>Listet gespeicherte Debriefings bzw. speichert ein neues Debriefing exklusiv (<code>flag: 'wx'</code>, &le; 20&nbsp;MB).</td></tr>
+    <tr><td class="api">GET / DELETE /api/debriefings/:id</td><td>Lädt oder löscht ein einzelnes Debriefing anhand seiner internen ID.</td></tr>
+    <tr><td class="api">GET /api/map-export</td><td>Serverseitiger Proxy für statische ArcGIS-Kartenbilder (<code>street</code>, <code>topo</code>, <code>satellite</code>).</td></tr>
+    <tr><td class="api">GET /api/map-tile/:provider/:z/:x/:y</td><td>Tile-Proxy für OSM-, Esri-Topo- und Esri-Satellitenkacheln.</td></tr>
+    <tr><td class="api">WS /ws</td><td>Bidirektionale Echtzeit-Kommunikation (<code>JOIN</code>, <code>SYNC</code>, <code>ROLE_*</code>, <code>PARTICIPANT_VIEW_*</code>, <code>PARTICIPANT_OBSERVER_STATE_*</code>).</td></tr>
+  </table>
+</section>
+
+<section id="data">
+  <h2>20. Datenmodelle</h2>
+  <h3>20.1 Übersicht der Kernobjekte</h3>
+  <div style="overflow:auto;background:#07101c;border:1px solid #29415e;border-radius:12px;padding:22px;margin:16px 0">
+    <svg viewBox="0 0 1140 820" width="1140" height="820" role="img" aria-label="Datenmodell der Digitalen Planübungsplatte" style="max-width:none;font-family:system-ui,-apple-system,Segoe UI,sans-serif">
+      <defs>
+        <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+        <style>
+          .box{fill:#0f1b2d;stroke:#365a7d;stroke-width:2}
+          .head{fill:#132d49}
+          .ttl{fill:#fff;font-weight:800;font-size:15px}
+          .f{fill:#cbd5e1;font-size:12px}
+          .rel{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+          .lbl{fill:#93c5fd;font-size:11px;font-weight:700}
+          .persist{fill:#10271f;stroke:#267453}
+          .org{fill:#1c1936;stroke:#6366f1}
+        </style>
+      </defs>
+      <!-- Organization -->
+      <g transform="translate(30,25)">
+        <rect class="org" width="310" height="195" rx="10"/>
+        <text class="ttl" x="15" y="28">Organization (v3)</text>
+        <text class="f" x="15" y="56">incidentCommand { enabled, leaderEnabled, vehicleId }</text>
+        <text class="f" x="15" y="80">vehicles[] { id, symbolId, callSign, leaderEnabled,</text>
+        <text class="f" x="25" y="98">defaultStrength: { leaders, crew, pa } }</text>
+        <text class="f" x="15" y="122">units[] { id, name, type, vehicleIds[], leaderEnabled }</text>
+        <text class="f" x="15" y="152">Persistenz: data/organization.json</text>
+      </g>
+      <!-- Scenario -->
+      <g transform="translate(410,25)">
+        <rect class="box" width="310" height="205" rx="10"/>
+        <path class="head" d="M10 0h290a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
+        <text class="ttl" x="15" y="28">Scenario</text>
+        <text class="f" x="15" y="64">id, title, lastSavedAt</text>
+        <text class="f" x="15" y="86">mapState, windAngle, weatherId</text>
+        <text class="f" x="15" y="108">dispatch { keyword, datetime, address, unitIds, vehicleIds }</text>
+        <text class="f" x="15" y="130">boardObjects[] &rarr; Token</text>
+        <text class="f" x="15" y="152">drawings[] &rarr; Drawing</text>
+        <text class="f" x="15" y="174">organization (v2 Referenzen)</text>
+      </g>
+      <!-- RoleAssignment & CommunicationMessage -->
+      <g transform="translate(790,25)">
+        <rect class="org" width="320" height="205" rx="10"/>
+        <text class="ttl" x="15" y="28">RoleAssignment &amp; Message</text>
+        <text class="f" x="15" y="56">Assignment { senderId, username, role, targetId }</text>
+        <text class="f" x="15" y="80">Message { id, type ("order"|"report"|"control_center"),</text>
+        <text class="f" x="25" y="98">sender, recipient, resolvedRecipientIds[],</text>
+        <text class="f" x="25" y="116">text, status, completionText, threadId }</text>
+        <text class="f" x="15" y="148">Status: sent &rarr; acknowledged &rarr; completion_sent &rarr; closed</text>
+      </g>
+      <!-- Token -->
+      <g transform="translate(30,295)">
+        <rect class="box" width="310" height="245" rx="10"/>
+        <path class="head" d="M10 0h290a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
+        <text class="ttl" x="15" y="28">Token</text>
+        <text class="f" x="15" y="64">uid, symbolId, vehicleId?</text>
+        <text class="f" x="15" y="86">x, y, lat, lng</text>
+        <text class="f" x="15" y="108">label, note, rotation, scale</text>
+        <text class="f" x="15" y="130">hidden, revealMode ("auto"|"manual")</text>
+        <text class="f" x="15" y="152">ownerRole, ownerName, source, osmId</text>
+        <text class="f" x="15" y="174">linkedImage &rarr; ImageMetadata</text>
+      </g>
+      <!-- Drawing -->
+      <g transform="translate(410,295)">
+        <rect class="box" width="310" height="205" rx="10"/>
+        <path class="head" d="M10 0h290a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
+        <text class="ttl" x="15" y="28">Drawing</text>
+        <text class="f" x="15" y="64">id, type, color</text>
+        <text class="f" x="15" y="86">points[] { x, y, lat, lng }</text>
+        <text class="f" x="15" y="108">radiusMeters? (für Zonen)</text>
+        <text class="f" x="15" y="130">text? (für Notizen)</text>
+        <text class="f" x="15" y="152">ownerRole, ownerName</text>
+      </g>
+      <!-- Debriefing -->
+      <g transform="translate(790,295)">
+        <rect class="box" width="320" height="255" rx="10"/>
+        <path class="head" d="M10 0h300a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
+        <text class="ttl" x="15" y="28">Debriefing (v19)</text>
+        <text class="f" x="15" y="64">formatVersion: 19, id, sessionCode</text>
+        <text class="f" x="15" y="86">startedAt, endedAt, title, address</text>
+        <text class="f" x="15" y="108">organizationInitial, messages{}</text>
+        <text class="f" x="15" y="130">leadershipEvents[], events[]</text>
+        <text class="f" x="15" y="152">snapshots[] &rarr; SnapshotState</text>
+        <text class="f" x="15" y="174">finalImage (JPEG Data-URL)</text>
+        <text class="f" x="15" y="202">Persistenz: data/debriefings/*.json</text>
+      </g>
+      <!-- ImageMetadata -->
+      <g transform="translate(30,615)">
+        <rect class="persist" width="310" height="130" rx="10"/>
+        <text class="ttl" x="15" y="30">ImageMetadata</text>
+        <text class="f" x="15" y="58">id, label, originalName, mime, size</text>
+        <text class="f" x="15" y="80">permanent, url, createdAt</text>
+        <text class="f" x="15" y="104">Persistenz: library.json + Bilddatei</text>
+      </g>
+      <!-- SnapshotState -->
+      <g transform="translate(790,615)">
+        <rect class="persist" width="320" height="150" rx="10"/>
+        <text class="ttl" x="15" y="30">SnapshotState</text>
+        <text class="f" x="15" y="58">tokens[], drawings[], dispatch</text>
+        <text class="f" x="15" y="80">vehicleStatuses{}, vehicleStrengths{}</text>
+        <text class="f" x="15" y="102">organization, roleAssignments[], messageIds[]</text>
+        <text class="f" x="15" y="124">incidentLog[], windAngle, weatherId, map, timerSeconds</text>
+      </g>
+      <!-- Relations -->
+      <path class="rel" d="M340 120 L410 120"/><text class="lbl" x="352" y="110">referenziert</text>
+      <path class="rel" d="M480 230 L260 295"/><text class="lbl" x="330" y="255">0..n</text>
+      <path class="rel" d="M565 230 L565 295"/><text class="lbl" x="577" y="268">0..n</text>
+      <path class="rel" d="M185 540 L185 615"/><text class="lbl" x="198" y="582">0..1</text>
+      <path class="rel" d="M950 550 L950 615"/><text class="lbl" x="962" y="586">1..n</text>
+      <path class="rel" d="M950 230 L950 295"/><text class="lbl" x="962" y="268">historisiert</text>
+    </svg>
+  </div>
+</section>
+
+<section id="security">
+  <h2>21. Validierung und Schutzmechanismen</h2>
+  <ul>
+    <li><b>Größenlimits:</b> REST-JSON-Bodies sind auf 12&nbsp;MB (Upload) bzw. 20&nbsp;MB (Szenarien/Debriefings) begrenzt; Observer-Snapshots sind auf 512&nbsp;KB, 2000 Tokens und 1000 Zeichnungen limitiert.</li>
+    <li><b>Prototype-Pollution-Schutz:</b> <code>hasUnsafeSnapshotKey()</code> prüft eingehende Observer-Snapshots rekursiv auf <code>__proto__</code>, <code>prototype</code> und <code>constructor</code>.</li>
+    <li><b>Datei- &amp; Pfadsicherheit:</b> Bild-Uploads werden über echte Datei-Header (Magic Bytes für PNG, JPEG, WebP) validiert; Medienpfade verwenden <code>path.basename()</code> und bereinigte Session-IDs; Debriefing-Dateinamen werden über <code>safeDebriefFilename()</code> geprüft und kollisionsfrei angelegt.</li>
+    <li><b>Serverseitige Autorisierung:</b> Sämtliche Rollenzuweisungen, Auftragsübergänge (<code>authorizeAssignmentEvent</code>), Dienstwegmeldungen (<code>authorizeCommunicationReport</code>), Leitstellenmeldungen, Fahrzeugaufstellungen und Statuswechsel werden im Server gegen Session- und Organisationszustand verifiziert.</li>
+  </ul>
+</section>
+
+<section id="extension">
+  <h2>22. Typische Erweiterungspunkte</h2>
+  <ul>
+    <li><b>Neue Fahrzeug- oder Taktiksymbole:</b> In <code>index.html</code> im Array <code>TACTICAL_SYMBOLS</code> ergänzen. Bei neuen Fahrzeug-IDs müssen diese zusätzlich in <code>VEHICLE_SYMBOLS</code> in <code>server/server.js</code> eingetragen und bei Erkundungsfähigkeit in <code>RECON_SYMBOL_IDS</code> aufgenommen werden.</li>
+    <li><b>Neue Synchronisierungsereignisse:</b> Sender/Empfänger in <code>index.html</code> (oder einem Zusatzmodul) implementieren, bei Teilnehmersendung in <code>participantAllowed</code> in <code>server/server.js</code> freigeben und für die Auswertung in <code>relevantTypes</code> sowie <code>friendlyText()</code> in <code>debriefing.js</code> abbilden.</li>
+    <li><b>Zusätzliche Snapshot-Felder:</b> In <code>fullSnapshot()</code> (<code>debriefing.js</code>) aufnehmen und bei Bedarf in <code>renderReplayState()</code> (2D) sowie <code>renderReplay3dState()</code> (3D) darstellen.</li>
+  </ul>
+</section>
+
+<section id="flow">
+  <h2>23. Kernabläufe &amp; Sequenzdiagramme</h2>
+  <p>Die folgenden Sequenzdiagramme veranschaulichen die zeitliche Interaktion zwischen Browser-Modulen, WebSocket-Server und Dateisystem-Persistenz.</p>
+
+  <h3>23.1 Netzwerkübung starten, Rollen zuweisen &amp; Observer verbinden</h3>
+  <div class="seqwrap">
+    <svg class="seq" viewBox="0 0 1060 540" role="img" aria-label="Sequenzdiagramm Netzwerkübung starten und Rollen zuweisen">
+      <defs>
+        <marker id="sa1" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#7dd3fc"/></marker>
+        <marker id="sr1" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker>
+      </defs>
+      <rect class="actor" x="20" y="20" width="160" height="42" rx="8"/><text class="actorText" x="100" y="46">Übungsleitung</text>
+      <rect class="actor" x="230" y="20" width="160" height="42" rx="8"/><text class="actorText" x="310" y="46">start.html / index.html</text>
+      <rect class="actor" x="440" y="20" width="170" height="42" rx="8"/><text class="actorText" x="525" y="46">server.js (HTTP/WS)</text>
+      <rect class="actor" x="660" y="20" width="165" height="42" rx="8"/><text class="actorText" x="742" y="46">Teilnehmer</text>
+      <rect class="actor" x="875" y="20" width="165" height="42" rx="8"/><text class="actorText" x="957" y="46">Observer</text>
+      <path class="life" d="M100 62V505M310 62V505M525 62V505M742 62V505M957 62V505"/>
+      <path class="msg" marker-end="url(#sa1)" d="M100 98H310"/><text class="msgText" x="130" y="90">Netzwerkübung starten</text>
+      <path class="msg" marker-end="url(#sa1)" d="M310 135H525"/><text class="msgText" x="355" y="127">POST /api/sessions &rarr; sessionCode</text>
+      <path class="msg" marker-end="url(#sa1)" d="M310 175H525"/><text class="msgText" x="365" y="167">WS JOIN (role: trainer)</text>
+      <path class="ret" marker-end="url(#sr1)" d="M525 210H310"/><text class="msgText" x="365" y="202">JOIN_ACK + ROLE_ASSIGNMENTS</text>
+      <path class="msg" marker-end="url(#sa1)" d="M742 255H525"/><text class="msgText" x="565" y="247">WS JOIN (role: student, username)</text>
+      <path class="ret" marker-end="url(#sr1)" d="M525 290H310"/><text class="msgText" x="355" y="282">PRESENCE_JOIN (an Trainer &amp; Observer)</text>
+      <path class="msg" marker-end="url(#sa1)" d="M100 335H525"/><text class="msgText" x="210" y="327">ROLE_ASSIGN (participantId, role, targetId)</text>
+      <path class="ret" marker-end="url(#sr1)" d="M525 375H742"/><text class="msgText" x="565" y="367">ROLE_ASSIGNED + ROLE_ASSIGNMENTS</text>
+      <path class="msg" marker-end="url(#sa1)" d="M957 425H525"/><text class="msgText" x="620" y="417">PARTICIPANT_VIEW_SUBSCRIBE + STATE_SUBSCRIBE</text>
+      <path class="ret" marker-end="url(#sr1)" d="M525 465H957"/><text class="msgText" x="635" y="457">Live-Kamera &amp; UI-Snapshots (Read-Only)</text>
+    </svg>
+  </div>
+
+  <h3>23.2 Hierarchische Auftragskommunikation (Befehlskette)</h3>
+  <div class="seqwrap">
+    <svg class="seq" viewBox="0 0 1060 470" role="img" aria-label="Sequenzdiagramm hierarchische Auftragskommunikation">
+      <defs>
+        <marker id="sa2" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#7dd3fc"/></marker>
+        <marker id="sr2" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker>
+      </defs>
+      <rect class="actor" x="25" y="20" width="190" height="42" rx="8"/><text class="actorText" x="120" y="46">Vorgesetzter (EL / EinFü)</text>
+      <rect class="actor" x="310" y="20" width="200" height="42" rx="8"/><text class="actorText" x="410" y="46">server.js (Autorisierung)</text>
+      <rect class="actor" x="605" y="20" width="190" height="42" rx="8"/><text class="actorText" x="700" y="46">Unterstellter (EinFü / FzFü)</text>
+      <rect class="actor" x="860" y="20" width="175" height="42" rx="8"/><text class="actorText" x="947" y="46">Übungsleitung / Debrief</text>
+      <path class="life" d="M120 62V435M410 62V435M700 62V435M947 62V435"/>
+      <path class="msg" marker-end="url(#sa2)" d="M120 105H410"/><text class="msgText" x="175" y="97">SYNC: ASSIGNMENT_CREATED</text>
+      <path class="msg" marker-end="url(#sa2)" d="M410 145H410"/><text class="msgText" x="425" y="137">canSendOrder() + offenen Auftrag prüfen</text>
+      <path class="ret" marker-end="url(#sr2)" d="M410 185H700"/><text class="msgText" x="470" y="177">SYNC: ASSIGNMENT_CREATED + INCIDENT_LOG_SYNC</text>
+      <path class="msg" marker-end="url(#sa2)" d="M700 230H410"/><text class="msgText" x="495" y="222">SYNC: ASSIGNMENT_ACK</text>
+      <path class="ret" marker-end="url(#sr2)" d="M410 265H120"/><text class="msgText" x="200" y="257">Bestätigung an Auftraggeber</text>
+      <path class="msg" marker-end="url(#sa2)" d="M700 310H410"/><text class="msgText" x="475" y="302">SYNC: ASSIGNMENT_COMPLETED (completionText)</text>
+      <path class="ret" marker-end="url(#sr2)" d="M410 350H120"/><text class="msgText" x="180" y="342">Erledigtmeldung an Auftraggeber</text>
+      <path class="msg" marker-end="url(#sa2)" d="M120 395H410"/><text class="msgText" x="170" y="387">SYNC: ASSIGNMENT_COMPLETION_ACK &rarr; status: closed</text>
+      <path class="ret" marker-end="url(#sr2)" d="M410 420H947"/><text class="msgText" x="620" y="412">Alle Schritte werden im Debriefing &amp; Log gespeichert</text>
+    </svg>
+  </div>
+
+  <h3>23.3 Übung beenden &amp; Debriefing speichern</h3>
+  <div class="seqwrap">
+    <svg class="seq" viewBox="0 0 1060 460" role="img" aria-label="Sequenzdiagramm Übung beenden und Debriefing">
+      <defs>
+        <marker id="sa3" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#7dd3fc"/></marker>
+        <marker id="sr3" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker>
+      </defs>
+      <rect class="actor" x="20" y="20" width="160" height="42" rx="8"/><text class="actorText" x="100" y="46">Übungsleitung</text>
+      <rect class="actor" x="240" y="20" width="180" height="42" rx="8"/><text class="actorText" x="330" y="46">debriefing.js</text>
+      <rect class="actor" x="480" y="20" width="170" height="42" rx="8"/><text class="actorText" x="565" y="46">server.js</text>
+      <rect class="actor" x="710" y="20" width="165" height="42" rx="8"/><text class="actorText" x="792" y="46">data/debriefings</text>
+      <rect class="actor" x="905" y="20" width="135" height="42" rx="8"/><text class="actorText" x="972" y="46">Teilnehmer</text>
+      <path class="life" d="M100 62V425M330 62V425M565 62V425M792 62V425M972 62V425"/>
+      <path class="msg" marker-end="url(#sa3)" d="M100 105H330"/><text class="msgText" x="135" y="97">Einsatz beenden &rarr; Debriefing starten</text>
+      <path class="msg" marker-end="url(#sa3)" d="M330 148H330"/><text class="msgText" x="345" y="140">prepareDebrief(): Abschlussbild + Thumbnails einbetten</text>
+      <path class="msg" marker-end="url(#sa3)" d="M330 192H565"/><text class="msgText" x="385" y="184">POST /api/debriefings (v19)</text>
+      <path class="msg" marker-end="url(#sa3)" d="M565 235H792"/><text class="msgText" x="605" y="227">debrief_&lt;titel&gt;_&lt;zeit&gt;_&lt;code&gt;.json</text>
+      <path class="ret" marker-end="url(#sr3)" d="M565 275H330"/><text class="msgText" x="405" y="267">HTTP 201 { ok, id, filename }</text>
+      <path class="msg" marker-end="url(#sa3)" d="M100 325H330"/><text class="msgText" x="150" y="317">„An Teilnehmer senden“</text>
+      <path class="ret" marker-end="url(#sr3)" d="M330 368H972"/><text class="msgText" x="530" y="360">DEBRIEFING_REMOTE_OPEN / _STATE / _CAMERA</text>
+      <rect class="noteBox" x="620" y="388" width="415" height="36" rx="7"/><text class="noteText" x="635" y="410">Teilnehmer folgen live der Timeline und 2D/3D-Kamera der Übungsleitung.</text>
+    </svg>
+  </div>
+</section>
+
+<div class="footer">Technische Bestandsdokumentation zur aktuellen Version der Digitalen Planübungsplatte (Stand: Codebasis v19 / Organisation v3).</div>
+</main>
+</div>
+</body>
+</html>
