@@ -256,6 +256,7 @@ Bitte **GitHub Issues** verwenden und nach Möglichkeit angeben:
 - erwartetes Verhalten
 - tatsächliches Verhalten
 - relevante Screenshots oder Fehlermeldungen
+- ggf. Server-Log und dazugehörige Debriefing.json
 
 ---
 
