@@ -38,6 +38,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 
 ### Taktische Zeichen und Zeichnungen
 - Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren
+- Verwaltung verfügbarer Fahrzeugtypen (Bezeichnung, Standardstärke, optionale eigene SVG-Darstellung bis 256 KiB sowie Löschschutz bei Verwendung)
 - Zeichen platzieren, verschieben, drehen und skalieren
 - Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
 - B- und C-Schlauchleitungen
@@ -209,7 +210,7 @@ digitale-planuebungsplatte/
 │   └── debriefing.js
 ├── server/                 # Node.js-Server
 ├── api/                    # weitere Server-/API-Bestandteile
-├── data/                   # Szenarien, Bilder, Debriefings und Sitzungsdaten
+├── data/                   # Szenarien, Fahrzeugtypen, Bilder, Debriefings und Sitzungsdaten
 ├── legacy/                 # ältere/originale Entwicklungsstände, falls enthalten
 ├── start-windows.cmd
 ├── start-linux.sh
