@@ -173,6 +173,7 @@
     <a href="#sec-1">1. Start &amp; Netzwerkbetrieb</a>
     <a href="#sec-2">2. Einheiten &amp; Führung</a>
     <a href="#sec-2b">2a. Fahrzeugtypen verwalten</a>
+    <a href="#sec-2c">2b. Taktische Zeichen verwalten</a>
     <a href="#sec-3">3. Einsatz anlegen &amp; alarmieren</a>
     <a href="#sec-4">4. Lagekarte, 3D &amp; Zeichen</a>
     <a href="#sec-5">5. Erkundung, POI &amp; Bilder</a>
@@ -231,6 +232,29 @@
       </div>
     </div>
     <div class="info"><b>Sicherheitsprüfung bei eigenen SVGs:</b> Hochgeladene SVG-Dateien werden lokal vorgeprüft und beim Speichern verbindlich durch den Server validiert. Skripte, Ereignis-Attribute, externe Ressourcen (<code>http://</code>/<code>https://</code>) sowie XML-Konstrukte wie <code>DOCTYPE</code> oder Kommentare sind aus Sicherheitsgründen unzulässig.</div>
+  </div>
+
+  <h2 id="sec-2c">2b. Taktische Zeichen verwalten</h2>
+  <div class="card">
+    <p>Über die Schaltfläche <b>Taktische Zeichen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Nicht-Fahrzeugzeichen (<code>tactical-symbol-types.json</code>) über die fünf Kategorien <i>Einheiten / Formationen</i>, <i>Führung / Orte</i>, <i>Löschwasser</i>, <i>Material</i> und <i>Gefahren</i> hinweg.</p>
+    <div class="grid-2">
+      <div class="subcard">
+        <h3>Zeichen anlegen &amp; bearbeiten</h3>
+        <ul>
+          <li><b>Kategorie &amp; Neues Zeichen:</b> Wählen Sie oben den gewünschten Kategorie-Reiter und klicken Sie auf <b>Neu</b>, um ein eigenes taktisches Zeichen anzulegen, oder wählen Sie links ein vorhandenes Zeichen zur Bearbeitung aus.</li>
+          <li><b>Technische ID &amp; Kategorie:</b> Die technische ID (Kleinbuchstaben, Ziffern, Unterstriche und Bindestriche, max. 80 Zeichen) sowie die Kategorie sind nach dem Anlegen unveränderlich.</li>
+          <li><b>Name &amp; Standardbeschriftung:</b> Legen Sie den Anzeigenamen in der Palette (max. 120 Zeichen) sowie die Standardbeschriftung beim Platzieren auf der Karte (max. 80 Zeichen) fest.</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h3>Eigene SVG-Darstellung &amp; Systemzeichen</h3>
+        <ul>
+          <li><b>SVG-Grafik anpassen:</b> Über <b>SVG auswählen</b> hinterlegen Sie eine eigene SVG-Datei (max. 256 KiB; identische Sicherheitsprüfung wie bei Fahrzeugtypen) und prüfen sie in der Vorschau. Mit <b>SVG entfernen</b> setzen Sie das Zeichen auf den statischen oder generischen Kategorie-Fallback zurück.</li>
+          <li><b>Systemzeichen &amp; Löschen:</b> Eingebaute Standardzeichen sind als <code>Systemzeichen</code> gekennzeichnet und unterliegen den serverseitigen Schutzregeln. Eigene Zeichen können über <b>Löschen</b> → <b>Endgültig löschen</b> entfernt werden, sofern sie nicht mehr in gespeicherten Szenarien referenziert werden.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="info"><b>Hinweis für gespeicherte Szenarien:</b> Beim Speichern eines Szenarios wird ein Katalog-Snapshot der verwendeten Zeichen mitgesichert, sodass ältere Szenarien auch nach späteren Änderungen oder Löschungen am Zeichenkatalog stabil dargestellt werden.</div>
   </div>
 
   <h2 id="sec-3">3. Neuen Einsatz anlegen &amp; alarmieren</h2>

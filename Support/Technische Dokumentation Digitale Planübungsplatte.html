@@ -178,7 +178,7 @@ ul{padding-left:22px}
 <header class="hero">
   <div class="eyebrow">Code-Level Referenz</div>
   <h1>Digitale Planübungsplatte</h1>
-  <p class="lead">Technische System- und Architekturreferenz auf Basis des aktuellen Quellcodes: Zustandsmodell, Karten- und 3D-Rendering, Stammdaten-Organisation, hierarchische Auftragskommunikation, passiver Observer-Modus, WebSocket-Synchronisierung, Debriefing (Format v19) und Server-Persistenz.</p>
+  <p class="lead">Technische System- und Architekturreferenz auf Basis des aktuellen Quellcodes: Zustandsmodell, Karten- und 3D-Rendering, Fahrzeugtypen- (v2) und Zeichenverwaltung (v1), historisch stabile Szenario-Symbolsnapshots (v1), Stammdaten-Organisation (v3), hierarchische Auftragskommunikation, passiver Observer-Modus, WebSocket-Synchronisierung, Debriefing (Format v19) und Server-Persistenz.</p>
   <div>
     <span class="badge">Browser-Frontend</span>
     <span class="badge">Node.js &ge; 20</span>
@@ -191,9 +191,9 @@ ul{padding-left:22px}
 
 <section id="zweck">
   <h2>1. Zweck und Scope</h2>
-  <p>Die Anwendung realisiert eine netzwerkfähige digitale Planübungsplatte für die taktische Feuerwehrausbildung. Das Browser-Frontend vereint georeferenzierte 2D- und 3D-Kartenansichten, taktische Zeichen, Freihand- und Vektorzeichnungen, Stammdaten für Fahrzeuge und taktische Einheiten, hierarchische Führungsrollen, Befehlsketten-Kommunikation, Digitalfunk-Status inklusive Ausrückstärken, passive Teilnehmerbeobachtung (Observer) sowie ein historisches Debriefing mit 2D/3D-Replay.</p>
-  <p>Ein schlanker Node.js-HTTP/WebSocket-Server (<code>server/server.js</code>, Standardport <code>8080</code>) liefert die statischen Dateien aus, persistiert Stammdaten, Szenarien, Medien und Debriefings atomar auf dem Dateisystem und autorisiert sämtliche Netzwerkaktionen.</p>
-  <div class="note"><b>Dokumentationsprinzip:</b> Diese Referenz beschreibt die tatsächliche Implementierung der bereitgestellten Dateien (<code>index.html</code>, <code>start.html</code>, <code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>, <code>server.js</code> sowie die JSON-Dateien). Sie ersetzt keine Benutzerhilfe oder End-to-End-Tests.</div>
+  <p>Die Anwendung realisiert eine netzwerkfähige digitale Planübungsplatte für die taktische Feuerwehrausbildung. Das Browser-Frontend vereint georeferenzierte 2D- und 3D-Kartenansichten, taktische Zeichen, Freihand- und Vektorzeichnungen, verwaltbare Fahrzeugtypen und taktische Nicht-Fahrzeugzeichen inklusive eigener SVG-Darstellungen, historisch stabile Szenario-Symbolsnapshots, Stammdaten für Fahrzeuge und taktische Einheiten, hierarchische Führungsrollen, Befehlsketten-Kommunikation, Digitalfunk-Status inklusive Ausrückstärken, passive Teilnehmerbeobachtung (Observer) sowie ein historisches Debriefing mit 2D/3D-Replay.</p>
+  <p>Ein schlanker Node.js-HTTP/WebSocket-Server (<code>server/server.js</code>, Standardport <code>8080</code>) liefert die statischen Dateien aus, initialisiert und persistiert Fahrzeugtypen, taktische Zeichen, Stammdaten, Szenarien, Medien und Debriefings atomar auf dem Dateisystem und autorisiert sämtliche Netzwerkaktionen.</p>
+  <div class="note"><b>Dokumentationsprinzip:</b> Diese Referenz beschreibt die tatsächliche Implementierung der bereitgestellten Dateien (<code>index.html</code>, <code>start.html</code>, <code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>, <code>server.js</code>, <code>vehicle-types.json</code>, <code>tactical-symbol-types.json</code> sowie die JSON-Dateien). Sie ersetzt keine Benutzerhilfe oder End-to-End-Tests.</div>
 </section>
 
 <section id="architektur">
@@ -201,7 +201,7 @@ ul{padding-left:22px}
   <div class="flow">start.html
    │  Session erzeugen (POST /api/sessions) oder mit Benutzername + Übungscode beitreten
    ▼
-index.html  ──────────────── Hauptanwendung &amp; Laufzeitzustand (window.state)
+index.html  ──────────────── Hauptanwendung, Fahrzeugtypen-/Zeichen-Katalog &amp; Editor, Laufzeitzustand (window.state)
    │   ├─ Leaflet: 2D-Karten-Engine (Gebäude, Straße, Topo, Luftbild, Offline-Brett)
    │   ├─ MapLibre GL: 3D-Gebäudeansicht &amp; Marker-Projektion
    │   ├─ HTML5 Canvas: Planquadrat-Raster &amp; 2D-Zeichenfläche
@@ -213,13 +213,15 @@ index.html  ──────────────── Hauptanwendung &amp
    ├── debriefing.js ─────── Event-Recorder, Snapshots (v19), 2D/3D-Replay &amp; Exporte
    │
    └── HTTP + WebSocket ──── server/server.js
+          ├─ data/vehicle-types.json       (Fahrzeugtypen v2 inkl. SVG, atomar + Migration v1&rarr;v2)
+          ├─ data/tactical-symbol-types.json (Nicht-Fahrzeugzeichen v1 inkl. SVG, atomar)
           ├─ data/organization.json        (Stammdaten v3, atomar)
           ├─ data/scenarios.json           (Szenarien v2, atomar)
           ├─ data/images/library.json      (Permanente Bildbibliothek + Dateien)
           ├─ data/debriefings/*.json       (Abgeschlossene Übungsverläufe)
           ├─ data/logs/server-YYYY-MM-DD.log (Strukturierte Sync-/Observer-Logs)
           └─ In-Memory-Sessions            (Clients, Tokens, Rollen, Snapshots, Subscriptions)</div>
-  <p>Die Zusatzmodule (<code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>) sind entkoppelt aufgebaut: Sie kommunizieren über definierte globale Schnittstellen (<code>window.planOrganization</code>, <code>window.planOrganizationDispatch</code>, <code>window.planRoleAssignments</code>, <code>window.planPermissions</code>, <code>window.planCommunication</code>, <code>window.Debriefing</code>, <code>window.planDebriefData</code>), Custom Events (<code>plan-role-message</code>, <code>plan-organization-loaded</code>, <code>participant-observer-ui-changed</code>) sowie gezieltes Funktions-Wrapping (z.&nbsp;B. für <code>broadcastLiveSync</code>, <code>handleIncomingSyncMessage</code>, <code>renderAllTokens</code> und <code>updateInspectorPanel</code>).</p>
+  <p>Die Zusatzmodule (<code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>) sind entkoppelt aufgebaut: Sie kommunizieren über definierte globale Schnittstellen (<code>window.planOrganization</code>, <code>window.planOrganizationDispatch</code>, <code>window.planRoleAssignments</code>, <code>window.planPermissions</code>, <code>window.planCommunication</code>, <code>window.Debriefing</code>, <code>window.planDebriefData</code>), Custom Events (<code>plan-role-message</code>, <code>plan-organization-loaded</code>, <code>plan-vehicle-types-loaded</code>, <code>plan-tactical-symbol-types-loaded</code>, <code>participant-observer-ui-changed</code>) sowie gezieltes Funktions-Wrapping (z.&nbsp;B. für <code>broadcastLiveSync</code>, <code>handleIncomingSyncMessage</code>, <code>renderAllTokens</code> und <code>updateInspectorPanel</code>).</p>
 </section>
 
 <section id="dateien">
@@ -227,12 +229,14 @@ index.html  ──────────────── Hauptanwendung &amp
   <table>
     <tr><th>Datei</th><th>Verantwortungsbereich</th></tr>
     <tr><td class="file">start.html</td><td>Einstiegsseite: Ermittelt erreichbare IPv4-Netzwerkadressen (<code>GET /api/network-info</code>), erzeugt neue Netzwerksitzungen (<code>POST /api/sessions</code>) und leitet Übungsleitung (<code>role=trainer</code>) oder Teilnehmende (<code>role=student</code>) mit Sessioncode an <code>index.html</code> weiter.</td></tr>
-    <tr><td class="file">index.html</td><td>Kern-UI und Basislogik: Tailwind-Layout, <code>TACTICAL_SYMBOLS</code>, globaler <code>state</code>, Leaflet-2D-Karte, MapLibre-3D-Ansicht, Zeichen-Canvas, Einsatz-HUD, Alarmierung, Nachalarm, Digitalfunk-Status, Leitstellenmeldungen und WebSocket-Transport.</td></tr>
+    <tr><td class="file">index.html</td><td>Kern-UI und Basislogik: Tailwind-Layout, <code>TACTICAL_SYMBOLS</code> sowie Laufzeitkataloge für Fahrzeugtypen (<code>loadVehicleTypeRuntimeCatalog()</code>) und taktische Nicht-Fahrzeugzeichen (<code>loadTacticalSymbolRuntimeCatalog()</code>), Verwaltungsmodale für Fahrzeugtypen und taktische Zeichen, historisch stabile Szenario-Symbolauflösung, globaler <code>state</code>, Leaflet-2D-Karte, MapLibre-3D-Ansicht, Zeichen-Canvas, Einsatz-HUD, Alarmierung, Nachalarm, Digitalfunk-Status, Leitstellenmeldungen und WebSocket-Transport.</td></tr>
     <tr><td class="file">organization.js</td><td>Verwaltung der Organisations-Stammdaten (<code>organization.json</code>), modalbasierte Pflege von Fahrzeuginstanzen (inkl. <code>defaultStrength</code>), Einheiten und Einsatzleitung, Rollenzuweisung (<code>ROLE_ASSIGN</code> / <code>ROLE_UNASSIGN</code>) sowie clientseitige Rechteberechnung (<code>window.planPermissions</code>).</td></tr>
     <tr><td class="file">communication.js</td><td>Hierarchische Befehlsketten-Kommunikation: Auftragserteilung von oben nach unten (<code>ASSIGNMENT_CREATED</code>, <code>ASSIGNMENT_ACK</code>, <code>ASSIGNMENT_COMPLETED</code>, <code>ASSIGNMENT_COMPLETION_ACK</code>), Meldungen auf dem Dienstweg nach oben (<code>COMMUNICATION_REPORT_CREATED</code>) sowie Observer-UI-Spiegelung für Auftrags- und Meldungs-Popups.</td></tr>
     <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
     <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 19</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
-    <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte, atomare Dateispeicherung, ArcGIS-Kartenexport-Proxy, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
+    <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, ArcGIS-Kartenexport-Proxy, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
+    <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 2</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code> und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
+    <tr><td class="file">tactical-symbol-types.json</td><td>Persistierte Nicht-Fahrzeugzeichen (<code>formatVersion: 1</code>) über die fünf Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code> mit <code>id</code>, <code>category</code>, <code>name</code>, <code>defaultLabel</code> und optionalem <code>svg</code>.</td></tr>
     <tr><td class="file">organization.json</td><td>Persistierte Organisations-Stammdaten (<code>formatVersion: 3</code>) mit Fahrzeugen, Einheiten und <code>incidentCommand</code>.</td></tr>
     <tr><td class="file">scenarios.json</td><td>Persistierte Szenarien inklusive <code>mapState</code>, <code>dispatch</code>, <code>boardObjects</code>, <code>drawings</code> und <code>organization</code> (<code>formatVersion: 2</code>).</td></tr>
   </table>
@@ -253,8 +257,8 @@ index.html  ──────────────── Hauptanwendung &amp
 
   <h3>4.2 Rollenabhängige UI-Modi</h3>
   <ul>
-    <li><b>Trainer-Fenster:</b> Standardansicht mit vollem Zugriff auf Szenarien, Stammdaten, Einsatzanlage, Verdeckt-Steuerung und Debriefing.</li>
-    <li><b>Teilnehmer-Fenster (<code>body.student-window-mode</code>):</b> Blendet Elemente mit der Klasse <code>.trainer-only</code> aus und passt Funktionsbuttons dynamisch anhand von <code>window.planPermissions.current()</code> an.</li>
+    <li><b>Trainer-Fenster:</b> Standardansicht mit vollem Zugriff auf Szenarien, Fahrzeugtypen, Stammdaten, Einsatzanlage, Verdeckt-Steuerung und Debriefing.</li>
+    <li><b>Teilnehmer-Fenster (<code>body.student-window-mode</code>):</b> Blendet Elemente mit der Klasse <code>.trainer-only</code> aus (darunter auch die Fahrzeugtypen- und Zeichenverwaltung) und passt Funktionsbuttons dynamisch anhand von <code>window.planPermissions.current()</code> an.</li>
     <li><b>Observer-Fenster (<code>body.observer-mode</code>):</b> Wird entweder über <code>?role=observer</code> oder dynamisch durch Zuweisung der Rolle <code>observer</code> aktiviert. Sämtliche Interaktions- und Zeichenwerkzeuge sind gesperrt; einzig die Teilnehmerauswahl (<code>#observer-participant-select</code>) bleibt bedienbar.</li>
   </ul>
 
@@ -282,11 +286,28 @@ index.html  ──────────────── Hauptanwendung &amp
 </section>
 
 <section id="tokens">
-  <h2>6. Taktische Zeichen</h2>
-  <h3>6.1 Symbolbibliothek &amp; Darstellung</h3>
+  <h2>6. Taktische Zeichen und Laufzeitkataloge</h2>
+  <h3>6.1 Symbolbibliothek &amp; dynamischer Fahrzeugkatalog</h3>
   <p>Alle Symbole sind als Inline-SVGs im Array <code>TACTICAL_SYMBOLS</code> definiert (Kategorien: <code>vehicles</code>, <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code>, <code>hazards</code>). Fahrzeugsymbole verwenden eine einheitliche Seitenansicht (<code>viewBox="0 0 180 84"</code>) mit standardisierter Besatzung (<code>defaultStrength: { leaders, crew, pa }</code>) und werden auf der 2D-Karte mit einem Skalierungsfaktor von <code>0.36</code> gerendert, während taktische Zeichen und Gefahren in voller Symbolgröße erscheinen.</p>
+  <p>Der vollständige statische Fahrzeugbestand bleibt als <code>STATIC_VEHICLE_SYMBOLS</code> / <code>STATIC_VEHICLE_SYMBOLS_BY_ID</code> erhalten. Beim Start und nach Mutationen lädt <code>loadVehicleTypeRuntimeCatalog()</code> die aktuelle Liste über <code>GET /api/vehicle-types</code> und ersetzt ausschließlich die Kategorie <code>vehicles</code> in <code>TACTICAL_SYMBOLS</code> (bei Fehlern greift <code>restoreStaticVehicleCatalog()</code>). Fehlt ein eigenes SVG (<code>svg === null</code>), wird die statische Vorlage derselben ID oder ein generisches Fahrzeug-SVG (<code>mzf1</code>/<code>hlf20</code>) verwendet; eigene SVGs werden über Blob-URLs (<code>runtimeSymbolGraphicUrl()</code> / <code>symbolGraphicMarkup()</code>) gerendert und nach Aktualisierungen bereinigt. Anschließend löst das Frontend das Event <code>plan-vehicle-types-loaded</code> aus und aktualisiert Palette, Einsatz-HUD, Tokens und 3D-Ansicht.</p>
 
-  <h3>6.2 Datenstruktur eines platzierten Tokens</h3>
+  <h3>6.2 Fahrzeugtypen-Verwaltungsmodal</h3>
+  <p>Über die Schaltfläche <b>Fahrzeugtypen</b> (<code>#btn-open-vehicle-types</code>, nur für Nicht-Teilnehmer/Nicht-Observer) öffnet sich <code>#vehicle-types-modal</code>. Dort können Fahrzeugtypen angelegt, bearbeitet und gelöscht werden:</p>
+  <ul>
+    <li><b>Felder &amp; Validierung:</b> Technische ID (<code>^[a-z0-9_-]+$</code>, max. 80 Zeichen, im Bearbeitungsmodus unveränderlich), Bezeichnung (max. 120 Zeichen) sowie <code>defaultStrength</code> (<code>leaders</code>, <code>crew</code>, <code>pa</code> jeweils als Ganzzahl <code>0..99</code>).</li>
+    <li><b>SVG-Editor:</b> Optionaler Upload einer <code>.svg</code>-Datei (max. 256&nbsp;KiB) mit lokaler Vorprüfung (<code>validateLocalVehicleSvg()</code>) und Live-Vorschau, Entfernen- und Zurücksetzen-Aktionen; die endgültige Sicherheitsvalidierung erfolgt serverseitig.</li>
+    <li><b>Löschschutz (HTTP 409):</b> Vor dem Löschen prüft der Server über <code>findVehicleTypeReferences()</code>, ob der Typ in <code>data/organization.json</code> oder <code>data/scenarios.json</code> referenziert wird, und zeigt betroffene Fahrzeug- bzw. Szenario-IDs an.</li>
+  </ul>
+
+  <h3>6.3 Verwaltung taktischer Nicht-Fahrzeugzeichen</h3>
+  <p>Über die Schaltfläche <b>Taktische Zeichen</b> (<code>#btn-open-tactical-symbol-types</code>, nur für die Übungsleitung) öffnet sich <code>#tactical-symbol-types-modal</code> zur Pflege sämtlicher Nicht-Fahrzeugzeichen über die Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code>:</p>
+  <ul>
+    <li><b>Laufzeitkatalog &amp; Fallback:</b> <code>loadTacticalSymbolRuntimeCatalog()</code> lädt <code>GET /api/tactical-symbol-types</code>, validiert Einträge gegen <code>isValidRuntimeTacticalSymbol()</code> und schließt Kollisionen mit Fahrzeug-IDs aus. Fehlt ein eigenes SVG (<code>svg === null</code>), greift die eingebaute statische Vorlage (<code>STATIC_NON_VEHICLE_SYMBOLS_BY_ID</code>) oder ein kategoriebezogenes Fallback-Symbol (<code>genericTacticalSymbolTemplate()</code>); bei Ladefehlern stellt <code>restoreStaticNonVehicleCatalog()</code> den statischen Bestand wieder her.</li>
+    <li><b>Felder &amp; Systemzeichen-Schutz:</b> Technische ID (<code>^[a-z0-9][a-z0-9_-]{0,79}$</code>) und Kategorie sind nach dem Anlegen unveränderlich; Name (max. 120 Zeichen), Standardbeschriftung (max. 80 Zeichen) und SVG (max. 256&nbsp;KiB) lassen sich bearbeiten. Eingebaute Systemzeichen (<code>isSystemTacticalSymbol()</code>) werden im Editor gekennzeichnet und unterliegen den serverseitigen Schutzregeln; löschbare Einträge werden gegen gespeicherte Szenarien (<code>scenarioIds</code>) geprüft.</li>
+    <li><b>Live-Aktualisierung:</b> Nach dem Speichern oder Löschen wird <code>TOKENS_SYNC</code> mit <code>catalogRefresh: true</code> gesendet und <code>plan-tactical-symbol-types-loaded</code> ausgelöst, sodass Palette, Gefahrenauswahl, 2D-Tokens und 3D-Marker sofort aktualisiert werden.</li>
+  </ul>
+
+  <h3>6.4 Datenstruktur eines platzierten Tokens</h3>
   <pre>{
   uid: "tok_...",
   symbolId: "hlf20",
@@ -325,7 +346,7 @@ index.html  ──────────────── Hauptanwendung &amp
 <section id="scenario">
   <h2>9. Szenarien und Persistenz</h2>
   <p>Szenarien werden über <code>GET /api/scenarios</code> geladen und über <code>PUT /api/scenarios</code> atomar in <code>data/scenarios.json</code> gespeichert (<code>writeScenariosAtomic()</code> schreibt zunächst eine temporäre PID-/Timestamp-Datei und benennt diese per <code>fs.promises.rename()</code> um). Zusätzlich existieren im Frontend vier fest hinterlegte Vorlagen (<code>getBuiltInPresets()</code>), die bei Bedarf überschrieben werden können.</p>
-  <p>Beim Laden eines Szenarios (<code>applyScenarioToBoard()</code>) fragt <code>loadRealHydrantsForScenario()</code> über die Overpass-API (<code>emergency=fire_hydrant</code> im Umkreis von 250&nbsp;m) bis zu zwei reale Hydranten aus OpenStreetMap ab und platziert sie automatisch georeferenziert auf der Karte.</p>
+  <p>Beim Speichern eines Szenarios erfasst <code>collectScenarioSymbolIds()</code> alle darin referenzierten Fahrzeug- und Taktiksymbol-IDs und <code>buildSymbolCatalogSnapshot()</code> bettet einen <code>symbolCatalogSnapshot</code> (<code>formatVersion: 1</code>) direkt im Szenario ein. Beim Laden aktiviert <code>installHistoricalScenarioSymbolContext()</code> diesen Snapshot für die geladenen Tokens (<code>resolveTokenSymbolDefinition()</code> / <code>unknownHistoricalSymbolDefinition()</code>), sodass gespeicherte Szenarien auch nach späteren Änderungen oder Löschungen am Zeichenkatalog konsistent dargestellt werden. Zusätzlich fragt <code>loadRealHydrantsForScenario()</code> über die Overpass-API (<code>emergency=fire_hydrant</code> im Umkreis von 250&nbsp;m) bis zu zwei reale Hydranten aus OpenStreetMap ab und platziert sie georeferenziert auf der Karte.</p>
 </section>
 
 <section id="mission">
@@ -466,6 +487,10 @@ index.html  ──────────────── Hauptanwendung &amp
     <tr><td class="api">GET /api/health</td><td>Statusabfrage und Anzahl aktiver In-Memory-Sitzungen.</td></tr>
     <tr><td class="api">GET /api/network-info</td><td>Liefert <code>localhost</code>-URL sowie alle externen IPv4-Adressen des Hosts.</td></tr>
     <tr><td class="api">POST /api/sessions</td><td>Erzeugt einen 6-stelligen Sitzungscode und initialisiert den Session-Container.</td></tr>
+    <tr><td class="api">GET / PUT /api/vehicle-types</td><td>Liest bzw. legt einen neuen Fahrzeugtyp an (<code>POST</code>) und speichert <code>data/vehicle-types.json</code> atomar (max. 500 Typen).</td></tr>
+    <tr><td class="api">PUT / DELETE /api/vehicle-types/:id</td><td>Aktualisiert einen Fahrzeugtyp (unveränderliche <code>id</code>) bzw. löscht ihn nach Referenzprüfung gegen Organisation und Szenarien (HTTP 409 bei Verwendung).</td></tr>
+    <tr><td class="api">GET / POST /api/tactical-symbol-types</td><td>Liest bzw. legt ein neues taktisches Nicht-Fahrzeugzeichen an und speichert <code>data/tactical-symbol-types.json</code> atomar.</td></tr>
+    <tr><td class="api">PUT / DELETE /api/tactical-symbol-types/:id</td><td>Aktualisiert ein taktisches Zeichen (unveränderliche <code>id</code> und <code>category</code>) bzw. löscht es nach Referenz- und Systemzeichenprüfung (HTTP 409 bei Verwendung in Szenarien).</td></tr>
     <tr><td class="api">GET / PUT /api/organization</td><td>Liest bzw. validiert und speichert <code>data/organization.json</code> atomar.</td></tr>
     <tr><td class="api">GET / PUT /api/scenarios</td><td>Liest bzw. validiert und speichert <code>data/scenarios.json</code> atomar (max. 20&nbsp;MB).</td></tr>
     <tr><td class="api">GET /api/images</td><td>Liefert die permanente Bildbibliothek aus <code>data/images/library.json</code>.</td></tr>
@@ -591,12 +616,40 @@ index.html  ──────────────── Hauptanwendung &amp
       <path class="rel" d="M950 230 L950 295"/><text class="lbl" x="962" y="268">historisiert</text>
     </svg>
   </div>
+
+  <h3>20.2 Fahrzeugtypen- &amp; Taktikzeichen-Datenmodelle</h3>
+  <p>Beim Serverstart initialisiert <code>initializeVehicleTypes()</code> die Datei <code>data/vehicle-types.json</code> mit den 28 Legacy-Fahrzeugtypen falls nicht vorhanden und migriert <code>formatVersion: 1</code> automatisch auf <code>formatVersion: 2</code>:</p>
+  <pre>{
+  "formatVersion": 2,
+  "vehicleTypes": [
+    {
+      "id": "hlf20",
+      "label": "HLF 20",
+      "defaultStrength": { "leaders": 1, "crew": 8, "pa": 4 },
+      "svg": null
+    }
+  ]
+}</pre>
+  <p>Ergänzend speichert <code>data/tactical-symbol-types.json</code> (<code>formatVersion: 1</code>) alle Nicht-Fahrzeugzeichen:</p>
+  <pre>{
+  "formatVersion": 1,
+  "symbols": [
+    {
+      "id": "trupp",
+      "category": "units",
+      "name": "Trupp (1/1)",
+      "defaultLabel": "Trupp",
+      "svg": null
+    }
+  ]
+}</pre>
 </section>
 
 <section id="security">
   <h2>21. Validierung und Schutzmechanismen</h2>
   <ul>
-    <li><b>Größenlimits:</b> REST-JSON-Bodies sind auf 12&nbsp;MB (Upload) bzw. 20&nbsp;MB (Szenarien/Debriefings) begrenzt; Observer-Snapshots sind auf 512&nbsp;KB, 2000 Tokens und 1000 Zeichnungen limitiert.</li>
+    <li><b>Größenlimits:</b> REST-JSON-Bodies sind auf 12&nbsp;MB (Upload) bzw. 20&nbsp;MB (Szenarien/Debriefings) begrenzt; Fahrzeugtyp- und Taktikzeichen-SVGs sind auf 256&nbsp;KiB und der Fahrzeugkatalog auf 500 Typen limitiert; Observer-Snapshots sind auf 512&nbsp;KB, 2000 Tokens und 1000 Zeichnungen limitiert.</li>
+    <li><b>Strikte SVG- &amp; Schema-Validierung:</b> <code>validateVehicleTypeSvg()</code> prüft auf ein einzelnes vollständiges <code>&lt;svg&gt;</code>-Wurzelelement, blockiert XML-Konstrukte (<code>DOCTYPE</code>, <code>ENTITY</code>, <code>CDATA</code>, Kommentare), verbotene Tags (<code>script</code>, <code>foreignObject</code>, <code>iframe</code>, <code>object</code>, <code>embed</code> u.&nbsp;a.), Event-Handler (<code>on*</code>), <code>javascript:</code>/<code>vbscript:</code>, externe Referenzen/URLs sowie CSS-<code>url()</code> außerhalb lokaler Fragmente und erlaubt nur eine Whitelist von SVG-Elementen und -Attributen; Mutationen werden serverseitig serialisiert (u.&nbsp;a. über <code>queueVehicleTypeMutation()</code>).</li>
     <li><b>Prototype-Pollution-Schutz:</b> <code>hasUnsafeSnapshotKey()</code> prüft eingehende Observer-Snapshots rekursiv auf <code>__proto__</code>, <code>prototype</code> und <code>constructor</code>.</li>
     <li><b>Datei- &amp; Pfadsicherheit:</b> Bild-Uploads werden über echte Datei-Header (Magic Bytes für PNG, JPEG, WebP) validiert; Medienpfade verwenden <code>path.basename()</code> und bereinigte Session-IDs; Debriefing-Dateinamen werden über <code>safeDebriefFilename()</code> geprüft und kollisionsfrei angelegt.</li>
     <li><b>Serverseitige Autorisierung:</b> Sämtliche Rollenzuweisungen, Auftragsübergänge (<code>authorizeAssignmentEvent</code>), Dienstwegmeldungen (<code>authorizeCommunicationReport</code>), Leitstellenmeldungen, Fahrzeugaufstellungen und Statuswechsel werden im Server gegen Session- und Organisationszustand verifiziert.</li>
@@ -606,7 +659,8 @@ index.html  ──────────────── Hauptanwendung &amp
 <section id="extension">
   <h2>22. Typische Erweiterungspunkte</h2>
   <ul>
-    <li><b>Neue Fahrzeug- oder Taktiksymbole:</b> In <code>index.html</code> im Array <code>TACTICAL_SYMBOLS</code> ergänzen. Bei neuen Fahrzeug-IDs müssen diese zusätzlich in <code>VEHICLE_SYMBOLS</code> in <code>server/server.js</code> eingetragen und bei Erkundungsfähigkeit in <code>RECON_SYMBOL_IDS</code> aufgenommen werden.</li>
+    <li><b>Fahrzeugtypen im Laufzeitbetrieb verwalten:</b> Über das Modal <i>Fahrzeugtypen</i> (<code>/api/vehicle-types</code>) lassen sich Fahrzeugtypen, Standardstärken und eigene SVGs zur Laufzeit anlegen, ändern und löschen (solange keine Referenzen in Organisation oder Szenarien bestehen).</li>
+    <li><b>Taktische Zeichen im Laufzeitbetrieb verwalten:</b> Über das Modal <i>Taktische Zeichen</i> (<code>/api/tactical-symbol-types</code>) lassen sich Nicht-Fahrzeugzeichen, Standardbeschriftungen und eigene SVGs zur Laufzeit anlegen, anpassen und löschen. Für neue eingebaute Systemzeichen im Code zusätzlich in <code>TACTICAL_SYMBOLS</code> (<code>index.html</code>) sowie bei Erkundungsfähigkeit in <code>RECON_SYMBOL_IDS</code> ergänzen.</li>
     <li><b>Neue Synchronisierungsereignisse:</b> Sender/Empfänger in <code>index.html</code> (oder einem Zusatzmodul) implementieren, bei Teilnehmersendung in <code>participantAllowed</code> in <code>server/server.js</code> freigeben und für die Auswertung in <code>relevantTypes</code> sowie <code>friendlyText()</code> in <code>debriefing.js</code> abbilden.</li>
     <li><b>Zusätzliche Snapshot-Felder:</b> In <code>fullSnapshot()</code> (<code>debriefing.js</code>) aufnehmen und bei Bedarf in <code>renderReplayState()</code> (2D) sowie <code>renderReplay3dState()</code> (3D) darstellen.</li>
   </ul>
@@ -691,7 +745,7 @@ index.html  ──────────────── Hauptanwendung &amp
   </div>
 </section>
 
-<div class="footer">Technische Bestandsdokumentation zur aktuellen Version der Digitalen Planübungsplatte (Stand: Codebasis v19 / Organisation v3).</div>
+<div class="footer">Technische Bestandsdokumentation zur aktuellen Version der Digitalen Planübungsplatte (Stand: Codebasis v19 / Fahrzeugtypen v2 / Taktische Zeichen v1 / Organisation v3).</div>
 </main>
 </div>
 </body>

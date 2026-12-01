@@ -381,6 +381,13 @@
                     <span class="hidden sm:inline">Fahrzeugtypen</span>
                 </button>
 
+                <!-- Phase S3: Verwaltung taktischer Nicht-Fahrzeugzeichen -->
+                <button id="btn-open-tactical-symbol-types" type="button" title="Taktische Zeichen verwalten"
+                    class="trainer-only bg-violet-800 hover:bg-violet-700 border border-violet-400/50 text-violet-50 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0">
+                    <i data-lucide="shapes" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Taktische Zeichen</span>
+                </button>
+
                 <!-- Szenario Speichern -->
                 <button id="btn-open-save-modal" type="button" title="Aktuelles Übungsszenario benennen und speichern"
                     class="trainer-only bg-sky-700 hover:bg-sky-600 border border-sky-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0">
@@ -1348,6 +1355,44 @@
                             <button id="btn-confirm-delete-vehicle-type" type="button" class="bg-red-700 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Endgültig löschen</button>
                         </div>
                     </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- PHASE S3: VERWALTUNG TAKTISCHER NICHT-FAHRZEUGZEICHEN -->
+    <div id="tactical-symbol-types-modal" class="hidden fixed inset-0 z-[92] bg-slate-950/85 backdrop-blur-sm items-center justify-center p-2 sm:p-4 trainer-only" role="dialog" aria-modal="true" aria-labelledby="tactical-symbol-types-title">
+        <div class="w-full max-w-6xl max-h-[96vh] bg-slate-900 border border-violet-500/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <header class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-700 shrink-0">
+                <div><h2 id="tactical-symbol-types-title" class="font-extrabold text-violet-100 flex items-center gap-2"><i data-lucide="shapes" class="w-5 h-5"></i>Taktische Zeichen verwalten</h2><p class="text-[11px] text-slate-400">Nicht-Fahrzeugzeichen, Kategorien und SVG-Darstellungen</p></div>
+                <button id="btn-close-tactical-symbol-types" type="button" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700" aria-label="Schließen"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </header>
+            <div id="tactical-symbol-global-error" class="hidden mx-4 mt-3 rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
+            <nav id="tactical-symbol-category-tabs" class="flex gap-2 overflow-x-auto px-4 py-3 border-b border-slate-700 shrink-0" aria-label="Kategorien taktischer Zeichen">
+                <button type="button" data-category="units" class="tactical-symbol-category-tab whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold">Einheiten / Formationen</button>
+                <button type="button" data-category="command" class="tactical-symbol-category-tab whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold">Führung / Orte</button>
+                <button type="button" data-category="water" class="tactical-symbol-category-tab whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold">Löschwasser</button>
+                <button type="button" data-category="material" class="tactical-symbol-category-tab whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold">Material</button>
+                <button type="button" data-category="hazards" class="tactical-symbol-category-tab whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold">Gefahren</button>
+            </nav>
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(260px,0.8fr)_minmax(360px,1.2fr)] flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
+                <section class="border-b lg:border-b-0 lg:border-r border-slate-700 flex flex-col min-h-[260px] lg:min-h-0">
+                    <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-700 shrink-0"><div><h3 class="font-bold text-sm">Gespeicherte Zeichen</h3><p id="tactical-symbol-list-count" class="text-[11px] text-slate-400"></p></div><button id="btn-new-tactical-symbol" type="button" class="bg-violet-700 hover:bg-violet-600 px-3 py-2 rounded-lg text-xs font-bold flex gap-1 items-center"><i data-lucide="plus" class="w-4 h-4"></i>Neu</button></div>
+                    <div id="tactical-symbol-list-error" class="hidden m-3 rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
+                    <div id="tactical-symbol-list" class="overflow-y-auto p-3 space-y-2 max-h-[42vh] lg:max-h-none lg:flex-1"></div>
+                </section>
+                <section class="overflow-y-auto p-4 min-h-[420px]">
+                    <div id="tactical-symbol-editor-empty" class="h-full min-h-[280px] flex flex-col items-center justify-center text-center text-slate-400"><i data-lucide="mouse-pointer-click" class="w-10 h-10 mb-3"></i><p class="font-bold">Zeichen auswählen oder neu anlegen</p><p class="text-xs mt-1">Der Editor bleibt unabhängig von der Liste bedienbar.</p></div>
+                    <form id="tactical-symbol-form" class="hidden space-y-4" novalidate>
+                        <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 id="tactical-symbol-editor-title" class="font-extrabold text-violet-100">Taktisches Zeichen</h3><div id="tactical-symbol-system-note" class="hidden mt-1 text-[11px] text-amber-200"><span class="inline-flex rounded-full border border-amber-500/60 bg-amber-950/50 px-2 py-0.5 font-bold">Systemzeichen</span> Die serverseitigen Schutzregeln bleiben maßgeblich.</div></div><button id="btn-delete-tactical-symbol" type="button" class="bg-red-900/70 hover:bg-red-800 border border-red-500/50 px-3 py-2 rounded-lg text-xs font-bold">Löschen</button></div>
+                        <div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold text-slate-300">Technische ID<input id="tactical-symbol-id" maxlength="80" autocomplete="off" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-3 py-2 text-sm font-mono"></label><label class="text-xs font-bold text-slate-300">Kategorie<select id="tactical-symbol-category" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-3 py-2 text-sm"><option value="units">Einheiten / Formationen</option><option value="command">Führung / Orte</option><option value="water">Löschwasser</option><option value="material">Material</option><option value="hazards">Gefahren</option></select></label></div>
+                        <div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold text-slate-300">Name<input id="tactical-symbol-name" maxlength="120" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-3 py-2 text-sm"></label><label class="text-xs font-bold text-slate-300">Standardbeschriftung<input id="tactical-symbol-default-label" maxlength="80" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-3 py-2 text-sm"></label></div>
+                        <div class="rounded-xl border border-slate-700 bg-slate-950/50 p-3 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs font-bold text-slate-200">SVG-Darstellung</p><p id="tactical-symbol-svg-status" class="text-[11px] text-slate-400">Fallback wird verwendet.</p></div><div class="flex flex-wrap gap-2"><label class="cursor-pointer bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">SVG auswählen<input id="tactical-symbol-svg-file" type="file" accept=".svg,image/svg+xml" class="hidden"></label><button id="btn-remove-tactical-symbol-svg" type="button" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">SVG entfernen</button></div></div><div id="tactical-symbol-svg-preview" class="h-40 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center p-4 overflow-hidden"></div></div>
+                        <div id="tactical-symbol-form-error" class="hidden rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
+                        <div class="flex flex-wrap justify-end gap-2"><button id="btn-reset-tactical-symbol" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Änderungen verwerfen</button><button id="btn-save-tactical-symbol" type="submit" class="bg-violet-700 hover:bg-violet-600 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1"><i data-lucide="save" class="w-4 h-4"></i>Speichern</button></div>
+                    </form>
+                    <div id="tactical-symbol-delete-confirm" class="hidden space-y-3"><h3 class="font-extrabold text-red-200">Taktisches Zeichen wirklich löschen?</h3><p id="tactical-symbol-delete-text" class="text-sm text-slate-300"></p><p class="text-xs text-red-300">Der Löschvorgang kann nicht rückgängig gemacht werden.</p><div id="tactical-symbol-delete-error" class="hidden rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div><div class="flex justify-end gap-2"><button id="btn-cancel-delete-tactical-symbol" type="button" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">Abbrechen</button><button id="btn-confirm-delete-tactical-symbol" type="button" class="bg-red-700 hover:bg-red-600 px-3 py-2 rounded-lg text-xs font-bold">Endgültig löschen</button></div></div>
                 </section>
             </div>
         </div>
@@ -3069,13 +3114,125 @@
             .map(symbol => ({ ...symbol, defaultStrength: symbol.defaultStrength ? { ...symbol.defaultStrength } : symbol.defaultStrength }));
         const STATIC_SYMBOLS_BY_ID = new Map(STATIC_TACTICAL_SYMBOLS.map(symbol => [symbol.id, symbol]));
         const STATIC_VEHICLE_SYMBOLS_BY_ID = new Map(STATIC_VEHICLE_SYMBOLS.map(symbol => [symbol.id, symbol]));
+        const STATIC_NON_VEHICLE_SYMBOLS_BY_ID = new Map(STATIC_NON_VEHICLE_SYMBOLS.map(symbol => [symbol.id, symbol]));
+        const TACTICAL_SYMBOL_CATEGORIES = new Set(['units', 'command', 'water', 'material', 'hazards']);
+        const PARTICIPANT_FREE_TACTICAL_SYMBOL_CATEGORIES = new Set(['units', 'command', 'material']);
         const ACTIVE_VEHICLE_TYPE_IDS = new Set(STATIC_VEHICLE_SYMBOLS.map(symbol => symbol.id));
         let vehicleTypeRuntimeCatalogLoaded = false;
+        let tacticalSymbolRuntimeCatalogLoaded = false;
 
         function resolveSymbolDefinition(symbolId) {
             return TACTICAL_SYMBOLS.find(symbol => symbol.id === symbolId)
                 || STATIC_SYMBOLS_BY_ID.get(symbolId)
                 || null;
+        }
+
+        // =========================================================================
+        // PHASE S4A: HISTORISCH STABILE SZENARIO-SYMBOLAUFLÖSUNG
+        // =========================================================================
+        const SCENARIO_SYMBOL_SNAPSHOT_VERSION = 1;
+        const historicalScenarioSymbolContext = { snapshot: null, byId: new Map(), tokenUids: new Set() };
+
+        function validateSymbolCatalogSnapshot(value) {
+            if (value == null) return null;
+            if (!value || typeof value !== 'object' || Array.isArray(value) || value.formatVersion !== SCENARIO_SYMBOL_SNAPSHOT_VERSION || !Array.isArray(value.symbols)) {
+                console.warn('[SCENARIO-SYMBOL-SNAPSHOT] Snapshotstruktur wird ignoriert.');
+                return null;
+            }
+            const symbols = [], seen = new Set();
+            for (const raw of value.symbols) {
+                if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+                const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+                const category = typeof raw.category === 'string' ? raw.category.trim() : '';
+                const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+                const defaultLabel = typeof raw.defaultLabel === 'string' ? raw.defaultLabel.trim() : '';
+                const svg = raw.svg === null ? null : (typeof raw.svg === 'string' ? raw.svg.trim() : undefined);
+                const categoryValid = category === 'vehicles' || category === 'unknown' || TACTICAL_SYMBOL_CATEGORIES.has(category);
+                const svgValid = svg === null || (svg.length <= 512 * 1024 && /^<svg(?:\s|>)/i.test(svg));
+                if (!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) || seen.has(id) || !categoryValid || !name || name.length > 120 || !defaultLabel || defaultLabel.length > 120 || !svgValid) {
+                    console.warn('[SCENARIO-SYMBOL-SNAPSHOT] Ungültiger Snapshot-Eintrag wurde verworfen.', id || '(ohne ID)');
+                    continue;
+                }
+                seen.add(id);
+                symbols.push({ id, category, name, defaultLabel, svg });
+            }
+            return { formatVersion: SCENARIO_SYMBOL_SNAPSHOT_VERSION, symbols };
+        }
+
+        function unknownHistoricalSymbolDefinition(symbolId) {
+            const safeId = typeof symbolId === 'string' && symbolId.trim() ? symbolId.trim() : 'unbekannt';
+            return {
+                id: safeId,
+                category: 'unknown',
+                name: 'Unbekanntes Zeichen',
+                defaultLabel: safeId,
+                historicalUnknown: true,
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48"><rect x="3" y="3" width="58" height="42" rx="8" fill="#334155" stroke="#cbd5e1" stroke-width="3"/><circle cx="32" cy="24" r="13" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/><text x="32" y="31" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#f8fafc">?</text></svg>`
+            };
+        }
+
+        function resolveHistoricalSymbolDefinition(symbolId, snapshot = historicalScenarioSymbolContext.snapshot) {
+            const valid = snapshot === historicalScenarioSymbolContext.snapshot ? snapshot : validateSymbolCatalogSnapshot(snapshot);
+            const historical = valid?.symbols?.find(symbol => symbol.id === symbolId);
+            return historical || resolveSymbolDefinition(symbolId) || unknownHistoricalSymbolDefinition(symbolId);
+        }
+
+        function resolveTokenSymbolDefinition(token) {
+            if (token?.uid && historicalScenarioSymbolContext.tokenUids.has(token.uid)) {
+                return historicalScenarioSymbolContext.byId.get(token.symbolId)
+                    || resolveHistoricalSymbolDefinition(token.symbolId, historicalScenarioSymbolContext.snapshot);
+            }
+            return resolveSymbolDefinition(token?.symbolId);
+        }
+
+        function resetHistoricalScenarioSymbolContext() {
+            historicalScenarioSymbolContext.snapshot = null;
+            historicalScenarioSymbolContext.byId.clear();
+            historicalScenarioSymbolContext.tokenUids.clear();
+        }
+
+        function installHistoricalScenarioSymbolContext(snapshot, tokens = []) {
+            resetHistoricalScenarioSymbolContext();
+            const valid = validateSymbolCatalogSnapshot(snapshot);
+            historicalScenarioSymbolContext.snapshot = valid;
+            for (const symbol of valid?.symbols || []) historicalScenarioSymbolContext.byId.set(symbol.id, symbol);
+            for (const token of tokens) if (token?.uid) historicalScenarioSymbolContext.tokenUids.add(token.uid);
+        }
+
+        function collectScenarioSymbolIds(source = state) {
+            const ids = new Set();
+            const tokens = Array.isArray(source?.boardObjects) ? source.boardObjects : (Array.isArray(source?.tokens) ? source.tokens : state.tokens);
+            for (const token of tokens || []) if (typeof token?.symbolId === 'string' && token.symbolId.trim()) ids.add(token.symbolId.trim());
+            const units = source?.dispatch?.units || state.dispatch?.units || {};
+            for (const id of Object.keys(units)) if (Number(units[id]) > 0) ids.add(id);
+            const organization = window.planOrganizationDispatch?.organization?.() || window.planOrganization?.getOrganization?.() || state.organization || {};
+            const vehicleIds = new Set(source?.dispatch?.vehicleIds || state.dispatch?.vehicleIds || []);
+            for (const vehicle of organization.vehicles || []) if (vehicleIds.has(vehicle.id) && vehicle.symbolId) ids.add(vehicle.symbolId);
+            const hazardId = source?.hazardLocation?.hazardId || source?.dispatch?.hazardId;
+            if (typeof hazardId === 'string' && hazardId) ids.add(hazardId);
+            return [...ids];
+        }
+
+        function buildSymbolCatalogSnapshot(ids, tokens = state.tokens) {
+            const symbols = [];
+            for (const id of [...new Set((ids || []).filter(value => typeof value === 'string' && value))]) {
+                const historicalToken = (tokens || []).find(token => token?.symbolId === id && token?.uid && historicalScenarioSymbolContext.tokenUids.has(token.uid));
+                const definition = historicalToken
+                    ? resolveTokenSymbolDefinition(historicalToken)
+                    : resolveSymbolDefinition(id);
+                if (!definition) continue;
+                const effectiveSvg = typeof definition.svg === 'string' && definition.svg.trim()
+                    ? definition.svg.trim()
+                    : (STATIC_SYMBOLS_BY_ID.get(id)?.svg || '');
+                symbols.push({
+                    id,
+                    category: definition.category || 'unknown',
+                    name: definition.name || 'Unbekanntes Zeichen',
+                    defaultLabel: definition.defaultLabel || definition.name || id,
+                    svg: effectiveSvg || null
+                });
+            }
+            return { formatVersion: SCENARIO_SYMBOL_SNAPSHOT_VERSION, symbols: JSON.parse(JSON.stringify(symbols)) };
         }
 
         function isActiveVehicleType(symbolId) {
@@ -3117,7 +3274,7 @@
             runtimeSymbolGraphicUrlCache.clear();
         }
         function runtimeSymbolGraphicUrl(symbol) {
-            if (!symbol?.runtimeCustomVehicleSvg || typeof symbol.svg !== 'string' || !symbol.svg.trim()) return null;
+            if (!(symbol?.runtimeCustomSvg || symbol?.runtimeCustomVehicleSvg) || typeof symbol.svg !== 'string' || !symbol.svg.trim()) return null;
             const key = `${symbol.id} ${symbol.svg}`;
             if (!runtimeSymbolGraphicUrlCache.has(key)) {
                 runtimeSymbolGraphicUrlCache.set(key, URL.createObjectURL(new Blob([symbol.svg], { type: 'image/svg+xml' })));
@@ -3130,7 +3287,7 @@
             if (!url) return symbol.svg || '';
             const className = options.className || 'block max-w-full max-h-full object-contain';
             const style = options.style || 'width:100%;height:100%;object-fit:contain;display:block;';
-            const alt = escapeHtml(options.alt || symbol.defaultLabel || symbol.name || symbol.id || 'Fahrzeugsymbol');
+            const alt = escapeHtml(options.alt || symbol.defaultLabel || symbol.name || symbol.id || 'Taktisches Zeichen');
             return `<img src="${url}" alt="${alt}" class="${className}" style="${style}">`;
         }
 
@@ -3170,13 +3327,113 @@
                         runtimeGenericVehicle: !vehicleType.svg && !staticTemplate
                     };
                 });
+                const activeNonVehicles = tacticalSymbolRuntimeCatalogLoaded
+                    ? TACTICAL_SYMBOLS.filter(symbol => symbol.category !== 'vehicles')
+                    : STATIC_NON_VEHICLE_SYMBOLS.map(cloneStaticSymbol);
                 ACTIVE_VEHICLE_TYPE_IDS.clear(); runtimeVehicles.forEach(symbol => ACTIVE_VEHICLE_TYPE_IDS.add(symbol.id));
-                TACTICAL_SYMBOLS.splice(0, TACTICAL_SYMBOLS.length, ...runtimeVehicles, ...STATIC_NON_VEHICLE_SYMBOLS.map(cloneStaticSymbol));
+                TACTICAL_SYMBOLS.splice(0, TACTICAL_SYMBOLS.length, ...runtimeVehicles, ...activeNonVehicles);
                 vehicleTypeRuntimeCatalogLoaded = true; refreshVehicleCatalogDependentUi(); return true;
             } catch (error) {
                 restoreStaticVehicleCatalog();
                 console.warn('[VEHICLE-TYPES-UI] Laufzeitkatalog konnte nicht geladen werden. Statischer Fahrzeugkatalog bleibt aktiv.', error);
                 refreshVehicleCatalogDependentUi(); return false;
+            }
+        }
+
+        function isValidRuntimeTacticalSymbol(value) {
+            if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+            const keys = Object.keys(value).sort();
+            if (keys.length !== 5 || keys.join('|') !== 'category|defaultLabel|id|name|svg') return false;
+            if (typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(value.id)) return false;
+            if (!TACTICAL_SYMBOL_CATEGORIES.has(value.category)) return false;
+            if (typeof value.name !== 'string' || !value.name.trim() || value.name.length > 120) return false;
+            if (typeof value.defaultLabel !== 'string' || !value.defaultLabel.trim() || value.defaultLabel.length > 80) return false;
+            if (value.svg !== null && (typeof value.svg !== 'string' || !/^\s*<svg(?:\s|>)/i.test(value.svg))) return false;
+            return true;
+        }
+
+        function genericTacticalSymbolTemplate(category) {
+            return STATIC_NON_VEHICLE_SYMBOLS.find(symbol => symbol.category === category)
+                || STATIC_NON_VEHICLE_SYMBOLS_BY_ID.get('materialablage')
+                || STATIC_NON_VEHICLE_SYMBOLS[0]
+                || null;
+        }
+
+        function refreshTacticalSymbolCatalogDependentUi() {
+            try { if (document.getElementById('symbols-grid')) renderSymbolPalette(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Palette konnte nicht aktualisiert werden.', error); }
+            try { if (typeof renderNewMissionHazardSelector === 'function') renderNewMissionHazardSelector(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Gefahrenauswahl konnte nicht aktualisiert werden.', error); }
+            try { if (typeof updateNewMissionBlankPreview === 'function') updateNewMissionBlankPreview(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Einsatzvorschau konnte nicht aktualisiert werden.', error); }
+            try { if (typeof renderAllTokens === 'function') renderAllTokens(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Tokenanzeige konnte nicht aktualisiert werden.', error); }
+            try { if (typeof refresh3dTacticalContent === 'function' && state?.view3dActive) refresh3dTacticalContent(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] 3D-Anzeige konnte nicht aktualisiert werden.', error); }
+            try { window.dispatchEvent(new CustomEvent('plan-tactical-symbol-types-loaded', { detail: { ids: TACTICAL_SYMBOLS.filter(symbol => symbol.category !== 'vehicles').map(symbol => symbol.id) } })); } catch (_) {}
+        }
+
+        function restoreStaticNonVehicleCatalog() {
+            clearRuntimeSymbolGraphicUrlCache();
+            const activeVehicles = TACTICAL_SYMBOLS.filter(symbol => symbol.category === 'vehicles');
+            TACTICAL_SYMBOLS.splice(0, TACTICAL_SYMBOLS.length,
+                ...activeVehicles,
+                ...STATIC_NON_VEHICLE_SYMBOLS.map(cloneStaticSymbol)
+            );
+            tacticalSymbolRuntimeCatalogLoaded = false;
+        }
+
+        async function loadTacticalSymbolRuntimeCatalog() {
+            try {
+                const response = await fetch('/api/tactical-symbol-types', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const body = await response.json();
+                if (!body || typeof body !== 'object' || !Array.isArray(body.symbols) || body.symbols.length === 0) throw new Error('Ungültige oder leere Katalogantwort.');
+
+                const seen = new Set();
+                const valid = [];
+                for (const raw of body.symbols) {
+                    if (!isValidRuntimeTacticalSymbol(raw)) {
+                        console.warn('[TACTICAL-SYMBOL-TYPES-UI] Ungültiger Katalogeintrag wurde verworfen.', raw?.id || raw);
+                        continue;
+                    }
+                    if (seen.has(raw.id) || ACTIVE_VEHICLE_TYPE_IDS.has(raw.id)) {
+                        console.warn('[TACTICAL-SYMBOL-TYPES-UI] Doppelte oder kollidierende Symbol-ID wurde verworfen.', raw.id);
+                        continue;
+                    }
+                    seen.add(raw.id);
+                    valid.push(raw);
+                }
+                if (!valid.length) throw new Error('Katalog enthält keine verwendbaren taktischen Zeichen.');
+
+                const byId = new Map(valid.map(item => [item.id, item]));
+                const ordered = [
+                    ...STATIC_NON_VEHICLE_SYMBOLS.map(symbol => byId.get(symbol.id)).filter(Boolean),
+                    ...valid.filter(item => !STATIC_NON_VEHICLE_SYMBOLS_BY_ID.has(item.id))
+                ];
+                const runtimeNonVehicles = ordered.map(item => {
+                    const staticTemplate = STATIC_NON_VEHICLE_SYMBOLS_BY_ID.get(item.id);
+                    const genericTemplate = genericTacticalSymbolTemplate(item.category);
+                    const effectiveSvg = item.svg || staticTemplate?.svg || genericTemplate?.svg || '';
+                    return {
+                        ...(staticTemplate ? cloneStaticSymbol(staticTemplate) : {}),
+                        id: item.id,
+                        category: item.category,
+                        name: item.name,
+                        defaultLabel: item.defaultLabel,
+                        svg: effectiveSvg,
+                        participantFree: PARTICIPANT_FREE_TACTICAL_SYMBOL_CATEGORIES.has(item.category),
+                        runtimeCustomSvg: typeof item.svg === 'string',
+                        runtimeGenericTacticalSymbol: !item.svg && !staticTemplate
+                    };
+                });
+
+                clearRuntimeSymbolGraphicUrlCache();
+                const activeVehicles = TACTICAL_SYMBOLS.filter(symbol => symbol.category === 'vehicles');
+                TACTICAL_SYMBOLS.splice(0, TACTICAL_SYMBOLS.length, ...activeVehicles, ...runtimeNonVehicles);
+                tacticalSymbolRuntimeCatalogLoaded = true;
+                refreshTacticalSymbolCatalogDependentUi();
+                return true;
+            } catch (error) {
+                restoreStaticNonVehicleCatalog();
+                console.warn('[TACTICAL-SYMBOL-TYPES-UI] Laufzeitkatalog konnte nicht geladen werden. Statischer Gesamtkatalog bleibt aktiv.', error);
+                refreshTacticalSymbolCatalogDependentUi();
+                return false;
             }
         }
 
@@ -3710,7 +3967,7 @@
         }
 
         function update3dTokenElement(el, token) {
-            const sym = resolveSymbolDefinition(token.symbolId);
+            const sym = resolveTokenSymbolDefinition(token);
             const scale = Math.max(.65, Math.min(1.6, Number(token.scale) || 1));
             const isVehicle = sym?.category === 'vehicles';
             const visualWidth = isVehicle ? 96 : 48;
@@ -4191,6 +4448,7 @@
             state.dispatch = { keyword: '', datetime: '', address: '', units: {} };
             state.currentScenarioId = null;
             state.currentScenarioTitle = '';
+            resetHistoricalScenarioSymbolContext();
             state.incidentLog = [];
             state.vehicleStatuses = {};
             state.vehicleStrengths = {};
@@ -4450,6 +4708,37 @@
         function startVehicleTypeDelete(item){vehicleTypeManagementState.pendingDelete={id:item.id,label:item.label};document.getElementById('vehicle-type-editor-empty').classList.add('hidden');document.getElementById('vehicle-type-form').classList.add('hidden');document.getElementById('vehicle-type-delete-confirm').classList.remove('hidden');document.getElementById('vehicle-type-delete-text').textContent=`„${item.label}“ mit der technischen ID „${item.id}“ löschen?`;setVehicleTypeMessage('vehicle-type-delete-error')}
         async function confirmVehicleTypeDelete(){const item=vehicleTypeManagementState.pendingDelete;if(!item||vehicleTypeManagementState.busy)return;vehicleTypeManagementState.busy=true;const b=document.getElementById('btn-confirm-delete-vehicle-type');b.disabled=true;try{await parseVehicleTypeMutationResponse(await fetch(`/api/vehicle-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadVehicleTypeRuntimeCatalog();await loadVehicleTypeManagementList();resetVehicleTypeEditor();showToast(`${item.label} wurde gelöscht.`,'success')}catch(e){let m=e.message;if(e.status===409&&e.payload?.references){const r=e.payload.references;m+=` Fahrzeuge: ${(r.organizationVehicleIds||[]).slice(0,8).join(', ')||'–'} · Szenarien: ${(r.scenarioIds||[]).slice(0,8).join(', ')||'–'}`}setVehicleTypeMessage('vehicle-type-delete-error',m);showToast(m,'error')}finally{vehicleTypeManagementState.busy=false;b.disabled=false}}
 
+
+        // =========================================================================
+        // PHASE S3: VERWALTUNGSOBERFLÄCHE FÜR TAKTISCHE NICHT-FAHRZEUGZEICHEN
+        // =========================================================================
+        const tacticalSymbolManagementState={items:[],category:'units',mode:null,selectedId:null,original:null,pendingDelete:null,pendingSvg:null,removeSvg:false,busy:false};
+        function tacticalSymbolManagementAllowed(){return !state.isStudentWindow&&!document.body.classList.contains('student-window-mode')&&!document.body.classList.contains('observer-mode')&&!isEffectiveObserver()}
+        function setTacticalSymbolMessage(id,message=''){const el=document.getElementById(id);if(!el)return;el.textContent=message;el.classList.toggle('hidden',!message)}
+        function isSystemTacticalSymbol(id){return STATIC_NON_VEHICLE_SYMBOLS_BY_ID.has(id)}
+        function clearTacticalSymbolMessages(){['tactical-symbol-global-error','tactical-symbol-list-error','tactical-symbol-form-error','tactical-symbol-delete-error'].forEach(id=>setTacticalSymbolMessage(id))}
+        function setTacticalSymbolBusy(busy){tacticalSymbolManagementState.busy=busy;['btn-new-tactical-symbol','btn-save-tactical-symbol','btn-delete-tactical-symbol','btn-confirm-delete-tactical-symbol','btn-reset-tactical-symbol','btn-remove-tactical-symbol-svg'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=busy});const save=document.getElementById('btn-save-tactical-symbol');if(save)save.textContent=busy?'Bitte warten…':'Speichern'}
+        function tacticalSymbolFallback(id,category){return STATIC_NON_VEHICLE_SYMBOLS_BY_ID.get(id)||genericTacticalSymbolTemplate(category)||null}
+        function tacticalSymbolEditorGraphic(){const id=document.getElementById('tactical-symbol-id')?.value.trim()||'',category=document.getElementById('tactical-symbol-category')?.value||tacticalSymbolManagementState.category;const fallback=tacticalSymbolFallback(id,category);const svg=tacticalSymbolManagementState.removeSvg?null:(tacticalSymbolManagementState.pendingSvg??tacticalSymbolManagementState.original?.svg??null);return{id:id||'preview',category,name:document.getElementById('tactical-symbol-name')?.value||'Vorschau',defaultLabel:document.getElementById('tactical-symbol-default-label')?.value||'Vorschau',svg:svg||fallback?.svg||'',runtimeCustomSvg:typeof svg==='string'}}
+        function renderTacticalSymbolPreview(){const box=document.getElementById('tactical-symbol-svg-preview');if(!box)return;const sym=tacticalSymbolEditorGraphic();box.innerHTML=symbolGraphicMarkup(sym,{style:'width:100%;height:100%;object-fit:contain;display:block;'});const status=document.getElementById('tactical-symbol-svg-status');if(status)status.textContent=typeof (tacticalSymbolManagementState.removeSvg?null:(tacticalSymbolManagementState.pendingSvg??tacticalSymbolManagementState.original?.svg))==='string'?'Eigene SVG ausgewählt.':'Statischer oder generischer Kategorie-Fallback.'}
+        function renderTacticalSymbolTabs(){document.querySelectorAll('.tactical-symbol-category-tab').forEach(btn=>{const active=btn.dataset.category===tacticalSymbolManagementState.category;btn.className=`tactical-symbol-category-tab whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold ${active?'bg-violet-600 text-white':'bg-slate-800 text-slate-300 hover:bg-slate-700'}`})}
+        function renderTacticalSymbolManagementList(){const list=document.getElementById('tactical-symbol-list');if(!list)return;renderTacticalSymbolTabs();const items=tacticalSymbolManagementState.items.filter(x=>x.category===tacticalSymbolManagementState.category);document.getElementById('tactical-symbol-list-count').textContent=`${items.length} Zeichen`;list.innerHTML='';if(!items.length){list.innerHTML='<div class="text-xs text-slate-400 text-center py-8">In dieser Kategorie sind keine Zeichen gespeichert.</div>';return}for(const item of items){const selected=item.id===tacticalSymbolManagementState.selectedId,system=isSystemTacticalSymbol(item.id);const b=document.createElement('button');b.type='button';b.className=`w-full text-left rounded-xl border p-3 transition ${selected?'border-violet-400 bg-violet-950/50':'border-slate-700 bg-slate-950/40 hover:bg-slate-800'}`;b.innerHTML=`<div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-bold text-sm truncate">${escapeHtml(item.name)}</p><p class="text-xs text-slate-400 truncate">${escapeHtml(item.defaultLabel)}</p><p class="text-[10px] text-slate-500 font-mono truncate">${escapeHtml(item.id)}</p></div><div class="flex flex-col items-end gap-1 shrink-0">${system?'<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-950 text-amber-200 border border-amber-600/50">Systemzeichen</span>':''}<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">${typeof item.svg==='string'?'Eigene SVG':'Fallback'}</span></div></div>`;b.addEventListener('click',()=>editTacticalSymbol(item));list.appendChild(b)}}
+        function resetTacticalSymbolEditor(){tacticalSymbolManagementState.mode=null;tacticalSymbolManagementState.selectedId=null;tacticalSymbolManagementState.original=null;tacticalSymbolManagementState.pendingSvg=null;tacticalSymbolManagementState.removeSvg=false;tacticalSymbolManagementState.pendingDelete=null;document.getElementById('tactical-symbol-form')?.classList.add('hidden');document.getElementById('tactical-symbol-delete-confirm')?.classList.add('hidden');document.getElementById('tactical-symbol-editor-empty')?.classList.remove('hidden');clearTacticalSymbolMessages();renderTacticalSymbolManagementList()}
+        function populateTacticalSymbolEditor(mode,item={}){tacticalSymbolManagementState.mode=mode;tacticalSymbolManagementState.selectedId=mode==='edit'?item.id:null;tacticalSymbolManagementState.original=mode==='edit'?{...item}:null;tacticalSymbolManagementState.pendingSvg=null;tacticalSymbolManagementState.removeSvg=false;tacticalSymbolManagementState.pendingDelete=null;document.getElementById('tactical-symbol-editor-empty').classList.add('hidden');document.getElementById('tactical-symbol-delete-confirm').classList.add('hidden');document.getElementById('tactical-symbol-form').classList.remove('hidden');const id=document.getElementById('tactical-symbol-id'),cat=document.getElementById('tactical-symbol-category');id.value=mode==='edit'?item.id:'';cat.value=mode==='edit'?item.category:tacticalSymbolManagementState.category;id.disabled=mode==='edit';cat.disabled=mode==='edit';document.getElementById('tactical-symbol-name').value=mode==='edit'?item.name:'';document.getElementById('tactical-symbol-default-label').value=mode==='edit'?item.defaultLabel:'';document.getElementById('tactical-symbol-editor-title').textContent=mode==='edit'?'Taktisches Zeichen bearbeiten':'Neues taktisches Zeichen';document.getElementById('tactical-symbol-system-note').classList.toggle('hidden',!(mode==='edit'&&isSystemTacticalSymbol(item.id)));document.getElementById('btn-delete-tactical-symbol').classList.toggle('hidden',mode!=='edit');const f=document.getElementById('tactical-symbol-svg-file');if(f)f.value='';setTacticalSymbolMessage('tactical-symbol-form-error');renderTacticalSymbolPreview();renderTacticalSymbolManagementList()}
+        function editTacticalSymbol(item){if(tacticalSymbolManagementState.busy)return;populateTacticalSymbolEditor('edit',item)}
+        function newTacticalSymbol(){if(tacticalSymbolManagementState.busy)return;populateTacticalSymbolEditor('new',{})}
+        async function parseTacticalSymbolResponse(response){let payload=null;try{payload=await response.json()}catch{}if(!response.ok){const e=new Error(payload?.error||`HTTP ${response.status}`);e.status=response.status;e.payload=payload;throw e}return payload}
+        async function loadTacticalSymbolManagementList(preferredId=null){try{const data=await parseTacticalSymbolResponse(await fetch('/api/tactical-symbol-types',{headers:{Accept:'application/json'},cache:'no-store'}));if(!Array.isArray(data.symbols))throw new Error('Ungültige Katalogantwort.');tacticalSymbolManagementState.items=data.symbols.filter(isValidRuntimeTacticalSymbol);renderTacticalSymbolManagementList();if(preferredId){const item=tacticalSymbolManagementState.items.find(x=>x.id===preferredId);if(item){tacticalSymbolManagementState.category=item.category;editTacticalSymbol(item)}}return true}catch(e){setTacticalSymbolMessage('tactical-symbol-list-error',e.message);return false}}
+        async function openTacticalSymbolManagement(){if(!tacticalSymbolManagementAllowed()){showToast('Diese Verwaltung ist nur für die Übungsleitung verfügbar.','error');return}const modal=document.getElementById('tactical-symbol-types-modal');modal.classList.remove('hidden');modal.classList.add('flex');clearTacticalSymbolMessages();resetTacticalSymbolEditor();await loadTacticalSymbolManagementList();try{lucide.createIcons()}catch{}}
+        function closeTacticalSymbolManagement(){const modal=document.getElementById('tactical-symbol-types-modal');modal?.classList.add('hidden');modal?.classList.remove('flex');resetTacticalSymbolEditor()}
+        function validateTacticalSymbolForm(){const mode=tacticalSymbolManagementState.mode,id=mode==='edit'?tacticalSymbolManagementState.original.id:document.getElementById('tactical-symbol-id').value.trim(),category=mode==='edit'?tacticalSymbolManagementState.original.category:document.getElementById('tactical-symbol-category').value,name=document.getElementById('tactical-symbol-name').value.trim(),defaultLabel=document.getElementById('tactical-symbol-default-label').value.trim();if(!id||!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id))return{error:'Die technische ID ist ungültig.'};if(!TACTICAL_SYMBOL_CATEGORIES.has(category))return{error:'Die Kategorie ist ungültig.'};if(!name||name.length>120)return{error:'Der Name ist erforderlich und darf maximal 120 Zeichen lang sein.'};if(!defaultLabel||defaultLabel.length>80)return{error:'Die Standardbeschriftung ist erforderlich und darf maximal 80 Zeichen lang sein.'};let svg=tacticalSymbolManagementState.removeSvg?null:(tacticalSymbolManagementState.pendingSvg??tacticalSymbolManagementState.original?.svg??null);if(svg!==null&&!/^\s*<svg(?:\s|>)/i.test(svg))return{error:'Die SVG-Daten sind ungültig.'};return{symbol:{id,category,name,defaultLabel,svg}}}
+        async function saveTacticalSymbol(event){event?.preventDefault();if(!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;const checked=validateTacticalSymbolForm();if(checked.error){setTacticalSymbolMessage('tactical-symbol-form-error',checked.error);return}setTacticalSymbolBusy(true);setTacticalSymbolMessage('tactical-symbol-form-error');try{const mode=tacticalSymbolManagementState.mode,url=mode==='edit'?`/api/tactical-symbol-types/${encodeURIComponent(tacticalSymbolManagementState.original.id)}`:'/api/tactical-symbol-types',method=mode==='edit'?'PUT':'POST';const result=await parseTacticalSymbolResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({symbol:checked.symbol})}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList(result.symbol?.id||checked.symbol.id);broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(checked.symbol.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();updateNewMissionBlankPreview()}}catch{}showToast(`${checked.symbol.name} wurde gespeichert.`,'success')}catch(e){setTacticalSymbolMessage('tactical-symbol-form-error',e.message);showToast(e.message,'error')}finally{setTacticalSymbolBusy(false)}}
+        async function handleTacticalSymbolSvgFile(event){const file=event.target.files?.[0];if(!file)return;try{const text=await file.text(),error=validateLocalVehicleSvg(text,file);if(error)throw new Error(error);tacticalSymbolManagementState.pendingSvg=text;tacticalSymbolManagementState.removeSvg=false;renderTacticalSymbolPreview();setTacticalSymbolMessage('tactical-symbol-form-error')}catch(e){event.target.value='';setTacticalSymbolMessage('tactical-symbol-form-error',e.message)}}
+        function removeTacticalSymbolSvg(){tacticalSymbolManagementState.pendingSvg=null;tacticalSymbolManagementState.removeSvg=true;const f=document.getElementById('tactical-symbol-svg-file');if(f)f.value='';renderTacticalSymbolPreview()}
+        function startTacticalSymbolDelete(){const item=tacticalSymbolManagementState.original;if(!item||tacticalSymbolManagementState.busy)return;tacticalSymbolManagementState.pendingDelete={...item};document.getElementById('tactical-symbol-form').classList.add('hidden');document.getElementById('tactical-symbol-delete-confirm').classList.remove('hidden');document.getElementById('tactical-symbol-delete-text').textContent=`„${item.name}“ (${item.id}, Kategorie ${item.category}) endgültig löschen?`;setTacticalSymbolMessage('tactical-symbol-delete-error')}
+        function cancelTacticalSymbolDelete(){if(tacticalSymbolManagementState.original)populateTacticalSymbolEditor('edit',tacticalSymbolManagementState.original);else resetTacticalSymbolEditor()}
+        async function confirmTacticalSymbolDelete(){const item=tacticalSymbolManagementState.pendingDelete;if(!item||!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;setTacticalSymbolBusy(true);try{await parseTacticalSymbolResponse(await fetch(`/api/tactical-symbol-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList();resetTacticalSymbolEditor();broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(item.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();updateNewMissionBlankPreview()}}catch{}showToast(`${item.name} wurde gelöscht.`,'success')}catch(e){let message=e.message;if(e.status===409&&e.payload?.references?.scenarioIds)message+=` Szenarien: ${e.payload.references.scenarioIds.slice(0,8).join(', ')||'–'}`;setTacticalSymbolMessage('tactical-symbol-delete-error',message);showToast(message,'error')}finally{setTacticalSymbolBusy(false)}}
+
         // =========================================================================
         // 5. TAKTISCHE ZEICHEN PALETTE & PLATZIERUNG AUF DER PLATTE
         // =========================================================================
@@ -4667,8 +4956,7 @@
             document.getElementById('token-count-badge').textContent = `${visibleCount} Zeichen`;
 
             state.tokens.forEach(token => {
-                const symDef = resolveSymbolDefinition(token.symbolId);
-                if (!symDef) return;
+                const symDef = resolveTokenSymbolDefinition(token) || unknownHistoricalSymbolDefinition(token.symbolId);
 
                 // Im Teilnehmer-Fenster verdeckte Objekte gar nicht erst ins DOM rendern
                 if (token.hidden && state.isStudentWindow) return;
@@ -4839,7 +5127,7 @@
                 return;
             }
 
-            const symDef = resolveSymbolDefinition(token.symbolId);
+            const symDef = resolveTokenSymbolDefinition(token) || unknownHistoricalSymbolDefinition(token.symbolId);
             emptyPanel.classList.add('hidden');
             selectedPanel.classList.remove('hidden');
             headerTitle.textContent = 'Objekt-Eigenschaften';
@@ -5658,6 +5946,9 @@
             const layerVal = document.getElementById('map-layer-select').value;
             let totalUnits = 0;
             Object.values(state.dispatch.units).forEach(c => totalUnits += c);
+            const boardObjects = JSON.parse(JSON.stringify(state.tokens));
+            const snapshotSource = { tokens: boardObjects, dispatch: state.dispatch };
+            const symbolCatalogSnapshot = buildSymbolCatalogSnapshot(collectScenarioSymbolIds(snapshotSource), boardObjects);
 
             return {
                 id: id,
@@ -5682,8 +5973,9 @@
                     totalUnitsCount: totalUnits,
                     notes: document.getElementById('scenario-notes-textarea').value
                 },
-                boardObjects: JSON.parse(JSON.stringify(state.tokens)),
-                drawings: JSON.parse(JSON.stringify(state.drawings))
+                boardObjects,
+                drawings: JSON.parse(JSON.stringify(state.drawings)),
+                symbolCatalogSnapshot
             };
         }
 
@@ -6076,6 +6368,7 @@
                 ...tok,
                 ownerRole: 'trainer'
             }));
+            installHistoricalScenarioSymbolContext(scen.symbolCatalogSnapshot, state.tokens);
             state.drawings = JSON.parse(JSON.stringify(scen.drawings || []));
             ensureDrawingIds();
             state.selectedDrawingId = null;
@@ -6755,7 +7048,8 @@
                             notes: data.notes || ''
                         },
                         boardObjects: data.boardObjects || data.tokens || [],
-                        drawings: data.drawings || []
+                        drawings: data.drawings || [],
+                        symbolCatalogSnapshot: validateSymbolCatalogSnapshot(data.symbolCatalogSnapshot)
                     };
 
                     const savedList = getSavedScenariosFromStorage();
@@ -7729,7 +8023,15 @@
         function vehicleStatusDefinition(code) {
             return VEHICLE_STATUS_OPTIONS.find(item => item.code === Number(code)) || VEHICLE_STATUS_OPTIONS[1];
         }
-        function organizationVehicle(vehicleId){return window.planOrganizationDispatch?.vehicle?.(vehicleId)||state.organization?.vehicles?.find(v=>v.id===vehicleId)||null}
+        function organizationVehicle(vehicleId){
+            // Live-Fahrzeugdaten duerfen nicht aus einem veralteten Einzelobjekt-Cache stammen.
+            // Der aktuelle Organisationssnapshot ist fuer neue Alarmierungen, HUD und Statusanzeigen verbindlich.
+            const liveOrganization=window.planOrganizationDispatch?.organization?.();
+            return liveOrganization?.vehicles?.find(v=>v.id===vehicleId)
+                || state.organization?.vehicles?.find(v=>v.id===vehicleId)
+                || window.planOrganizationDispatch?.vehicle?.(vehicleId)
+                || null;
+        }
         function canonicalDispatch(value=state.dispatch){return window.planOrganizationDispatch?.canonical?.(value)||value||{units:{},unitIds:[],vehicleIds:[]}}
         function ensureConcreteDispatch(){state.dispatch=canonicalDispatch(state.dispatch);return state.dispatch}
         function vehicleTypeLabel(symbolId){const symbol=resolveSymbolDefinition(symbolId);return symbol?.defaultLabel||symbol?.name||symbolId||'Fahrzeug'}
@@ -8309,6 +8611,9 @@
                         tok._lastAutoRevealed = [];
                     }
                 } else if (msg.type === 'TOKENS_SYNC' && Array.isArray(msg.payload?.tokens)) {
+                    if (msg.payload.catalogRefresh === true) {
+                        loadTacticalSymbolRuntimeCatalog().catch(error => console.warn('[TACTICAL-SYMBOL-TYPES-UI] Synchronisierter Katalog-Refresh fehlgeschlagen.', error));
+                    }
                     rememberAutoReveals(msg.payload);
                     state.tokens = preserveRevealedVisibility(msg.payload.tokens).map(tok => ({
                         ...tok,
@@ -8736,6 +9041,20 @@
                 if (helpWin) helpWin.focus();
             });
 
+            document.getElementById('btn-open-tactical-symbol-types')?.addEventListener('click', openTacticalSymbolManagement);
+            document.getElementById('btn-close-tactical-symbol-types')?.addEventListener('click', closeTacticalSymbolManagement);
+            document.getElementById('btn-new-tactical-symbol')?.addEventListener('click', newTacticalSymbol);
+            document.getElementById('tactical-symbol-form')?.addEventListener('submit', saveTacticalSymbol);
+            document.getElementById('tactical-symbol-svg-file')?.addEventListener('change', handleTacticalSymbolSvgFile);
+            document.getElementById('btn-remove-tactical-symbol-svg')?.addEventListener('click', removeTacticalSymbolSvg);
+            document.getElementById('btn-reset-tactical-symbol')?.addEventListener('click', () => tacticalSymbolManagementState.original ? populateTacticalSymbolEditor('edit', tacticalSymbolManagementState.original) : newTacticalSymbol());
+            document.getElementById('btn-delete-tactical-symbol')?.addEventListener('click', startTacticalSymbolDelete);
+            document.getElementById('btn-cancel-delete-tactical-symbol')?.addEventListener('click', cancelTacticalSymbolDelete);
+            document.getElementById('btn-confirm-delete-tactical-symbol')?.addEventListener('click', confirmTacticalSymbolDelete);
+            document.getElementById('tactical-symbol-types-modal')?.addEventListener('click', event => { if (event.target.id === 'tactical-symbol-types-modal') closeTacticalSymbolManagement(); });
+            document.querySelectorAll('.tactical-symbol-category-tab').forEach(button => button.addEventListener('click', () => { if (tacticalSymbolManagementState.busy) return; tacticalSymbolManagementState.category = button.dataset.category; resetTacticalSymbolEditor(); renderTacticalSymbolManagementList(); }));
+            ['tactical-symbol-id','tactical-symbol-category','tactical-symbol-name','tactical-symbol-default-label'].forEach(id => document.getElementById(id)?.addEventListener('input', renderTacticalSymbolPreview));
+
             document.getElementById('btn-open-vehicle-types')?.addEventListener('click', openVehicleTypeManagement);
             document.getElementById('btn-close-vehicle-types')?.addEventListener('click', closeVehicleTypeManagement);
             document.getElementById('btn-new-vehicle-type')?.addEventListener('click', () => openVehicleTypeForm('new'));
@@ -8748,8 +9067,9 @@
             document.getElementById('btn-confirm-delete-vehicle-type')?.addEventListener('click', confirmVehicleTypeDelete);
             document.getElementById('vehicle-types-modal')?.addEventListener('click', event => { if (event.target.id === 'vehicle-types-modal') closeVehicleTypeManagement(); });
 
-            // Phase B: Fahrzeug-Laufzeitkatalog vor katalogabhängigen UI-Bereichen laden.
+            // Phase B/S2: Fahrzeug- und Nicht-Fahrzeug-Laufzeitkataloge vor katalogabhängigen UI-Bereichen laden.
             await loadVehicleTypeRuntimeCatalog();
+            await loadTacticalSymbolRuntimeCatalog();
 
             // Dauerhaft gespeicherte Szenarien vom Server laden
             loadScenariosFromServer();
@@ -9094,7 +9414,7 @@
                 broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(false));
                 showToast('Planübungsplatte geleert.', 'info');
             });
-            document.getElementById('btn-end-mission').addEventListener('click', endMissionAndReturnHome);
+            // Der Einsatzende-Button wird durch debriefing.js an den Auswahl-Workflow gebunden.
 
             // Header-Aktionen: Fog-of-War, Zwei-Fenster-Sync, Wind, Wetter, Timer, Präsentation, PNG-Export
             document.getElementById('btn-fog-mode').addEventListener('click', () => {

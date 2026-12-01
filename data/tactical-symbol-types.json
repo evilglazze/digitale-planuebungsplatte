@@ -1,0 +1,306 @@
+{
+  "formatVersion": 1,
+  "symbols": [
+    {
+      "id": "trupp",
+      "category": "units",
+      "name": "Trupp (1/1)",
+      "defaultLabel": "Trupp",
+      "svg": null
+    },
+    {
+      "id": "staffel",
+      "category": "units",
+      "name": "Staffel (1/5)",
+      "defaultLabel": "Staffel",
+      "svg": null
+    },
+    {
+      "id": "gruppe",
+      "category": "units",
+      "name": "Gruppe (1/8)",
+      "defaultLabel": "Gruppe",
+      "svg": null
+    },
+    {
+      "id": "zug",
+      "category": "units",
+      "name": "Zug (1/3/18)",
+      "defaultLabel": "Löschzug",
+      "svg": null
+    },
+    {
+      "id": "einsatzleiter",
+      "category": "units",
+      "name": "Einsatzleiter (EL)",
+      "defaultLabel": "Einsatzleiter",
+      "svg": null
+    },
+    {
+      "id": "abschnittsleiter",
+      "category": "units",
+      "name": "Abschnittsleiter",
+      "defaultLabel": "AL",
+      "svg": null
+    },
+    {
+      "id": "gruppenfuehrer",
+      "category": "units",
+      "name": "Gruppenführer",
+      "defaultLabel": "GF",
+      "svg": null
+    },
+    {
+      "id": "agt",
+      "category": "units",
+      "name": "Atemschutztrupp",
+      "defaultLabel": "AGT 1",
+      "svg": null
+    },
+    {
+      "id": "asue",
+      "category": "units",
+      "name": "AS-Überwachung",
+      "defaultLabel": "ASÜ",
+      "svg": null
+    },
+    {
+      "id": "geraetehaus",
+      "category": "command",
+      "name": "Feuerwehrgerätehaus",
+      "defaultLabel": "Feuerwehrhaus",
+      "svg": null
+    },
+    {
+      "id": "befehlsstelle",
+      "category": "command",
+      "name": "Einsatzleitung / BefSt",
+      "defaultLabel": "Einsatzleitung",
+      "svg": null
+    },
+    {
+      "id": "abschnittsleitung",
+      "category": "command",
+      "name": "Abschnittsleitung",
+      "defaultLabel": "EA Nord",
+      "svg": null
+    },
+    {
+      "id": "bereitstellung",
+      "category": "command",
+      "name": "Bereitstellungsraum",
+      "defaultLabel": "BR",
+      "svg": null
+    },
+    {
+      "id": "patientenablage",
+      "category": "command",
+      "name": "Patientenablage",
+      "defaultLabel": "Pat.-Ablage",
+      "svg": null
+    },
+    {
+      "id": "sammelplatz",
+      "category": "command",
+      "name": "Sammelplatz",
+      "defaultLabel": "Sammelplatz",
+      "svg": null
+    },
+    {
+      "id": "rthla",
+      "category": "command",
+      "name": "RTH-Landeplatz",
+      "defaultLabel": "Landeplatz RTH",
+      "svg": null
+    },
+    {
+      "id": "uhydrant",
+      "category": "water",
+      "name": "Unterflurhydrant",
+      "defaultLabel": "UH 100",
+      "svg": null
+    },
+    {
+      "id": "ohydrant",
+      "category": "water",
+      "name": "Überflurhydrant",
+      "defaultLabel": "ÜH",
+      "svg": null
+    },
+    {
+      "id": "loeschwasser",
+      "category": "water",
+      "name": "Offenes Gewässer",
+      "defaultLabel": "Entnahmestelle",
+      "svg": null
+    },
+    {
+      "id": "ts",
+      "category": "material",
+      "name": "Tragkraftspritze",
+      "defaultLabel": "TS 8/8",
+      "svg": null
+    },
+    {
+      "id": "crohr",
+      "category": "material",
+      "name": "C-Strahlrohr",
+      "defaultLabel": "1. C-Rohr",
+      "svg": null
+    },
+    {
+      "id": "drohr",
+      "category": "material",
+      "name": "D-Strahlrohr",
+      "defaultLabel": "1. D-Rohr",
+      "svg": null
+    },
+    {
+      "id": "brohr",
+      "category": "material",
+      "name": "B-Strahlrohr / Werfer",
+      "defaultLabel": "B-Rohr",
+      "svg": null
+    },
+    {
+      "id": "schaum",
+      "category": "material",
+      "name": "Schaumrohr",
+      "defaultLabel": "Schaumrohr",
+      "svg": null
+    },
+    {
+      "id": "verteiler",
+      "category": "material",
+      "name": "Verteiler (B-CBC)",
+      "defaultLabel": "Verteiler",
+      "svg": null
+    },
+    {
+      "id": "materialablage",
+      "category": "material",
+      "name": "Materialablage",
+      "defaultLabel": "Materialablage",
+      "svg": null
+    },
+    {
+      "id": "schrottablage",
+      "category": "material",
+      "name": "Schrottablage",
+      "defaultLabel": "Schrottablage",
+      "svg": null
+    },
+    {
+      "id": "beleuchtung",
+      "category": "material",
+      "name": "Beleuchtung / Lichtmast",
+      "defaultLabel": "Beleuchtung",
+      "svg": null
+    },
+    {
+      "id": "steckleiter",
+      "category": "material",
+      "name": "Tragbare Leiter",
+      "defaultLabel": "Steckleiter",
+      "svg": null
+    },
+    {
+      "id": "luefter",
+      "category": "material",
+      "name": "Überdrucklüfter",
+      "defaultLabel": "Lüfter",
+      "svg": null
+    },
+    {
+      "id": "brand_klein",
+      "category": "hazards",
+      "name": "Entstehungsbrand",
+      "defaultLabel": "Brandherd",
+      "svg": null
+    },
+    {
+      "id": "vollbrand",
+      "category": "hazards",
+      "name": "Vollbrand / Ausbreitung",
+      "defaultLabel": "Vollbrand",
+      "svg": null
+    },
+    {
+      "id": "vu",
+      "category": "hazards",
+      "name": "Verkehrsunfall",
+      "defaultLabel": "VU PKW",
+      "svg": null
+    },
+    {
+      "id": "gefahrgut",
+      "category": "hazards",
+      "name": "Gefahrstoff / ABC",
+      "defaultLabel": "Gefahrgut",
+      "svg": null
+    },
+    {
+      "id": "vermisst",
+      "category": "hazards",
+      "name": "Vermisste Person",
+      "defaultLabel": "1x Vermisst",
+      "svg": null
+    },
+    {
+      "id": "verletzt",
+      "category": "hazards",
+      "name": "Verletzte Person",
+      "defaultLabel": "Verletzte Person",
+      "svg": null
+    },
+    {
+      "id": "einsturz",
+      "category": "hazards",
+      "name": "Einsturzgefahr",
+      "defaultLabel": "Einsturzgefahr",
+      "svg": null
+    },
+    {
+      "id": "explosion",
+      "category": "hazards",
+      "name": "Explosionsgefahr",
+      "defaultLabel": "Ex-Gefahr",
+      "svg": null
+    },
+    {
+      "id": "hochwasser",
+      "category": "hazards",
+      "name": "Hochwasser / Überflutung",
+      "defaultLabel": "Hochwasser",
+      "svg": null
+    },
+    {
+      "id": "oelspur",
+      "category": "hazards",
+      "name": "Ölspur / Betriebsstoffe",
+      "defaultLabel": "Ölspur",
+      "svg": null
+    },
+    {
+      "id": "baum_umgestuerzt",
+      "category": "hazards",
+      "name": "Umgestürzter Baum",
+      "defaultLabel": "Baum umgestürzt",
+      "svg": null
+    },
+    {
+      "id": "poi",
+      "category": "hazards",
+      "name": "POI – Erkundungspunkt",
+      "defaultLabel": "POI",
+      "svg": null
+    },
+    {
+      "id": "s4d-haz",
+      "category": "hazards",
+      "name": "s4d test",
+      "defaultLabel": "s4d test",
+      "svg": null
+    }
+  ]
+}
