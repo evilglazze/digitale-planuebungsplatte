@@ -172,6 +172,7 @@
   <nav class="toc" aria-label="Inhaltsverzeichnis">
     <a href="#sec-1">1. Start &amp; Netzwerkbetrieb</a>
     <a href="#sec-2">2. Einheiten &amp; Führung</a>
+    <a href="#sec-2b">2a. Fahrzeugtypen verwalten</a>
     <a href="#sec-3">3. Einsatz anlegen &amp; alarmieren</a>
     <a href="#sec-4">4. Lagekarte, 3D &amp; Zeichen</a>
     <a href="#sec-5">5. Erkundung, POI &amp; Bilder</a>
@@ -207,6 +208,29 @@
     </div>
     <h3>Rollenzuweisung im laufenden Betrieb</h3>
     <p>Klicken Sie über die Schaltfläche <b>Verbunden</b> auf einen verbundenen Teilnehmer, um ihm eine der aktivierten Funktionen zuzuweisen: <b>Einsatzleiter</b>, <b>Einheitsführer</b>, <b>Fahrzeugführer</b> oder <b>Observer</b> (passiver Beobachter). Die Funktion <b>Einsatzleiter</b> ist exklusiv und kann nur einmal vergeben werden – <b>Einheitsführer</b>, <b>Fahrzeugführer</b> und <b>Observer</b> können hingegen beliebig oft vergeben werden (je aktivierter Einheit bzw. je aktiviertem Fahrzeug einmal; Observer unbegrenzt). Alle Rollenwechsel werden mit Zeitstempel im Debriefing protokolliert.</p>
+  </div>
+
+  <h2 id="sec-2b">2a. Fahrzeugtypen verwalten</h2>
+  <div class="card">
+    <p>Über die Schaltfläche <b>Fahrzeugtypen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Fahrzeugtypen (<code>vehicle-types.json</code>). Diese bilden die Grundlage für die Fahrzeugpalette, die Einsatzalarmierung sowie die konkreten Fahrzeuginstanzen unter <i>Einheiten &amp; Führung</i>.</p>
+    <div class="grid-2">
+      <div class="subcard">
+        <h3>Fahrzeugtyp anlegen &amp; bearbeiten</h3>
+        <ul>
+          <li><b>Neuer Fahrzeugtyp / Bearbeiten:</b> Legen Sie über <b>Neuer Fahrzeugtyp</b> eigene Typen an oder wählen Sie einen vorhandenen Eintrag zum Bearbeiten aus.</li>
+          <li><b>Technische ID:</b> Eindeutige Kennung aus Kleinbuchstaben, Ziffern, Unterstrichen und Bindestrichen (max. 80 Zeichen, z. B. <code>hlf20</code> oder <code>gw_logistik</code>). Nach dem Anlegen ist die ID unveränderlich.</li>
+          <li><b>Bezeichnung &amp; Standardstärke:</b> Vergeben Sie den Anzeigenamen (max. 120 Zeichen) sowie die Standardstärke für <i>Führer</i>, <i>Mannschaft</i> und <i>Atemschutzgeräteträger</i> (jeweils 0–99).</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h3>Eigene SVG-Darstellung &amp; Löschen</h3>
+        <ul>
+          <li><b>Eigene SVG-Grafik:</b> Optional können Sie eine eigene Fahrzeug-SVG-Datei hochladen (max. 256 KiB). Ohne eigene SVG nutzt die Anwendung automatisch die eingebaute Vorlage oder eine generische Fahrzeugdarstellung. Über <b>Eigene SVG entfernen</b> bzw. <b>SVG-Änderung zurücksetzen</b> verwalten Sie die Grafik im Editor.</li>
+          <li><b>Löschschutz bei Verwendung:</b> Über <b>Löschen</b> → <b>Endgültig löschen</b> lassen sich nicht mehr benötigte Fahrzeugtypen entfernen. Wird ein Fahrzeugtyp noch in <i>Einheiten &amp; Führung</i> oder in gespeicherten Szenarien verwendet, blockiert der Server das Löschen und listet die betroffenen Referenzen auf.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="info"><b>Sicherheitsprüfung bei eigenen SVGs:</b> Hochgeladene SVG-Dateien werden lokal vorgeprüft und beim Speichern verbindlich durch den Server validiert. Skripte, Ereignis-Attribute, externe Ressourcen (<code>http://</code>/<code>https://</code>) sowie XML-Konstrukte wie <code>DOCTYPE</code> oder Kommentare sind aus Sicherheitsgründen unzulässig.</div>
   </div>
 
   <h2 id="sec-3">3. Neuen Einsatz anlegen &amp; alarmieren</h2>

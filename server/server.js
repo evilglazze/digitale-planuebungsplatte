@@ -9,7 +9,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
-const DATA=path.join(ROOT,'data'), PERMANENT_IMAGES=path.join(DATA,'images','permanent'), SESSION_IMAGES=path.join(DATA,'sessions'), IMAGE_LIBRARY_FILE=path.join(DATA,'images','library.json'), SCENARIOS_FILE=path.join(DATA,'scenarios.json'), ORGANIZATION_FILE=path.join(DATA,'organization.json'), DEBRIEFINGS_DIR=path.join(DATA,'debriefings'), MAX_IMAGE_BYTES=8*1024*1024, MAX_SCENARIO_BYTES=20*1024*1024;
+const DATA=path.join(ROOT,'data'), PERMANENT_IMAGES=path.join(DATA,'images','permanent'), SESSION_IMAGES=path.join(DATA,'sessions'), IMAGE_LIBRARY_FILE=path.join(DATA,'images','library.json'), SCENARIOS_FILE=path.join(DATA,'scenarios.json'), ORGANIZATION_FILE=path.join(DATA,'organization.json'), VEHICLE_TYPES_FILE=path.join(DATA,'vehicle-types.json'), DEBRIEFINGS_DIR=path.join(DATA,'debriefings'), MAX_IMAGE_BYTES=8*1024*1024, MAX_SCENARIO_BYTES=20*1024*1024;
 [PERMANENT_IMAGES,SESSION_IMAGES,DEBRIEFINGS_DIR].forEach(d=>fs.mkdirSync(d,{recursive:true}));
 const PORT = Number(process.env.PORT || 8080);
 const sessions = new Map();
@@ -86,7 +86,9 @@ function writeServerLog(entry) {
     }
   });
 }
-const VEHICLE_SYMBOLS = new Set(['elw1', 'elw2', 'kdow', 'hlf20', 'hlf10', 'tlf', 'tlf1625', 'tlf818', 'dlk', 'rw', 'gwg', 'mtw', 'rtw', 'nef', 'polizei', 'mzf1', 'mzf2', 'mzf3', 'rtb1', 'rtb2', 'mzb', 'rth', 'vrw', 'mefg', 'mlf', 'tsf', 'tsfw', 'wlf']);
+const LEGACY_VEHICLE_TYPE_IDS=Object.freeze(['elw1','elw2','kdow','hlf20','hlf10','tlf','tlf1625','tlf818','dlk','rw','gwg','mtw','rtw','nef','polizei','mzf1','mzf2','mzf3','rtb1','rtb2','mzb','rth','vrw','mefg','mlf','tsf','tsfw','wlf']);
+const LEGACY_VEHICLE_TYPE_LABELS=Object.freeze({elw1:'ELW 1',elw2:'ELW 2',kdow:'KdoW',hlf20:'HLF 20',hlf10:'HLF 10',tlf:'TLF',tlf1625:'TLF 16/25',tlf818:'TLF 8/18',dlk:'DLK',rw:'RW',gwg:'GW-G',mtw:'MTW',rtw:'RTW',nef:'NEF',polizei:'Polizei',mzf1:'MZF 1',mzf2:'MZF 2',mzf3:'MZF 3',rtb1:'RTB 1',rtb2:'RTB 2',mzb:'MZB',rth:'RTH',vrw:'VRW',mefg:'MEF-G',mlf:'MLF',tsf:'TSF',tsfw:'TSF-W',wlf:'WLF'});
+let vehicleTypesMutationQueue=Promise.resolve();
 const SYNC_DIAGNOSTIC_TYPES = new Set(['FULL_SYNC','TOKEN_ADDED','TOKEN_MOVED','TOKENS_SYNC','DRAWINGS_SYNC','VEHICLE_STATUS_CHANGED','STATUS_REPORT_ADDED','REALARM_REQUESTED','CONTROL_CENTER_MESSAGE','CONTROL_CENTER_ACK','INCIDENT_LOG_SYNC','STUDENT_HELLO','STUDENT_ALARM_ACK']);
 function diagnosticVehicleStatus(statuses, callSign, org=readOrganization()) { const vehicle=(org?.vehicles||[]).find(item=>item.callSign===callSign); return vehicle ? statuses?.[vehicle.id] ?? null : null; }
 function summarizeDiagnosticPayload(type,payload={}){const tokens=Array.isArray(payload.tokens)?payload.tokens:[],drawings=Array.isArray(payload.drawings)?payload.drawings:[],incidentLog=Array.isArray(payload.incidentLog)?payload.incidentLog:[],statuses=payload.vehicleStatuses&&typeof payload.vehicleStatuses==='object'?payload.vehicleStatuses:{};if(type==='VEHICLE_STATUS_CHANGED')return{vehicleId:payload.vehicleId||null,callSign:payload.callSign||null,previous:payload.previous??null,code:payload.code??null,vehicleStatusCount:Object.keys(statuses).length,incidentLogCount:incidentLog.length};if(type==='TOKEN_ADDED')return{uid:payload.token?.uid||null,symbolId:payload.token?.symbolId||null,vehicleId:payload.token?.vehicleId||null,ownerRole:payload.token?.ownerRole||null,ownerName:payload.token?.ownerName||null};if(type==='TOKEN_MOVED')return{uid:payload.uid||null,lat:payload.lat??null,lng:payload.lng??null,final:payload.final===true};if(type==='TOKENS_SYNC')return{tokenCount:tokens.length,tokenIds:tokens.map(x=>x?.uid).filter(Boolean),vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean)};if(type==='DRAWINGS_SYNC')return{drawingCount:drawings.length,drawingIds:drawings.map(x=>x?.id).filter(Boolean),drawingTypes:drawings.map(x=>x?.type).filter(Boolean)};if(type==='STATUS_REPORT_ADDED')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),incidentIds:incidentLog.map(x=>x?.id).filter(Boolean)};if(type==='FULL_SYNC')return{tokenCount:tokens.length,vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean),drawingCount:drawings.length,incidentLogCount:incidentLog.length,vehicleStatusCount:Object.keys(statuses).length,vehicleStrengthCount:Object.keys(payload.vehicleStrengths||{}).length,statusByCallSign:{'5-44-1':diagnosticVehicleStatus(statuses,'5-44-1'),'5-23-1':diagnosticVehicleStatus(statuses,'5-23-1'),'5-34-1':diagnosticVehicleStatus(statuses,'5-34-1')}};if(type==='INCIDENT_LOG_SYNC')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),vehicleTransitions:incidentLog.filter(x=>x?.type==='vehicle_status').map(x=>({callSign:x.callSign||null,from:x.from??null,to:x.to??null,time:x.time||null}))};return{keys:Object.keys(payload||{}).sort()};}
@@ -301,7 +303,7 @@ function vehicleCount(tokens, symbolId) { return [...tokens.values()].filter(tok
 function normalizeStudentToken(token, ws) {
   if (!token || typeof token !== 'object' || typeof token.uid !== 'string' || !token.uid || token.uid.length > 100) return null;
   const symbolId = tokenId(token);
-  if (!PARTICIPANT_FREE_SYMBOLS.has(symbolId) && !VEHICLE_SYMBOLS.has(symbolId)) return null;
+  if (!PARTICIPANT_FREE_SYMBOLS.has(symbolId) && !getVehicleTypeIds().has(symbolId)) return null;
   return { ...token, symbolId, ownerRole: 'student', ownerName: ws.meta.username };
 }
 function updateAuthoritativeState(session, packet) {
@@ -555,6 +557,114 @@ function readJsonBody(req){return new Promise((ok,no)=>{let n=0,a=[];req.on('dat
 function readLibrary(){try{const x=JSON.parse(fs.readFileSync(IMAGE_LIBRARY_FILE,'utf8'));return Array.isArray(x)?x:[]}catch{return[]}}
 function writeLibrary(x){fs.mkdirSync(path.dirname(IMAGE_LIBRARY_FILE),{recursive:true});fs.writeFileSync(IMAGE_LIBRARY_FILE,JSON.stringify(x,null,2));}
 function readScenarios(){try{const x=JSON.parse(fs.readFileSync(SCENARIOS_FILE,'utf8'));return Array.isArray(x)?x:[]}catch(e){if(e.code!=='ENOENT')console.warn(`Szenariodatei konnte nicht gelesen werden: ${e.message}`);return[]}}
+function vehicleTypeError(message,code='INVALID_VEHICLE_TYPES'){const error=new Error(message);error.code=code;return error;}
+const VEHICLE_TYPE_SVG_MAX_BYTES=256*1024;
+const VT_BAD_KEYS=new Set(['__proto__','prototype','constructor']);
+const VT_ROOT_KEYS=new Set(['formatVersion','vehicleTypes']);
+const VT_ITEM_KEYS=new Set(['id','label','defaultStrength','svg']);
+const VT_STRENGTH_KEYS=new Set(['leaders','crew','pa']);
+function vtKeys(value,allowed,label){
+  if(!value||typeof value!=='object'||Array.isArray(value))throw vehicleTypeError(`${label} muss ein Objekt sein.`);
+  const keys=Object.keys(value);
+  if(keys.some(k=>VT_BAD_KEYS.has(k)||!allowed.has(k)))throw vehicleTypeError(`Ungültige Schlüssel in ${label}.`);
+  return keys;
+}
+function validateVehicleTypeId(value){
+  if(typeof value!=='string'||value!==value.trim()||!value||value.length>80||!/^[a-z0-9_-]+$/.test(value))throw vehicleTypeError('Fahrzeugtyp-ID ist ungültig.','INVALID_ID');
+  return value;
+}
+function validateVehicleTypeLabel(value){
+  if(typeof value!=='string')throw vehicleTypeError('Fahrzeugtyp-Bezeichnung muss eine Zeichenkette sein.','INVALID_LABEL');
+  const label=value.replace(/[\u0000-\u001f\u007f]/g,'').trim();
+  if(!label||label.length>120)throw vehicleTypeError('Fahrzeugtyp-Bezeichnung ist ungültig.','INVALID_LABEL');
+  return label;
+}
+function validateVehicleTypeStrength(value){
+  const keys=vtKeys(value,VT_STRENGTH_KEYS,'der Standardstärke');
+  if(keys.length!==3||!['leaders','crew','pa'].every(k=>Object.prototype.hasOwnProperty.call(value,k)))throw vehicleTypeError('Die Standardstärke ist ungültig.','INVALID_STRENGTH');
+  const out={};
+  for(const key of ['leaders','crew','pa']){const n=value[key];if(typeof n!=='number'||!Number.isInteger(n)||n<0||n>99)throw vehicleTypeError('Die Standardstärke ist ungültig.','INVALID_STRENGTH');out[key]=n;}
+  return out;
+}
+function vtDecode(value){return value.replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_,code)=>{const n=code[0].toLowerCase()==='x'?parseInt(code.slice(1),16):parseInt(code,10);return Number.isFinite(n)?String.fromCodePoint(n):'';}).replace(/&colon;/gi,':');}
+function vtCheckStyle(value){
+  const text=vtDecode(value).toLowerCase();
+  if(/@import|expression\s*\(|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|behavior\s*:|-moz-binding\s*:/.test(text))throw vehicleTypeError('Das SVG enthält nicht erlaubte Elemente oder Attribute.','INVALID_SVG');
+  for(const match of text.matchAll(/url\s*\(\s*(['"]?)(.*?)\1\s*\)/g))if(!/^#[a-z_][a-z0-9_.:-]*$/i.test(match[2].trim()))throw vehicleTypeError('Das SVG enthält nicht erlaubte externe Ressourcen.','INVALID_SVG');
+}
+function validateVehicleTypeSvg(value){
+  if(value===null)return null;
+  if(typeof value!=='string')throw vehicleTypeError('Das SVG muss eine Zeichenkette oder null sein.','INVALID_SVG');
+  const svg=value.trim();
+  if(!svg)throw vehicleTypeError('Das SVG darf nicht leer sein.','INVALID_SVG');
+  if(Buffer.byteLength(svg,'utf8')>VEHICLE_TYPE_SVG_MAX_BYTES)throw vehicleTypeError('Das SVG ist größer als 256 KiB.','SVG_TOO_LARGE');
+  if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(svg)||/<!DOCTYPE|<!ENTITY|<!\[CDATA\[|<!--/i.test(svg))throw vehicleTypeError('Das SVG enthält nicht erlaubte XML-Konstrukte.','INVALID_SVG');
+  const body=svg.replace(/^\s*<\?xml\s+version\s*=\s*(['"])[^'"]+\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?\s*\?>\s*/i,'');
+  if(body.includes('<?')||!/^<svg(?:\s|>)/i.test(body)||!/<\/svg\s*>\s*$/i.test(body)||(body.match(/<svg(?:\s|>)/gi)||[]).length!==1||(body.match(/<\/svg\s*>/gi)||[]).length!==1)throw vehicleTypeError('Das SVG benötigt genau ein vollständiges svg-Wurzelelement.','INVALID_SVG');
+  const forbidden=/<\s*(script|foreignobject|iframe|object|embed|link|meta|base|audio|video|canvas|form|input|button|textarea|select|option)\b/i;
+  const decoded=vtDecode(body);
+  if(forbidden.test(decoded)||/\son[a-z0-9_-]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|@import/i.test(decoded))throw vehicleTypeError('Das SVG enthält nicht erlaubte Elemente oder Attribute.','INVALID_SVG');
+  if(/(?:href|xlink:href)\s*=\s*(['"])(?!#[A-Za-z_][A-Za-z0-9_.:-]*\1)[\s\S]*?\1/i.test(decoded))throw vehicleTypeError('SVG-Verweise müssen lokale Fragmentreferenzen sein.','INVALID_SVG');
+  if(/(?:https?:)?\/\//i.test(decoded.replace(/xmlns(?::xlink)?\s*=\s*(['"])[\s\S]*?\1/gi,'')))throw vehicleTypeError('Das SVG enthält nicht erlaubte externe Ressourcen.','INVALID_SVG');
+  for(const match of decoded.matchAll(/style\s*=\s*(['"])([\s\S]*?)\1/gi))vtCheckStyle(match[2]);
+  for(const match of decoded.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi))vtCheckStyle(match[1]);
+  const allowedElements=new Set(['svg','g','defs','symbol','use','title','desc','style','path','rect','circle','ellipse','line','polyline','polygon','text','tspan','textpath','marker','pattern','clippath','mask','lineargradient','radialgradient','stop','filter','fegaussianblur','fecolormatrix','feoffset','feblend','fecomposite','femerge','femergenode','feflood','fedropshadow']);
+  const allowedAttributes=new Set(['xmlns','xmlns:xlink','viewbox','preserveaspectratio','width','height','x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','d','points','fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin','stroke-dasharray','stroke-dashoffset','opacity','transform','id','class','style','href','xlink:href','gradientunits','gradienttransform','spreadmethod','offset','stop-color','stop-opacity','patternunits','patterncontentunits','patterntransform','markerwidth','markerheight','refx','refy','orient','markerunits','clippathunits','maskunits','maskcontentunits','filterunits','primitiveunits','in','in2','result','stddeviation','dx','dy','mode','operator','values','type','flood-color','flood-opacity','font-family','font-size','font-weight','font-style','text-anchor','dominant-baseline','letter-spacing','word-spacing','textlength','lengthadjust','startoffset','method','spacing']);
+  const tags=[...body.matchAll(/<\/?([A-Za-z][A-Za-z0-9:_-]*)([^<>]*?)>/g)];
+  let cursor=0;
+  for(const tag of tags){
+    if(body.slice(cursor,tag.index).includes('<')||body.slice(cursor,tag.index).includes('>'))throw vehicleTypeError('Das SVG enthält ungültiges Markup.','INVALID_SVG');cursor=tag.index+tag[0].length;
+    const name=tag[1].toLowerCase();if(!allowedElements.has(name))throw vehicleTypeError('Das SVG enthält nicht erlaubte Elemente oder Attribute.','INVALID_SVG');
+    if(tag[0].startsWith('</'))continue;
+    const attrs=tag[2]||'';const attrPattern=/\s+([A-Za-z_:][A-Za-z0-9_.:-]*)\s*=\s*(['"])([\s\S]*?)\2/g;let match,consumed='';
+    while((match=attrPattern.exec(attrs))){consumed+=match[0];const attrName=match[1].toLowerCase();if(attrName.startsWith('on')||!allowedAttributes.has(attrName))throw vehicleTypeError('Das SVG enthält nicht erlaubte Elemente oder Attribute.','INVALID_SVG');}
+    if(attrs.replace(attrPattern,'').replace(/\/\s*$/,'').trim())throw vehicleTypeError('Das SVG enthält ungültige oder nicht quotierte Attribute.','INVALID_SVG');
+  }
+  if(body.slice(cursor).trim())throw vehicleTypeError('Das SVG enthält ungültiges Markup.','INVALID_SVG');
+  return svg;
+}
+function validateVehicleTypeCreate(value){
+  vtKeys(value,VT_ITEM_KEYS,'Fahrzeugtyp');
+  if(!Object.prototype.hasOwnProperty.call(value,'id')||!Object.prototype.hasOwnProperty.call(value,'label'))throw vehicleTypeError('Fahrzeugtyp benötigt id und label.');
+  return{id:validateVehicleTypeId(value.id),label:validateVehicleTypeLabel(value.label),defaultStrength:Object.prototype.hasOwnProperty.call(value,'defaultStrength')?validateVehicleTypeStrength(value.defaultStrength):{leaders:0,crew:0,pa:0},svg:Object.prototype.hasOwnProperty.call(value,'svg')?validateVehicleTypeSvg(value.svg):null};
+}
+function mergeAndValidateVehicleTypeUpdate(existing,value,pathId){
+  vtKeys(value,VT_ITEM_KEYS,'Fahrzeugtyp');
+  if(!Object.prototype.hasOwnProperty.call(value,'id')||!Object.prototype.hasOwnProperty.call(value,'label'))throw vehicleTypeError('Fahrzeugtyp benötigt id und label.');
+  const id=validateVehicleTypeId(value.id);if(id!==pathId)throw vehicleTypeError('Die Fahrzeugtyp-ID darf nicht geändert werden.','ID_CHANGE');
+  return{id,label:validateVehicleTypeLabel(value.label),defaultStrength:Object.prototype.hasOwnProperty.call(value,'defaultStrength')?validateVehicleTypeStrength(value.defaultStrength):validateVehicleTypeStrength(existing.defaultStrength),svg:Object.prototype.hasOwnProperty.call(value,'svg')?validateVehicleTypeSvg(value.svg):validateVehicleTypeSvg(existing.svg)};
+}
+function validateVehicleTypesV2(value){
+  const keys=vtKeys(value,VT_ROOT_KEYS,'Fahrzeugtyp-Datenmodell');
+  if(keys.length!==2||value.formatVersion!==2||!Array.isArray(value.vehicleTypes)||value.vehicleTypes.length>500)throw vehicleTypeError('Ungültiges Fahrzeugtyp-Datenmodell.');
+  const ids=new Set(),vehicleTypes=[];
+  for(const raw of value.vehicleTypes){if(Object.keys(raw||{}).length!==4||!Object.prototype.hasOwnProperty.call(raw,'defaultStrength')||!Object.prototype.hasOwnProperty.call(raw,'svg'))throw vehicleTypeError('V2-Fahrzeugtypen müssen alle vier Felder enthalten.');const item=validateVehicleTypeCreate(raw);if(ids.has(item.id))throw vehicleTypeError(`Doppelte Fahrzeugtyp-ID: ${item.id}`);ids.add(item.id);vehicleTypes.push(item);}
+  return{formatVersion:2,vehicleTypes};
+}
+function validateVehicleTypesV1(value){
+  const keys=vtKeys(value,VT_ROOT_KEYS,'Fahrzeugtyp-Datenmodell');
+  if(keys.length!==2||value.formatVersion!==1||!Array.isArray(value.vehicleTypes)||value.vehicleTypes.length>500)throw vehicleTypeError('Ungültiges Fahrzeugtyp-Datenmodell.');
+  const ids=new Set(),vehicleTypes=[];
+  for(const raw of value.vehicleTypes){const itemKeys=vtKeys(raw,new Set(['id','label']),'Legacy-Fahrzeugtyp');if(itemKeys.length!==2)throw vehicleTypeError('Legacy-Fahrzeugtyp darf ausschließlich id und label enthalten.');const item={id:validateVehicleTypeId(raw.id),label:validateVehicleTypeLabel(raw.label)};if(ids.has(item.id))throw vehicleTypeError(`Doppelte Fahrzeugtyp-ID: ${item.id}`);ids.add(item.id);vehicleTypes.push(item);}
+  return{formatVersion:1,vehicleTypes};
+}
+function migrateVehicleTypesV1ToV2(value){const legacy=validateVehicleTypesV1(value);return validateVehicleTypesV2({formatVersion:2,vehicleTypes:legacy.vehicleTypes.map(item=>({...item,defaultStrength:{leaders:0,crew:0,pa:0},svg:null}))});}
+function validateVehicleTypes(value){if(value?.formatVersion===1)return migrateVehicleTypesV1ToV2(value);if(value?.formatVersion===2)return validateVehicleTypesV2(value);throw vehicleTypeError('Unbekannte Fahrzeugtyp-formatVersion.','UNSUPPORTED_FORMAT');}
+function validateVehicleType(value){return validateVehicleTypeCreate(value);}
+function readVehicleTypes(){let parsed;try{parsed=JSON.parse(fs.readFileSync(VEHICLE_TYPES_FILE,'utf8'));}catch(error){throw vehicleTypeError(`Fahrzeugtypdatei konnte nicht gelesen werden: ${error.message}`,'VEHICLE_TYPES_READ_FAILED');}if(parsed?.formatVersion!==2)throw vehicleTypeError('Fahrzeugtypdatei wurde noch nicht initialisiert oder migriert.','UNSUPPORTED_FORMAT');return validateVehicleTypesV2(parsed);}
+async function writeVehicleTypesAtomic(value){const normalized=validateVehicleTypesV2(value);await fs.promises.mkdir(DATA,{recursive:true});const temp=`${VEHICLE_TYPES_FILE}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`,json=JSON.stringify(normalized,null,2)+'\n';await fs.promises.writeFile(temp,json,{encoding:'utf8',flag:'wx'});try{await fs.promises.rename(temp,VEHICLE_TYPES_FILE);}catch(error){try{await fs.promises.unlink(temp);}catch(_){}throw error;}return normalized;}
+async function initializeVehicleTypes(){
+  await fs.promises.mkdir(DATA,{recursive:true});let parsed;
+  try{parsed=JSON.parse(await fs.promises.readFile(VEHICLE_TYPES_FILE,'utf8'));}catch(error){if(error.code!=='ENOENT')throw vehicleTypeError(`Fahrzeugtypdatei konnte nicht gelesen werden: ${error.message}`,'VEHICLE_TYPES_READ_FAILED');await writeVehicleTypesAtomic({formatVersion:2,vehicleTypes:LEGACY_VEHICLE_TYPE_IDS.map(id=>({id,label:LEGACY_VEHICLE_TYPE_LABELS[id]||id,defaultStrength:{leaders:0,crew:0,pa:0},svg:null}))});return;}
+  if(parsed?.formatVersion===1){await writeVehicleTypesAtomic(migrateVehicleTypesV1ToV2(parsed));return;}
+  if(parsed?.formatVersion===2){validateVehicleTypesV2(parsed);return;}
+  throw vehicleTypeError('Unbekannte Fahrzeugtyp-formatVersion.','UNSUPPORTED_FORMAT');
+}
+function getVehicleTypeIds(){return new Set(readVehicleTypes().vehicleTypes.map(item=>item.id));}
+function queueVehicleTypeMutation(task){const run=vehicleTypesMutationQueue.catch(()=>{}).then(task);vehicleTypesMutationQueue=run.then(()=>undefined,()=>undefined);return run;}
+function vehicleTypePathId(pathname){const prefix='/api/vehicle-types/';if(!pathname.startsWith(prefix)||pathname.length<=prefix.length)return null;const raw=pathname.slice(prefix.length);if(raw.includes('/'))throw vehicleTypeError('Ungültige Fahrzeugtyp-ID.','INVALID_ID');let id;try{id=decodeURIComponent(raw);}catch(_){throw vehicleTypeError('Ungültige Fahrzeugtyp-ID.','INVALID_ID');}if(id!==raw)throw vehicleTypeError('Ungültige Fahrzeugtyp-ID.','INVALID_ID');return validateVehicleTypeId(id);}
+function readJsonFileStrict(file,label,missingValue){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){if(error.code==='ENOENT')return missingValue;throw vehicleTypeError(`${label} konnte nicht zuverlässig gelesen werden: ${error.message}`,'REFERENCE_CHECK_FAILED');}}
+function findVehicleTypeReferences(symbolId){const rawOrg=readJsonFileStrict(ORGANIZATION_FILE,'Organisationsdatei',null),organizationVehicleIds=[];if(rawOrg!==null){const org=validateOrganization(rawOrg);if(!org)throw vehicleTypeError('Organisationsdatei ist fachlich ungültig.','REFERENCE_CHECK_FAILED');for(const v of org.vehicles)if(v.symbolId===symbolId)organizationVehicleIds.push(v.id);}const rawScenarios=readJsonFileStrict(SCENARIOS_FILE,'Szenariodatei',[]);if(!Array.isArray(rawScenarios)||!validateScenarios(rawScenarios))throw vehicleTypeError('Szenariodatei ist fachlich ungültig.','REFERENCE_CHECK_FAILED');const scenarioIds=[];for(const scenario of rawScenarios)if(Array.isArray(scenario?.organization?.vehicles)&&scenario.organization.vehicles.some(v=>v&&v.symbolId===symbolId))scenarioIds.push(String(scenario.id));return{organizationVehicleIds:[...new Set(organizationVehicleIds)].sort(),scenarioIds:[...new Set(scenarioIds)].sort()};}
 function safeDebriefFilename(value,id){const fallback=`${id}.json`,raw=String(value||'');if(!raw||raw!==path.basename(raw)||raw.includes('..')||!/^debrief_[A-Za-z0-9_-]{1,180}\.json$/.test(raw))return fallback;return raw;}
 function availableDebriefFilename(requested){const ext='.json',stem=requested.slice(0,-ext.length);let name=requested,index=2;while(fs.existsSync(path.join(DEBRIEFINGS_DIR,name))){name=`${stem}-${index}${ext}`;index++;}return name;}
 function findDebriefFilesById(id){const legacy=path.join(DEBRIEFINGS_DIR,`${id}.json`);if(fs.existsSync(legacy))return[legacy];const matches=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;const file=path.join(DEBRIEFINGS_DIR,name);try{const d=JSON.parse(fs.readFileSync(file,'utf8'));if(d?.id===id)matches.push(file);}catch{}}return matches;}
@@ -592,6 +702,31 @@ const server = http.createServer((req, res) => {
     const [,provider,z,yx,yy]=m,x=yx,y=yy;
     const bases={street:`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,topo:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`,satellite:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`};
     return https.get(bases[provider],{headers:{'User-Agent':'Planuebungsplatte/1.0','Accept':'image/*'}},up=>{if(up.statusCode!==200){res.writeHead(up.statusCode||502);up.resume();return res.end()}res.writeHead(200,{'Content-Type':up.headers['content-type']||'image/jpeg','Cache-Control':'public, max-age=86400','Access-Control-Allow-Origin':'*'});up.pipe(res)}).on('error',()=>{res.writeHead(502);res.end('Tile unavailable')});
+  }
+  if(req.method==='GET'&&url.pathname==='/api/vehicle-types'){
+    try{return sendJson(res,200,{vehicleTypes:readVehicleTypes().vehicleTypes});}
+    catch(error){console.error('[VEHICLE-TYPES] Laden fehlgeschlagen:',error);return sendJson(res,500,{error:'Fahrzeugtypen konnten nicht geladen werden.'});}
+  }
+  if(req.method==='POST'&&url.pathname==='/api/vehicle-types')return readJsonBody(req).then(body=>queueVehicleTypeMutation(async()=>{
+    if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==1||!Object.prototype.hasOwnProperty.call(body,'vehicleType'))return sendJson(res,400,{error:'Ungültiger Request.'});
+    let vehicleType;try{vehicleType=validateVehicleTypeCreate(body.vehicleType);}catch(error){return sendJson(res,error.code==='SVG_TOO_LARGE'?413:400,{error:error.message});}
+    const current=readVehicleTypes();
+    if(current.vehicleTypes.some(x=>x.id===vehicleType.id))return sendJson(res,409,{error:'Die Fahrzeugtyp-ID ist bereits vorhanden.'});
+    await writeVehicleTypesAtomic({...current,vehicleTypes:[...current.vehicleTypes,vehicleType]});
+    return sendJson(res,201,{ok:true,vehicleType});
+  })).catch(error=>{if(error?.message==='large')return sendJson(res,413,{error:'Request ist zu groß.'});if(error?.message==='json')return sendJson(res,400,{error:'Ungültige JSON-Daten.'});console.error('[VEHICLE-TYPES] Anlegen fehlgeschlagen:',error);return sendJson(res,500,{error:'Fahrzeugtyp konnte nicht dauerhaft gespeichert werden.'});});
+  if((req.method==='PUT'||req.method==='DELETE')&&url.pathname.startsWith('/api/vehicle-types/')){
+    let id;try{id=vehicleTypePathId(url.pathname);}catch(error){return sendJson(res,400,{error:error.message});}
+    if(req.method==='PUT')return readJsonBody(req).then(body=>queueVehicleTypeMutation(async()=>{
+      if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==1||!Object.prototype.hasOwnProperty.call(body,'vehicleType'))return sendJson(res,400,{error:'Ungültiger Request.'});
+      const current=readVehicleTypes(),index=current.vehicleTypes.findIndex(x=>x.id===id);
+      if(index<0)return sendJson(res,404,{error:'Fahrzeugtyp nicht gefunden.'});
+      let vehicleType;try{vehicleType=mergeAndValidateVehicleTypeUpdate(current.vehicleTypes[index],body.vehicleType,id);}catch(error){return sendJson(res,error.code==='ID_CHANGE'?409:error.code==='SVG_TOO_LARGE'?413:400,{error:error.message});}
+      const list=[...current.vehicleTypes];list[index]=vehicleType;
+      await writeVehicleTypesAtomic({...current,vehicleTypes:list});
+      return sendJson(res,200,{ok:true,vehicleType});
+    })).catch(error=>{if(error?.message==='large')return sendJson(res,413,{error:'Request ist zu groß.'});if(error?.message==='json')return sendJson(res,400,{error:'Ungültige JSON-Daten.'});console.error('[VEHICLE-TYPES] Aktualisieren fehlgeschlagen:',error);return sendJson(res,500,{error:'Fahrzeugtyp konnte nicht dauerhaft gespeichert werden.'});});
+    return queueVehicleTypeMutation(async()=>{const current=readVehicleTypes(),index=current.vehicleTypes.findIndex(x=>x.id===id);if(index<0)return sendJson(res,404,{error:'Fahrzeugtyp nicht gefunden.'});let references;try{references=findVehicleTypeReferences(id);}catch(error){console.error('[VEHICLE-TYPES] Referenzprüfung fehlgeschlagen:',error);return sendJson(res,500,{error:'Referenzen des Fahrzeugtyps konnten nicht zuverlässig geprüft werden.'});}if(references.organizationVehicleIds.length||references.scenarioIds.length)return sendJson(res,409,{error:'Der Fahrzeugtyp wird noch verwendet.',references});await writeVehicleTypesAtomic({...current,vehicleTypes:current.vehicleTypes.filter(x=>x.id!==id)});return sendJson(res,200,{ok:true,id});}).catch(error=>{console.error('[VEHICLE-TYPES] Löschen fehlgeschlagen:',error);return sendJson(res,500,{error:'Fahrzeugtyp konnte nicht dauerhaft gelöscht werden.'});});
   }
   if(req.method==='GET'&&url.pathname==='/api/debriefings'){const items=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;try{const d=JSON.parse(fs.readFileSync(path.join(DEBRIEFINGS_DIR,name),'utf8'));items.push({id:d.id,filename:name,sessionCode:d.sessionCode??null,title:d.title,address:d.address,startedAt:d.startedAt,endedAt:d.endedAt})}catch{}}return sendJson(res,200,{debriefings:items.sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)))})};
   if(req.method==='POST'&&url.pathname==='/api/debriefings')return readJsonBody(req).then(b=>{const d=b.debrief;if(!d||typeof d!=='object'||!Array.isArray(d.events))return sendJson(res,400,{error:'Ungueltige Debriefing-Daten.'});const id=String(d.id||`debrief_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,120);d.id=id;const json=JSON.stringify(d,null,2);if(Buffer.byteLength(json)>20*1024*1024)return sendJson(res,413,{error:'Debriefing ist groesser als 20 MB.'});const filename=availableDebriefFilename(safeDebriefFilename(b.filename,id));fs.writeFileSync(path.join(DEBRIEFINGS_DIR,filename),json,{flag:'wx'});return sendJson(res,201,{ok:true,id,filename})}).catch(e=>{console.error('Debriefing konnte nicht gespeichert werden:',e);return sendJson(res,400,{error:'Debriefing konnte nicht gespeichert werden.'})});
@@ -883,7 +1018,7 @@ wss.on('connection', ws => {
     } else if (packet.type === 'TOKEN_ADDED') {
       const token = normalizeStudentToken(packet.payload?.token, ws);
       if (!token) { logSyncReject(session,ws,packet,'INVALID_TOKEN',{symbolId:packet.payload?.token?.symbolId||null,tokenId:packet.payload?.token?.uid||null}); return send(ws, { kind: 'ERROR', message: 'Dieses taktische Zeichen ist für Teilnehmende nicht freigegeben.' }); }
-      if (VEHICLE_SYMBOLS.has(token.symbolId)) {
+      if (getVehicleTypeIds().has(token.symbolId)) {
         const vehicleId=String(token.vehicleId||'');
         if(token.source!=='dispatch_hud'||!canOperateVehicle(session,ws.meta.senderId,vehicleId)||[...session.tokens.values()].some(t=>t.vehicleId===vehicleId))return rejectPermission(ws,'Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich oder ist bereits aufgestellt.');
       }
@@ -893,14 +1028,14 @@ wss.on('connection', ws => {
       const uid = packet.payload?.uid;
       const existing = session.tokens.get(uid);
       if (!existing) { logSyncReject(session,ws,packet,'TOKEN_NOT_FOUND',{tokenId:uid||null}); return; }
-      if(VEHICLE_SYMBOLS.has(existing.symbolId)){if(!canOperateVehicle(session,ws.meta.senderId,existing.vehicleId))return rejectPermission(ws,'Dieses Fahrzeug darf nicht bewegt werden.');}
+      if(getVehicleTypeIds().has(existing.symbolId)){if(!canOperateVehicle(session,ws.meta.senderId,existing.vehicleId))return rejectPermission(ws,'Dieses Fahrzeug darf nicht bewegt werden.');}
       else if(existing.ownerRole!=='student'||existing.ownerName!==ws.meta.username){logSyncReject(session,ws,packet,'TOKEN_NOT_EDITABLE',{tokenId:uid||null,symbolId:existing.symbolId||null});return;}
       Object.assign(existing, { x: packet.payload.x, y: packet.payload.y, lat: packet.payload.lat, lng: packet.payload.lng });
     } else if (packet.type === 'TOKENS_SYNC') {
       if (!Array.isArray(packet.payload?.tokens)) { logSyncReject(session,ws,packet,'INVALID_PACKET'); return; }
       const incoming=new Map(packet.payload.tokens.filter(t=>t&&typeof t.uid==='string').map(t=>[t.uid,t]));
       for(const [uid,existing] of [...session.tokens]){
-        const vehicle=VEHICLE_SYMBOLS.has(existing.symbolId);
+        const vehicle=getVehicleTypeIds().has(existing.symbolId);
         const mayEdit=vehicle?canOperateVehicle(session,ws.meta.senderId,existing.vehicleId):(existing.ownerRole==='student'&&existing.ownerName===ws.meta.username);
         if(!mayEdit)continue;
         if(!incoming.has(uid)){session.tokens.delete(uid);continue;}
@@ -970,12 +1105,12 @@ wss.on('connection', ws => {
   });
 });
 
-if(require.main!==module){module.exports={messageSenderContext,resolveMessageRecipients,directSuperior,directSubordinates,canSendMessage,canSendOrder,canSendReport,canAcknowledgeMessage,canCompleteOrder,canAcknowledgeCompletion,authorizeAssignmentEvent,authorizeCommunicationReport};}
-if(require.main===module)server.listen(PORT, '0.0.0.0', () => {
+if(require.main!==module){module.exports={messageSenderContext,resolveMessageRecipients,directSuperior,directSubordinates,canSendMessage,canSendOrder,canSendReport,canAcknowledgeMessage,canCompleteOrder,canAcknowledgeCompletion,authorizeAssignmentEvent,authorizeCommunicationReport,validateVehicleTypes,validateVehicleTypeStrength,validateVehicleTypeSvg,validateVehicleTypeCreate,mergeAndValidateVehicleTypeUpdate,validateVehicleTypesV2,migrateVehicleTypesV1ToV2,readVehicleTypes,writeVehicleTypesAtomic,initializeVehicleTypes,getVehicleTypeIds,findVehicleTypeReferences};}
+if(require.main===module)initializeVehicleTypes().then(()=>server.listen(PORT, '0.0.0.0', () => {
   const addresses = [];
   for (const values of Object.values(os.networkInterfaces())) for (const item of values || []) if (item.family === 'IPv4' && !item.internal) addresses.push(`http://${item.address}:${PORT}`);
   const localUrl = `http://localhost:${PORT}`;
   console.log(`Planuebungsplatte gestartet: ${localUrl}`);
   addresses.forEach(a => console.log(`Im lokalen Netzwerk: ${a}`));
   setTimeout(() => openDefaultBrowser(localUrl), 300);
-});
+})).catch(error=>{console.error(`[VEHICLE-TYPES] Initialisierung fehlgeschlagen (${VEHICLE_TYPES_FILE}): ${error.message}`);process.exitCode=1;});

@@ -1,0 +1,285 @@
+{
+  "formatVersion": 2,
+  "vehicleTypes": [
+    {
+      "id": "elw1",
+      "label": "ELW 1",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 3,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "elw2",
+      "label": "ELW 2",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "kdow",
+      "label": "KdoW",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 1,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "hlf20",
+      "label": "HLF 20",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      },
+      "svg": null
+    },
+    {
+      "id": "hlf10",
+      "label": "HLF 10",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      },
+      "svg": null
+    },
+    {
+      "id": "tlf",
+      "label": "TLF",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 2
+      },
+      "svg": null
+    },
+    {
+      "id": "tlf1625",
+      "label": "TLF 16/25",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 4
+      },
+      "svg": null
+    },
+    {
+      "id": "tlf818",
+      "label": "TLF 8/18",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 1,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "dlk",
+      "label": "DLK",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 2
+      },
+      "svg": null
+    },
+    {
+      "id": "rw",
+      "label": "RW",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "gwg",
+      "label": "GW-G",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mtw",
+      "label": "MTW",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 7,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "rtw",
+      "label": "RTW",
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "nef",
+      "label": "NEF",
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "polizei",
+      "label": "Polizei",
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mzf1",
+      "label": "MZF 1",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mzf2",
+      "label": "MZF 2",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mzf3",
+      "label": "MZF 3",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "rtb1",
+      "label": "RTB 1",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 3,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "rtb2",
+      "label": "RTB 2",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 5,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mzb",
+      "label": "MZB",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 8,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "rth",
+      "label": "RTH",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "vrw",
+      "label": "VRW",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 1,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mefg",
+      "label": "MEF-G",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 3,
+        "pa": 0
+      },
+      "svg": null
+    },
+    {
+      "id": "mlf",
+      "label": "MLF",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 5,
+        "pa": 4
+      },
+      "svg": null
+    },
+    {
+      "id": "tsf",
+      "label": "TSF",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 5,
+        "pa": 4
+      },
+      "svg": null
+    },
+    {
+      "id": "tsfw",
+      "label": "TSF-W",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 5,
+        "pa": 4
+      },
+      "svg": null
+    },
+    {
+      "id": "wlf",
+      "label": "WLF",
+      "defaultStrength": {
+        "leaders": 1,
+        "crew": 2,
+        "pa": 0
+      },
+      "svg": null
+    }
+  ]
+}

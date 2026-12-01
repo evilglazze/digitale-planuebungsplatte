@@ -374,6 +374,13 @@
                     <span class="hidden sm:inline">Einheiten & Führung</span>
                 </button>
 
+                <!-- Phase C1: Fahrzeugtypenverwaltung -->
+                <button id="btn-open-vehicle-types" type="button" title="Fahrzeugtypen verwalten"
+                    class="trainer-only bg-cyan-800 hover:bg-cyan-700 border border-cyan-400/50 text-cyan-50 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0">
+                    <i data-lucide="truck" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Fahrzeugtypen</span>
+                </button>
+
                 <!-- Szenario Speichern -->
                 <button id="btn-open-save-modal" type="button" title="Aktuelles Übungsszenario benennen und speichern"
                     class="trainer-only bg-sky-700 hover:bg-sky-600 border border-sky-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0">
@@ -533,9 +540,9 @@
                             <span class="text-[11px] font-bold text-red-400 group-hover:text-red-300 flex items-center gap-1">
                                 <i data-lucide="home" class="w-3 h-3"></i> Startpunkt / Gerätehaus:
                             </span>
-                            <span id="lbl-home-station-info" class="block text-[10px] text-slate-300 group-hover:text-white truncate" title="Feuerwehrstraße 1, Musterstadt">Feuerwehrstraße 1, Musterstadt</span>
+                            <span id="lbl-home-station-info" class="block text-[10px] text-slate-300 group-hover:text-white truncate" title="Nodhausener Str. 3, 56567 Neuwied-Segendorf">Nodhausener Str. 3, 56567 Neuwied-Segendorf</span>
                         </button>
-                        <button id="btn-reset-home-station" type="button" title="Auf Standard (Feuerwehrstraße 1, Musterstadt) zurücksetzen" class="text-[10px] text-slate-400 hover:text-white underline">Standard</button>
+                        <button id="btn-reset-home-station" type="button" title="Auf Standard (Nodhausener Str. 3, Neuwied-Segendorf) zurücksetzen" class="text-[10px] text-slate-400 hover:text-white underline">Standard</button>
                     </div>
                     <div class="flex gap-1">
                         <input id="inp-home-station-addr" type="text" placeholder="Neue Adresse oder Lat, Lng..." class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-red-500">
@@ -906,7 +913,7 @@
             <div class="p-5 space-y-4 text-xs">
                 <div>
                     <label class="block font-bold text-slate-300 mb-1">Bezeichnung des Szenarios *</label>
-                    <input id="inp-scenario-title" type="text" placeholder="z.B. Dienstabend – Wohnungsbrand Marktstraße" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <input id="inp-scenario-title" type="text" placeholder="z.B. Dienstabend – Wohnungsbrand Nodhausener Str." class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
                     <p id="save-title-error" class="hidden text-red-400 text-[11px] mt-1 font-semibold">Bitte geben Sie eine Szenario-Bezeichnung ein.</p>
                 </div>
 
@@ -1018,7 +1025,7 @@
                     <div>
                         <label class="block font-bold text-slate-300 mb-1">Einsatzadresse</label>
                         <div class="flex gap-1.5">
-                            <input id="nm-address" type="text" placeholder="z.B. Marktstraße 10, Musterstadt" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500">
+                            <input id="nm-address" type="text" placeholder="z.B. Nodhausener Straße 3, Neuwied" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500">
                             <button id="btn-nm-search-addr" type="button" class="bg-red-600 hover:bg-red-500 text-white px-3 rounded-xl text-xs font-bold shrink-0">Suchen</button>
                         </div>
                     </div>
@@ -1042,7 +1049,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2">
                         <div class="flex items-center gap-2 min-w-0">
                             <span id="nm-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                            <span id="nm-coords-badge" class="text-[11px] font-mono text-slate-300 truncate">Einsatzort: Feuerwehrstraße 1, Musterstadt</span>
+                            <span id="nm-coords-badge" class="text-[11px] font-mono text-slate-300 truncate">Einsatzort: Nodhausener Str. 3, 56567 Neuwied-Segendorf</span>
                         </div>
                         <select id="nm-map-layer" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200">
                             <option value="buildings" selected>Gebäudekarte + Hausnr. (Frei)</option>
@@ -1257,6 +1264,93 @@
     <div id="debrief-modal" class="hidden fixed inset-0 z-[170] bg-slate-950/95 flex flex-col text-slate-100">
       <header class="px-4 py-3 bg-slate-900 border-b border-slate-700 flex items-center justify-between gap-3"><div><div class="text-[10px] uppercase font-bold tracking-widest text-amber-300">Übungsauswertung</div><h2 id="debrief-title" class="text-lg font-black">Debriefing</h2><div id="debrief-subtitle" class="text-xs text-slate-400"></div><div id="debrief-follow-badge" class="hidden mt-1 text-[10px] font-bold uppercase tracking-wider text-violet-300">Live-Ansicht der Übungsleitung</div></div><div class="flex flex-wrap gap-2"><button id="debrief-share" class="trainer-only bg-violet-700 hover:bg-violet-600 px-3 py-2 rounded-lg text-xs font-bold" title="Debriefing an verbundene Teilnehmer senden">An Teilnehmer senden</button><button id="debrief-png" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">PNG</button><button id="debrief-json" class="bg-amber-700 hover:bg-amber-600 px-3 py-2 rounded-lg text-xs font-bold">JSON herunterladen</button><button id="debrief-html" class="bg-sky-700 hover:bg-sky-600 px-3 py-2 rounded-lg text-xs font-bold">HTML exportieren</button><button id="debrief-print" class="bg-emerald-700 hover:bg-emerald-600 px-3 py-2 rounded-lg text-xs font-bold">PDF / Drucken</button><button id="debrief-close" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">Schließen</button></div></header>
       <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[330px_1fr]"><aside class="border-r border-slate-700 p-3 min-h-0 flex flex-col"><div class="mb-2 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-xs uppercase text-amber-300">Chronologische Timeline</b><span id="debrief-filter-count" class="text-[10px] text-slate-400 whitespace-nowrap">0 Ereignisse</span></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"><label class="text-[10px] uppercase font-bold text-slate-400">Ereignisart<select id="debrief-filter" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"><option value="all">Alle</option><option value="leadership">Führung</option><option value="orders">Aufträge</option><option value="messages">Meldungen</option><option value="status">Status</option><option value="situation">Lage</option><option value="alarm">Alarmierung</option></select></label><label class="text-[10px] uppercase font-bold text-slate-400">Organisationsbezug<select id="debrief-org-level" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"><option value="all">Alle</option><option value="incident_command">Einsatzleitung</option><option value="unit">Einheit</option><option value="vehicle">Fahrzeug</option></select></label></div><label id="debrief-org-id-wrap" class="hidden block text-[10px] uppercase font-bold text-slate-400">Konkreter Bezug<select id="debrief-org-id" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"></select></label><label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="debrief-communication-only" type="checkbox" class="accent-emerald-500"><span>Nur Kommunikation</span></label></div><div id="debrief-timeline" class="flex-1 overflow-y-auto space-y-2"></div></aside><main class="p-3 min-h-0 grid grid-rows-[1fr_auto] gap-3"><div class="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-3 min-h-0"><section class="bg-slate-900 border border-slate-700 rounded-xl overflow-hidden relative"><div class="absolute top-2 right-2 z-[500] flex gap-1 bg-slate-950/90 border border-slate-600 rounded-lg p-1 shadow-xl"><button id="debrief-view-2d" type="button" class="bg-sky-700 text-white px-2.5 py-1.5 rounded text-[11px] font-bold">2D</button><button id="debrief-view-3d" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-[11px] font-bold">3D</button><button id="debrief-view-reset" type="button" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-[11px] font-bold">Draufsicht</button></div><div id="debrief-replay-map" class="w-full h-full min-h-[360px] bg-slate-950"></div><div id="debrief-replay-map-3d" class="hidden absolute inset-0 bg-slate-950"></div></section><section class="bg-slate-900 border border-slate-700 rounded-xl p-3"><div class="text-xs uppercase text-slate-500 font-bold mb-2">Ereignisdetails</div><div id="debrief-detail" class="text-sm text-slate-300">Ereignis auswählen</div></section></div><div class="bg-slate-900 border border-slate-700 rounded-xl p-3"><div class="flex items-center gap-3"><button id="debrief-play" title="Wiedergabe starten oder pausieren" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg font-bold">▶</button><span id="debrief-current-time" class="font-mono text-amber-300">00:00:00</span><input id="debrief-range" type="range" min="0" max="0" value="0" class="flex-1 accent-amber-500"><button id="debrief-finish" class="bg-red-700 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Übung abschließen & Platte leeren</button></div></div></main></div>
+    </div>
+
+    <!-- PHASE C1: FAHRZEUGTYPENVERWALTUNG -->
+    <div id="vehicle-types-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-sm items-center justify-center p-4 trainer-only">
+        <div class="bg-slate-900 border border-cyan-700/60 rounded-2xl w-full max-w-6xl max-h-[92vh] lg:h-[92vh] shadow-2xl overflow-hidden flex flex-col">
+            <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-extrabold text-white flex items-center gap-2"><i data-lucide="truck" class="w-4 h-4 text-cyan-400"></i> Fahrzeugtypen verwalten</h2>
+                    <p class="text-[11px] text-slate-400 mt-1">Bezeichnungen verwalten; technische IDs bleiben nach dem Anlegen unveränderlich.</p>
+                </div>
+                <button id="btn-close-vehicle-types" type="button" class="text-slate-400 hover:text-white" title="Schließen"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="vehicle-types-global-error" class="hidden mx-5 mt-4 rounded-xl border border-red-500/60 bg-red-950/40 px-4 py-3 text-xs text-red-200" role="alert"></div>
+            <div class="p-5 overflow-y-auto lg:overflow-hidden grid lg:grid-cols-[1.25fr_0.9fr] gap-5 min-h-0 flex-1">
+                <section class="min-w-0 lg:min-h-0 lg:flex lg:flex-col">
+                    <div class="flex items-center justify-between gap-3 mb-3 shrink-0">
+                        <div>
+                            <h3 class="text-xs font-extrabold text-cyan-200 uppercase tracking-wide">Gespeicherte Fahrzeugtypen</h3>
+                            <p id="vehicle-types-count" class="text-[11px] text-slate-400">Noch nicht geladen</p>
+                        </div>
+                        <button id="btn-new-vehicle-type" type="button" class="bg-emerald-700 hover:bg-emerald-600 border border-emerald-400/50 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Neuer Fahrzeugtyp
+                        </button>
+                    </div>
+                    <div id="vehicle-types-list" class="space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+                        <div class="text-xs text-slate-400 p-4 bg-slate-950/50 border border-slate-800 rounded-xl">Fahrzeugtypen werden geladen …</div>
+                    </div>
+                </section>
+                <section id="vehicle-type-editor" class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 h-fit lg:max-h-full lg:overflow-y-auto lg:sticky lg:top-0">
+                    <div id="vehicle-type-editor-empty" class="text-center py-10 text-sm text-slate-400">Fahrzeugtyp auswählen oder neu anlegen.</div>
+                    <form id="vehicle-type-form" class="hidden space-y-4" novalidate>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 id="vehicle-type-form-title" class="text-sm font-extrabold text-white">Fahrzeugtyp bearbeiten</h3>
+                                <p id="vehicle-type-form-subtitle" class="text-[11px] text-slate-400 mt-1"></p>
+                            </div>
+                            <div id="vehicle-type-preview" class="w-28 min-h-16 rounded-lg bg-slate-800 border border-slate-700 p-2 flex items-center justify-center"></div>
+                        </div>
+                        <div>
+                            <label for="vehicle-type-id" class="block text-xs font-bold text-slate-300 mb-1">Technische ID</label>
+                            <input id="vehicle-type-id" type="text" maxlength="80" autocomplete="off" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500">
+                            <p class="text-[10px] text-slate-500 mt-1">Nur Kleinbuchstaben, Ziffern, Unterstriche und Bindestriche. Die technische ID kann nach dem Anlegen nicht mehr geändert werden.</p>
+                        </div>
+                        <div>
+                            <label for="vehicle-type-label" class="block text-xs font-bold text-slate-300 mb-1">Bezeichnung</label>
+                            <input id="vehicle-type-label" type="text" maxlength="120" autocomplete="off" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        </div>
+                        <fieldset class="rounded-lg border border-slate-700 bg-slate-900/80 p-3">
+                            <legend class="px-1 text-xs font-bold text-slate-300">Standardstärke des Fahrzeugtyps</legend>
+                            <div class="grid grid-cols-3 gap-2 mt-1">
+                                <label class="text-[10px] text-slate-400">Führer<input id="vehicle-type-strength-leaders" type="number" min="0" max="99" step="1" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
+                                <label class="text-[10px] text-slate-400">Mannschaft<input id="vehicle-type-strength-crew" type="number" min="0" max="99" step="1" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
+                                <label class="text-[10px] text-slate-400">Atemschutzgeräteträger<input id="vehicle-type-strength-pa" type="number" min="0" max="99" step="1" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="rounded-lg border border-slate-700 bg-slate-900/80 p-3 space-y-3">
+                            <legend class="px-1 text-xs font-bold text-slate-300">Eigene SVG-Darstellung</legend>
+                            <input id="vehicle-type-svg-file" type="file" accept=".svg,image/svg+xml" class="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-800 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-cyan-700">
+                            <div id="vehicle-type-svg-file-info" class="text-[10px] text-slate-400">Maximal 256 KiB. Die verbindliche Sicherheitsprüfung erfolgt beim Speichern durch den Server.</div>
+                            <div id="vehicle-type-svg-preview" class="min-h-28 rounded-lg bg-slate-950 border border-slate-700 p-3 flex items-center justify-center overflow-hidden">
+                                <span id="vehicle-type-svg-preview-empty" class="text-xs text-slate-500 text-center">Keine eigene SVG gespeichert. Es wird die statische Vorlage oder die generische Fahrzeugdarstellung verwendet.</span>
+                            </div>
+                            <div id="vehicle-type-svg-status" class="text-[10px] text-slate-400"></div>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="btn-remove-vehicle-type-svg" type="button" class="bg-red-900/80 hover:bg-red-800 disabled:opacity-40 text-red-100 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Eigene SVG entfernen</button>
+                                <button id="btn-reset-vehicle-type-svg" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold">SVG-Änderung zurücksetzen</button>
+                            </div>
+                        </fieldset>
+                        <div id="vehicle-type-form-error" class="hidden rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
+                        <div class="flex justify-end gap-2">
+                            <button id="btn-cancel-vehicle-type" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Abbrechen</button>
+                            <button id="btn-save-vehicle-type" type="submit" class="bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i> Speichern</button>
+                        </div>
+                    </form>
+                    <div id="vehicle-type-delete-confirm" class="hidden space-y-3">
+                        <h3 class="text-sm font-extrabold text-red-200">Fahrzeugtyp wirklich löschen?</h3>
+                        <p id="vehicle-type-delete-text" class="text-xs text-slate-300"></p>
+                        <p class="text-[11px] text-red-300">Der Löschvorgang kann nicht rückgängig gemacht werden.</p>
+                        <div id="vehicle-type-delete-error" class="hidden rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
+                        <div class="flex justify-end gap-2">
+                            <button id="btn-cancel-delete-vehicle-type" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Abbrechen</button>
+                            <button id="btn-confirm-delete-vehicle-type" type="button" class="bg-red-700 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Endgültig löschen</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
     </div>
 
     <!-- TOAST BENACHRICHTIGUNG (Statt alert()) -->
@@ -2958,6 +3052,135 @@
         ];
 
         // =========================================================================
+        // PHASE B: LAUFZEITKATALOG DER FAHRZEUGTYPEN
+        // =========================================================================
+        // Der vollständige statische Katalog bleibt als sicherer Darstellungs- und
+        // Fehlerfallback erhalten. Nur die aktive Kategorie "vehicles" wird aus
+        // /api/vehicle-types aufgebaut; alle anderen Kategorien bleiben unverändert.
+        const STATIC_TACTICAL_SYMBOLS = TACTICAL_SYMBOLS.map(symbol => ({
+            ...symbol,
+            defaultStrength: symbol.defaultStrength ? { ...symbol.defaultStrength } : symbol.defaultStrength
+        }));
+        const STATIC_VEHICLE_SYMBOLS = STATIC_TACTICAL_SYMBOLS
+            .filter(symbol => symbol.category === 'vehicles')
+            .map(symbol => ({ ...symbol, defaultStrength: symbol.defaultStrength ? { ...symbol.defaultStrength } : symbol.defaultStrength }));
+        const STATIC_NON_VEHICLE_SYMBOLS = STATIC_TACTICAL_SYMBOLS
+            .filter(symbol => symbol.category !== 'vehicles')
+            .map(symbol => ({ ...symbol, defaultStrength: symbol.defaultStrength ? { ...symbol.defaultStrength } : symbol.defaultStrength }));
+        const STATIC_SYMBOLS_BY_ID = new Map(STATIC_TACTICAL_SYMBOLS.map(symbol => [symbol.id, symbol]));
+        const STATIC_VEHICLE_SYMBOLS_BY_ID = new Map(STATIC_VEHICLE_SYMBOLS.map(symbol => [symbol.id, symbol]));
+        const ACTIVE_VEHICLE_TYPE_IDS = new Set(STATIC_VEHICLE_SYMBOLS.map(symbol => symbol.id));
+        let vehicleTypeRuntimeCatalogLoaded = false;
+
+        function resolveSymbolDefinition(symbolId) {
+            return TACTICAL_SYMBOLS.find(symbol => symbol.id === symbolId)
+                || STATIC_SYMBOLS_BY_ID.get(symbolId)
+                || null;
+        }
+
+        function isActiveVehicleType(symbolId) {
+            return typeof symbolId === 'string' && ACTIVE_VEHICLE_TYPE_IDS.has(symbolId);
+        }
+
+        function cloneStaticSymbol(symbol) {
+            return {
+                ...symbol,
+                defaultStrength: symbol.defaultStrength ? { ...symbol.defaultStrength } : symbol.defaultStrength
+            };
+        }
+
+        function restoreStaticVehicleCatalog() {
+            clearRuntimeSymbolGraphicUrlCache();
+            ACTIVE_VEHICLE_TYPE_IDS.clear();
+            STATIC_VEHICLE_SYMBOLS.forEach(symbol => ACTIVE_VEHICLE_TYPE_IDS.add(symbol.id));
+            const restored = [
+                ...STATIC_VEHICLE_SYMBOLS.map(cloneStaticSymbol),
+                ...STATIC_NON_VEHICLE_SYMBOLS.map(cloneStaticSymbol)
+            ];
+            TACTICAL_SYMBOLS.splice(0, TACTICAL_SYMBOLS.length, ...restored);
+            vehicleTypeRuntimeCatalogLoaded = false;
+        }
+
+        function refreshVehicleCatalogDependentUi() {
+            try { if (document.getElementById('symbols-grid')) renderSymbolPalette(); } catch (error) { console.warn('[VEHICLE-TYPES-UI] Palette konnte nicht aktualisiert werden.', error); }
+            try { if (typeof renderDispatchUnitSelector === 'function') renderDispatchUnitSelector(); } catch (error) { console.warn('[VEHICLE-TYPES-UI] Alarmierungsauswahl konnte nicht aktualisiert werden.', error); }
+            try { if (typeof renderNewMissionUnitsGrid === 'function') renderNewMissionUnitsGrid(); } catch (error) { console.warn('[VEHICLE-TYPES-UI] Einsatzauswahl konnte nicht aktualisiert werden.', error); }
+            try { if (typeof updateDispatchHudBanner === 'function') updateDispatchHudBanner(); } catch (error) { console.warn('[VEHICLE-TYPES-UI] Einsatz-HUD konnte nicht aktualisiert werden.', error); }
+            try { if (typeof renderAllTokens === 'function') renderAllTokens(); } catch (error) { console.warn('[VEHICLE-TYPES-UI] Tokenanzeige konnte nicht aktualisiert werden.', error); }
+            try { if (typeof refresh3dTacticalContent === 'function' && state?.view3dActive) refresh3dTacticalContent(); } catch (error) { console.warn('[VEHICLE-TYPES-UI] 3D-Anzeige konnte nicht aktualisiert werden.', error); }
+            try { window.dispatchEvent(new CustomEvent('plan-vehicle-types-loaded', { detail: { ids: [...ACTIVE_VEHICLE_TYPE_IDS] } })); } catch (_) {}
+        }
+
+        const runtimeSymbolGraphicUrlCache = new Map();
+        function clearRuntimeSymbolGraphicUrlCache() {
+            for (const url of runtimeSymbolGraphicUrlCache.values()) URL.revokeObjectURL(url);
+            runtimeSymbolGraphicUrlCache.clear();
+        }
+        function runtimeSymbolGraphicUrl(symbol) {
+            if (!symbol?.runtimeCustomVehicleSvg || typeof symbol.svg !== 'string' || !symbol.svg.trim()) return null;
+            const key = `${symbol.id} ${symbol.svg}`;
+            if (!runtimeSymbolGraphicUrlCache.has(key)) {
+                runtimeSymbolGraphicUrlCache.set(key, URL.createObjectURL(new Blob([symbol.svg], { type: 'image/svg+xml' })));
+            }
+            return runtimeSymbolGraphicUrlCache.get(key);
+        }
+        function symbolGraphicMarkup(symbol, options = {}) {
+            if (!symbol) return '';
+            const url = runtimeSymbolGraphicUrl(symbol);
+            if (!url) return symbol.svg || '';
+            const className = options.className || 'block max-w-full max-h-full object-contain';
+            const style = options.style || 'width:100%;height:100%;object-fit:contain;display:block;';
+            const alt = escapeHtml(options.alt || symbol.defaultLabel || symbol.name || symbol.id || 'Fahrzeugsymbol');
+            return `<img src="${url}" alt="${alt}" class="${className}" style="${style}">`;
+        }
+
+        function isValidRuntimeVehicleStrength(value) {
+            return value && typeof value === 'object' && !Array.isArray(value)
+                && ['leaders', 'crew', 'pa'].every(key => Number.isInteger(value[key]) && value[key] >= 0 && value[key] <= 99);
+        }
+
+        async function loadVehicleTypeRuntimeCatalog() {
+            clearRuntimeSymbolGraphicUrlCache();
+            try {
+                const response = await fetch('/api/vehicle-types', { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const payload = await response.json();
+                if (!payload || !Array.isArray(payload.vehicleTypes)) throw new Error('Antwort enthält kein vehicleTypes-Array.');
+                const seen = new Set(), validTypes = [];
+                for (const raw of payload.vehicleTypes) {
+                    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.id !== 'string' || typeof raw.label !== 'string') continue;
+                    const id = raw.id.trim(), label = raw.label.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+                    if (!id || id !== raw.id || id.length > 80 || !/^[a-z0-9_-]+$/.test(id) || !label || label.length > 120 || seen.has(id)) continue;
+                    if (!isValidRuntimeVehicleStrength(raw.defaultStrength)) continue;
+                    if (!(raw.svg === null || (typeof raw.svg === 'string' && raw.svg.trim()))) continue;
+                    seen.add(id);
+                    validTypes.push({ id, label, defaultStrength: { ...raw.defaultStrength }, svg: raw.svg === null ? null : raw.svg.trim() });
+                }
+                if (!validTypes.length) throw new Error('Antwort enthält keine verwendbaren Fahrzeugtypen.');
+                const genericTemplate = STATIC_VEHICLE_SYMBOLS_BY_ID.get('mzf1') || STATIC_VEHICLE_SYMBOLS_BY_ID.get('hlf20') || STATIC_VEHICLE_SYMBOLS[0];
+                if (!genericTemplate?.svg) throw new Error('Keine lokale generische Fahrzeugdarstellung verfügbar.');
+                const runtimeVehicles = validTypes.map(vehicleType => {
+                    const staticTemplate = STATIC_VEHICLE_SYMBOLS_BY_ID.get(vehicleType.id);
+                    const effectiveSvg = vehicleType.svg || staticTemplate?.svg || genericTemplate.svg;
+                    return {
+                        ...(staticTemplate ? cloneStaticSymbol(staticTemplate) : {}),
+                        id: vehicleType.id, category: 'vehicles', name: vehicleType.label, defaultLabel: vehicleType.label,
+                        defaultStrength: { ...vehicleType.defaultStrength }, svg: effectiveSvg,
+                        runtimeCustomVehicleSvg: typeof vehicleType.svg === 'string',
+                        runtimeGenericVehicle: !vehicleType.svg && !staticTemplate
+                    };
+                });
+                ACTIVE_VEHICLE_TYPE_IDS.clear(); runtimeVehicles.forEach(symbol => ACTIVE_VEHICLE_TYPE_IDS.add(symbol.id));
+                TACTICAL_SYMBOLS.splice(0, TACTICAL_SYMBOLS.length, ...runtimeVehicles, ...STATIC_NON_VEHICLE_SYMBOLS.map(cloneStaticSymbol));
+                vehicleTypeRuntimeCatalogLoaded = true; refreshVehicleCatalogDependentUi(); return true;
+            } catch (error) {
+                restoreStaticVehicleCatalog();
+                console.warn('[VEHICLE-TYPES-UI] Laufzeitkatalog konnte nicht geladen werden. Statischer Fahrzeugkatalog bleibt aktiv.', error);
+                refreshVehicleCatalogDependentUi(); return false;
+            }
+        }
+
+        // =========================================================================
         // 2. ZUSTANDSVERWALTUNG (STATE) & STORAGE-SCHLÜSSEL
         // =========================================================================
         const STORAGE_KEY_SCENARIOS = 'ffw_planuebungsplatte_scenarios_v1';
@@ -3018,10 +3241,10 @@
         const NETWORK_WS_URL = APP_PARAMS.get('ws') || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
         const DEFAULT_HOME_STATION = {
-            lat: 51.3127,
-            lng: 9.4797,
+            lat: 50.45980555467938,
+            lng: 7.465374969373364,
             zoom: 18,
-            label: 'Feuerwehrgerätehaus Musterstadt'
+            label: 'Feuerwehrgerätehaus (Nodhausener Str. 3, Neuwied-Segendorf)'
         };
         let memoryScenariosFallback = [];
         let scenarioSaveQueue = Promise.resolve();
@@ -3411,10 +3634,10 @@
                 if (e.defaultPrevented) return;
                 if (state.pendingSymbolPlacement) {
                     const pending={...state.pendingSymbolPlacement,customProps:{...(state.pendingSymbolPlacement.customProps||{})}};
-                    const sym=TACTICAL_SYMBOLS.find(x=>x.id===pending.symbolId);
+                    const sym=resolveSymbolDefinition(pending.symbolId);
                     cancelSymbolPlacement(false);
                     const lngLat=e.lngLat;
-                    const symDef=TACTICAL_SYMBOLS.find(x=>x.id===pending.symbolId);
+                    const symDef=resolveSymbolDefinition(pending.symbolId);
                     if(!symDef)return;
                     const p2=geoToScreen(lngLat.lat,lngLat.lng)||{x:0,y:0};
                     const token={uid:'tok_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),symbolId:symDef.id,x:p2.x,y:p2.y,lat:lngLat.lat,lng:lngLat.lng,label:pending.customProps.label!==undefined?pending.customProps.label:symDef.defaultLabel,note:pending.customProps.note||'',rotation:pending.customProps.rotation||0,scale:pending.customProps.scale||1,hidden:!!pending.customProps.hidden,revealMode:pending.customProps.revealMode||'auto',linkedImage:pending.customProps.linkedImage?JSON.parse(JSON.stringify(pending.customProps.linkedImage)):null,ownerRole:pending.customProps.ownerRole||(state.isStudentWindow?'student':'trainer'),ownerName:pending.customProps.ownerName||currentActorName(),source:pending.customProps.source||null,osmId:pending.customProps.osmId||null,vehicleId:pending.customProps.vehicleId||null};
@@ -3477,7 +3700,7 @@
             });
         }
 
-        function symbolNameFor3d(id) { return TACTICAL_SYMBOLS.find(x => x.id === id)?.defaultLabel || id || 'Taktisches Zeichen'; }
+        function symbolNameFor3d(id) { return resolveSymbolDefinition(id)?.defaultLabel || id || 'Taktisches Zeichen'; }
 
         function ensure3dMarkerInteractionStyle() {
             if (document.getElementById('map3d-marker-interaction-style')) return;
@@ -3487,7 +3710,7 @@
         }
 
         function update3dTokenElement(el, token) {
-            const sym = TACTICAL_SYMBOLS.find(x => x.id === token.symbolId);
+            const sym = resolveSymbolDefinition(token.symbolId);
             const scale = Math.max(.65, Math.min(1.6, Number(token.scale) || 1));
             const isVehicle = sym?.category === 'vehicles';
             const visualWidth = isVehicle ? 96 : 48;
@@ -3507,7 +3730,7 @@
             el.style.pointerEvents = 'auto';
             el.style.overflow = 'visible';
             const selected = state.selected3dKind === 'token' && state.selected3dId === token.uid;
-            el.innerHTML = `<div class="map3d-token-visual" style="position:absolute;left:50%;top:50%;width:${visualWidth}px;height:${visualHeight}px;transform:translate(-50%,-50%) scale(${scale});transform-origin:center center;opacity:${token.hidden?.45:1};filter:${token.hidden?'grayscale(35%)':'none'};pointer-events:auto"><div style="width:${visualWidth}px;height:${visualHeight}px;transform:rotate(${Number(token.rotation)||0}deg);background:rgba(15,23,42,.88);border:${selected?'3px solid #f59e0b':'1px solid #94a3b8'};border-radius:6px;padding:2px;box-sizing:border-box">${sym?.svg||''}</div><div style="position:absolute;top:${labelTop}px;left:50%;transform:translateX(-50%);max-width:170px;padding:2px 6px;border-radius:5px;background:rgba(15,23,42,.94);color:white;font:bold 10px Arial;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(token.label||sym?.defaultLabel||token.symbolId)}${token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : ''}${token.hidden?' · VERDECKT':''}</div>${token.note?`<div style="position:absolute;top:${noteTop}px;left:50%;transform:translateX(-50%);max-width:180px;padding:2px 6px;border-radius:5px;background:rgba(245,158,11,.95);color:#0f172a;font:bold 9px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(token.note)}</div>`:''}${token.linkedImage?.url&&!token.hidden?`<div style="position:absolute;top:${imageTop}px;left:50%;transform:translateX(-50%);background:#0369a1;color:white;border-radius:999px;padding:1px 5px;font:bold 9px Arial;white-space:nowrap">📷 Bild</div>`:''}</div>`;
+            el.innerHTML = `<div class="map3d-token-visual" style="position:absolute;left:50%;top:50%;width:${visualWidth}px;height:${visualHeight}px;transform:translate(-50%,-50%) scale(${scale});transform-origin:center center;opacity:${token.hidden?.45:1};filter:${token.hidden?'grayscale(35%)':'none'};pointer-events:auto"><div style="width:${visualWidth}px;height:${visualHeight}px;transform:rotate(${Number(token.rotation)||0}deg);background:rgba(15,23,42,.88);border:${selected?'3px solid #f59e0b':'1px solid #94a3b8'};border-radius:6px;padding:2px;box-sizing:border-box">${symbolGraphicMarkup(sym, { style: `width:${visualWidth}px;height:${visualHeight}px;object-fit:contain;display:block;` })}</div><div style="position:absolute;top:${labelTop}px;left:50%;transform:translateX(-50%);max-width:170px;padding:2px 6px;border-radius:5px;background:rgba(15,23,42,.94);color:white;font:bold 10px Arial;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(token.label||sym?.defaultLabel||token.symbolId)}${token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : ''}${token.hidden?' · VERDECKT':''}</div>${token.note?`<div style="position:absolute;top:${noteTop}px;left:50%;transform:translateX(-50%);max-width:180px;padding:2px 6px;border-radius:5px;background:rgba(245,158,11,.95);color:#0f172a;font:bold 9px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(token.note)}</div>`:''}${token.linkedImage?.url&&!token.hidden?`<div style="position:absolute;top:${imageTop}px;left:50%;transform:translateX(-50%);background:#0369a1;color:white;border-radius:999px;padding:1px 5px;font:bold 9px Arial;white-space:nowrap">📷 Bild</div>`:''}</div>`;
         }
 
         function create3dTokenElement(token) {
@@ -3665,7 +3888,7 @@
         }
         function refresh3dHomeStationMarker() {
             if (!state.map3d || !state.view3dActive || !state.homeStation) return;
-            const ghSym = TACTICAL_SYMBOLS.find(s => s.id === 'geraetehaus');
+            const ghSym = resolveSymbolDefinition('geraetehaus');
             if (!state.homeStation3dMarker) {
                 const el = document.createElement('div');
                 el.className = 'map3d-home-station';
@@ -3837,7 +4060,7 @@
         function renderHomeStationMarker() {
             const overlay = document.getElementById('home-station-overlay');
             if (!overlay) return;
-            const ghSym = TACTICAL_SYMBOLS.find(s => s.id === 'geraetehaus');
+            const ghSym = resolveSymbolDefinition('geraetehaus');
             const svgHtml = ghSym ? ghSym.svg : '';
             overlay.innerHTML = `
                 <div id="home-station-pin" class="absolute flex flex-col items-center pointer-events-none select-none" style="transform: translate(-50%, -50%); filter: drop-shadow(0 4px 8px rgba(0,0,0,0.85));">
@@ -4163,6 +4386,71 @@
         }
 
         // =========================================================================
+        // PHASE C2: ERWEITERTE VERWALTUNGSOBERFLÄCHE FÜR FAHRZEUGTYPEN
+        // =========================================================================
+        const VEHICLE_TYPE_SVG_MAX_BYTES = 256 * 1024;
+        const vehicleTypeManagementState = { items: [], mode: null, originalId: null, pendingDelete: null, busy: false, available: false };
+        const vehicleTypeEditorState = { editingId: null, originalSvg: null, pendingSvg: null, removeSvg: false, previewUrl: null, saving: false, originalStrength: { leaders: 0, crew: 0, pa: 0 } };
+        function vehicleTypeManagementAllowed(){return !state.isStudentWindow&&!document.body.classList.contains('student-window-mode')&&!document.body.classList.contains('observer-mode')}
+        function setVehicleTypeMessage(id,message=''){const el=document.getElementById(id);if(!el)return;el.textContent=message;el.classList.toggle('hidden',!message)}
+        function effectiveVehicleTypeSymbol(id){return resolveSymbolDefinition(id)||STATIC_VEHICLE_SYMBOLS_BY_ID.get(id)||null}
+        function revokeVehicleTypePreviewUrl(){if(vehicleTypeEditorState.previewUrl){URL.revokeObjectURL(vehicleTypeEditorState.previewUrl);vehicleTypeEditorState.previewUrl=null}}
+        function resetVehicleTypeSvgEditor(){revokeVehicleTypePreviewUrl();vehicleTypeEditorState.pendingSvg=null;vehicleTypeEditorState.removeSvg=false;const input=document.getElementById('vehicle-type-svg-file');if(input)input.value='';}
+        function validateLocalVehicleSvg(text,file=null){
+            if(file&&!(file.name.toLowerCase().endsWith('.svg')||file.type==='image/svg+xml'))return 'Bitte eine SVG-Datei auswählen.';
+            if(file&&file.size>VEHICLE_TYPE_SVG_MAX_BYTES)return 'Die SVG-Datei ist größer als 256 KiB.';
+            if(typeof text!=='string'||!text.trim())return 'Die SVG-Datei ist leer.';
+            if(new TextEncoder().encode(text).length>VEHICLE_TYPE_SVG_MAX_BYTES)return 'Die SVG-Datei ist größer als 256 KiB.';
+            const value=text.trim();
+            if(!/^\s*(?:<\?xml[\s\S]*?\?>\s*)?<svg(?:\s|>)/i.test(value)||!/<\/svg\s*>\s*$/i.test(value))return 'Die Datei enthält kein vollständiges SVG-Wurzelelement.';
+            if(/<!DOCTYPE|<!ENTITY/i.test(value))return 'DOCTYPE und ENTITY sind in SVG-Dateien nicht zulässig.';
+            if(/<\s*(script|foreignObject|iframe|object|embed)\b/i.test(value))return 'Die SVG-Datei enthält ein nicht erlaubtes Element.';
+            if(/\son[a-z0-9_-]+\s*=|javascript\s*:|vbscript\s*:/i.test(value))return 'Die SVG-Datei enthält ein nicht erlaubtes Attribut oder Protokoll.';
+            const withoutXmlns=value.replace(/xmlns(?::xlink)?\s*=\s*(['"])[\s\S]*?\1/gi,'');
+            if(/(?:https?:)?\/\//i.test(withoutXmlns))return 'Externe Ressourcen sind in SVG-Dateien nicht zulässig.';
+            return null;
+        }
+        function showVehicleTypeSvgPreview(svg,status,local=false){
+            revokeVehicleTypePreviewUrl();const box=document.getElementById('vehicle-type-svg-preview');box.replaceChildren();
+            if(svg){const blob=new Blob([svg],{type:'image/svg+xml'});vehicleTypeEditorState.previewUrl=URL.createObjectURL(blob);const img=document.createElement('img');img.src=vehicleTypeEditorState.previewUrl;img.alt='SVG-Vorschau';img.className='max-w-full max-h-40 object-contain';box.appendChild(img)}
+            else{const span=document.createElement('span');span.id='vehicle-type-svg-preview-empty';span.className='text-xs text-slate-500 text-center';span.textContent='Keine eigene SVG gespeichert. Es wird die statische Vorlage oder die generische Fahrzeugdarstellung verwendet.';box.appendChild(span)}
+            document.getElementById('vehicle-type-svg-status').textContent=status+(local?' Lokale Vorschau. Die verbindliche Sicherheitsprüfung erfolgt beim Speichern durch den Server.':'');
+        }
+        function applyVehicleTypeSvgEditorState(){
+            const svg=vehicleTypeEditorState.removeSvg?null:(vehicleTypeEditorState.pendingSvg??vehicleTypeEditorState.originalSvg);
+            if(vehicleTypeEditorState.removeSvg)showVehicleTypeSvgPreview(null,'Eigene SVG zum Entfernen vorgemerkt.');
+            else if(vehicleTypeEditorState.pendingSvg)showVehicleTypeSvgPreview(svg,'Neue SVG-Datei ausgewählt.',true);
+            else if(vehicleTypeEditorState.originalSvg)showVehicleTypeSvgPreview(svg,'Gespeicherte eigene SVG.');
+            else showVehicleTypeSvgPreview(null,'Fallbackdarstellung aktiv.');
+            const remove=document.getElementById('btn-remove-vehicle-type-svg');if(remove)remove.disabled=!svg&&!vehicleTypeEditorState.pendingSvg;
+        }
+        async function handleVehicleTypeSvgFile(event){
+            const file=event.target.files?.[0];if(!file)return;setVehicleTypeMessage('vehicle-type-form-error');
+            const info=document.getElementById('vehicle-type-svg-file-info');info.textContent=`${file.name} · ${(file.size/1024).toFixed(1)} KiB · wird geprüft`;
+            if(file.size>VEHICLE_TYPE_SVG_MAX_BYTES){const m='Die SVG-Datei ist größer als 256 KiB.';setVehicleTypeMessage('vehicle-type-form-error',m);info.textContent=`${file.name} · ${(file.size/1024).toFixed(1)} KiB · abgelehnt`;vehicleTypeEditorState.pendingSvg=null;applyVehicleTypeSvgEditorState();return}
+            try{const text=await file.text(),error=validateLocalVehicleSvg(text,file);if(error){setVehicleTypeMessage('vehicle-type-form-error',error);info.textContent=`${file.name} · ${(file.size/1024).toFixed(1)} KiB · Vorprüfung fehlgeschlagen`;vehicleTypeEditorState.pendingSvg=null;applyVehicleTypeSvgEditorState();return}vehicleTypeEditorState.pendingSvg=text.trim();vehicleTypeEditorState.removeSvg=false;info.textContent=`${file.name} · ${(file.size/1024).toFixed(1)} KiB · Vorprüfung bestanden`;applyVehicleTypeSvgEditorState()}catch(_){setVehicleTypeMessage('vehicle-type-form-error','Die SVG-Datei konnte nicht gelesen werden.');}
+        }
+        async function fetchVehicleTypeManagementItems(){const r=await fetch('/api/vehicle-types',{headers:{Accept:'application/json'},cache:'no-store'});let p;try{p=await r.json()}catch(_){throw new Error('Der Server hat keine gültige JSON-Antwort geliefert.')}if(!r.ok)throw new Error(p?.error||`HTTP ${r.status}`);if(!Array.isArray(p?.vehicleTypes))throw new Error('Die Serverantwort enthält keine gültige Fahrzeugtypenliste.');return p.vehicleTypes}
+        function resetVehicleTypeEditor(){resetVehicleTypeSvgEditor();Object.assign(vehicleTypeEditorState,{editingId:null,originalSvg:null,pendingSvg:null,removeSvg:false,saving:false,originalStrength:{leaders:0,crew:0,pa:0}});vehicleTypeManagementState.mode=null;vehicleTypeManagementState.originalId=null;vehicleTypeManagementState.pendingDelete=null;document.getElementById('vehicle-type-form')?.classList.add('hidden');document.getElementById('vehicle-type-delete-confirm')?.classList.add('hidden');document.getElementById('vehicle-type-editor-empty')?.classList.remove('hidden');setVehicleTypeMessage('vehicle-type-form-error');setVehicleTypeMessage('vehicle-type-delete-error')}
+        function openVehicleTypeForm(mode,item=null){
+            if(!vehicleTypeManagementState.available)return;resetVehicleTypeSvgEditor();vehicleTypeManagementState.mode=mode;vehicleTypeManagementState.originalId=mode==='edit'?item.id:null;vehicleTypeEditorState.editingId=vehicleTypeManagementState.originalId;vehicleTypeEditorState.originalSvg=mode==='edit'&&typeof item.svg==='string'?item.svg:null;vehicleTypeEditorState.originalStrength=isValidRuntimeVehicleStrength(item?.defaultStrength)?{...item.defaultStrength}:{leaders:0,crew:0,pa:0};
+            document.getElementById('vehicle-type-editor-empty').classList.add('hidden');document.getElementById('vehicle-type-delete-confirm').classList.add('hidden');document.getElementById('vehicle-type-form').classList.remove('hidden');
+            const id=document.getElementById('vehicle-type-id'),label=document.getElementById('vehicle-type-label');id.value=item?.id||'';id.readOnly=mode==='edit';id.classList.toggle('opacity-60',mode==='edit');label.value=item?.label||'';
+            document.getElementById('vehicle-type-strength-leaders').value=vehicleTypeEditorState.originalStrength.leaders;document.getElementById('vehicle-type-strength-crew').value=vehicleTypeEditorState.originalStrength.crew;document.getElementById('vehicle-type-strength-pa').value=vehicleTypeEditorState.originalStrength.pa;
+            document.getElementById('vehicle-type-form-title').textContent=mode==='edit'?'Fahrzeugtyp bearbeiten':'Neuen Fahrzeugtyp anlegen';document.getElementById('vehicle-type-form-subtitle').textContent=mode==='edit'?`ID: ${item.id}`:'ID, Bezeichnung, Standardstärke und optional eigene SVG festlegen';document.getElementById('vehicle-type-svg-file-info').textContent='Maximal 256 KiB. Die verbindliche Sicherheitsprüfung erfolgt beim Speichern durch den Server.';setVehicleTypeMessage('vehicle-type-form-error');applyVehicleTypeSvgEditorState();setTimeout(()=>(mode==='edit'?label:id).focus(),0)
+        }
+        function validateStrengthFields(){const result={};for(const [key,id] of [['leaders','vehicle-type-strength-leaders'],['crew','vehicle-type-strength-crew'],['pa','vehicle-type-strength-pa']]){const raw=document.getElementById(id).value;if(raw==='')return{error:'Alle drei Stärkenfelder müssen ausgefüllt sein.'};const n=Number(raw);if(!Number.isInteger(n)||n<0||n>99)return{error:'Stärkenwerte müssen ganze Zahlen zwischen 0 und 99 sein.'};result[key]=n}return result}
+        function validateVehicleTypeFormInput(mode){const raw=document.getElementById('vehicle-type-id').value,label=document.getElementById('vehicle-type-label').value.trim(),id=mode==='edit'?vehicleTypeManagementState.originalId:raw.trim();if(!id||id.length>80||!/^[a-z0-9_-]+$/.test(id)||(mode==='new'&&raw!==id))return{error:'Die technische ID ist ungültig.'};if(!label||label.length>120)return{error:'Die Bezeichnung ist ungültig oder zu lang.'};if(mode==='new'&&vehicleTypeManagementState.items.some(x=>x.id===id))return{error:'Diese Fahrzeugtyp-ID ist bereits vorhanden.'};const strength=validateStrengthFields();if(strength.error)return strength;const svg=vehicleTypeEditorState.removeSvg?null:(vehicleTypeEditorState.pendingSvg??vehicleTypeEditorState.originalSvg);if(svg){const e=validateLocalVehicleSvg(svg);if(e)return{error:e}}return{id,label,defaultStrength:strength,svg}}
+        function renderVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list'),count=document.getElementById('vehicle-types-count');list.replaceChildren();count.textContent=`${vehicleTypeManagementState.items.length} Fahrzeugtypen`;if(!vehicleTypeManagementState.items.length){const e=document.createElement('div');e.className='text-xs text-slate-400 p-4';e.textContent='Keine Fahrzeugtypen vorhanden.';list.appendChild(e);return}for(const item of vehicleTypeManagementState.items){const symbol=effectiveVehicleTypeSymbol(item.id),card=document.createElement('div');card.className='grid grid-cols-[5.5rem_1fr_auto] gap-3 items-center bg-slate-800/80 border border-slate-700 rounded-xl p-3';const preview=document.createElement('div');preview.className='h-14 rounded-lg bg-slate-950/70 border border-slate-700 p-1.5 flex items-center justify-center overflow-hidden';if(symbol?.svg){const img=document.createElement('img');const url=URL.createObjectURL(new Blob([symbol.svg],{type:'image/svg+xml'}));img.src=url;img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);img.className='max-h-full max-w-full';img.alt='Fahrzeugdarstellung';preview.appendChild(img)}const info=document.createElement('div');info.className='min-w-0';const title=document.createElement('div');title.className='font-extrabold text-white text-sm truncate';title.textContent=item.label;const meta=document.createElement('div');meta.className='text-[10px] text-slate-300';const s=isValidRuntimeVehicleStrength(item.defaultStrength)?item.defaultStrength:{leaders:0,crew:0,pa:0};const display=item.svg?'Eigene SVG':STATIC_VEHICLE_SYMBOLS_BY_ID.has(item.id)?'Statische Vorlage':'Generische Darstellung';meta.textContent=`${item.id} · Führer ${s.leaders} · Mannschaft ${s.crew} · AGT ${s.pa} · ${display}`;info.append(title,meta);const actions=document.createElement('div');actions.className='flex flex-col gap-1.5';for(const [label,fn,cls] of [['Bearbeiten',()=>openVehicleTypeForm('edit',item),'bg-cyan-800'],['Löschen',()=>startVehicleTypeDelete(item),'bg-red-900/80']]){const b=document.createElement('button');b.type='button';b.className=`${cls} text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold`;b.textContent=label;b.onclick=fn;actions.appendChild(b)}card.append(preview,info,actions);list.appendChild(card)}}
+        async function loadVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list');list.textContent='Fahrzeugtypen werden geladen …';vehicleTypeManagementState.available=false;document.getElementById('btn-new-vehicle-type').disabled=true;setVehicleTypeMessage('vehicle-types-global-error');try{vehicleTypeManagementState.items=await fetchVehicleTypeManagementItems();vehicleTypeManagementState.available=true;document.getElementById('btn-new-vehicle-type').disabled=false;renderVehicleTypeManagementList()}catch(e){setVehicleTypeMessage('vehicle-types-global-error',e.message);list.textContent='Fahrzeugtypenverwaltung nicht erreichbar.';showToast(e.message,'error')}}
+        async function openVehicleTypeManagement(){if(!vehicleTypeManagementAllowed())return;const m=document.getElementById('vehicle-types-modal');m.classList.remove('hidden');m.classList.add('flex');resetVehicleTypeEditor();await loadVehicleTypeManagementList();if(typeof lucide!=='undefined')lucide.createIcons()}
+        function closeVehicleTypeManagement(){const m=document.getElementById('vehicle-types-modal');m.classList.add('hidden');m.classList.remove('flex');resetVehicleTypeEditor()}
+        async function parseVehicleTypeMutationResponse(r){let p;try{p=await r.json()}catch(_){throw new Error('Der Server hat keine gültige JSON-Antwort geliefert.')}if(!r.ok){const e=new Error(p?.error||`Serverfehler ${r.status}`);e.status=r.status;e.payload=p;throw e}return p}
+        async function saveVehicleTypeFromForm(event){event.preventDefault();if(vehicleTypeManagementState.busy||vehicleTypeEditorState.saving||!vehicleTypeManagementState.available)return;const mode=vehicleTypeManagementState.mode,values=validateVehicleTypeFormInput(mode);if(values.error){setVehicleTypeMessage('vehicle-type-form-error',values.error);showToast(values.error,'error');return}vehicleTypeManagementState.busy=vehicleTypeEditorState.saving=true;const button=document.getElementById('btn-save-vehicle-type');button.disabled=true;button.textContent='Speichert …';try{const url=mode==='edit'?`/api/vehicle-types/${encodeURIComponent(vehicleTypeManagementState.originalId)}`:'/api/vehicle-types',method=mode==='edit'?'PUT':'POST';const payload=await parseVehicleTypeMutationResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({vehicleType:{id:values.id,label:values.label,defaultStrength:values.defaultStrength,svg:values.svg}})}));await loadVehicleTypeRuntimeCatalog();await loadVehicleTypeManagementList();resetVehicleTypeEditor();showToast(`${payload.vehicleType.label} wurde gespeichert.`,'success')}catch(e){setVehicleTypeMessage('vehicle-type-form-error',e.message);showToast(e.message,'error')}finally{vehicleTypeManagementState.busy=vehicleTypeEditorState.saving=false;button.disabled=false;button.textContent='Speichern';renderVehicleTypeManagementList()}}
+        function startVehicleTypeDelete(item){vehicleTypeManagementState.pendingDelete={id:item.id,label:item.label};document.getElementById('vehicle-type-editor-empty').classList.add('hidden');document.getElementById('vehicle-type-form').classList.add('hidden');document.getElementById('vehicle-type-delete-confirm').classList.remove('hidden');document.getElementById('vehicle-type-delete-text').textContent=`„${item.label}“ mit der technischen ID „${item.id}“ löschen?`;setVehicleTypeMessage('vehicle-type-delete-error')}
+        async function confirmVehicleTypeDelete(){const item=vehicleTypeManagementState.pendingDelete;if(!item||vehicleTypeManagementState.busy)return;vehicleTypeManagementState.busy=true;const b=document.getElementById('btn-confirm-delete-vehicle-type');b.disabled=true;try{await parseVehicleTypeMutationResponse(await fetch(`/api/vehicle-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadVehicleTypeRuntimeCatalog();await loadVehicleTypeManagementList();resetVehicleTypeEditor();showToast(`${item.label} wurde gelöscht.`,'success')}catch(e){let m=e.message;if(e.status===409&&e.payload?.references){const r=e.payload.references;m+=` Fahrzeuge: ${(r.organizationVehicleIds||[]).slice(0,8).join(', ')||'–'} · Szenarien: ${(r.scenarioIds||[]).slice(0,8).join(', ')||'–'}`}setVehicleTypeMessage('vehicle-type-delete-error',m);showToast(m,'error')}finally{vehicleTypeManagementState.busy=false;b.disabled=false}}
+
+        // =========================================================================
         // 5. TAKTISCHE ZEICHEN PALETTE & PLATZIERUNG AUF DER PLATTE
         // =========================================================================
         function renderSymbolPalette() {
@@ -4173,7 +4461,7 @@
             const studentCategories = new Set(['units', 'command', 'material']);
             const filtered = TACTICAL_SYMBOLS.filter(sym => {
                 if (state.isStudentWindow && !studentCategories.has(sym.category)) return false;
-                if (filter) return sym.name.toLowerCase().includes(filter) || sym.defaultLabel.toLowerCase().includes(filter);
+                if (filter) return sym.name.toLowerCase().includes(filter) || sym.defaultLabel.toLowerCase().includes(filter) || sym.id.toLowerCase().includes(filter);
                 return sym.category === state.activeCategory;
             });
 
@@ -4182,7 +4470,7 @@
                 item.className = 'bg-slate-800/90 hover:bg-slate-700 border border-slate-700 hover:border-red-500/80 rounded-xl p-2 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition group shadow-sm';
                 item.draggable = true;
                 item.innerHTML = `
-                    <div class="transform group-hover:scale-110 transition-transform">${sym.svg}</div>
+                    <div class="transform group-hover:scale-110 transition-transform">${symbolGraphicMarkup(sym, { style: 'width:96px;height:45px;object-fit:contain;display:block;' })}</div>
                     <span class="text-[11px] font-semibold text-slate-200 text-center leading-tight">${sym.name}</span>
                 `;
 
@@ -4200,7 +4488,7 @@
         }
 
         function beginSymbolPlacement(symbolId, customProps = {}) {
-            const sym = TACTICAL_SYMBOLS.find(item => item.id === symbolId);
+            const sym = resolveSymbolDefinition(symbolId);
             if (!sym) return;
             cancelSymbolPlacement(false);
             setMobileView('board');
@@ -4215,7 +4503,7 @@
             const ghost = document.createElement('div');
             ghost.id = 'pending-symbol-ghost';
             ghost.className = 'hidden absolute z-[70] pointer-events-none -translate-x-1/2 -translate-y-1/2 flex flex-col items-center opacity-80 drop-shadow-2xl';
-            ghost.innerHTML = `<div class="bg-slate-950/80 border-2 border-amber-400 rounded-xl p-2"><div style="${previewGraphicStyle}">${sym.svg}</div></div><span class="mt-1 bg-amber-500 text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap">Hier platzieren</span>`;
+            ghost.innerHTML = `<div class="bg-slate-950/80 border-2 border-amber-400 rounded-xl p-2"><div style="${previewGraphicStyle}">${symbolGraphicMarkup(sym, { style: previewGraphicStyle || 'width:100%;height:100%;object-fit:contain;display:block;' })}</div></div><span class="mt-1 bg-amber-500 text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap">Hier platzieren</span>`;
             board.appendChild(ghost);
             showToast(`${sym.name} aufgenommen: Gewünschte Position auf der Karte anklicken. ESC bricht ab.`, 'info');
         }
@@ -4249,7 +4537,7 @@
             const rect = board.getBoundingClientRect();
             const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
             const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
-            const sym = TACTICAL_SYMBOLS.find(item => item.id === pending.symbolId);
+            const sym = resolveSymbolDefinition(pending.symbolId);
             const customProps = { ...pending.customProps };
             cancelSymbolPlacement(false);
             addTokenToBoard(pending.symbolId, x, y, customProps);
@@ -4259,7 +4547,7 @@
         }
 
         function addTokenToBoard(symbolId, x, y, customProps = {}) {
-            const symDef = TACTICAL_SYMBOLS.find(s => s.id === symbolId);
+            const symDef = resolveSymbolDefinition(symbolId);
             if (!symDef) return;
             if (state.isStudentWindow) {
                 const allowedFreeCategories = new Set(['units', 'command', 'material']);
@@ -4379,7 +4667,7 @@
             document.getElementById('token-count-badge').textContent = `${visibleCount} Zeichen`;
 
             state.tokens.forEach(token => {
-                const symDef = TACTICAL_SYMBOLS.find(s => s.id === token.symbolId);
+                const symDef = resolveSymbolDefinition(token.symbolId);
                 if (!symDef) return;
 
                 // Im Teilnehmer-Fenster verdeckte Objekte gar nicht erst ins DOM rendern
@@ -4409,7 +4697,7 @@
                 const vehicleRenderScale = symDef.category === 'vehicles' ? 0.36 : 1;
                 el.innerHTML = `
                     <div class="token-box p-1" style="transform: rotate(${token.rotation}deg) scale(${vehicleRenderScale});">
-                        ${symDef.svg}
+                        ${symbolGraphicMarkup(symDef, { style: 'width:100%;height:100%;object-fit:contain;display:block;' })}
                     </div>
                     ${labelHtml}
                     ${noteBadge}
@@ -4551,12 +4839,12 @@
                 return;
             }
 
-            const symDef = TACTICAL_SYMBOLS.find(s => s.id === token.symbolId);
+            const symDef = resolveSymbolDefinition(token.symbolId);
             emptyPanel.classList.add('hidden');
             selectedPanel.classList.remove('hidden');
             headerTitle.textContent = 'Objekt-Eigenschaften';
 
-            document.getElementById('inspector-preview-svg').innerHTML = symDef ? symDef.svg : '';
+            document.getElementById('inspector-preview-svg').innerHTML = symDef ? symbolGraphicMarkup(symDef, { style: 'width:100%;height:100%;object-fit:contain;display:block;' }) : '';
             document.getElementById('inspector-type-name').textContent = symDef ? symDef.name : 'Zeichen';
             document.getElementById('inp-token-label').value = token.label;
             document.getElementById('inp-token-note').value = token.note;
@@ -5128,7 +5416,7 @@
             }
             if(state.isStudentWindow)return;
             unitEntries.forEach(([symId, count]) => {
-                const sym = TACTICAL_SYMBOLS.find(s => s.id === symId);
+                const sym = resolveSymbolDefinition(symId);
                 if (!sym) return;
 
                 const placedCount = state.tokens.filter(t => t.symbolId === symId).length;
@@ -5160,7 +5448,7 @@
         }
 
         async function locateActiveMissionFromHud() {
-            const firstHazard=state.tokens.find(token=>TACTICAL_SYMBOLS.find(s=>s.id===token.symbolId)?.category==='hazards'&&Number.isFinite(token.lat)&&Number.isFinite(token.lng));
+            const firstHazard=state.tokens.find(token=>resolveSymbolDefinition(token.symbolId)?.category==='hazards'&&Number.isFinite(token.lat)&&Number.isFinite(token.lng));
             const addr=(state.dispatch.address||'').trim();
             try {
                 let hit=firstHazard?{lat:firstHazard.lat,lng:firstHazard.lng,source:'hazard'}:null;
@@ -5233,7 +5521,97 @@
 
         // --- VORINSTALLIERTE BEISPIEL-ÜBUNGEN FÜR DEN SOFORTIGEN EINSTIEG ---
         function getBuiltInPresets() {
-            return [];
+            return [
+                {
+                    id: 'preset_brand_menschenrettung_niederbieber',
+                    isPreset: true,
+                    title: 'Niederbieber: Wohnungsbrand mit Menschenrettung',
+                    lastSavedAt: '2026-11-21T19:00:00.000Z',
+                    mapState: { lat: 50.465301, lng: 7.485762, zoom: 19, baseLayer: 'buildings', locked: true, gridEnabled: true, gridSize: 120 },
+                    windAngle: 225,
+                    weatherId: 'cloudy',
+                    dispatch: {
+                        keyword: 'B3 – Wohnungsbrand mit Menschenrettung',
+                        datetime: '2026-11-21T19:00',
+                        address: 'Aubachstraße 119, 56567 Neuwied-Niederbieber',
+                        units: { elw1: 1, hlf20: 1, dlk: 1, tlf1625: 1, rtw: 1 },
+                        notes: 'In einem Wohngebäude ist im ersten Obergeschoss ein Brand ausgebrochen. Aus mehreren Fenstern dringt dichter Rauch. Nach Angaben anwesender Personen befindet sich vermutlich noch eine Person in der betroffenen Wohnung. Weitere Bewohner haben das Gebäude bereits verlassen und halten sich vor dem Haus auf.'
+                    },
+                    hazardLocation: { hazardId: 'vollbrand', lat: 50.465301, lng: 7.485762, baseLayer: 'buildings', keyword: 'B3 – Wohnungsbrand', address: 'Aubachstraße 119, 56567 Neuwied-Niederbieber' },
+                    boardObjects: [
+                        { uid: 'nb_brand_1', symbolId: 'vollbrand', x: 520, y: 315, lat: 50.465301, lng: 7.485762, label: 'Brandwohnung 1. OG', note: 'Dichte Rauchentwicklung', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'nb_brand_2', symbolId: 'vermisst', x: 550, y: 290, lat: 50.465340, lng: 7.485800, label: '1 Person vermisst', note: 'Aufenthaltsort unklar', rotation: 0, scale: 1.0, hidden: true, ownerRole: 'trainer' },
+                    ],
+                    drawings: []
+                },
+                {
+                    id: 'preset_vu_eingeklemmt_rodenbach',
+                    isPreset: true,
+                    title: 'Rodenbach: Verkehrsunfall mit eingeklemmter Person',
+                    lastSavedAt: '2026-11-21T19:10:00.000Z',
+                    mapState: { lat: 50.460552, lng: 7.457212, zoom: 19, baseLayer: 'buildings', locked: true, gridEnabled: true, gridSize: 120 },
+                    windAngle: 180,
+                    weatherId: 'rain',
+                    dispatch: {
+                        keyword: 'H2 – Verkehrsunfall, Person eingeklemmt',
+                        datetime: '2026-11-21T19:10',
+                        address: 'Niederbieberer Straße 35, 56567 Neuwied-Rodenbach',
+                        units: { kdow: 1, hlf20: 1, rw: 1, rtw: 1, nef: 1, polizei: 1 },
+                        notes: 'Ein Pkw ist von der Fahrbahn abgekommen und seitlich mit einem weiteren Fahrzeug kollidiert. Der Fahrer eines Fahrzeugs sitzt noch im Fahrzeug und ist im Bereich der Beine eingeklemmt. Eine zweite beteiligte Person befindet sich außerhalb ihres Fahrzeugs und wird durch Ersthelfer betreut. Auf der Fahrbahn liegen Fahrzeugteile und Betriebsstoffe.'
+                    },
+                    hazardLocation: { hazardId: 'vu', lat: 50.460552, lng: 7.457212, baseLayer: 'buildings', keyword: 'H2 – Verkehrsunfall', address: 'Niederbieberer Straße 35, 56567 Neuwied-Rodenbach' },
+                    boardObjects: [
+                        { uid: 'rod_vu_1', symbolId: 'vu', x: 520, y: 325, lat: 50.460552, lng: 7.457212, label: 'VU – zwei Pkw', note: 'Eine Person eingeklemmt', rotation: 20, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'rod_vu_2', symbolId: 'verletzt', x: 550, y: 300, lat: 50.460585, lng: 7.457255, label: 'Fahrer eingeklemmt', note: '', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'rod_vu_3', symbolId: 'oelspur', x: 485, y: 350, lat: 50.460520, lng: 7.457170, label: 'Betriebsstoffe', note: '', rotation: 0, scale: 0.9, hidden: false, ownerRole: 'trainer' },
+                    ],
+                    drawings: []
+                },
+                {
+                    id: 'preset_tragehilfe_segendorf',
+                    isPreset: true,
+                    title: 'Segendorf: Tragehilfe für den Rettungsdienst',
+                    lastSavedAt: '2026-11-21T19:20:00.000Z',
+                    mapState: { lat: 50.468109, lng: 7.463608, zoom: 19, baseLayer: 'buildings', locked: true, gridEnabled: true, gridSize: 120 },
+                    windAngle: 270,
+                    weatherId: 'cloudy',
+                    dispatch: {
+                        keyword: 'H1 – Tragehilfe Rettungsdienst',
+                        datetime: '2026-11-21T19:20',
+                        address: 'An der Wied, 56567 Neuwied-Segendorf',
+                        units: { hlf20: 1, rtw: 1 },
+                        notes: 'Der Rettungsdienst versorgt eine nicht gehfähige Person im Obergeschoss eines Wohngebäudes. Das Treppenhaus ist schmal und weist mehrere enge Absätze auf. Die Person ist ansprechbar und bereits medizinisch versorgt. Vor dem Gebäude steht ein Rettungswagen; der Zugang zum Hauseingang ist nur über einen kurzen, leicht ansteigenden Weg möglich.'
+                    },
+                    hazardLocation: { hazardId: 'verletzt', lat: 50.468109, lng: 7.463608, baseLayer: 'buildings', keyword: 'H1 – Tragehilfe', address: 'An der Wied, 56567 Neuwied-Segendorf' },
+                    boardObjects: [
+                        { uid: 'seg_trage_1', symbolId: 'verletzt', x: 520, y: 315, lat: 50.468109, lng: 7.463608, label: 'Patient im Obergeschoss', note: 'Nicht gehfähig', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'seg_rtw_1', symbolId: 'rtw', x: 575, y: 345, lat: 50.468020, lng: 7.463720, label: 'RTW', note: 'Bereits vor Ort', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                    ],
+                    drawings: []
+                },
+                {
+                    id: 'preset_flaechenbrand_altwied',
+                    isPreset: true,
+                    title: 'Altwied: Flächenbrand am Ortsrand',
+                    lastSavedAt: '2026-11-21T19:30:00.000Z',
+                    mapState: { lat: 50.482778, lng: 7.465556, zoom: 18, baseLayer: 'satellite', locked: true, gridEnabled: true, gridSize: 120 },
+                    windAngle: 225,
+                    weatherId: 'heat',
+                    dispatch: {
+                        keyword: 'B2 – Flächenbrand',
+                        datetime: '2026-11-21T19:30',
+                        address: 'Burgtorstraße 23, 56567 Neuwied-Altwied',
+                        units: { elw1: 1, hlf20: 1, tlf: 1, tlf818: 1 },
+                        notes: 'Auf einer trockenen Grünfläche am Ortsrand brennt Vegetation auf mehreren zusammenhängenden Bereichen. Der Feuersaum breitet sich mit dem Wind hangaufwärts aus. In unmittelbarer Nähe befinden sich Sträucher, einzelne Bäume und ein Wirtschaftsweg. Eine deutliche Rauchentwicklung ist aus dem Ortsbereich sichtbar.'
+                    },
+                    hazardLocation: { hazardId: 'brand_klein', lat: 50.482778, lng: 7.465556, baseLayer: 'satellite', keyword: 'B2 – Flächenbrand', address: 'Burgtorstraße 23, 56567 Neuwied-Altwied' },
+                    boardObjects: [
+                        { uid: 'alt_flaeche_1', symbolId: 'brand_klein', x: 500, y: 330, lat: 50.482778, lng: 7.465556, label: 'Flächenbrand', note: 'Mehrere Brandstellen', rotation: 0, scale: 1.2, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'alt_flaeche_2', symbolId: 'vollbrand', x: 550, y: 300, lat: 50.482880, lng: 7.465650, label: 'Ausbreitungsbereich', note: 'Hangaufwärts', rotation: 0, scale: 0.9, hidden: true, ownerRole: 'trainer' },
+                    ],
+                    drawings: []
+                }
+            ];
         }
         function getSavedScenariosFromStorage() { return memoryScenariosFallback; }
         function saveScenarioCacheLocally(list) {
@@ -5456,7 +5834,7 @@
                 const unitBadgesHtml = Object.entries(unitsObj)
                     .filter(([, cnt]) => cnt > 0)
                     .map(([symId, cnt]) => {
-                        const sym = TACTICAL_SYMBOLS.find(x => x.id === symId);
+                        const sym = resolveSymbolDefinition(symId);
                         const lbl = sym ? sym.defaultLabel : symId;
                         return `<span class="bg-slate-900 border border-slate-700 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded">${cnt}x ${escapeHtml(lbl)}</span>`;
                     }).join('');
@@ -5911,7 +6289,7 @@
                 dot.classList.remove('bg-amber-400', 'animate-ping');
                 dot.classList.add('bg-emerald-400');
             }
-            const addrPart = d.address.trim() ? `${d.address.trim()} ` : 'Feuerwehrstraße 1, Musterstadt ';
+            const addrPart = d.address.trim() ? `${d.address.trim()} ` : 'Nodhausener Str. 3, 56567 Neuwied-Segendorf ';
             badge.textContent = `Einsatzort: ${addrPart}(${d.lat.toFixed(5)}, ${d.lng.toFixed(5)})`;
         }
 
@@ -6016,7 +6394,7 @@
         }
 
         function buildHazardLeafletIcon() {
-            const sym = TACTICAL_SYMBOLS.find(s => s.id === state.missionDraft.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
+            const sym = resolveSymbolDefinition(state.missionDraft.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
             return L.divIcon({
                 className: 'custom-hazard-leaflet-icon',
                 html: `<div style="transform: translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.85));">
@@ -6039,7 +6417,7 @@
             const d = state.missionDraft;
             const markerEl = document.getElementById('nm-blank-marker');
             if (!markerEl) return;
-            const sym = TACTICAL_SYMBOLS.find(s => s.id === d.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
+            const sym = resolveSymbolDefinition(d.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
             markerEl.style.position = 'absolute';
             markerEl.style.left = `${Math.round(d.blankRelX * 100)}%`;
             markerEl.style.top = `${Math.round(d.blankRelY * 100)}%`;
@@ -6129,7 +6507,7 @@
                 }
             }
 
-            const sym = TACTICAL_SYMBOLS.find(s => s.id === hazardLoc.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
+            const sym = resolveSymbolDefinition(hazardLoc.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
             addTokenToBoard(sym.id, px, py, {
                 lat: typeof hazardLoc.lat === 'number' ? hazardLoc.lat : undefined,
                 lng: typeof hazardLoc.lng === 'number' ? hazardLoc.lng : undefined,
@@ -6263,7 +6641,7 @@
             }
             document.getElementById('map-layer-select').value = d.baseLayer;
 
-            const sym = TACTICAL_SYMBOLS.find(s => s.id === d.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
+            const sym = resolveSymbolDefinition(d.hazardId) || TACTICAL_SYMBOLS.find(s => s.category === 'hazards');
             const boardRect = document.getElementById('board-container').getBoundingClientRect();
             const px = (d.blankRelX ?? 0.5) * (boardRect.width || 600);
             const py = (d.blankRelY ?? 0.5) * (boardRect.height || 450);
@@ -6313,7 +6691,7 @@
                 d.blankRelY = scen.hazardLocation.blankRelY ?? 0.5;
             } else if (scen.boardObjects && scen.boardObjects.length > 0) {
                 const foundHaz = scen.boardObjects.find(obj => {
-                    const s = TACTICAL_SYMBOLS.find(x => x.id === obj.symbolId);
+                    const s = resolveSymbolDefinition(obj.symbolId);
                     return s && s.category === 'hazards';
                 });
                 if (foundHaz) { d.hazardId = foundHaz.symbolId; d.hazardHidden = !!foundHaz.hidden; }
@@ -7354,7 +7732,7 @@
         function organizationVehicle(vehicleId){return window.planOrganizationDispatch?.vehicle?.(vehicleId)||state.organization?.vehicles?.find(v=>v.id===vehicleId)||null}
         function canonicalDispatch(value=state.dispatch){return window.planOrganizationDispatch?.canonical?.(value)||value||{units:{},unitIds:[],vehicleIds:[]}}
         function ensureConcreteDispatch(){state.dispatch=canonicalDispatch(state.dispatch);return state.dispatch}
-        function vehicleTypeLabel(symbolId){return TACTICAL_SYMBOLS.find(s=>s.id===symbolId)?.defaultLabel||TACTICAL_SYMBOLS.find(s=>s.id===symbolId)?.name||symbolId||'Fahrzeug'}
+        function vehicleTypeLabel(symbolId){const symbol=resolveSymbolDefinition(symbolId);return symbol?.defaultLabel||symbol?.name||symbolId||'Fahrzeug'}
         function ownOperationalVehicleIds(){
             const own=window.planRoleAssignments?.own?.(),org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],incidentCommand:{}};if(!own)return [];
             let scope=[];if(own.role==='vehicle_leader')scope=[own.targetId];else if(own.role==='incident_commander')scope=org.incidentCommand?.vehicleId?[org.incidentCommand.vehicleId]:[];else if(own.role==='unit_leader')scope=org.units.find(u=>u.id===own.targetId)?.vehicleIds||[];
@@ -7388,7 +7766,7 @@
         let pendingVehicleStatusCode = null;
         function normalizeStrengthValue(value){return Math.max(0,Math.min(99,Number(value)||0))}
         function vehicleStrengthText(strength){if(!strength)return '';return `${normalizeStrengthValue(strength.leaders)}/${normalizeStrengthValue(strength.crew)} (${normalizeStrengthValue(strength.pa)}PA)`}
-        function vehicleDefaultStrength(vehicleId){const vehicle=organizationVehicle(vehicleId),symbol=TACTICAL_SYMBOLS.find(item=>item&&item.id===vehicle?.symbolId);return vehicle?.defaultStrength||symbol?.defaultStrength||{leaders:0,crew:0,pa:0}}
+        function vehicleDefaultStrength(vehicleId){const vehicle=organizationVehicle(vehicleId),symbol=resolveSymbolDefinition(vehicle?.symbolId);return vehicle?.defaultStrength||symbol?.defaultStrength||{leaders:0,crew:0,pa:0}}
         function updateVehicleStrengthPreview(){const el=document.getElementById('vehicle-strength-preview');if(!el)return;el.textContent=vehicleStrengthText({leaders:document.getElementById('vehicle-strength-leaders')?.value,crew:document.getElementById('vehicle-strength-crew')?.value,pa:document.getElementById('vehicle-strength-pa')?.value})}
         function showStatusThreeStrength(vehicleId){
             const box=document.getElementById('vehicle-status-strength'); if(!box)return;
@@ -7458,7 +7836,7 @@
                 if (entry.type === 'status') {
                     return `<div class="bg-sky-950/50 border border-sky-800 rounded-lg px-2.5 py-2"><div class="flex justify-between gap-2"><span class="font-bold text-sky-200">Lagemeldung ${idx + 1} · ${escapeHtml(entry.actor || 'Teilnehmer')}</span><span class="font-mono text-[10px] text-slate-400">${escapeHtml(entry.time || '')}</span></div><div class="mt-1 text-[11px] text-slate-100 whitespace-pre-wrap">${escapeHtml(entry.text || '')}</div>${entry.recordedBy ? `<div class="mt-1 text-[10px] text-sky-400">erfasst durch ${escapeHtml(entry.recordedBy)}</div>` : ''}</div>`;
                 }
-                const concrete=(entry.vehicleIds||[]).map(id=>{const v=organizationVehicle(id);return v?`${v.callSign} · ${vehicleTypeLabel(v.symbolId)}`:id});const units=concrete.length?concrete.join(', '):Object.entries(entry.units||{}).map(([id,qty])=>{const sym=TACTICAL_SYMBOLS.find(s=>s.id===id);return `${qty}x ${sym?sym.defaultLabel:id}`}).join(', ');
+                const concrete=(entry.vehicleIds||[]).map(id=>{const v=organizationVehicle(id);return v?`${v.callSign} · ${vehicleTypeLabel(v.symbolId)}`:id});const units=concrete.length?concrete.join(', '):Object.entries(entry.units||{}).map(([id,qty])=>{const sym=resolveSymbolDefinition(id);return `${qty}x ${sym?sym.defaultLabel:id}`}).join(', ');
                 return `<div class="bg-amber-950/40 border border-amber-800 rounded-lg px-2.5 py-2"><div class="flex justify-between gap-2"><span class="font-bold text-amber-200">Nachalarm · ${escapeHtml(entry.actor || 'Teilnehmer')}</span><span class="font-mono text-[10px] text-slate-400">${escapeHtml(entry.time || '')}</span></div><div class="mt-1 text-[11px] text-slate-200">${escapeHtml(units)}</div></div>`;
             }).join('');
             list.querySelectorAll('[data-log-image]').forEach(btn=>btn.addEventListener('click',()=>{const entry=state.incidentLog[Number(btn.dataset.logImage)];if(entry?.image?.url)openControlCenterImageViewer(entry.image);}));
@@ -7657,7 +8035,7 @@
             unitsEl.innerHTML = '';
             const concreteIds=Array.isArray(dispatch.vehicleIds)?dispatch.vehicleIds:[],observerAlarmVehicles=[];
             if(concreteIds.length){concreteIds.forEach(id=>{const vehicle=organizationVehicle(id),badge=document.createElement('span'),callSign=String(vehicle?.callSign||id).slice(0,120),label=String(vehicle?vehicleTypeLabel(vehicle.symbolId):'').slice(0,200);badge.className='bg-red-950/80 border border-red-600/70 text-red-100 text-xs font-bold px-2.5 py-1 rounded-lg';badge.textContent=vehicle?`${callSign} · ${label}`:callSign;unitsEl.appendChild(badge);observerAlarmVehicles.push({kind:'vehicle',id:String(id).slice(0,120),callSign,label})})}
-            else {const entries=Object.entries(dispatch.units||{}).filter(([,count])=>count>0);if(!entries.length)unitsEl.innerHTML='<span class="text-xs text-slate-400 italic">Keine Fahrzeuge / Einheiten angegeben</span>';entries.forEach(([symId,count])=>{const sym=TACTICAL_SYMBOLS.find(s=>s.id===symId),badge=document.createElement('span'),label=String(`${count}x ${sym?sym.defaultLabel:symId}`).slice(0,200);badge.className='bg-red-950/80 border border-red-600/70 text-red-100 text-xs font-bold px-2.5 py-1 rounded-lg';badge.textContent=label;unitsEl.appendChild(badge);observerAlarmVehicles.push({kind:'unit',id:String(symId).slice(0,120),callSign:'',label})})}
+            else {const entries=Object.entries(dispatch.units||{}).filter(([,count])=>count>0);if(!entries.length)unitsEl.innerHTML='<span class="text-xs text-slate-400 italic">Keine Fahrzeuge / Einheiten angegeben</span>';entries.forEach(([symId,count])=>{const sym=resolveSymbolDefinition(symId),badge=document.createElement('span'),label=String(`${count}x ${sym?sym.defaultLabel:symId}`).slice(0,200);badge.className='bg-red-950/80 border border-red-600/70 text-red-100 text-xs font-bold px-2.5 py-1 rounded-lg';badge.textContent=label;unitsEl.appendChild(badge);observerAlarmVehicles.push({kind:'unit',id:String(symId).slice(0,120),callSign:'',label})})}
             state.studentAlarmPending = true;
             document.getElementById('student-alarm-modal').classList.remove('hidden');
             state.participantVisiblePopup={id:`alarm_${Date.now()}`,type:'alarm',visible:true,openedAt:Date.now(),title:String(dispatch.keyword||'Einsatz').slice(0,200),address:String(dispatch.address||'Siehe Lagekarte').slice(0,500),message:String(lageText||'').slice(0,1500),requiresAck:true,vehicles:observerAlarmVehicles};
@@ -8338,7 +8716,7 @@
         const _phase2RedrawCanvas = redrawCanvas;
         redrawCanvas = function(...args) { const result = _phase2RedrawCanvas.apply(this,args); if(state.view3dActive) refresh3dDrawings(); return result; };
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
             if (typeof lucide !== 'undefined') lucide.createIcons();
             const openUserManual = () => window.open(new URL('Benutzerhandbuch%20Digitale%20Plan%C3%BCbungsplatte.pdf', window.location.href).href, '_blank', 'noopener');
             document.getElementById('btn-manual-trainer')?.addEventListener('click', openUserManual);
@@ -8357,6 +8735,21 @@
                 );
                 if (helpWin) helpWin.focus();
             });
+
+            document.getElementById('btn-open-vehicle-types')?.addEventListener('click', openVehicleTypeManagement);
+            document.getElementById('btn-close-vehicle-types')?.addEventListener('click', closeVehicleTypeManagement);
+            document.getElementById('btn-new-vehicle-type')?.addEventListener('click', () => openVehicleTypeForm('new'));
+            document.getElementById('vehicle-type-form')?.addEventListener('submit', saveVehicleTypeFromForm);
+            document.getElementById('vehicle-type-svg-file')?.addEventListener('change', handleVehicleTypeSvgFile);
+            document.getElementById('btn-remove-vehicle-type-svg')?.addEventListener('click', () => { if (vehicleTypeEditorState.pendingSvg && !vehicleTypeEditorState.originalSvg) { vehicleTypeEditorState.pendingSvg = null; } else { vehicleTypeEditorState.pendingSvg = null; vehicleTypeEditorState.removeSvg = true; } const input=document.getElementById('vehicle-type-svg-file'); if(input) input.value=''; applyVehicleTypeSvgEditorState(); });
+            document.getElementById('btn-reset-vehicle-type-svg')?.addEventListener('click', () => { resetVehicleTypeSvgEditor(); applyVehicleTypeSvgEditorState(); });
+            document.getElementById('btn-cancel-vehicle-type')?.addEventListener('click', resetVehicleTypeEditor);
+            document.getElementById('btn-cancel-delete-vehicle-type')?.addEventListener('click', resetVehicleTypeEditor);
+            document.getElementById('btn-confirm-delete-vehicle-type')?.addEventListener('click', confirmVehicleTypeDelete);
+            document.getElementById('vehicle-types-modal')?.addEventListener('click', event => { if (event.target.id === 'vehicle-types-modal') closeVehicleTypeManagement(); });
+
+            // Phase B: Fahrzeug-Laufzeitkatalog vor katalogabhängigen UI-Bereichen laden.
+            await loadVehicleTypeRuntimeCatalog();
 
             // Dauerhaft gespeicherte Szenarien vom Server laden
             loadScenariosFromServer();
