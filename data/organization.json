@@ -159,6 +159,39 @@
         "crew": 2,
         "pa": 0
       }
+    },
+    {
+      "id": "veh_1796300075707_1gqa2p",
+      "symbolId": "rtw",
+      "callSign": "16-83-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1796300096016_7mw6xg",
+      "symbolId": "rtw",
+      "callSign": "16-83-2",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      }
+    },
+    {
+      "id": "veh_1796300122175_4589yq",
+      "symbolId": "nef",
+      "callSign": "16-82-1",
+      "leaderEnabled": false,
+      "defaultStrength": {
+        "leaders": 0,
+        "crew": 2,
+        "pa": 0
+      }
     }
   ],
   "units": [
@@ -196,6 +229,17 @@
       "vehicleIds": [
         "veh_1795617692845_rwi6lu",
         "veh_1795617701750_43iv4e"
+      ],
+      "leaderEnabled": false
+    },
+    {
+      "id": "unit_1796300135256_vuuicl",
+      "name": "Rettungsdienst",
+      "type": "Rettungsdienst",
+      "vehicleIds": [
+        "veh_1796300075707_1gqa2p",
+        "veh_1796300096016_7mw6xg",
+        "veh_1796300122175_4589yq"
       ],
       "leaderEnabled": false
     }
