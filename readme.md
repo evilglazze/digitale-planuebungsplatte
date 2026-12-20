@@ -79,7 +79,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - PNG-, HTML- und PDF-/Druckausgabe
 - Debriefing-Archiv
 
-Der ausführliche Funktionsumfang ist im beiliegenden **Benutzerhandbuch** (`Benutzerhandbuch Digitale Planübungsplatte.docx`) aus Anwendersicht dokumentiert.
+Der ausführliche Funktionsumfang ist im beiliegenden **Benutzerhandbuch** (`public/Benutzerhandbuch Digitale Planübungsplatte.pdf`, Quelle in `docs/handbuch/`) aus Anwendersicht und mit Bildschirmansichten dokumentiert.
 
 ---
 

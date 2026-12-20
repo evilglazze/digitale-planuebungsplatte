@@ -21,12 +21,16 @@ Digitale Planübungsplatte/
 │   └── vehicle-types.json              # Katalog der Fahrzeugtypen (inkl. Standardstärke & SVGs)
 ├── docs/                               # Entwickler-Dokumentation
 │   ├── funktionsbeschreibung.md        # Fachliche Funktionsbeschreibung
+│   ├── handbuch/                       # Quelle des Benutzerhandbuchs (HTML, Bildschirmfotos, PDF-Skript)
+│   │   ├── Benutzerhandbuch.html
+│   │   ├── bilder/                     # Bildschirmansichten aus dem Beispielszenario
+│   │   └── pdf-erzeugen.js             # Erzeugt public/Benutzerhandbuch … .pdf (Playwright + pdfunite)
 │   └── ordnerstruktur.md               # Diese Übersicht
 ├── legacy/                             # Archivierte frühere Entwicklungsstände
 │   └── V20-original.html               # Ursprüngliche Einzeldatei-Basisversion
 ├── node_modules/                       # Installierte Node.js-Abhängigkeiten (z. B. WebSocket-Bibliothek ws)
 ├── public/                             # Web-Frontend, JavaScript-Module & Anwenderhilfen
-│   ├── Benutzerhandbuch Digitale Planübungsplatte.pdf
+│   ├── Benutzerhandbuch Digitale Planübungsplatte.pdf  # Erzeugt aus docs/handbuch/
 │   ├── Hilfe Modusauswahl.html         # Hilfe zur Startseite (start.html)
 │   ├── Hilfe für Teilnehmer.html       # Hilfe für Teilnehmende (Rollen, Lagearbeit, Funk)
 │   ├── Hilfe für Übungsleiter.html     # Hilfe für die Übungsleitung (Vorbereitung & Steuerung)

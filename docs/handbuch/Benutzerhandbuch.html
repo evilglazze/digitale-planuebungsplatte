@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Benutzerhandbuch Digitale Planübungsplatte</title>
+<!--
+  Quelle des Benutzerhandbuchs (public/Benutzerhandbuch Digitale Planübungsplatte.pdf).
+  PDF neu erzeugen: Datei im Browser öffnen und „Drucken → Als PDF speichern“ (A4, Hintergrundgrafiken an)
+  oder per Skript: node docs/handbuch/pdf-erzeugen.js (benötigt Playwright, keine Projektabhängigkeit).
+  Bilder liegen in docs/handbuch/bilder/.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
+<style>
+  @page { size: A4; margin: 22mm 18mm 20mm 18mm; }
+  :root { --rot:#c8102e; --navy:#0b1220; --text:#1f2937; --grau:#5b6472; --linie:#d9dce3; --flaeche:#f4f5f7; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: Inter, "Segoe UI", Arial, sans-serif; color: var(--text); font-size: 10pt; line-height: 1.5; margin: 0; }
+  .seite { max-width: 175mm; margin: 0 auto; }
+  h1, h2, h3 { color: var(--navy); line-height: 1.25; }
+  h2 { font-size: 17pt; margin: 0 0 3mm; padding-top: 1mm; border-bottom: 2px solid var(--rot); padding-bottom: 2mm; break-after: avoid; }
+  h2.neu { margin-top: 9mm; }
+  h2.seitenumbruch { break-before: page; margin-top: 0; }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1.4mm; }
+  b, strong { color: #111827; }
+  .ui { font-weight: 600; color: #111827; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; break-inside: auto; }
+  th { background: var(--navy); color: #f3f4f6; text-align: left; padding: 2mm 2.5mm; font-weight: 700; }
+  td { border-bottom: 1px solid var(--linie); padding: 2mm 2.5mm; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; color: #111827; width: 34%; }
+  table.matrix td:first-child { width: 24%; }
+  table.matrix td, table.matrix th { text-align: center; }
+  table.matrix td:first-child, table.matrix th:first-child { text-align: left; }
+  .hinweis { background: #fdf2f3; border-left: 4px solid var(--rot); padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .hinweis.info { background: #eef4fb; border-left-color: #1d6fb8; }
+  .hinweis strong:first-child { display: block; margin-bottom: 1mm; color: var(--navy); }
+  figure { margin: 3mm 0 5mm; break-inside: avoid; counter-increment: abb; }
+  figure img { display: block; width: 100%; border: 1px solid #c9ced8; border-radius: 2mm; }
+  figure.schmal img { width: auto; max-width: 100%; max-height: 82mm; margin: 0 auto; }
+  figure.halb { display: inline-block; width: 48.5%; vertical-align: top; margin-right: 2%; }
+  figure.halb:nth-of-type(2n) { margin-right: 0; }
+  figcaption { font-size: 8.5pt; color: var(--grau); margin-top: 1.5mm; }
+  figcaption::before { content: "Abb. " counter(abb) ": "; font-weight: 700; color: var(--rot); }
+  body { counter-reset: abb; }
+  .paar { display: flex; gap: 4mm; align-items: flex-start; break-inside: avoid; }
+  .paar figure { flex: 1; margin-top: 0; }
+  .marker { position: relative; }
+  .marker span { position: absolute; width: 7mm; height: 7mm; margin: -3.5mm 0 0 -3.5mm; border-radius: 50%; background: var(--rot); color: #fff; font-weight: 800; font-size: 10pt; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+  .nr { display: inline-flex; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: var(--rot); color: #fff; font-weight: 800; font-size: 8pt; align-items: center; justify-content: center; margin-right: 1.5mm; vertical-align: 0.2mm; }
+  /* Titelseite */
+  .titel { height: 297mm; background: var(--navy); color: #f3f4f6; position: relative; overflow: hidden; break-after: page; }
+  .titel .band { position: absolute; left: 0; top: 0; width: 6mm; height: 100%; background: var(--rot); }
+  .titel .inhalt { position: absolute; left: 24mm; right: 20mm; top: 38mm; }
+  .titel .augenbraue { font-size: 10pt; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #f87171; }
+  .titel h1 { color: #fbfbf8; font-size: 34pt; margin: 4mm 0 2mm; font-weight: 800; letter-spacing: -.01em; }
+  .titel .unter { font-size: 13pt; color: #c7d0de; max-width: 140mm; }
+  .titel img { position: absolute; left: 24mm; right: 20mm; bottom: 46mm; width: calc(100% - 44mm); border-radius: 3mm; border: 1px solid #24304a; }
+  .titel .fuss { position: absolute; left: 24mm; bottom: 20mm; font-size: 9.5pt; color: #8b97ab; }
+  .ziel { background: var(--flaeche); border-radius: 2mm; padding: 4mm 5mm; margin: 0 0 6mm; }
+  .ziel h3 { margin-top: 0; }
+  table.inhalt td:first-child { width: 22%; }
+  @media screen { body { background: #e5e7eb; } .seite { background: #fff; padding: 15mm 18mm; margin: 10mm auto; box-shadow: 0 2px 12px rgba(0,0,0,.15); } .titel { max-width: 210mm; margin: 0 auto; } }
+</style>
+</head>
+<body>
+
+<section class="titel">
+  <div class="band"></div>
+  <div class="inhalt">
+    <div class="augenbraue">Digitale Planübungsplatte</div>
+    <h1>Benutzerhandbuch</h1>
+    <div class="unter">Funktionen, Führungsorganisation, Befehlskette und Praxisbetrieb für Übungsleitung, Teilnehmende und Observer – mit Bildschirmansichten zu jedem Arbeitsschritt.</div>
+  </div>
+  <img src="bilder/hauptansicht.jpg" alt="Hauptansicht der Übungsleitung mit Lagekarte, Fahrzeugen und Zeichnungen">
+  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 20.12.2026</div>
+</section>
+
+<main class="seite">
+
+<div class="ziel">
+  <h3>Ziel dieses Handbuchs</h3>
+  <p>Dieses Handbuch erklärt die Digitale Planübungsplatte aus Anwendersicht. Es beschreibt alle Funktionen für Vorbereitung, Durchführung, Beobachtung und Auswertung (Debriefing) von Planübungen – sowohl im lokalen Netzwerk mit mehreren Endgeräten als auch auf einem einzelnen Rechner. Die Abbildungen stammen aus dem mitgelieferten Beispielszenario „B3 – Wohnungsbrand mit Menschenrettung“.</p>
+</div>
+
+<h3>Inhalt und Leselogik</h3>
+<p>Das Handbuch ist funktionsbezogen aufgebaut. Für den schnellen Einstieg genügen die Kapitel 1 bis 4. Die weiteren Kapitel dienen als Nachschlagewerk während Vorbereitung, Durchführung und Auswertung.</p>
+<table class="inhalt">
+  <tr><th>Kapitel</th><th>Schwerpunkt</th></tr>
+  <tr><td>1–2</td><td>Grundprinzip, Rollenmodell (Einsatzleiter, Einheitsführer, Fahrzeugführer, Observer), Betriebsarten &amp; Schutz der Übungsleitung</td></tr>
+  <tr><td>3–4</td><td>Startseite, Beitritt &amp; Orientierung in der Hauptansicht</td></tr>
+  <tr><td>5</td><td>Fahrzeugtypen, taktische Zeichen, Einheiten &amp; Führungsorganisation, Rollenzuweisung</td></tr>
+  <tr><td>6</td><td>Neuen Einsatz anlegen, alarmieren &amp; Szenarien verwalten</td></tr>
+  <tr><td>7–9</td><td>Kartenebenen (2D/3D), taktische Zeichen, Zeichnungen &amp; Erkundung (POI/Bilder)</td></tr>
+  <tr><td>10–11</td><td>Kommunikation (Befehlskette, Leitstelle, Status, Ausrückstärke, Nachalarm), Timer, Wetter &amp; Beobachtung</td></tr>
+  <tr><td>12</td><td>Übung beenden &amp; Debriefing (2D/3D-Replay, Filter, Exporte)</td></tr>
+  <tr><td>13–14</td><td>Empfohlene Praxisabläufe, Fehlersuche &amp; Schnellreferenz</td></tr>
+  <tr><td>Anhang A–B</td><td>Rollenmatrix &amp; Glossar</td></tr>
+</table>
+
+<h2 class="seitenumbruch">1. Was die Anwendung abbildet</h2>
+<p>Die Digitale Planübungsplatte unterstützt die vollständige Vorbereitung, Durchführung und Nachbereitung taktischer Feuerwehrausbildungen. Die zentrale Arbeitsfläche verbindet Einsatzdaten mit einer georeferenzierten 2D- oder 3D-Karte, taktischen Zeichen, Freihand- und Vektorzeichnungen, einer realitätsnahen Führungsorganisation, hierarchischer Auftragskommunikation sowie einem chronologischen Debriefing.</p>
+<ul>
+  <li><b>Stammdaten, Fahrzeugtypen, taktische Zeichen &amp; Führungsorganisation:</b> Fahrzeugtypen, taktische Nicht-Fahrzeugzeichen (inkl. eigener SVG-Grafiken), eigene Fahrzeuginstanzen (inkl. Funkrufnamen und Standard-Ausrückstärken), taktische Einheiten/Züge und eine Einsatzleitung dauerhaft anlegen und Teilnehmenden zuweisen.</li>
+  <li><b>Einsätze vorbereiten &amp; alarmieren:</b> Einsatzdaten erfassen, Lage auf einer Vorschaukarte vorbereiten, Kräfte gezielt alarmieren und Einsatzmeldungen direkt an die betroffenen Führungskräfte übermitteln.</li>
+  <li><b>Szenarien speichern &amp; laden:</b> Vollständige Übungslagen dauerhaft auf dem Server speichern, verwalten und inkl. automatischer OpenStreetMap-Hydrantenabfrage erneut laden.</li>
+  <li><b>Kartenlage in 2D und 3D:</b> Gebäudekarte mit Hausnummern (inkl. dreh- und neigbarer 3D-Ansicht), Straßenkarte, topografische Karte, Luftbild oder Offline-Taktikbrett nutzen.</li>
+  <li><b>Taktische Arbeit &amp; Erkundung:</b> Fahrzeuge, Einheiten, Material und Zeichnungen (B-/C-Leitungen, Pfeile, Arbeits-/Absperrbereiche, Notizen) setzen; verdeckte Gefahren und POI mit Erkundungsbildern schrittweise aufdecken.</li>
+  <li><b>Funk &amp; Befehlskette:</b> Hierarchische Aufträge (Einsatzleiter → Einheitsführer → Fahrzeugführer), Dienstwegmeldungen nach oben, Lagemeldungen an die Leitstelle, 60-Sekunden-Nachalarme, Digitalfunk-Status (0–6) mit Ausrückstärke sowie Leitstellenmeldungen mit Bildversand.</li>
+  <li><b>Beobachtung &amp; Debriefing:</b> Teilnehmende live im separaten Observer-Fenster beobachten und den gesamten Übungsverlauf anschließend in 2D/3D auswerten und exportieren.</li>
+</ul>
+
+<h2 class="neu">2. Rollen und Betriebsarten</h2>
+<h3>2.1 Das Rollenmodell im Überblick</h3>
+<p>Die Anwendung unterscheidet zwischen der steuernden Übungsleitung und verbundenen Teilnehmenden, denen je nach Übungsziel unterschiedliche Funktionen zugewiesen werden:</p>
+<table>
+  <tr><th>Rolle / Funktion</th><th>Vergabe</th><th>Aufgaben &amp; Berechtigungen</th></tr>
+  <tr><td>Übungsleitung</td><td>1× pro Sitzung</td><td>Steuert die gesamte Übung: verwaltet Fahrzeugtypen, taktische Zeichen, Stammdaten und Szenarien, löst Einsätze aus, weist Teilnehmenden Rollen zu, deckt verdeckte Objekte manuell auf, sendet Leitstellenmeldungen und steuert das Debriefing.</td></tr>
+  <tr><td>Einsatzleiter</td><td>Exklusiv (max. 1×)</td><td>Führt den Gesamteinsatz: sieht alle alarmierten Kräfte, stellt das Führungsfahrzeug der Einsatzleitung auf, setzt dessen Digitalfunk-Status, gibt Lagemeldungen an die Leitstelle ab, löst Nachalarme aus und erteilt Aufträge an Einheitsführer.</td></tr>
+  <tr><td>Einheitsführer</td><td>Beliebig oft (1× je Einheit)</td><td>Führt die Fahrzeuge einer Einheit (z. B. Löschzug), soweit sie keinem eigenen Fahrzeugführer zugewiesen sind. Empfängt Aufträge vom Einsatzleiter, gibt Meldungen nach oben ab und erteilt Aufträge an unterstellte Fahrzeugführer.</td></tr>
+  <tr><td>Fahrzeugführer</td><td>Beliebig oft (1× je Fahrzeug)</td><td>Stellt sein konkretes Fahrzeug auf, bewegt es auf der Platte, setzt dessen Digitalfunk-Status (inkl. Ausrückstärke bei Status 3), empfängt Aufträge vom Einheitsführer und meldet auf dem Dienstweg zurück.</td></tr>
+  <tr><td>Observer</td><td>Beliebig oft</td><td>Passiver Beobachtungsmodus: wählt einen verbundenen Teilnehmer aus und verfolgt dessen Kartenausschnitt (2D/3D), Aufträge, Nachalarm-Countdowns und Popups live und schreibgeschützt.</td></tr>
+</table>
+<div class="hinweis info"><strong>Automatische Rückfallberechtigung</strong>Ist in einer Übung kein Einsatzleiter besetzt, dürfen Einheitsführer alarmierter Einheiten (bzw. Fahrzeugführer alarmierter Fahrzeuge ohne besetzten Einheitsführer) ebenfalls Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen.</div>
+
+<h3>2.2 Netzwerkübung (Standardbetrieb)</h3>
+<p>Im Netzwerkmodus läuft der Server auf dem Rechner der Übungsleitung, während Teilnehmende über eigene Laptops, Tablets oder PCs im selben WLAN/LAN per Browser beitreten.</p>
+<ol>
+  <li><b>Netzwerkübung starten:</b> Auf der Startseite unter „Übungsleitung“ auf <span class="ui">Netzwerkübung starten</span> klicken. Es wird ein 6-stelliger Übungscode erzeugt.</li>
+  <li><b>Übungsleitung öffnen:</b> Auf <span class="ui">Übungsleitung öffnen</span> klicken und die oben auf der Startseite angezeigte Netzwerkadresse sowie den Übungscode an die Teilnehmenden weitergeben.</li>
+  <li><b>Teilnehmende beitreten lassen:</b> Teilnehmende öffnen die Netzwerkadresse im Browser, geben einen eindeutigen Benutzernamen und den Übungscode ein und klicken auf <span class="ui">Beitreten</span>.</li>
+  <li><b>Führungsfunktionen zuweisen:</b> In der Übungsleitungsansicht über <span class="ui">Verbunden</span> die verbundenen Teilnehmenden anklicken und ihnen ihre Führungsfunktion (oder Observer) zuweisen (siehe Kapitel 5.5).</li>
+</ol>
+
+<h3>2.3 Betrieb auf einem einzelnen Rechner (Beamer / Zweitbildschirm)</h3>
+<p>Für Übungen auf einem einzelnen Rechner starten Sie auf der Startseite ebenfalls eine Netzwerkübung und öffnen die Übungsleitung. Für eine Teilnehmer- oder Beamer-Ansicht öffnen Sie ein zweites Browserfenster mit der lokalen Adresse (<code>http://localhost:8080</code>) und treten mit eigenem Namen und Übungscode bei – oder nutzen in der Übungsleitung direkt <span class="ui">Teilnehmer beobachten</span> für ein passives Beobachtungsfenster.</p>
+
+<h3>2.4 Schutz der Übungsleitung</h3>
+<p>Beim Start einer Netzwerkübung erzeugt der Server zusätzlich zum Übungscode einen geheimen Schlüssel für die Übungsleitung. Er wird nur in dem Browser gespeichert, in dem die Übung erstellt wurde, und nie in der Adresszeile angezeigt. Damit ist sichergestellt, dass Teilnehmende sich nicht selbst als Übungsleitung anmelden, Szenarien und Bilder einsehen oder Stammdaten verändern können.</p>
+<ul>
+  <li>Die Übungsleitung kann die Seite jederzeit neu laden – der Schlüssel bleibt im Browser erhalten.</li>
+  <li>Wird die Übungsleitungsansicht in einem anderen Browser oder auf einem anderen Gerät geöffnet, erscheint der Hinweis „Anmeldung als Übungsleitung ist nur aus dem Browser möglich, in dem die Übung erstellt wurde.“ In diesem Fall eine neue Netzwerkübung im gewünschten Browser starten.</li>
+  <li>Anfragen direkt vom Server-Rechner gelten standardmäßig als Übungsleitung. Wer das abschalten möchte, startet den Server mit der Umgebungsvariable <code>PLAN_LOKAL_VERTRAUEN=0</code>.</li>
+</ul>
+
+<h2 class="neu">3. Startseite und Anmeldung</h2>
+<h3>3.1 Elemente der Startseite</h3>
+<figure class="schmal"><img src="bilder/start.jpg" alt="Startseite mit Netzwerkadresse und den Bereichen Übungsleitung und Teilnehmende"><figcaption>Startseite der Anwendung mit Netzwerkadresse, Hilfe/Handbuch und den Bereichen für Übungsleitung und Teilnehmende.</figcaption></figure>
+<table>
+  <tr><th>Bereich</th><th>Funktion</th></tr>
+  <tr><td>Netzwerkadresse</td><td>Zeigt automatisch alle erreichbaren IPv4-Adressen des Servers im lokalen Netz (z. B. http://192.168.x.x:8080) für Teilnehmergeräte an.</td></tr>
+  <tr><td>Hilfe &amp; Handbuch (oben rechts)</td><td><span class="ui">? Hilfe</span> öffnet die Hilfe zur Startseite; <span class="ui">Handbuch</span> öffnet dieses Benutzerhandbuch als PDF in einem neuen Browsertab.</td></tr>
+  <tr><td>Übungsleitung</td><td>Erstellt über <span class="ui">Netzwerkübung starten</span> eine neue Sitzung mit 6-stelligem Übungscode und öffnet über <span class="ui">Übungsleitung öffnen</span> die Ausbilderansicht.</td></tr>
+  <tr><td>Teilnehmende</td><td>Eingabefelder für eindeutigen Benutzernamen und 6-stelligen Übungscode; <span class="ui">Beitreten</span> verbindet das Gerät mit der laufenden Sitzung.</td></tr>
+</table>
+<div class="paar">
+  <figure><img src="bilder/start-code.jpg" alt="Startseite nach dem Erstellen einer Übung mit Übungscode"><figcaption>Nach „Netzwerkübung starten“: Übungscode und Schaltfläche „Übungsleitung öffnen“.</figcaption></figure>
+  <figure><img src="bilder/start-beitritt.jpg" alt="Startseite mit ausgefülltem Benutzernamen und Übungscode"><figcaption>Teilnehmerbeitritt mit Benutzername und Übungscode.</figcaption></figure>
+</div>
+
+<h3>3.2 Teilnehmer-Beitritt und Wiederverbindung</h3>
+<ol>
+  <li><b>Adresse öffnen:</b> Die von der Übungsleitung angegebene Netzwerkadresse im Browser des Teilnehmergeräts aufrufen.</li>
+  <li><b>Anmeldedaten eingeben:</b> Einen eindeutigen Benutzernamen (wird zur Zuordnung aller Aktionen und Funksprüche verwendet) sowie den 6-stelligen Übungscode eintragen.</li>
+  <li><b>Beitreten:</b> Auf <span class="ui">Beitreten</span> klicken. Nach dem Beitritt synchronisiert die Anwendung automatisch den aktuellen Stand der Sitzung.</li>
+</ol>
+<div class="hinweis info"><strong>Verhalten bei kurzer WLAN-/Netzwerkunterbrechung</strong>Lassen Sie das Browserfenster bei einer kurzen Unterbrechung geöffnet. Die Anwendung verbindet sich automatisch erneut. Wird die Seite neu geladen, kann derselbe Benutzername beim erneuten Beitritt seine bisherige Führungsfunktion wieder aufnehmen.</div>
+
+<h2 class="neu">4. Orientierung in der Hauptansicht</h2>
+<p>Die Hauptansicht ist für alle Rollen gleich aufgebaut. Teilnehmende sehen nur die Bedienelemente, die ihre Rolle benötigt; Verwaltungsfunktionen bleiben der Übungsleitung vorbehalten.</p>
+<figure>
+  <div class="marker">
+    <img src="bilder/hauptansicht.jpg" alt="Hauptansicht der Übungsleitung mit nummerierten Bereichen">
+    <span style="left:57%;top:5%">1</span>
+    <span style="left:24%;top:13.5%">2</span>
+    <span style="left:8%;top:45%">3</span>
+    <span style="left:31%;top:28%">4</span>
+    <span style="left:66%;top:78%">5</span>
+    <span style="left:22%;top:96.5%">6</span>
+    <span style="left:89%;top:45%">7</span>
+    <span style="left:66%;top:20%">8</span>
+  </div>
+  <figcaption>Hauptansicht der Übungsleitung während eines laufenden Einsatzes. Die Nummern verweisen auf die Tabelle.</figcaption>
+</figure>
+<table>
+  <tr><th>Bereich</th><th>Typische Inhalte und Bedienelemente</th></tr>
+  <tr><td><span class="nr">1</span>Obere Steuerleiste</td><td>Neuer Einsatz; Gruppen „Ansicht“ (Ausbilder-/Teilnehmer-Sicht, Teilnehmer beobachten), „Verwaltung“ (Einheiten &amp; Führung, Fahrzeugtypen, Taktische Zeichen), „Szenario“ (speichern/laden), „Auswertung“ (Debriefings) und „Weitere“ (Hilfe, Handbuch, Verbunden, PNG-Export, Präsentationsmodus).</td></tr>
+  <tr><td><span class="nr">2</span>Karten- &amp; Übungsleiste</td><td>Ortssuche, GPS/Startpunkt-Zentrierung, Platte fixieren, Einsatz-Timer (Start/Pause, 1x/5x/15x, Reset), Windrichtung und Wetterlage.</td></tr>
+  <tr><td><span class="nr">3</span>Linke Seitenleiste</td><td>Taktische Zeichen nach Kategorien (Fahrzeuge, Einheiten, Führung, Wasser, Material, Gefahren) mit Suchfilter sowie Kartenebene, Startpunkt/Gerätehaus, optionaler MapTiler-Key und Planquadrate.</td></tr>
+  <tr><td><span class="nr">4</span>Einsatz-HUD</td><td>Stichwort, Adresse und Alarmzeit, Schnellzugriff-Chips der alarmierten Fahrzeuge zum Aufstellen sowie – je nach Rolle – Nachalarm, Neue Lagemeldung, Auftrag erteilen, Meldung abgeben und Status setzen.</td></tr>
+  <tr><td><span class="nr">5</span>Zentrale Platte</td><td>2D-/3D-Karte bzw. Taktik-Brett mit platzierten Zeichen und Zeichnungen; darüber bei Bedarf das HUD „Aktueller Auftrag“.</td></tr>
+  <tr><td><span class="nr">6</span>Untere Werkzeugleiste</td><td>Auswahl, B-Leitung, C-Leitung, Pfeil, Arbeitsbereich, Absperrbereich, Äußerer Bereich, Stift, Notiz, Farbauswahl sowie Rückgängig/Löschen (nur in 2D aktiv).</td></tr>
+  <tr><td><span class="nr">7</span>Rechte Seitenleiste</td><td>Einsatzdaten, Alarmierte Kräfte / Nachalarm, Einsatzmeldung / Lage (inkl. Großansicht), Einsatzprotokoll (Meldung der Leitstelle, Lagemeldung erfassen), Alarmierte Fahrzeuge (inkl. Funkstatus &amp; Stärke) sowie Objekt-Eigenschaften (Inspektor).</td></tr>
+  <tr><td><span class="nr">8</span>2D/3D-Umschalter</td><td>Wechsel zwischen 2D-Karte und 3D-Ansicht; „Draufsicht“ setzt Drehung und Neigung zurück.</td></tr>
+</table>
+<figure><img src="bilder/kopfleiste.jpg" alt="Obere Steuerleiste und Kartenleiste der Übungsleitung"><figcaption>Obere Steuerleiste (Zeile 1) und Karten- &amp; Übungsleiste (Zeile 2) in der Übungsleitungsansicht.</figcaption></figure>
+<figure><img src="bilder/ansicht-el.jpg" alt="Hauptansicht aus Sicht des Einsatzleiters"><figcaption>Dieselbe Lage aus Sicht des Einsatzleiters: Rollenkennzeichnung oben, Aktionsbuttons im Einsatz-HUD, keine Verwaltungsfunktionen.</figcaption></figure>
+
+<h2 class="neu">5. Einheiten, Fahrzeugtypen, taktische Zeichen &amp; Führungsorganisation</h2>
+<p>Über die Schaltflächen <span class="ui">Fahrzeugtypen</span>, <span class="ui">Taktische Zeichen</span> sowie <span class="ui">Einheiten &amp; Führung</span> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Typdefinitionen, Symbolkataloge und Organisationsstrukturen, die in allen Einsätzen und Szenarien bereitstehen.</p>
+
+<h3>5.1 Fahrzeugtypen verwalten</h3>
+<figure class="schmal"><img src="bilder/fahrzeugtypen.jpg" alt="Dialog Fahrzeugtypen verwalten mit Liste der gespeicherten Typen"><figcaption>Dialog „Fahrzeugtypen verwalten“: links die gespeicherten Typen, rechts der Editor.</figcaption></figure>
+<ul>
+  <li><b>Fahrzeugtyp anlegen oder bearbeiten:</b> Über <span class="ui">Neuer Fahrzeugtyp</span> legen Sie zusätzliche Typen an oder wählen über <span class="ui">Bearbeiten</span> einen vorhandenen Typ aus.</li>
+  <li><b>Technische ID &amp; Bezeichnung:</b> Die technische ID darf nur Kleinbuchstaben, Ziffern, Unterstriche und Bindestriche enthalten (max. 80 Zeichen) und bleibt nach dem Anlegen unveränderlich. Die Bezeichnung (max. 120 Zeichen) legt den Anzeigenamen fest.</li>
+  <li><b>Standardstärke:</b> Für jeden Fahrzeugtyp lassen sich Vorgabewerte für Führer, Mannschaft und Atemschutzgeräteträger (jeweils 0 bis 99) hinterlegen.</li>
+  <li><b>Eigene SVG-Darstellung:</b> Optional kann eine eigene SVG-Datei (max. 256 KiB) hochgeladen werden. Ohne eigene SVG nutzt die Anwendung die eingebaute Vorlage oder eine generische Fahrzeugdarstellung; im Editor lässt sich eine eigene Grafik über „Eigene SVG entfernen“ oder „SVG-Änderung zurücksetzen“ anpassen. Hochgeladene SVGs werden lokal vorgeprüft und beim Speichern verbindlich durch den Server auf unzulässige Elemente, Skripte, Event-Handler oder externe Ressourcen geprüft.</li>
+  <li><b>Löschschutz bei Verwendung:</b> Über <span class="ui">Löschen</span> und „Endgültig löschen“ lassen sich Fahrzeugtypen dauerhaft entfernen. Wird der Typ noch in „Einheiten &amp; Führung“ oder in gespeicherten Szenarien verwendet, lehnt der Server das Löschen ab und zeigt die betroffenen Referenzen an.</li>
+</ul>
+
+<h3>5.2 Taktische Zeichen verwalten</h3>
+<figure class="schmal"><img src="bilder/zeichen.jpg" alt="Dialog Taktische Zeichen verwalten mit Kategorien"><figcaption>Dialog „Taktische Zeichen verwalten“ mit Kategorie-Reitern und gespeicherten Zeichen.</figcaption></figure>
+<ul>
+  <li><b>Zeichen anlegen oder bearbeiten:</b> Die Nicht-Fahrzeugzeichen sind in die Kategorien „Einheiten / Formationen“, „Führung / Orte“, „Löschwasser“, „Material“ und „Gefahren“ gegliedert. Wählen Sie den Kategorie-Reiter und klicken Sie auf <span class="ui">Neu</span>, oder wählen Sie links ein bestehendes Zeichen zum Bearbeiten aus.</li>
+  <li><b>Technische ID, Kategorie &amp; Beschriftung:</b> Die technische ID (Kleinbuchstaben, Ziffern, Unterstriche und Bindestriche, max. 80 Zeichen) sowie die Kategorie bleiben nach dem Anlegen unveränderlich. Name (max. 120 Zeichen) und Standardbeschriftung beim Platzieren (max. 80 Zeichen) lassen sich jederzeit anpassen.</li>
+  <li><b>Eigene SVG-Darstellung &amp; Systemzeichen:</b> Über „SVG auswählen“ hinterlegen Sie eine eigene SVG-Grafik (max. 256 KiB, identische Sicherheitsprüfung wie bei Fahrzeugtypen) und prüfen sie in der Vorschau. „SVG entfernen“ setzt das Zeichen auf den statischen oder generischen Fallback zurück. Eingebaute Standardzeichen sind als „Systemzeichen“ gekennzeichnet und unterliegen serverseitigen Schutzregeln.</li>
+  <li><b>Löschschutz &amp; Szenario-Kompatibilität:</b> Eigene Zeichen lassen sich löschen, sofern sie nicht mehr in gespeicherten Szenarien verwendet werden. Beim Speichern eines Szenarios wird ein Katalog-Snapshot der verwendeten Zeichen mitgesichert, sodass ältere Szenarien auch nach späteren Änderungen stabil dargestellt werden.</li>
+</ul>
+
+<h3>5.3 Fahrzeuginstanzen und 5.4 Einheiten konfigurieren</h3>
+<figure class="schmal"><img src="bilder/organisation.jpg" alt="Dialog Einheiten und Führung mit Fahrzeuginstanzen und Einheiten"><figcaption>Dialog „Einheiten &amp; Führung“: links die konkreten Fahrzeuge, rechts die Einheiten; die Schaltflächen „FzFü“ und „EinFü“ aktivieren die Führungsfunktionen.</figcaption></figure>
+<ul>
+  <li><b>Konkrete Fahrzeuge:</b> Über <span class="ui">+ Fahrzeug</span> erstellen Sie Fahrzeuge mit Fahrzeugtyp, Funkrufname (z. B. 2-23-1) und Vorgabewerten für die Ausrückstärke (Führungskräfte / Mannschaft / PA-Träger).</li>
+  <li><b>Fahrzeugführer aktivieren:</b> Über <span class="ui">FzFü</span> am Fahrzeug legen Sie fest, ob für dieses Fahrzeug eine eigene Führungsfunktion „Fahrzeugführer“ besetzt werden kann.</li>
+  <li><b>Taktische Einheiten:</b> Über <span class="ui">+ Einheit</span> fassen Sie beliebig viele Fahrzeuge zu einer Einheit (z. B. Löschzug) zusammen. Jedes Fahrzeug kann maximal einer Einheit zugeordnet sein. Über <span class="ui">EinFü</span> aktivieren Sie den „Einheitsführer“.</li>
+  <li><b>Einsatzleitung:</b> Im unteren Bereich des Dialogs aktivieren Sie optional die übergeordnete „Einsatzleitung“, die exklusive Funktion „Einsatzleiter“ sowie dessen Führungsfahrzeug (z. B. KdoW 1-10-1). Der Einsatzleiter setzt ausschließlich für dieses Fahrzeug den Digitalfunk-Status.</li>
+</ul>
+
+<h3>5.5 Rollen im laufenden Betrieb zuweisen</h3>
+<p>Klicken Sie in der oberen Leiste auf <span class="ui">Verbunden</span>. Die Liste zeigt alle verbundenen Teilnehmenden mit ihrer aktuellen Funktion. Ein Klick auf einen Namen öffnet den Dialog „Führungsfunktion zuweisen“. Dort wählen Sie eine der aktivierten Rollen (Observer, Einsatzleiter, Einheitsführer einer Einheit oder Fahrzeugführer eines Fahrzeugs) und bestätigen mit <span class="ui">Übernehmen</span>. Jeder Rollenwechsel wird im Debriefing protokolliert.</p>
+<div class="paar">
+  <figure><img src="bilder/verbunden.jpg" alt="Menü Verbunden mit drei Teilnehmenden und ihren Funktionen"><figcaption>Menü „Verbunden“ mit Sitzungscode und Teilnehmenden.</figcaption></figure>
+  <figure><img src="bilder/rolle.jpg" alt="Dialog Führungsfunktion zuweisen"><figcaption>Dialog „Führungsfunktion zuweisen“.</figcaption></figure>
+</div>
+
+<h2 class="neu">6. Neuen Einsatz anlegen &amp; Szenarien verwalten</h2>
+<h3>6.1 Neuen Einsatz anlegen und alarmieren</h3>
+<p>Ein Klick auf <span class="ui">Neuer Einsatz</span> öffnet den dreistufigen Dialog „Neuen Einsatz anlegen &amp; alarmieren“. Über <span class="ui">Laden</span> lässt sich jederzeit ein gespeichertes Szenario als Ausgangsbasis übernehmen.</p>
+<p><b>Schritt 1 – Einsatz vorbereiten</b></p>
+<ol>
+  <li><b>Stichwort &amp; Alarmstufe:</b> Alarmstichwort eingeben, Alarmstufe (B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4) wählen oder eine Schnellwahl-Vorlage nutzen (z. B. „B3 Wohnhaus“, „H2 VU“).</li>
+  <li><b>Zeit &amp; Einsatzadresse:</b> Datum/Uhrzeit festlegen (<span class="ui">Jetzt</span> übernimmt die aktuelle Zeit) und die Einsatzadresse über <span class="ui">Suchen</span> oder „Einsatzort wählen“ auf der Vorschaukarte ansteuern.</li>
+  <li><b>Einsatzmeldung / Lage:</b> Optional eine initiale Lagemeldung erfassen. Sie erscheint im Alarm-Popup der Teilnehmenden und in der rechten Seitenleiste.</li>
+  <li><b>Umweltbedingungen &amp; Kartenebene:</b> Wetterlage, Temperatur, Windrichtung und Windstärke sowie die Kartenebene festlegen.</li>
+  <li><b>Gefahrensymbol &amp; Erkundung:</b> Auf der Vorschaukarte das Gefahrensymbol setzen, optional „Gefahrensymbol zunächst verdeckt“ aktivieren, den Aufdeckungsmodus wählen und bei Bedarf ein Erkundungsbild verknüpfen.</li>
+  <li><b>Kräfte auswählen:</b> Ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten auswählen.</li>
+</ol>
+<div class="paar">
+  <figure><img src="bilder/nm-vorbereiten.jpg" alt="Schritt 1 des Einsatzdialogs mit Einsatzdaten und Vorschaukarte"><figcaption>Schritt 1 „Einsatz vorbereiten“ mit Einsatzdaten, Vorschaukarte und Gefahrensymbolen.</figcaption></figure>
+  <figure><img src="bilder/nm-vorbereiten-unten.jpg" alt="Unterer Bereich von Schritt 1 mit Erkundungsbild und gesetzten Lageelementen"><figcaption>Unterer Bereich: Erkundungsbild und Liste der gesetzten Lageelemente.</figcaption></figure>
+</div>
+<p><b>Schritt 2 – Lage verfeinern:</b> Auf einer größeren Vorschaukarte setzen Sie weitere taktische Zeichen (z. B. vermisste Person, Hydranten, Einsturzgefahr) aus der Palette rechts und platzieren sie per Klick auf der Karte.</p>
+<p><b>Schritt 3 – Prüfen &amp; Auslösen:</b> Die Übersicht zeigt Einsatz, Ort, alarmierte Kräfte, vorbereitete Lageelemente, Umwelt und Zeitpunkt. Mit <span class="ui">Einsatz alarmieren</span> wird der Einsatz ausgelöst; alternativ lässt er sich über „Einsatz als Szenario speichern“ für später sichern.</p>
+<div class="paar">
+  <figure><img src="bilder/nm-lage.jpg" alt="Schritt 2 Lage verfeinern mit Vorschaukarte und Zeichenpalette"><figcaption>Schritt 2 „Lage verfeinern“.</figcaption></figure>
+  <figure><img src="bilder/nm-pruefen.jpg" alt="Schritt 3 Prüfen und Auslösen mit Übersicht"><figcaption>Schritt 3 „Prüfen &amp; Auslösen“.</figcaption></figure>
+</div>
+<p>Nach dem Alarmieren startet der Einsatz-Timer automatisch, und alle betroffenen Teilnehmenden erhalten ein bestätigungspflichtiges Alarm-Popup mit Stichwort, Einsatzort, Einsatzmeldung und alarmierten Fahrzeugen. Die Bestätigungen erscheinen bei der Übungsleitung als Hinweis und im Einsatzprotokoll.</p>
+<figure class="schmal"><img src="bilder/alarm-tn.jpg" alt="Alarm-Popup bei einem Teilnehmer"><figcaption>Alarm-Popup bei den Teilnehmenden; „Bestätigen“ quittiert die Alarmierung.</figcaption></figure>
+
+<h3>6.2 Szenarien speichern, laden und austauschen</h3>
+<ul>
+  <li><b>Szenario speichern:</b> Sichert Kartenausschnitt, Basislayer, Einsatzdaten, Organisation, Wind/Wetter, taktische Zeichen, Zeichnungen sowie einen Katalog-Snapshot der verwendeten Zeichen dauerhaft auf dem Server. Bereits geladene Szenarien können aktualisiert oder als neue Variante gespeichert werden.</li>
+  <li><b>Szenario laden &amp; OSM-Hydranten:</b> Über <span class="ui">Szenario laden</span> stehen eigene Szenarien und Vorlagen bereit („In Einsatz laden“, „Bearbeiten“, „JSON“, „Löschen“). Beim Laden fragt die Anwendung bis zu zwei real erfasste Hydranten im Umkreis von 250 m über OpenStreetMap ab und setzt sie auf die Karte (nur mit Internetzugang).</li>
+  <li><b>JSON-Import / -Export:</b> Szenarien lassen sich als JSON-Datei herunterladen und über „JSON importieren“ auf anderen Servern wieder einlesen.</li>
+</ul>
+<div class="paar">
+  <figure><img src="bilder/szenario-laden.jpg" alt="Dialog Vorbereitete Übungsszenarien laden"><figcaption>Szenario-Auswahl mit Suchfeld und Aktionen je Szenario.</figcaption></figure>
+  <figure><img src="bilder/szenario-speichern.jpg" alt="Dialog Übungsszenario speichern"><figcaption>„Übungsszenario speichern“ mit Zusammenfassung.</figcaption></figure>
+</div>
+
+<h2 class="neu">7. Karte, 3D-Ansicht und Orientierung</h2>
+<table>
+  <tr><th>Kartenebene</th><th>Einsatzbereich</th></tr>
+  <tr><td>Gebäudekarte + Hausnr.</td><td>Detaillierte Orts- und Gebäudedarstellung (OpenFreeMap / optional MapTiler-Key); Voraussetzung für die 3D-Ansicht.</td></tr>
+  <tr><td>Straßenkarte</td><td>Straßenorientierte Übersicht (Esri Street Map).</td></tr>
+  <tr><td>Topografisch / Gelände</td><td>Höhenlinien und Geländestrukturen für Flächen- und Waldbrandlagen.</td></tr>
+  <tr><td>Luftbild + Straßennamen</td><td>Satelliten-/Luftbild mit eingeblendeten Straßen- und Ortsnamen.</td></tr>
+  <tr><td>Taktik-Brett (Offline)</td><td>Neutrale Arbeitsfläche ohne Internetverbindung.</td></tr>
+</table>
+<ul>
+  <li><b>Startpunkt / Gerätehaus:</b> Unten links in der Seitenleiste ist das Heimat-Gerätehaus hinterlegt. Ein Klick auf das Panel zentriert die Karte jederzeit dorthin; über Adresse oder Kartenmitte lässt sich ein neuer Startpunkt dauerhaft speichern.</li>
+  <li><b>Platte fixieren &amp; Planquadrate:</b> <span class="ui">Platte fixieren</span> sperrt das Verschieben und Zoomen der Karte während der Lagearbeit. Das Planquadrat-Raster (A1–H8) lässt sich in den Größen Klein (80 px), Mittel (120 px) und Groß (180 px) einblenden.</li>
+  <li><b>2D / 3D-Umschaltung:</b> Bei aktiver Gebäudekarte wechseln Sie oben rechts auf der Karte zwischen 2D und 3D (mit 3D-Gebäuden). Mit gedrückter rechter Maustaste drehen und neigen Sie die Ansicht; „Draufsicht“ stellt die Nordausrichtung wieder her. Zeichenwerkzeuge sind in 3D auf Auswahl beschränkt.</li>
+</ul>
+<figure><img src="bilder/ansicht-3d.jpg" alt="3D-Ansicht der Lage mit Gebäuden"><figcaption>3D-Ansicht: Fahrzeuge, Zeichen und Zeichnungen werden georeferenziert auf die Gebäudekarte projiziert.</figcaption></figure>
+
+<h2 class="neu">8. Taktische Zeichen &amp; Zeichnungen</h2>
+<h3>8.1 Taktische Zeichen platzieren und bearbeiten</h3>
+<p>Klicken Sie in der linken Palette auf ein Zeichen (Platzierungsmodus „Hier platzieren“, Abbruch mit ESC) oder ziehen Sie es per Drag &amp; Drop auf die Karte. Alarmierte Fahrzeuge werden über die Schnellzugriff-Chips im Einsatz-HUD aufgestellt: Chip anklicken, dann auf die gewünschte Stelle der Karte klicken. Ein Klick auf ein platziertes Zeichen öffnet rechts die Objekt-Eigenschaften.</p>
+<figure><img src="bilder/inspektor.jpg" alt="Objekt-Eigenschaften eines ausgewählten Fahrzeugs"><figcaption>Ausgewähltes Fahrzeug (markiert) und seine Objekt-Eigenschaften in der rechten Seitenleiste.</figcaption></figure>
+<table>
+  <tr><th>Eigenschaft (Inspektor)</th><th>Wirkung</th></tr>
+  <tr><td>Funkrufname / Bezeichnung</td><td>Ändert die Beschriftung unter dem Zeichen (bei verknüpften Fahrzeugen wird der Funkstatus automatisch ergänzt).</td></tr>
+  <tr><td>Auftrag / Zusatzinfo</td><td>Blendet einen hervorgehobenen Auftragshinweis direkt unter dem Zeichen ein.</td></tr>
+  <tr><td>Drehung &amp; Größe</td><td>Stufenlose Drehung (oder ±45°-Schnellschritte) und Skalierung zwischen 60 % und 180 %.</td></tr>
+  <tr><td>Verdeckt &amp; Aufdeckung</td><td>Blendet das Zeichen für Teilnehmende aus (die Übungsleitung sieht es halbtransparent mit „VERDECKT“) und legt den Aufdeckungsmodus fest.</td></tr>
+  <tr><td>Duplizieren / Entfernen</td><td>Erzeugt eine Kopie oder löscht das ausgewählte Zeichen.</td></tr>
+</table>
+
+<h3>8.2 Taktische Zeichnungen und Notizen</h3>
+<figure><img src="bilder/werkzeugleiste.jpg" alt="Untere Werkzeugleiste mit Zeichenwerkzeugen"><figcaption>Untere Werkzeugleiste mit Zeichenwerkzeugen und Farbauswahl.</figcaption></figure>
+<p>In der 2D-Ansicht stehen folgende Werkzeuge bereit: Auswahl, B-Leitung (blau), C-Leitung (rot), Pfeil, Arbeitsbereich (roter Kreis), Absperrbereich (gelber Kreis), Äußerer Bereich (grüner Kreis), Stift (Freihand) und Notiz. Leitungen und Bereiche werden mit gedrückter Maustaste gezogen. Über „Auswahl“ lassen sich einzelne Zeichnungen anklicken (bei Überlagerungen mehrfach klicken zum Durchschalten) und gezielt löschen. In Abb. 4 sind eine B-Leitung, eine C-Leitung und ein Absperrbereich eingezeichnet.</p>
+
+<h2 class="neu">9. Verdeckte Informationen, POI und Erkundungsbilder</h2>
+<ul>
+  <li><b>POI – Erkundungspunkt:</b> In der Kategorie „Gefahren“ steht der spezielle POI – Erkundungspunkt zur Verfügung, um beliebige Erkundungsobjekte (z. B. Anfahrtsansicht, Rückseite, Einsatzabschnitte) vorzubereiten.</li>
+  <li><b>Aufdeckungsmodi:</b> Verdeckte Objekte werden entweder „Automatisch bei Annäherung“ (sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit auf ca. 28 m heranführen) oder „Nur manuell durch Übungsleitung“ über <span class="ui">Jetzt durch Erkundung aufdecken</span> freigegeben. Jede Aufdeckung wird im Debriefing protokolliert.</li>
+  <li><b>Erkundungsbilder:</b> Jedem Gefahren- oder POI-Symbol kann ein Foto aus dem dauerhaften Bildbestand (<span class="ui">Bildbestand</span>) oder ein Upload (<span class="ui">Bild hochladen</span>; PNG, JPG, WebP bis 8 MB) hinterlegt werden. Sobald das Objekt sichtbar ist, erscheint oben rechts am Symbol das Bild-Badge (▣) zur Großansicht.</li>
+</ul>
+<div class="paar">
+  <figure><img src="bilder/inspektor-verdeckt.jpg" alt="Inspektor eines verdeckten Gefahrensymbols mit Aufdeckungsoptionen"><figcaption>Verdecktes Zeichen „Vermisste Person“ mit Aufdeckungsmodus und Schaltfläche „Jetzt durch Erkundung aufdecken“.</figcaption></figure>
+  <figure><img src="bilder/poi.jpg" alt="POI-Erkundungspunkt mit hinterlegtem Erkundungsbild"><figcaption>POI „Sicht auf Anfahrt“ mit hinterlegtem Erkundungsbild.</figcaption></figure>
+</div>
+
+<h2 class="neu">10. Kommunikation, Befehlskette und Funkstatus</h2>
+<p>Die Aktionsbuttons für Kommunikation erscheinen im Einsatz-HUD jeweils nur bei den Rollen, die sie nutzen dürfen.</p>
+<figure><img src="bilder/hud-el.jpg" alt="Einsatz-HUD des Einsatzleiters mit Aktionsbuttons"><figcaption>Einsatz-HUD des Einsatzleiters mit „Nachalarm“, „Neue Lagemeldung“, „Auftrag erteilen“, „Status setzen“ und dem Chip seines Führungsfahrzeugs.</figcaption></figure>
+
+<h3>10.1 Hierarchische Aufträge und Meldungen (Befehlskette)</h3>
+<ul>
+  <li><b>Aufträge erteilen (abwärts):</b> Einsatzleiter erteilen über <span class="ui">Auftrag erteilen</span> Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Im Dialog wählen Sie den Empfänger, legen fest, ob eine Bestätigung erforderlich ist, und formulieren den Auftrag.</li>
+  <li><b>Auftrag empfangen:</b> Der Empfänger erhält ein Popup „Neuer Auftrag“ und quittiert mit <span class="ui">Auftrag bestätigen</span>. Danach steht der Auftrag als „Aktueller Auftrag“ über der Karte und wird nach Durchführung mit <span class="ui">Erledigt melden</span> abgeschlossen. Der Auftraggeber erhält jeweils eine Rückmeldung.</li>
+  <li><b>Meldungen abgeben (aufwärts):</b> Fahrzeugführer senden über <span class="ui">Meldung abgeben</span> Rückmeldungen an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter. Der Empfänger bestätigt mit <span class="ui">Gelesen</span>.</li>
+</ul>
+<div class="paar">
+  <figure><img src="bilder/auftrag-erteilen.jpg" alt="Dialog Auftrag erteilen"><figcaption>Einsatzleiter: „Auftrag erteilen“ an den Einheitsführer.</figcaption></figure>
+  <figure><img src="bilder/auftrag-empfangen.jpg" alt="Popup Neuer Auftrag beim Einheitsführer"><figcaption>Einheitsführer: Popup „Neuer Auftrag“.</figcaption></figure>
+</div>
+<figure><img src="bilder/aktueller-auftrag.jpg" alt="HUD Aktueller Auftrag mit Schaltfläche Erledigt melden"><figcaption>„Aktueller Auftrag“ über der Karte des Einheitsführers; rechts der Eintrag im Einsatzprotokoll.</figcaption></figure>
+<div class="paar">
+  <figure><img src="bilder/meldung-abgeben.jpg" alt="Dialog Meldung abgeben"><figcaption>Fahrzeugführer: „Meldung abgeben“ an den Einheitsführer.</figcaption></figure>
+  <figure><img src="bilder/meldung-empfangen.jpg" alt="Popup Neue Meldung beim Einheitsführer"><figcaption>Einheitsführer: eingegangene Meldung.</figcaption></figure>
+</div>
+
+<h3>10.2 Meldung der Leitstelle (mit Bildversand &amp; Empfängerwahl)</h3>
+<p>Über <span class="ui">Meldung der Leitstelle</span> im Einsatzprotokoll sendet die Übungsleitung Funksprüche oder Lagebilder entweder an alle Teilnehmenden („An alle Teilnehmer senden“) oder gezielt an ausgewählte Funktionen. Bilder können neu hochgeladen oder aus dem Bildbestand gewählt und optional dauerhaft gespeichert werden. Empfang und Bestätigung („Meldung bestätigen“) werden im Protokoll dokumentiert.</p>
+<div class="paar">
+  <figure><img src="bilder/leitstelle-senden.jpg" alt="Dialog Meldung der Leitstelle"><figcaption>Übungsleitung: „Meldung der Leitstelle“.</figcaption></figure>
+  <figure><img src="bilder/leitstelle-empfangen.jpg" alt="Popup Leitstelle Neue Meldung beim Teilnehmer"><figcaption>Teilnehmende: Leitstellenmeldung mit Zeitstempel.</figcaption></figure>
+</div>
+
+<h3>10.3 Lagemeldungen, Nachalarm &amp; Digitalfunk-Status</h3>
+<ul>
+  <li><b>Lagemeldung an Leitstelle:</b> Über <span class="ui">Neue Lagemeldung</span> melden berechtigte Führungskräfte an die Leitstelle, optional mit Alarmstufenerhöhung.</li>
+  <li><b>Lagemeldung erfassen (Übungsleitung):</b> Per Funk eingegangene Meldungen dokumentiert die Übungsleitung über <span class="ui">Lagemeldung erfassen</span> mit meldender Stelle, Auslöser (Leitstelle oder Übungsleitung), optionaler Alarmstufenerhöhung und optional direkter Nachalarmierung.</li>
+  <li><b>Nachalarm (60 Sekunden):</b> Über <span class="ui">Nachalarm</span> werden ganze Einheiten oder Einzelfahrzeuge angefordert. Sie treffen nach einem 60-sekündigen Countdown ein (Anzeige „Nachalarm: … s“ im HUD) und erscheinen anschließend als aufstellbare Chips im Einsatz-HUD.</li>
+  <li><b>Digitalfunk-Status &amp; Ausrückstärke:</b> Über <span class="ui">Status setzen</span> übermitteln Führungskräfte den Status ihrer Fahrzeuge: 1 Einsatzbereit über Funk, 2 Einsatzbereit auf Wache, 3 Einsatz übernommen / Ausrücken, 4 Einsatzstelle an, 5 Sprechwunsch, 6 Nicht einsatzbereit, 0 Notruf. Bei Status 3 wird zusätzlich die Ausrückstärke (Führungskräfte / Mannschaft / PA-Träger, z. B. 1/5 (4PA)) erfasst und in der Fahrzeugübersicht angezeigt.</li>
+</ul>
+<div class="paar">
+  <figure><img src="bilder/status.jpg" alt="Dialog Digitalfunk-Status setzen mit Ausrückstärke"><figcaption>„Digitalfunk-Status setzen“ mit Ausrückstärke für Status 3.</figcaption></figure>
+  <figure><img src="bilder/nachalarm.jpg" alt="Dialog Einheiten und Fahrzeuge nachalarmieren"><figcaption>„Einheiten / Fahrzeuge nachalarmieren“.</figcaption></figure>
+</div>
+<div class="paar">
+  <figure><img src="bilder/lagemeldung.jpg" alt="Dialog Neue Lagemeldung"><figcaption>Einsatzleiter: „Neue Lagemeldung“ an die Leitstelle.</figcaption></figure>
+  <figure><img src="bilder/lagemeldung-erfassen.jpg" alt="Dialog Lagemeldung erfassen der Übungsleitung"><figcaption>Übungsleitung: „Lagemeldung erfassen“.</figcaption></figure>
+</div>
+<figure><img src="bilder/nachalarm-countdown.jpg" alt="Einsatz-HUD mit laufendem Nachalarm-Countdown"><figcaption>Laufender Nachalarm-Countdown im Einsatz-HUD.</figcaption></figure>
+
+<h2 class="neu">11. Timer, Wetter, Wind &amp; Beobachtungsfenster</h2>
+<ul>
+  <li><b>Einsatz-Timer:</b> Startet bei Alarmierung automatisch und lässt sich pausieren, zurücksetzen sowie zwischen 1x, 5x und 15x umschalten.</li>
+  <li><b>Wind &amp; Wetter:</b> Windrichtung und Wetterlage werden oben rechts eingestellt und für alle Teilnehmenden synchronisiert.</li>
+  <li><b>Teilnehmer beobachten (Observer-Fenster):</b> Über <span class="ui">Teilnehmer beobachten</span> öffnet die Übungsleitung ein passives, schreibgeschütztes Beobachtungsfenster (z. B. für den Beamer). Oben rechts wird unter „Teilnehmer“ ein verbundener Teilnehmer ausgewählt; dessen Kartenausschnitt (2D/3D), Aufträge, Nachalarm-Countdowns und geöffnete Popups werden live gespiegelt.</li>
+  <li><b>Präsentationsmodus:</b> Blendet linke und rechte Seitenleiste aus, um die Lagekarte maximal groß auf Beamer oder Smartboard darzustellen.</li>
+</ul>
+<figure><img src="bilder/observer.jpg" alt="Observer-Fenster mit Live-Beobachtung des Einsatzleiters"><figcaption>Observer-Fenster: Live-Beobachtung des Einsatzleiters („BEOBACHTUNG · M. BECKER · EINSATZLEITER · LIVE“).</figcaption></figure>
+<figure><img src="bilder/praesentation.jpg" alt="Präsentationsmodus ohne Seitenleisten"><figcaption>Präsentationsmodus: Lagekarte ohne Seitenleisten.</figcaption></figure>
+
+<h2 class="neu">12. Übung beenden und Debriefing</h2>
+<h3>12.1 Auswahl beim Beenden</h3>
+<p>Ein Klick auf <span class="ui">Einsatz beenden</span> (rechte Seitenleiste) hält den Timer an und bietet zwei Optionen: <span class="ui">Debriefing starten</span> (friert den Zeitstand ein, bettet alle Erkundungs- und Leitstellenbilder ein, speichert das Debriefing im Archiv und öffnet die Auswertung) oder <span class="ui">Platte leeren und zurückkehren</span>.</p>
+<figure class="schmal"><img src="bilder/beenden.jpg" alt="Dialog Übung beenden"><figcaption>Dialog „Übung beenden“.</figcaption></figure>
+
+<h3>12.2 Timeline, Filter und 2D/3D-Replay</h3>
+<figure><img src="bilder/debriefing.jpg" alt="Debriefing mit Timeline, Kartenrekonstruktion und Ereignisdetails"><figcaption>Debriefing: links die chronologische Timeline mit Filtern, in der Mitte der rekonstruierte Lagezustand, rechts die Ereignisdetails des gewählten Eintrags, unten die Wiedergabe.</figcaption></figure>
+<ul>
+  <li><b>Mehrkriterien-Filter:</b> Die Timeline lässt sich nach Ereignisart (Alle, Führung, Aufträge, Meldungen, Status, Lage, Alarmierung), nach Organisationsbezug (Einsatzleitung, konkrete Einheit oder einzelnes Fahrzeug) sowie über „Nur Kommunikation“ filtern.</li>
+  <li><b>2D- und 3D-Replay:</b> Jeder Timeline-Eintrag rekonstruiert den damaligen Lagezustand. Die Ereignisdetails zeigen zusätzlich Umweltbedingungen, Führungsorganisation und historischen Kommunikationskontext zu diesem Zeitpunkt. Über die Wiedergabetaste (▶) wird der gesamte Einsatzverlauf abgespielt.</li>
+  <li><b>Live-Übertragung &amp; Exporte:</b> Über <span class="ui">An Teilnehmer senden</span> überträgt die Übungsleitung die Debriefing-Ansicht inklusive 2D/3D-Kameraposition live auf alle Teilnehmergeräte („Live-Ansicht der Übungsleitung“). Zusätzlich stehen Exporte als PNG, JSON, eigenständige HTML-Datei und PDF / Drucken bereit. <span class="ui">Übung abschließen &amp; Platte leeren</span> beendet die Auswertung.</li>
+  <li><b>Archiv:</b> Über <span class="ui">Debriefings</span> in der oberen Leiste lassen sich gespeicherte Auswertungen später erneut öffnen, exportieren oder löschen.</li>
+</ul>
+<div class="paar">
+  <figure><img src="bilder/debriefing-3d.jpg" alt="Debriefing in der 3D-Ansicht"><figcaption>Replay in der 3D-Ansicht.</figcaption></figure>
+  <figure><img src="bilder/debriefing-tn.jpg" alt="Debriefing als Live-Ansicht beim Teilnehmer"><figcaption>Live-Übertragung auf ein Teilnehmergerät.</figcaption></figure>
+</div>
+<figure class="schmal"><img src="bilder/debriefing-archiv.jpg" alt="Archiv der gespeicherten Debriefings"><figcaption>Archiv „Gespeicherte Debriefings“.</figcaption></figure>
+
+<h2 class="neu">13. Empfohlene Praxisabläufe</h2>
+<h3>13.1 Netzwerkübung mit Führungsstruktur</h3>
+<ol>
+  <li><b>Fahrzeugtypen, taktische Zeichen &amp; Stammdaten prüfen:</b> Unter „Fahrzeugtypen“ und „Taktische Zeichen“ bei Bedarf Typen, Stärken oder eigene SVGs pflegen und unter „Einheiten &amp; Führung“ eigene Fahrzeuge, Einheiten und ggf. Einsatzleitung anlegen.</li>
+  <li><b>Sitzung eröffnen:</b> Auf der Startseite „Netzwerkübung starten“ wählen und die Übungsleitung im selben Browser öffnen.</li>
+  <li><b>Teilnehmende verbinden &amp; Rollen vergeben:</b> Netzwerkadresse und Übungscode weitergeben; über „Verbunden“ die Rollen (Einsatzleiter, Einheitsführer, Fahrzeugführer, Observer) zuweisen.</li>
+  <li><b>Einsatz auslösen:</b> Über „Neuer Einsatz“ (ggf. mit „Laden“ einer Vorlage) die Lage vorbereiten und alarmieren.</li>
+  <li><b>Übung begleiten:</b> Lagemeldungen, Aufträge, Statusmeldungen und Erkundungen begleiten, Leitstellenmeldungen einspielen und verdeckte Objekte bei Bedarf aufdecken.</li>
+  <li><b>Auswerten:</b> Über „Einsatz beenden → Debriefing starten“ gemeinsam nachbesprechen und die Auswertung bei Bedarf an die Teilnehmenden senden oder exportieren.</li>
+</ol>
+
+<h2>14. Fehlersuche und Schnellreferenz</h2>
+<table>
+  <tr><th>Problem / Frage</th><th>Lösung / Prüfung</th></tr>
+  <tr><td>Teilnehmer erreicht Startseite nicht</td><td>Auf dem Teilnehmergerät die auf der Startseite angezeigte IPv4-Netzwerkadresse verwenden (nicht localhost) und WLAN/LAN-Verbindung prüfen.</td></tr>
+  <tr><td>Übungsleitung lässt sich nicht öffnen („nur aus dem Browser möglich, in dem die Übung erstellt wurde“)</td><td>Die Übungsleitung im Browser öffnen, in dem „Netzwerkübung starten“ geklickt wurde, oder dort eine neue Netzwerkübung starten (siehe 2.4).</td></tr>
+  <tr><td>Button „Auftrag erteilen“ oder „Meldung abgeben“ fehlt</td><td>Prüfen, ob dem Teilnehmer über „Verbunden“ eine Führungsfunktion zugewiesen wurde und ob ein direkter Unterstellter bzw. Vorgesetzter besetzt ist.</td></tr>
+  <tr><td>Fahrzeug kann nicht aufgestellt werden</td><td>Prüfen, ob das Fahrzeug im Einsatz alarmiert wurde, dem Führungsbereich des Teilnehmers zugeordnet ist und nicht bereits einem eigenen Fahrzeugführer untersteht.</td></tr>
+  <tr><td>Fahrzeugtyp oder taktisches Zeichen lässt sich nicht löschen</td><td>Prüfen, ob es sich um ein geschütztes Systemzeichen handelt oder der Eintrag noch in „Einheiten &amp; Führung“ bzw. einem gespeicherten Szenario referenziert wird; ggf. zuerst dort bereinigen.</td></tr>
+  <tr><td>Zeichnen ist in 3D nicht möglich</td><td>In die 2D-Ansicht wechseln; Zeichnungen werden in 2D erstellt und anschließend automatisch in 3D projiziert.</td></tr>
+  <tr><td>Leitstellen-, Erkundungs- oder SVG-Bild wird abgelehnt</td><td>Für Fotos nur PNG, JPG/JPEG oder WebP bis maximal 8 MB verwenden; für eigene SVGs max. 256 KiB und keine Skripte/externen Verweise einsetzen.</td></tr>
+  <tr><td>Karte oder Hydranten werden nicht geladen</td><td>Kartenebenen und die OSM-Hydrantenabfrage benötigen Internetzugang. Ohne Internet das „Taktik-Brett (Offline)“ verwenden.</td></tr>
+</table>
+
+<h2 class="seitenumbruch">Anhang A. Rollenmatrix</h2>
+<table class="matrix">
+  <tr><th>Funktion</th><th>Übungs&shy;leitung</th><th>Einsatz&shy;leiter</th><th>Einheits&shy;führer</th><th>Fahrzeug&shy;führer</th><th>Observer</th></tr>
+  <tr><td>Fahrzeugtypen, taktische Zeichen, Stammdaten &amp; Szenarien</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
+  <tr><td>Einsatz anlegen / alarmieren</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
+  <tr><td>Rollen zuweisen</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
+  <tr><td>Fahrzeuge aufstellen</td><td>Ja</td><td>Führungsfz.</td><td>Eigene Einheit*</td><td>Eigenes Fz.</td><td>Nein</td></tr>
+  <tr><td>Freie takt. Zeichen &amp; Zeichnen</td><td>Ja</td><td>Ja</td><td>Ja</td><td>Ja</td><td>Nein</td></tr>
+  <tr><td>Digitalfunk-Status setzen</td><td>Anzeige</td><td>Führungsfz.</td><td>Eigene Einheit*</td><td>Eigenes Fz.</td><td>Nein</td></tr>
+  <tr><td>Auftrag erteilen (abwärts)</td><td>Nein</td><td>An EinFü</td><td>An FzFü</td><td>Nein</td><td>Nein</td></tr>
+  <tr><td>Meldung abgeben (aufwärts)</td><td>Nein</td><td>Nein</td><td>An EL</td><td>An EinFü</td><td>Nein</td></tr>
+  <tr><td>Lagemeldung &amp; Nachalarm</td><td>Erfassen</td><td>Ja</td><td>Nur ohne EL</td><td>Nur ohne EL/EinFü</td><td>Nein</td></tr>
+  <tr><td>Leitstellenmeldung senden</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
+  <tr><td>Debriefing steuern</td><td>Ja</td><td>Folgt</td><td>Folgt</td><td>Folgt</td><td>Nein</td></tr>
+</table>
+<p style="font-size:8.5pt;color:var(--grau)">* Soweit das jeweilige Fahrzeug nicht einem eigenen Fahrzeugführer zugewiesen ist.</p>
+
+<h2>Anhang B. Glossar</h2>
+<table>
+  <tr><th>Begriff</th><th>Bedeutung im Handbuch</th></tr>
+  <tr><td>Platte</td><td>Zentrale Arbeitsfläche mit Kartenbasis (2D/3D), taktischen Zeichen und Zeichnungen.</td></tr>
+  <tr><td>Fahrzeugtyp</td><td>Über „Fahrzeugtypen“ gepflegte Typdefinition (ID, Bezeichnung, Standardstärke, optional eigenes SVG) in vehicle-types.json.</td></tr>
+  <tr><td>Taktisches Zeichen (Katalog)</td><td>Über „Taktische Zeichen“ gepflegte Nicht-Fahrzeugsymbole (ID, Kategorie, Name, Standardbeschriftung, optional eigenes SVG) in tactical-symbol-types.json.</td></tr>
+  <tr><td>Stammdaten</td><td>Dauerhaft gespeicherte Fahrzeuginstanzen, Einheiten und Einsatzleitung (organization.json).</td></tr>
+  <tr><td>Befehlskette</td><td>Hierarchische Kommunikation: Aufträge von oben nach unten, Meldungen auf dem Dienstweg nach oben.</td></tr>
+  <tr><td>Ausrückstärke</td><td>Bei Status 3 erfasste Besatzung eines Fahrzeugs im Format Führungskräfte/Mannschaft (PA-Träger).</td></tr>
+  <tr><td>Einsatz-HUD</td><td>Einblendung oben auf der Karte mit Einsatzdaten, Fahrzeug-Chips und rollenabhängigen Aktionsbuttons.</td></tr>
+  <tr><td>POI</td><td>Erkundungspunkt, der verdeckt vorbereitet und mit einem Erkundungsbild verknüpft werden kann.</td></tr>
+  <tr><td>Observer</td><td>Passiver, schreibgeschützter Beobachtungsmodus zur Live-Verfolgung eines Teilnehmers.</td></tr>
+  <tr><td>Übungsleitungs-Schlüssel</td><td>Geheimer Schlüssel, der beim Start einer Netzwerkübung im Browser der Übungsleitung gespeichert wird und ihre Rechte absichert.</td></tr>
+  <tr><td>Debriefing &amp; Replay</td><td>Nachbesprechung mit chronologischer Timeline, Filtern und 2D/3D-Wiedergabe aller Snapshots.</td></tr>
+</table>
+
+</main>
+</body>
+</html>

@@ -21,6 +21,7 @@ Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (No
 - `Support/Technische Dokumentation Digitale Planübungsplatte.html` & `public/Hilfe *.html` – Referenz für Architektur, Datenformate und Anwenderfunktionen.
 - `docs/funktionsbeschreibung.md` – Fachliche Referenz (Ausbildungszweck, Rollen nach DV 100, Übungsablauf, Kernfunktionen). Bei fachlichen Fragen zuerst hier nachlesen.
 - `docs/ordnerstruktur.md` – Aufbau des Projekt- und Release-Verzeichnisses.
+- `docs/handbuch/` – Quelle des Benutzerhandbuchs (`Benutzerhandbuch.html` + `bilder/`). Das PDF `public/Benutzerhandbuch Digitale Planübungsplatte.pdf` (in der App über „Handbuch“ verlinkt) wird mit `node docs/handbuch/pdf-erzeugen.js` neu erzeugt; Änderungen nur an der HTML-Quelle vornehmen.
 
 ## Technische Besonderheiten
 - **Monolithische, teils komprimierte Dateien:** `public/index.html` umfasst rund 10.700 Zeilen, `public/start.html` steht in einer einzigen Zeile, `server/server.js` enthält sehr lange Einzeilen. Für Änderungen eindeutige Ankerstellen suchen (z. B. per `grep -a`, da `index.html` von grep als Binärdatei erkannt wird) und keine ungefragten Umformatierungen vornehmen.
