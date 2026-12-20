@@ -48,4 +48,5 @@ Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (No
 ## Arbeitsweise für Änderungen
 - Vor größeren Änderungen zuerst betroffene Stellen lesen und einen kurzen Umsetzungsplan vorschlagen.
 - Nach Änderungen Syntax/Startfähigkeit prüfen (`npm run check` bzw. `node --check server/server.js` sowie Prüfung der Browser-Konsole in Trainer- und Teilnehmer-Ansicht).
+- Bei Änderungen an Rechten, Rollen, WebSocket-Paketen oder Uploads `npm run test:rechte` ausführen (`tests/rechtepruefung.js`: startet den Server in einer temporären Kopie, `data/` bleibt unberührt; Ergebnis OK / BEFUND / FEHLER, optional `-- --bericht bericht.md`). Bestehende BEFUND-Einträge dokumentieren bekannte Lücken – neue BEFUNDE dürfen nicht hinzukommen.
 - Bei funktionalen Änderungen prüfen, ob `public/Hilfe für Übungsleiter.html`, `public/Hilfe für Teilnehmer.html`, `Support/Technische Dokumentation Digitale Planübungsplatte.html` `readme.md` oder die Dokumente in `docs/` nachgezogen werden müssen.

@@ -42,6 +42,8 @@ Digitale Planübungsplatte/
 │   ├── feuerwehr_fahrzeuge_svg/        # Einzelne SVG-Grafiken der Feuerwehrfahrzeuge & Sammeldatei
 │   ├── Installationsanleitung Digitale Planübungsplatte.pdf
 │   └── Technische Dokumentation Digitale Planübungsplatte.html
+├── tests/                              # Automatisierte Prüfungen
+│   └── rechtepruefung.js               # Rechte-, Upload- und Pfadprüfung (npm run test:rechte)
 ├── CLAUDE.md                           # Arbeitsanweisungen & Leitplanken für Claude Code
 ├── LICENSE                             # Lizenzbedingungen (CC BY-NC-SA 4.0)
 ├── package.json                        # Projektmetadaten, Startskripte und Abhängigkeiten
