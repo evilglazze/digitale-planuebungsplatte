@@ -13,6 +13,43 @@ const DATA=path.join(ROOT,'data'), PERMANENT_IMAGES=path.join(DATA,'images','per
 [PERMANENT_IMAGES,SESSION_IMAGES,DEBRIEFINGS_DIR].forEach(d=>fs.mkdirSync(d,{recursive:true}));
 const PORT = Number(process.env.PORT || 8080);
 const sessions = new Map();
+
+// ---------------------------------------------------------------------------
+// Zugriffsschutz für die Übungsleitung
+// Jede Sitzung erhält beim Anlegen ein geheimes Übungsleitungs-Token. Nur wer es
+// kennt (der Browser, der die Übung erstellt hat) darf als Übungsleitung beitreten
+// und schützenswerte REST-Endpunkte nutzen. Anfragen vom Server-Rechner selbst
+// gelten als vertrauenswürdig (Ein-PC-Betrieb, Stammdatenpflege am Server).
+// Mit PLAN_LOKAL_VERTRAUEN=0 lässt sich diese Ausnahme abschalten.
+// ---------------------------------------------------------------------------
+const TRAINER_TOKEN_HEADER = 'x-uebungsleitung-token';
+const TRUST_LOCAL_REQUESTS = process.env.PLAN_LOKAL_VERTRAUEN !== '0';
+function normalizeRemoteAddress(address) { return String(address || '').replace(/^::ffff:/i, ''); }
+function ownAddresses() {
+  const result = new Set(['127.0.0.1', '::1']);
+  for (const values of Object.values(os.networkInterfaces())) for (const item of values || []) result.add(normalizeRemoteAddress(item.address));
+  return result;
+}
+function isLocalRequest(req) {
+  if (!TRUST_LOCAL_REQUESTS) return false;
+  const address = normalizeRemoteAddress(req?.socket?.remoteAddress);
+  return address.startsWith('127.') || ownAddresses().has(address);
+}
+function tokenMatches(expected, given) {
+  if (typeof expected !== 'string' || typeof given !== 'string' || !expected || !given) return false;
+  const a = Buffer.from(expected), b = Buffer.from(given);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function isValidTrainerToken(token) { for (const session of sessions.values()) if (tokenMatches(session.trainerToken, token)) return true; return false; }
+function isTrainerRequest(req) { return isLocalRequest(req) || isValidTrainerToken(String(req.headers[TRAINER_TOKEN_HEADER] || '')); }
+function requiresTrainer(method, pathname) {
+  if (!pathname.startsWith('/api/')) return false;
+  // Lesend geschützt: Inhalte mit verdeckten Lageelementen bzw. Übungsauswertungen.
+  if (method === 'GET' || method === 'HEAD') return pathname === '/api/scenarios' || pathname === '/api/images' || pathname === '/api/debriefings' || pathname.startsWith('/api/debriefings/');
+  // Schreibend geschützt: alles außer dem Anlegen einer neuen Sitzung.
+  return pathname !== '/api/sessions';
+}
+
 const LOG_DIR = path.join(DATA, 'logs');
 const LOG_MAX_BYTES = 25 * 1024 * 1024;
 const LOG_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
@@ -306,6 +343,24 @@ function normalizeStudentToken(token, ws) {
   const symbolId = tokenId(token);
   if (!isParticipantFreeTacticalSymbol(symbolId) && !getVehicleTypeIds().has(symbolId)) return null;
   return { ...token, symbolId, ownerRole: 'student', ownerName: ws.meta.username };
+}
+function isStudentDrawingOf(drawing, username) { return !!drawing && drawing.ownerRole === 'student' && drawing.ownerName === username; }
+// Führt die Zeichnungsliste eines Teilnehmers mit dem Serverstand zusammen: Fremde Zeichnungen
+// (Übungsleitung, andere Teilnehmende) bleiben unverändert erhalten; eigene dürfen angelegt,
+// geändert und gelöscht werden. Neue Zeichnungen werden dem Absender zugeordnet.
+function mergeStudentDrawings(current, incoming, username) {
+  const existing = Array.isArray(current) ? current.filter(d => d && typeof d === 'object') : [];
+  const existingById = new Map(existing.filter(d => typeof d.id === 'string' && d.id).map(d => [d.id, d]));
+  const own = [];
+  for (const raw of incoming) {
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id || raw.id.length > 120) continue;
+    const previous = existingById.get(raw.id);
+    if (previous && !isStudentDrawingOf(previous, username)) continue;
+    own.push({ ...raw, ownerRole: 'student', ownerName: username });
+  }
+  const ownIds = new Set(own.map(d => d.id));
+  const kept = existing.filter(d => !isStudentDrawingOf(d, username) && !ownIds.has(d.id));
+  return JSON.parse(JSON.stringify([...kept, ...own]));
 }
 function updateAuthoritativeState(session, packet) {
   const payload = packet.payload || {};
@@ -713,6 +768,10 @@ function imageKind(b){if(b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80
 function mediaPath(u){const q=u.split('/').filter(Boolean).map(decodeURIComponent);if(q[0]!=='media')return null;if(q[1]==='permanent'&&q.length===3)return path.join(PERMANENT_IMAGES,path.basename(q[2]));if(q[1]==='sessions'&&q.length===4)return path.join(SESSION_IMAGES,safeSession(q[2]),'images',path.basename(q[3]));return null}
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  if (requiresTrainer(req.method, url.pathname) && !isTrainerRequest(req)) {
+    req.resume();
+    return sendJson(res, 403, { error: 'Diese Aktion ist nur der Übungsleitung erlaubt.', code: 'TRAINER_REQUIRED' });
+  }
   if(req.method==='GET'&&url.pathname==='/api/map-export'){
     const provider=String(url.searchParams.get('provider')||'street');
     const bbox=String(url.searchParams.get('bbox')||'').split(',').map(Number);
@@ -798,8 +857,9 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/sessions') {
     let sessionCode;
     do sessionCode = code(); while (sessions.has(sessionCode));
-    sessions.set(sessionCode, { clients: new Set(), trainerId: null, lastSnapshot: null, dispatchUnits: {}, unitIds: [], vehicleIds: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [], drawings: [], pendingVehicleIds: [], pendingUntil: 0, tokens: new Map(), roleAssignments: new Map(), messages: new Map(), controlCenterMessages: new Map(), observerSubscriptions: new Map(), observerStateSubscriptions: new Map(), createdAt: Date.now() });
-    return sendJson(res, 201, { sessionCode });
+    const trainerToken = crypto.randomBytes(24).toString('hex');
+    sessions.set(sessionCode, { clients: new Set(), trainerId: null, trainerToken, lastSnapshot: null, dispatchUnits: {}, unitIds: [], vehicleIds: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [], drawings: [], pendingVehicleIds: [], pendingUntil: 0, tokens: new Map(), roleAssignments: new Map(), messages: new Map(), controlCenterMessages: new Map(), observerSubscriptions: new Map(), observerStateSubscriptions: new Map(), createdAt: Date.now() });
+    return sendJson(res, 201, { sessionCode, trainerToken });
   }
   if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, sessions: sessions.size });
   if (req.method === 'GET' && url.pathname === '/api/network-info') {
@@ -821,8 +881,9 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws' });
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
   ws.meta = null;
+  ws.isLocal = isLocalRequest(req);
   function notifyParticipantObserverSubscription(session, subscription, active) {
     if(!session||!subscription)return false;
     const participant=connectedStudent(session,subscription.participantId);
@@ -849,6 +910,7 @@ wss.on('connection', ws => {
       const session = sessions.get(sessionCode);
       if (!['trainer', 'student', 'observer'].includes(msg.role)) return send(ws, { kind: 'ERROR', message: 'Ungültiger Verbindungstyp.' });
       if (!session) return ws.send(JSON.stringify({ kind: 'ERROR', message: 'Übungscode nicht gefunden.' }));
+      if (msg.role === 'trainer' && !ws.isLocal && !tokenMatches(session.trainerToken, String(msg.trainerToken || ''))) return send(ws, { kind: 'ERROR', message: 'Anmeldung als Übungsleitung ist nur aus dem Browser möglich, in dem die Übung erstellt wurde.' });
       if (msg.role === 'trainer' && session.trainerId && session.trainerId !== msg.senderId) return ws.send(JSON.stringify({ kind: 'ERROR', message: 'Diese Übung hat bereits eine Übungsleitung.' }));
       const username = msg.role === 'student' ? safeUsername(msg.username) : '';
       if (msg.role === 'student' && !username) return send(ws, { kind: 'ERROR', message: 'Bitte einen Benutzernamen eingeben.' });
@@ -1005,7 +1067,7 @@ wss.on('connection', ws => {
     ws.meta.diagnosticPacket = packet;
     const diagnosticServerBefore = SYNC_DIAGNOSTIC_TYPES.has(packet.type) ? getServerDiagnosticState(session) : null;
     logSyncDiagnostic('SERVER_RECEIVE',session,ws,packet,{serverStateBefore:diagnosticServerBefore});
-    const participantAllowed = new Set(['STUDENT_HELLO', 'STUDENT_ALARM_ACK', 'CONTROL_CENTER_ACK', 'REALARM_REQUESTED', 'REALARM_ALERT', 'REALARM_ARRIVED', 'STATUS_REPORT_ADDED', 'VEHICLE_STATUS_CHANGED', 'TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC', 'DRAWINGS_SYNC', 'ASSIGNMENT_CREATED', 'ASSIGNMENT_ACK', 'ASSIGNMENT_COMPLETED', 'ASSIGNMENT_COMPLETION_ACK', 'COMMUNICATION_REPORT_CREATED']);
+    const participantAllowed = new Set(['STUDENT_HELLO', 'STUDENT_ALARM_ACK', 'CONTROL_CENTER_ACK', 'REALARM_REQUESTED', 'REALARM_ARRIVED', 'STATUS_REPORT_ADDED', 'VEHICLE_STATUS_CHANGED', 'TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC', 'DRAWINGS_SYNC', 'ASSIGNMENT_CREATED', 'ASSIGNMENT_ACK', 'ASSIGNMENT_COMPLETED', 'ASSIGNMENT_COMPLETION_ACK', 'COMMUNICATION_REPORT_CREATED']);
     if (ws.meta.role === 'student' && !participantAllowed.has(packet.type)) { logSyncReject(session,ws,packet,'PERMISSION_DENIED'); return; }
     if (packet.type === 'CONTROL_CENTER_MESSAGE') { const authorization=authorizeControlCenterMessage(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
     if (packet.type === 'CONTROL_CENTER_ACK') { const authorization=authorizeControlCenterAck(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
@@ -1030,10 +1092,21 @@ wss.on('connection', ws => {
     }
     if (packet.type === 'REALARM_ARRIVED') {
       const add=dispatchSelection(packet.payload||{});
+      if (ws.meta.role === 'student') {
+        // Teilnehmende dürfen nur Kräfte als eingetroffen melden, für die tatsächlich ein Nachalarm vorgemerkt ist.
+        if (!(Number(session.pendingUntil) > 0)) { logSyncReject(session,ws,packet,'REALARM_NOT_PENDING'); return send(ws,{kind:'ERROR',message:'Für diese Kräfte liegt kein Nachalarm vor.'}); }
+        const pending=new Set(session.pendingVehicleIds||[]), org=readOrganization();
+        add.vehicleIds=add.vehicleIds.filter(id=>pending.has(id));
+        add.unitIds=add.unitIds.filter(id=>(org.units.find(u=>u.id===id)?.vehicleIds||[]).some(v=>pending.has(v)));
+      }
       session.unitIds=[...new Set([...(session.unitIds||[]),...add.unitIds])];
       session.vehicleIds=[...new Set([...(session.vehicleIds||[]),...add.vehicleIds])];
       if(packet.payload?.dispatch?.units)session.dispatchUnits=cleanUnits(packet.payload.dispatch.units);
       const arrived=new Set(add.vehicleIds);session.pendingVehicleIds=(session.pendingVehicleIds||[]).filter(id=>!arrived.has(id));if(!session.pendingVehicleIds.length)session.pendingUntil=0;
+      if (ws.meta.role === 'student') {
+        // Weitergegeben wird der serverseitig geprüfte Alarmumfang, nicht die Angabe des Teilnehmers.
+        packet.payload={...(packet.payload||{}),addedUnitIds:add.unitIds,addedVehicleIds:add.vehicleIds,dispatch:{...(packet.payload?.dispatch||{}),units:{...(session.dispatchUnits||{})},unitIds:[...(session.unitIds||[])],vehicleIds:[...(session.vehicleIds||[])]}};
+      }
     }
     if (ws.meta.role === 'trainer') {
       updateAuthoritativeState(session, packet);
@@ -1106,7 +1179,13 @@ wss.on('connection', ws => {
       const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
       for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert});}
     }
-    if(packet.type==='DRAWINGS_SYNC'&&Array.isArray(packet.payload?.drawings))session.drawings=JSON.parse(JSON.stringify(packet.payload.drawings));
+    if(packet.type==='DRAWINGS_SYNC'&&Array.isArray(packet.payload?.drawings)){
+      if(ws.meta.role==='student'){
+        // Teilnehmende dürfen nur eigene Zeichnungen anlegen, ändern oder löschen; alle übrigen bleiben unverändert.
+        packet.payload={...packet.payload,drawings:mergeStudentDrawings(session.drawings,packet.payload.drawings,ws.meta.username)};
+      }
+      session.drawings=JSON.parse(JSON.stringify(packet.payload.drawings));
+    }
     if(SYNC_DIAGNOSTIC_TYPES.has(packet.type)){
       const diagnosticServerAfter=getServerDiagnosticState(session);
       logSyncDiagnostic('SERVER_ACCEPT',session,ws,packet,{serverStateAfter:diagnosticServerAfter,fullSyncComparison:packet.type==='FULL_SYNC'?{clientPayload:summarizeDiagnosticPayload('FULL_SYNC',packet.payload||{}),serverBefore:diagnosticServerBefore,serverAfter:diagnosticServerAfter,diff:fullSyncDiagnosticDiff(diagnosticServerBefore,diagnosticServerAfter)}:undefined});

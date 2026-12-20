@@ -158,6 +158,8 @@ Der Linux-Starter (`start-linux.sh`) prüft Node.js und npm, verlangt Node.js 20
 
 Die Übungsleitungsansicht zeigt Sitzungscode, Verbindungsstatus und verbundene Teilnehmende an.
 
+**Schutz der Übungsleitung:** Die Übungsleitung kann nur aus dem Browser geöffnet bzw. fortgesetzt werden, in dem die Netzwerkübung gestartet wurde (geheimer Schlüssel im Browser), oder direkt am Server-Rechner. Stammdaten, Kataloge, Szenarien, Bildbibliothek und Debriefings sind für andere Geräte im Netz gesperrt.
+
 ---
 
 ## 🧭 Typischer Übungsablauf
@@ -226,6 +228,8 @@ digitale-planuebungsplatte/
 ## 🔐 Vor einer öffentlichen Bereitstellung
 
 Wenn ein Fork oder eine angepasste Installation veröffentlicht wird, sollte geprüft werden, ob `data/` lokale Übungsszenarien, Debriefings oder Bilder enthält, die nicht für eine Veröffentlichung bestimmt sind.
+
+Für Änderungen an Rechten, Rollen oder Uploads steht mit `npm run test:rechte` eine automatische Rechte- und Upload-Prüfung bereit (startet den Server in einer temporären Kopie; `data/` bleibt unberührt).
 
 `node_modules/` sollte nicht in das Repository aufgenommen werden; die Node-Abhängigkeiten werden über `package.json` beziehungsweise `package-lock.json` installiert.
 

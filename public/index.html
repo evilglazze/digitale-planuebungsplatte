@@ -26,6 +26,34 @@
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        /* Übungsleitungs-Token: Wird beim Erstellen der Netzwerkübung (start.html) nur in diesem
+           Browser gespeichert und automatisch an alle eigenen /api/-Anfragen angehängt.
+           Teilnehmer- und Observer-Fenster senden kein Token. */
+        (function () {
+            const params = new URLSearchParams(window.location.search);
+            const role = params.get('role');
+            const sessionCode = (params.get('session') || '').trim().toUpperCase();
+            let token = null;
+            if (sessionCode && role !== 'student' && role !== 'observer') {
+                try { token = localStorage.getItem('ffw_trainer_token_v1_' + sessionCode); } catch (_) { token = null; }
+            }
+            window.planTrainerToken = token || null;
+            if (!token || typeof window.fetch !== 'function') return;
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = function (input, init) {
+                try {
+                    const url = new URL(typeof input === 'string' ? input : input.url, window.location.href);
+                    if (url.origin === window.location.origin && url.pathname.startsWith('/api/')) {
+                        const headers = new Headers((init && init.headers) || (typeof input !== 'string' ? input.headers : undefined));
+                        headers.set('X-Uebungsleitung-Token', token);
+                        init = Object.assign({}, init || {}, { headers });
+                    }
+                } catch (_) { /* Anfrage unverändert senden */ }
+                return originalFetch(input, init);
+            };
+        })();
+    </script>
 
     <script>
         tailwind.config = {
@@ -6690,6 +6718,8 @@
             return scenarioSaveQueue;
         }
         async function loadScenariosFromServer() {
+            // Szenarien enthalten verdeckte Lageelemente und sind serverseitig der Übungsleitung vorbehalten.
+            if (IS_STUDENT_WINDOW || IS_OBSERVER_WINDOW) return;
             let localScenarios = [];
             try { const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY_SCENARIOS) || '[]'); if (Array.isArray(parsed)) localScenarios = parsed; } catch (_) {}
             try {
@@ -8757,7 +8787,8 @@
                         sessionCode: NETWORK_SESSION_CODE,
                         senderId: WINDOW_INSTANCE_ID,
                         role: IS_OBSERVER_WINDOW ? 'observer' : (state.isStudentWindow ? 'student' : 'trainer'),
-                        username: state.isStudentWindow ? NETWORK_USERNAME : ''
+                        username: state.isStudentWindow ? NETWORK_USERNAME : '',
+                        trainerToken: (!IS_OBSERVER_WINDOW && !state.isStudentWindow) ? (window.planTrainerToken || '') : undefined
                     }));
                 });
                 networkSocket.addEventListener('message', event => {

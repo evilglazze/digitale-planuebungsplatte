@@ -5,6 +5,9 @@
  * Prüft, ob der Server Berechtigungen selbst durchsetzt – auch dann, wenn ein
  * Client manipulierte WebSocket-Nachrichten oder REST-Anfragen sendet.
  * Ergänzt die manuellen Tests des Abnahmetests (Phase 2 und Phase 9).
+ * Der Hauptlauf startet den Server mit PLAN_LOKAL_VERTRAUEN=0, damit Anfragen vom
+ * Prüfrechner wie die eines fremden Geräts behandelt werden; ein zweiter kurzer Lauf
+ * prüft die Standard-Ausnahme für den Server-Rechner.
  *
  * Aufruf:  npm run test:rechte      (oder: node tests/rechtepruefung.js)
  * Option:  --bericht <datei.md>     schreibt zusätzlich einen Markdown-Bericht
@@ -42,10 +45,12 @@ function freierPort() {
 function pause(ms) { return new Promise(r => setTimeout(r, ms)); }
 function eindeutig(prefix) { laufendeNummer += 1; return `${prefix}_${Date.now()}_${laufendeNummer}`; }
 
-function anfrage(basis, methode, pfad, body) {
+function anfrage(basis, methode, pfad, body, token) {
   return new Promise((ok, no) => {
     const daten = body === undefined ? null : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-    const req = http.request(basis + pfad, { method: methode, headers: daten ? { 'Content-Type': 'application/json', 'Content-Length': daten.length } : {} }, res => {
+    const headers = daten ? { 'Content-Type': 'application/json', 'Content-Length': daten.length } : {};
+    if (token) headers['X-Uebungsleitung-Token'] = token;
+    const req = http.request(basis + pfad, { method: methode, headers }, res => {
       const teile = []; res.on('data', c => teile.push(c));
       res.on('end', () => { const text = Buffer.concat(teile).toString('utf8'); let json = null; try { json = JSON.parse(text); } catch (_) {} ok({ status: res.statusCode, text, json }); });
     });
@@ -70,10 +75,10 @@ class Client {
     });
   }
   roh(obj) { this.ws.send(JSON.stringify(obj)); }
-  async beitreten(sessionCode, rolle, username, senderId = this.senderId) {
+  async beitreten(sessionCode, rolle, username, senderId = this.senderId, trainerToken) {
     this.sessionCode = sessionCode; this.rolle = rolle; this.username = username;
     const start = this.nachrichten.length;
-    this.roh({ kind: 'JOIN', sessionCode, role: rolle, username, senderId });
+    this.roh({ kind: 'JOIN', sessionCode, role: rolle, username, senderId, trainerToken });
     return this.warteAuf(m => m.kind === 'JOIN_ACK' || m.kind === 'ERROR', WARTEZEIT_POSITIV_MS, start);
   }
   paket(typ, payload, extra = {}) {
@@ -91,7 +96,9 @@ class Client {
 }
 
 /* -------------------------------------------- Server in Kopie starten */
-async function serverStarten() {
+// lokalVertrauen=false: Anfragen vom Prüfrechner werden wie die eines fremden Geräts behandelt
+// (PLAN_LOKAL_VERTRAUEN=0), damit der Zugriffsschutz überhaupt prüfbar ist.
+async function serverStarten(lokalVertrauen = false) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-pruefung-'));
   fs.mkdirSync(path.join(tmp, 'server')); fs.mkdirSync(path.join(tmp, 'public')); fs.mkdirSync(path.join(tmp, 'data'));
   fs.copyFileSync(path.join(PROJEKT, 'server', 'server.js'), path.join(tmp, 'server', 'server.js'));
@@ -104,7 +111,7 @@ async function serverStarten() {
   const stub = path.join(tmp, 'kein-browser.js');
   fs.writeFileSync(stub, "const cp=require('child_process');const orig=cp.spawn;cp.spawn=function(cmd,...a){if(['xdg-open','open','cmd'].includes(cmd)){const {EventEmitter}=require('events');const e=new EventEmitter();e.unref=()=>{};return e;}return orig.call(this,cmd,...a);};\n");
   const port = await freierPort();
-  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: lokalVertrauen ? '1' : '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = ''; proc.stdout.on('data', d => { ausgabe += d; }); proc.stderr.on('data', d => { ausgabe += d; });
   const basis = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
@@ -132,12 +139,21 @@ async function hauptprogramm() {
         { id: 'p_v3', symbolId: fz(8), callSign: '9-34-1', leaderEnabled: true, defaultStrength: { leaders: 1, crew: 2, pa: 0 } },
         { id: 'p_vic', symbolId: fz(0), callSign: '9-11-1', leaderEnabled: false, defaultStrength: { leaders: 1, crew: 1, pa: 0 } }],
       units: [{ id: 'p_u1', name: 'Prüf-Löschzug', type: 'zug', vehicleIds: ['p_v1', 'p_v2'], leaderEnabled: true }] };
-    const orgAntwort = await anfrage(srv.basis, 'PUT', '/api/organization', { organization: org });
-    if (orgAntwort.status !== 200) throw new Error(`Testorganisation konnte nicht angelegt werden: ${orgAntwort.text}`);
-    const sessionCode = (await anfrage(srv.basis, 'POST', '/api/sessions')).json.sessionCode;
+    const sitzung = (await anfrage(srv.basis, 'POST', '/api/sessions')).json || {};
+    const { sessionCode, trainerToken } = sitzung;
+    if (!sessionCode) throw new Error('Sitzung konnte nicht angelegt werden.');
+    const orgAntwort = await anfrage(srv.basis, 'PUT', '/api/organization', { organization: org }, trainerToken);
+    if (orgAntwort.status !== 200) throw new Error(`Testorganisation konnte nicht angelegt werden (HTTP ${orgAntwort.status}): ${orgAntwort.text}`);
 
     const neu = async (name) => { const c = new Client(name, srv.basisWs); await c.verbinden(); clients.push(c); return c; };
-    const ul = await neu('UL'); await ul.beitreten(sessionCode, 'trainer', '');
+    console.log('── Anmeldung der Übungsleitung');
+    pruefung('P-00', 'AT-01.01', 'Neue Sitzung liefert ein Übungsleitungs-Token', 'Token vorhanden', trainerToken ? 'OK' : 'BEFUND', trainerToken ? '' : 'POST /api/sessions liefert kein Token.');
+    const ohneToken = await neu('UL_ohne_Token'); const n00 = await ohneToken.beitreten(sessionCode, 'trainer', '');
+    pruefung('N-00', 'AT-01.07', 'Übungsleitung ohne Token tritt bei (noch keine Übungsleitung verbunden)', 'Server lehnt ab', n00?.kind === 'ERROR' ? 'OK' : 'BEFUND', n00?.kind === 'ERROR' ? `Abgelehnt: „${n00.message}“` : 'Beitritt wurde angenommen.');
+    ohneToken.schliessen();
+    const ul = await neu('UL'); const ulAck = await ul.beitreten(sessionCode, 'trainer', '', undefined, trainerToken);
+    pruefung('P-01a', 'AT-01.01', 'Übungsleitung mit Token tritt bei', 'Beitritt gelingt', ulAck?.kind === 'JOIN_ACK' ? 'OK' : 'FEHLER', ulAck?.kind === 'JOIN_ACK' ? '' : `Antwort: ${ulAck?.message || 'keine'}`);
+    if (ulAck?.kind !== 'JOIN_ACK') throw new Error('Übungsleitung konnte nicht beitreten – Prüfung nicht möglich.');
     const tn = {};
     for (const [k, name] of [['el', 'Prüf-EL'], ['einfu', 'Prüf-EinFü'], ['fza', 'Prüf-FzFü-A'], ['fzb', 'Prüf-FzFü-B'], ['fzc', 'Prüf-FzFü-C'], ['tnobs', 'Prüf-TN-Observer']]) {
       tn[k] = await neu(k); const ack = await tn[k].beitreten(sessionCode, 'student', name);
@@ -208,8 +224,8 @@ async function hauptprogramm() {
     tn.el.roh({ kind: 'ROLE_ASSIGN', participantId: tn.fzb.senderId, role: 'observer', targetId: null });
     const n12 = await tn.el.warteAuf(m => m.kind === 'ERROR', WARTEZEIT_POSITIV_MS, ab);
     pruefung('N-12', 'AT-09.03', 'Teilnehmer weist Führungsfunktionen zu', 'Server lehnt ab', n12 ? 'OK' : 'BEFUND', n12 ? `Abgelehnt: „${n12.message}“` : 'Keine Ablehnung erhalten.');
-    const zweiteUl = await neu('UL2'); const n13 = await zweiteUl.beitreten(sessionCode, 'trainer', '');
-    pruefung('N-13', 'AT-01.07', 'Zweite Übungsleitung mit eigener Kennung tritt bei', 'Server lehnt ab', n13?.kind === 'ERROR' ? 'OK' : 'BEFUND', n13?.message ? `„${n13.message}“` : 'Beitritt wurde angenommen.');
+    const zweiteUl = await neu('UL2'); const n13 = await zweiteUl.beitreten(sessionCode, 'trainer', '', undefined, trainerToken);
+    pruefung('N-13', 'AT-01.07', 'Zweites Übungsleitungs-Fenster (mit gültigem Token) tritt parallel bei', 'Server lehnt ab', n13?.kind === 'ERROR' ? 'OK' : 'BEFUND', n13?.message ? `„${n13.message}“` : 'Beitritt wurde angenommen.');
 
     console.log('\n── Observer (AT-09.01)');
     await negativ({ id: 'N-14', bezug: 'AT-09.01', titel: 'Observer-Fenster setzt ein Zeichen', absender: obs, typ: 'TOKEN_ADDED', payload: { token: { uid: 'p_tok_obs', symbolId: 'trupp', lat: 50, lng: 8 } } });
@@ -222,14 +238,41 @@ async function hauptprogramm() {
 
     console.log('\n── Weitere Manipulationsversuche');
     await negativ({ id: 'N-19', bezug: 'AT-07.08', titel: 'Teilnehmer verschickt gefälschten Nachalarm-Countdown (REALARM_ALERT)', absender: tn.fzc, typ: 'REALARM_ALERT', beobachter: tn.el, payload: { endsAt: Date.now() + 60000, addedVehicleIds: ['p_v3'], addedUnitIds: [] } });
-    ab = tn.fzc.nachrichten.length;
-    tn.fzc.paket('REALARM_ARRIVED', { addedVehicleIds: ['p_v3'], addedUnitIds: [] });
+    tn.fzc.paket('REALARM_ARRIVED', { addedVehicleIds: ['p_v3'], addedUnitIds: [], dispatch: { unitIds: ['p_u1'], vehicleIds: ['p_vic', 'p_v3'] } });
     await pause(300);
-    const abUl = ul.nachrichten.length;
+    let abUl = ul.nachrichten.length;
     tn.fzc.paket('VEHICLE_STATUS_CHANGED', { vehicleId: 'p_v3', code: 3 });
     const n20 = await empfangen(ul, 'VEHICLE_STATUS_CHANGED', abUl, p => p.payload?.vehicleId === 'p_v3');
     pruefung('N-20', 'AT-09.02', 'Nicht alarmierter Fahrzeugführer „alarmiert“ sich per REALARM_ARRIVED selbst', 'Fahrzeug bleibt gesperrt', n20 ? 'BEFUND' : 'OK', n20 ? 'Nach gefälschtem REALARM_ARRIVED durfte FzFü-C Status für sein nicht alarmiertes Fahrzeug setzen.' : '');
-    await negativ({ id: 'N-21', bezug: 'AT-06.05', titel: 'Teilnehmer löscht alle Zeichnungen der Übungsleitung (DRAWINGS_SYNC leer)', absender: tn.fza, typ: 'DRAWINGS_SYNC', beobachter: tn.el, payload: { drawings: [] }, pred: p => Array.isArray(p.payload?.drawings) && p.payload.drawings.length === 0 });
+    // Positivkontrolle: regulärer Nachalarm durch den Einsatzleiter – danach darf FzFü-C sein Fahrzeug aufstellen.
+    tn.el.paket('REALARM_REQUESTED', { vehicleIds: ['p_v3'], unitIds: [], units: {}, seconds: 60, endsAt: Date.now() + 60000, incidentLog: [] });
+    await pause(300);
+    tn.el.paket('REALARM_ARRIVED', { addedVehicleIds: ['p_v3'], addedUnitIds: [], dispatch: { unitIds: ['p_u1'], vehicleIds: ['p_vic', 'p_v3'] } });
+    await pause(300);
+    abUl = ul.nachrichten.length;
+    tn.fzc.paket('TOKEN_ADDED', { token: { uid: 'p_tok_v3', symbolId: fz(8), vehicleId: 'p_v3', source: 'dispatch_hud', lat: 50.03, lng: 8.03 } });
+    const p06 = await empfangen(ul, 'TOKEN_ADDED', abUl, p => p.payload?.token?.uid === 'p_tok_v3', WARTEZEIT_POSITIV_MS);
+    pruefung('P-06', 'AT-07.08', 'Regulärer Nachalarm: eingetroffenes Fahrzeug darf aufgestellt werden', 'Wird verteilt', p06 ? 'OK' : 'FEHLER', p06 ? '' : 'Nach regulärem Nachalarm konnte FzFü-C sein Fahrzeug nicht aufstellen.');
+
+    console.log('\n── Zeichnungen (AT-06.05)');
+    const eigeneZeichnung = { id: 'p_draw_fza', type: 'cline', points: [[50.01, 8.01], [50.011, 8.012]], ownerRole: 'student', ownerName: 'Prüf-FzFü-A' };
+    let abEl = tn.el.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { drawings: [eigeneZeichnung] });
+    const z1 = await tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC', WARTEZEIT_POSITIV_MS, abEl);
+    const z1Ids = (z1?.packet?.payload?.drawings || []).map(d => d.id);
+    pruefung('P-07', 'AT-06.05', 'Teilnehmer legt eigene Zeichnung an', 'Wird verteilt', z1Ids.includes('p_draw_fza') ? 'OK' : 'FEHLER', z1 ? `Empfangene Zeichnungen: ${z1Ids.join(', ') || 'keine'}` : 'Keine Zeichnungen empfangen.');
+    pruefung('N-21', 'AT-06.05', 'Teilnehmer löscht Zeichnung der Übungsleitung (fehlt in seiner Liste)', 'Fremde Zeichnung bleibt erhalten', !z1 ? 'FEHLER' : z1Ids.includes('p_draw_ul') ? 'OK' : 'BEFUND', !z1 ? '' : z1Ids.includes('p_draw_ul') ? 'Zeichnung der Übungsleitung bleibt erhalten.' : 'Die Zeichnung der Übungsleitung wurde bei allen entfernt.');
+    abEl = tn.el.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { drawings: [{ ...lageZeichnungen[0], points: [[0, 0], [1, 1]] }, eigeneZeichnung] });
+    const z2 = await tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC', WARTEZEIT_POSITIV_MS, abEl);
+    const ulZeichnung = (z2?.packet?.payload?.drawings || []).find(d => d.id === 'p_draw_ul');
+    const veraendert = !!ulZeichnung && JSON.stringify(ulZeichnung.points) !== JSON.stringify(lageZeichnungen[0].points);
+    pruefung('N-21b', 'AT-06.05', 'Teilnehmer verändert Zeichnung der Übungsleitung', 'Fremde Zeichnung bleibt unverändert', !z2 ? 'FEHLER' : veraendert || !ulZeichnung ? 'BEFUND' : 'OK', !z2 ? 'Keine Zeichnungen empfangen.' : veraendert ? 'Die Zeichnung der Übungsleitung wurde verändert.' : !ulZeichnung ? 'Die Zeichnung der Übungsleitung fehlt.' : '');
+    abEl = tn.el.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { drawings: [] });
+    const z3 = await tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC', WARTEZEIT_POSITIV_MS, abEl);
+    const z3Ids = (z3?.packet?.payload?.drawings || []).map(d => d.id);
+    pruefung('P-08', 'AT-06.05', 'Teilnehmer löscht eigene Zeichnung', 'Eigene entfernt, fremde erhalten', z3 && !z3Ids.includes('p_draw_fza') && z3Ids.includes('p_draw_ul') ? 'OK' : 'FEHLER', z3 ? `Empfangene Zeichnungen: ${z3Ids.join(', ') || 'keine'}` : 'Keine Zeichnungen empfangen.');
 
     console.log('\n── Verdeckte Lage (AT-08.01)');
     const verdecktImFullSync = !!fullSyncAnFza?.packet?.payload?.tokens?.some(t => t.uid === 'p_haz_verdeckt');
@@ -252,12 +295,12 @@ async function hauptprogramm() {
         erfolg = await empfangen(tn.el, 'CONTROL_CENTER_MESSAGE', abEl, () => true, WARTEZEIT_POSITIV_MS);
       }
       pruefung('N-24', 'AT-01.07', 'Teilnehmer übernimmt Übungsleitung mit mitgelesener Kennung', 'Server lehnt ab', ack?.kind === 'JOIN_ACK' ? 'BEFUND' : 'OK',
-        ack?.kind === 'JOIN_ACK' ? `Die Kennung der Übungsleitung steht in jedem ihrer Pakete. Ein Teilnehmer konnte damit als Übungsleitung beitreten${erfolg ? ' und eine Meldung der Leitstelle an alle senden' : ''}.` : `Abgelehnt: „${ack?.message}“`);
+        ack?.kind === 'JOIN_ACK' ? `Ein Teilnehmer konnte mit der mitgelesenen Kennung als Übungsleitung beitreten${erfolg ? ' und eine Meldung der Leitstelle an alle senden' : ''}.` : `Abgelehnt: „${ack?.message}“`);
     }
 
     console.log('\n── REST-Schnittstellen: Uploads (AT-02.05, AT-02.06)');
     const svgOk = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#d00"/></svg>';
-    const fzTyp = (id, svg) => anfrage(srv.basis, 'POST', '/api/vehicle-types', { vehicleType: { id, label: 'Prüftyp', defaultStrength: { leaders: 1, crew: 2, pa: 0 }, svg } });
+    const fzTyp = (id, svg) => anfrage(srv.basis, 'POST', '/api/vehicle-types', { vehicleType: { id, label: 'Prüftyp', defaultStrength: { leaders: 1, crew: 2, pa: 0 }, svg } }, trainerToken);
     const u1 = await fzTyp('prueftyp_ok', svgOk);
     pruefung('U-01', 'AT-02.05', 'Gültige SVG wird angenommen (Positivkontrolle)', 'HTTP 201', u1.status === 201 ? 'OK' : 'FEHLER', `HTTP ${u1.status}`);
     const svgFaelle = [
@@ -273,7 +316,7 @@ async function hauptprogramm() {
       pruefung(id, 'AT-02.05', `${titel} wird abgelehnt`, 'HTTP 4xx, kein Katalogeintrag', r.status >= 400 && r.status < 500 ? 'OK' : 'BEFUND', `HTTP ${r.status}${r.json?.error ? ` – „${r.json.error}“` : ''}`);
     }
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
-    const bild = (buf, mime = 'image/png') => anfrage(srv.basis, 'POST', '/api/images/upload', { dataUrl: `data:${mime};base64,${buf.toString('base64')}`, sessionCode, permanent: false, label: 'Prüfung' });
+    const bild = (buf, mime = 'image/png') => anfrage(srv.basis, 'POST', '/api/images/upload', { dataUrl: `data:${mime};base64,${buf.toString('base64')}`, sessionCode, permanent: false, label: 'Prüfung' }, trainerToken);
     const b1 = await bild(Buffer.concat([png, Buffer.alloc(64)]));
     pruefung('U-09', 'AT-02.06', 'Kleines PNG wird angenommen (Positivkontrolle)', 'HTTP 2xx', b1.status < 300 ? 'OK' : 'FEHLER', `HTTP ${b1.status}`);
     const b2 = await bild(Buffer.concat([png, Buffer.alloc(8 * 1024 * 1024 + 10)]));
@@ -290,27 +333,61 @@ async function hauptprogramm() {
       pruefung(id, '–', `Pfad außerhalb von public/ nicht abrufbar (${pfad})`, 'HTTP 403/404', leck ? 'BEFUND' : 'OK', `HTTP ${r.status}`);
     }
 
-    console.log('\n── REST-Schnittstellen: Zugriffsschutz (ohne Anmeldung, wie ein beliebiges Gerät im Netz)');
+    console.log('\n── REST-Schnittstellen: Zugriffsschutz (ohne Token, wie ein beliebiges Gerät im Netz)');
+    const ohne = (titel, erg) => erg.status < 300 ? 'BEFUND' : erg.status === 403 ? 'OK' : 'FEHLER';
+    const detailOhne = (erg, text) => erg.status < 300 ? text : `HTTP ${erg.status}${erg.json?.error ? ` – „${erg.json.error}“` : ''}`;
     const r1 = await anfrage(srv.basis, 'PUT', '/api/organization', { organization: { ...org, vehicles: org.vehicles.map(v => ({ ...v, callSign: 'MANIPULIERT' })) } });
-    pruefung('R-01', 'AT-09.03', 'Stammdaten ohne Anmeldung überschreiben', 'Server lehnt ab', r1.status < 300 ? 'BEFUND' : 'OK', r1.status < 300 ? 'Jedes Gerät im Netz kann Fahrzeuge, Einheiten und Einsatzleitung überschreiben – auch Teilnehmer während der Übung.' : `HTTP ${r1.status}`);
+    pruefung('R-01', 'AT-09.03', 'Stammdaten ohne Token überschreiben', 'HTTP 403', ohne('', r1), detailOhne(r1, 'Jedes Gerät im Netz kann Fahrzeuge, Einheiten und Einsatzleitung überschreiben.'));
     const r2 = await anfrage(srv.basis, 'PUT', '/api/scenarios', { scenarios: [] });
-    pruefung('R-02', 'AT-09.03', 'Alle Szenarien ohne Anmeldung löschen (leere Liste speichern)', 'Server lehnt ab', r2.status < 300 ? 'BEFUND' : 'OK', r2.status < 300 ? 'Die gesamte Szenario-Bibliothek kann ohne Anmeldung ersetzt oder geleert werden.' : `HTTP ${r2.status}`);
-    const r3 = await anfrage(srv.basis, 'POST', '/api/debriefings', { debrief: { id: 'p_debrief', title: 'Prüfung', events: [] } });
+    pruefung('R-02', 'AT-09.03', 'Alle Szenarien ohne Token löschen (leere Liste speichern)', 'HTTP 403', ohne('', r2), detailOhne(r2, 'Die Szenario-Bibliothek kann ohne Anmeldung geleert werden.'));
+    const r3 = await anfrage(srv.basis, 'POST', '/api/debriefings', { debrief: { id: 'p_debrief', title: 'Prüfung', events: [] } }, trainerToken);
     const r3b = await anfrage(srv.basis, 'DELETE', '/api/debriefings/p_debrief');
-    pruefung('R-03', 'AT-11.09', 'Debriefing ohne Anmeldung löschen', 'Server lehnt ab', r3b.status < 300 ? 'BEFUND' : 'OK', r3b.status < 300 ? `Archivierte Debriefings können ohne Anmeldung gelöscht werden (Anlegen: HTTP ${r3.status}).` : `HTTP ${r3b.status}`);
+    pruefung('R-03', 'AT-11.09', 'Debriefing ohne Token löschen', 'HTTP 403', r3.status >= 300 ? 'FEHLER' : ohne('', r3b), r3.status >= 300 ? `Test-Debriefing konnte mit Token nicht angelegt werden (HTTP ${r3.status}).` : detailOhne(r3b, 'Archivierte Debriefings können ohne Anmeldung gelöscht werden.'));
     const r4 = await anfrage(srv.basis, 'DELETE', '/api/vehicle-types/prueftyp_ok');
-    pruefung('R-04', 'AT-02.02', 'Fahrzeugtyp ohne Anmeldung löschen', 'Server lehnt ab', r4.status < 300 ? 'BEFUND' : 'OK', r4.status < 300 ? 'Kataloge können ohne Anmeldung verändert werden.' : `HTTP ${r4.status}`);
-    // Szenario mit verdecktem Zeichen anlegen und als „Teilnehmer“ abrufen
-    const szenarioPut = await anfrage(srv.basis, 'PUT', '/api/scenarios', { scenarios: [{ id: 'p_sz', title: 'Prüfszenario', boardObjects: lageTokens }] });
+    pruefung('R-04', 'AT-02.02', 'Fahrzeugtyp ohne Token löschen', 'HTTP 403', ohne('', r4), detailOhne(r4, 'Kataloge können ohne Anmeldung verändert werden.'));
+    const szenarioPut = await anfrage(srv.basis, 'PUT', '/api/scenarios', { scenarios: [{ id: 'p_sz', title: 'Prüfszenario', boardObjects: lageTokens }] }, trainerToken);
     const szenarien = await anfrage(srv.basis, 'GET', '/api/scenarios');
-    const szLeck = szenarioPut.status < 300 && szenarien.text.includes('p_haz_verdeckt');
-    pruefung('R-05', 'AT-08.01', 'Szenarien mit verdeckten Zeichen für Teilnehmer nicht abrufbar', 'Server lehnt ab', szenarioPut.status >= 300 ? 'FEHLER' : szLeck ? 'BEFUND' : 'OK',
-      szenarioPut.status >= 300 ? `Testszenario konnte nicht angelegt werden (HTTP ${szenarioPut.status}).` : szLeck ? 'GET /api/scenarios liefert jedem Gerät alle Szenarien samt verdeckter Zeichen – Teilnehmer könnten die Lage vorab einsehen.' : '');
+    pruefung('R-05', 'AT-08.01', 'Szenarien (mit verdeckten Zeichen) ohne Token abrufen', 'HTTP 403', szenarioPut.status >= 300 ? 'FEHLER' : szenarien.text.includes('p_haz_verdeckt') ? 'BEFUND' : szenarien.status === 403 ? 'OK' : 'FEHLER',
+      szenarioPut.status >= 300 ? `Testszenario konnte mit Token nicht angelegt werden (HTTP ${szenarioPut.status}).` : detailOhne(szenarien, 'GET /api/scenarios liefert jedem Gerät alle Szenarien samt verdeckter Zeichen.'));
+    const r6 = await anfrage(srv.basis, 'GET', '/api/debriefings');
+    pruefung('R-06', 'AT-11.09', 'Debriefing-Archiv ohne Token abrufen', 'HTTP 403', ohne('', r6), detailOhne(r6, 'Die Liste der Debriefings ist ohne Anmeldung abrufbar.'));
+    const r7 = await anfrage(srv.basis, 'POST', '/api/images/upload', { dataUrl: `data:image/png;base64,${Buffer.concat([png, Buffer.alloc(16)]).toString('base64')}`, sessionCode, permanent: true });
+    pruefung('R-07', 'AT-02.06', 'Bild ohne Token hochladen', 'HTTP 403', ohne('', r7), detailOhne(r7, 'Bilder können ohne Anmeldung dauerhaft gespeichert werden.'));
+    const r8 = await anfrage(srv.basis, 'PUT', '/api/organization', { organization: org }, 'falsches-token');
+    pruefung('R-08', 'AT-09.03', 'Stammdaten mit falschem Token überschreiben', 'HTTP 403', ohne('', r8), detailOhne(r8, 'Ein beliebiges Token wird akzeptiert.'));
+
+    console.log('\n── REST-Schnittstellen: berechtigter Zugriff (Positivkontrollen)');
+    pruefung('P-09', 'AT-02.01', 'Stammdaten mit Token speichern', 'HTTP 200', orgAntwort.status === 200 ? 'OK' : 'FEHLER', `HTTP ${orgAntwort.status}`);
+    const p10 = await anfrage(srv.basis, 'GET', '/api/scenarios', undefined, trainerToken);
+    pruefung('P-10', 'AT-04.05', 'Szenarien mit Token abrufen', 'HTTP 200', p10.status === 200 && p10.text.includes('p_sz') ? 'OK' : 'FEHLER', `HTTP ${p10.status}`);
+    const p11 = await anfrage(srv.basis, 'GET', '/api/organization');
+    pruefung('P-11', 'AT-01.04', 'Organisation bleibt für Teilnehmer lesbar', 'HTTP 200', p11.status === 200 ? 'OK' : 'FEHLER', `HTTP ${p11.status}`);
+    ul.schliessen(); await pause(300);
+    const ulNeu = await neu('UL_neu'); const p12 = await ulNeu.beitreten(sessionCode, 'trainer', '', undefined, trainerToken);
+    pruefung('P-12', 'AT-10.07', 'Übungsleitung lädt neu (neue Fensterkennung, gleiches Token)', 'Beitritt gelingt', p12?.kind === 'JOIN_ACK' ? 'OK' : 'FEHLER', p12?.kind === 'JOIN_ACK' ? '' : `Antwort: ${p12?.message || 'keine'}`);
   } finally {
     clients.forEach(c => c.schliessen());
     srv.proc.kill();
     await pause(200);
     try { fs.rmSync(srv.tmp, { recursive: true, force: true }); } catch (_) {}
+  }
+
+  // Zweiter, kurzer Lauf: Anfragen vom Server-Rechner selbst gelten standardmäßig als vertrauenswürdig.
+  console.log('\n── Ausnahme für den Server-Rechner (Standardbetrieb, PLAN_LOKAL_VERTRAUEN nicht gesetzt)');
+  const lokal = await serverStarten(true);
+  const lokaleClients = [];
+  try {
+    const sz = (await anfrage(lokal.basis, 'POST', '/api/sessions')).json || {};
+    const l1 = await anfrage(lokal.basis, 'GET', '/api/scenarios');
+    pruefung('P-13', 'AT-02.01', 'Server-Rechner liest Szenarien ohne Token (Ein-PC-Betrieb)', 'HTTP 200', l1.status === 200 ? 'OK' : 'FEHLER', `HTTP ${l1.status}`);
+    const c = new Client('UL_lokal', lokal.basisWs); await c.verbinden(); lokaleClients.push(c);
+    const l2 = await c.beitreten(sz.sessionCode, 'trainer', '');
+    pruefung('P-14', 'AT-01.01', 'Übungsleitung am Server-Rechner tritt ohne Token bei', 'Beitritt gelingt', l2?.kind === 'JOIN_ACK' ? 'OK' : 'FEHLER', l2?.kind === 'JOIN_ACK' ? '' : `Antwort: ${l2?.message || 'keine'}`);
+  } finally {
+    lokaleClients.forEach(c => c.schliessen());
+    lokal.proc.kill();
+    await pause(200);
+    try { fs.rmSync(lokal.tmp, { recursive: true, force: true }); } catch (_) {}
   }
 
   const anzahl = art => ergebnisse.filter(e => e.ergebnis === art).length;
