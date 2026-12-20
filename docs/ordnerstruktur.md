@@ -1,0 +1,96 @@
+# 📂 Ordner- und Dateistruktur – Digitale Planübungsplatte
+
+Diese Übersicht beschreibt den Aufbau des Projekt- und Release-Verzeichnisses der **Digitalen Planübungsplatte** sowie die Aufgaben der einzelnen Verzeichnisse und Dateien.
+
+---
+
+## 🌳 Gesamtübersicht
+
+```text
+Digitale Planübungsplatte/
+├── data/                               # Persistente Laufzeit-, Konfigurations- und Übungsdaten
+│   ├── debriefings/                    # Gespeicherte Übungsauswertungen (JSON-Dateien) – zur Laufzeit angelegt
+│   ├── images/                         # Bildverwaltung für Erkundungs- und Leitstellenbilder
+│   │   ├── permanent/                  # Dauerhaft gespeicherte Bilder (PNG/JPG/WebP)
+│   │   └── library.json                # Metadaten-Index der dauerhaften Bildbibliothek
+│   ├── logs/                           # Strukturierte JSONL-Serverlogs (mit Rotation) – zur Laufzeit angelegt
+│   ├── sessions/                       # Sitzungsbezogene temporäre Dateien (z. B. LOCAL/images/) – zur Laufzeit angelegt
+│   ├── organization.json               # Stammdaten: Fahrzeuginstanzen, Einheiten & Einsatzleitung
+│   ├── scenarios.json                  # Dauerhaft gespeicherte Übungsszenarien
+│   ├── tactical-symbol-types.json      # Katalog der Nicht-Fahrzeugzeichen (inkl. eigener SVGs)
+│   └── vehicle-types.json              # Katalog der Fahrzeugtypen (inkl. Standardstärke & SVGs)
+├── docs/                               # Entwickler-Dokumentation
+│   ├── funktionsbeschreibung.md        # Fachliche Funktionsbeschreibung
+│   └── ordnerstruktur.md               # Diese Übersicht
+├── legacy/                             # Archivierte frühere Entwicklungsstände
+│   └── V20-original.html               # Ursprüngliche Einzeldatei-Basisversion
+├── node_modules/                       # Installierte Node.js-Abhängigkeiten (z. B. WebSocket-Bibliothek ws)
+├── public/                             # Web-Frontend, JavaScript-Module & Anwenderhilfen
+│   ├── Benutzerhandbuch Digitale Planübungsplatte.pdf
+│   ├── Hilfe Modusauswahl.html         # Hilfe zur Startseite (start.html)
+│   ├── Hilfe für Teilnehmer.html       # Hilfe für Teilnehmende (Rollen, Lagearbeit, Funk)
+│   ├── Hilfe für Übungsleiter.html     # Hilfe für die Übungsleitung (Vorbereitung & Steuerung)
+│   ├── communication.js                # Hierarchische Befehlskette (Aufträge & Meldungen)
+│   ├── debriefing.js                   # Event-Recorder, Snapshots, 2D/3D-Replay & Exporte
+│   ├── index.html                      # Hauptanwendung (Karte, 3D, Zeichen, HUD, Verwaltung)
+│   ├── organization.js                 # Stammdaten-UI, Rollenzuweisung & Rechteprüfung
+│   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
+│   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
+├── server/                             # Node.js-Backend
+│   └── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
+├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
+│   ├── feuerwehr_fahrzeuge_svg/        # Einzelne SVG-Grafiken der Feuerwehrfahrzeuge & Sammeldatei
+│   ├── Installationsanleitung Digitale Planübungsplatte.pdf
+│   └── Technische Dokumentation Digitale Planübungsplatte.html
+├── CLAUDE.md                           # Arbeitsanweisungen & Leitplanken für Claude Code
+├── LICENSE                             # Lizenzbedingungen (CC BY-NC-SA 4.0)
+├── package.json                        # Projektmetadaten, Startskripte und Abhängigkeiten
+├── package-lock.json                   # Exakte Versionssperre der Node.js-Pakete
+├── Quick-Start.html                    # Eigenständige Offline-/Schnellstart-Anleitung
+├── readme.md                           # Projektbeschreibung für GitHub & Einstieg
+├── start-linux.sh                      # Startskript für Linux (inkl. Node-/Dependency-Prüfung)
+├── start-macos.command                 # Startskript für macOS
+└── start-windows.cmd                   # Startskript für Windows
+```
+
+---
+
+## 📁 Verzeichnisse im Detail
+
+### 1. Hauptverzeichnis (Root)
+Im obersten Verzeichnis liegen die Startskripte, Paketdefinitionen und Einstiegsdokumente:
+* **`start-windows.cmd` / `start-linux.sh` / `start-macos.command`:** Betriebssystemspezifische Startskripte, die die Node.js-Umgebung prüfen und den Server starten.
+* **`package.json` & `package-lock.json`:** Definieren die Projektkonfiguration (`npm start`) und die benötigte WebSocket-Abhängigkeit (`ws`).
+* **`Quick-Start.html`:** Eigenständige Einzeldatei-Variante für den schnellen Offline-Einsatz ohne lokalen Server.
+* **`readme.md` & `LICENSE`:** Überblick über Funktionsumfang, Installation und die *CC BY-NC-SA 4.0*-Lizenz.
+* **`CLAUDE.md` & `docs/`:** Arbeitsanweisungen für Claude Code sowie Entwickler-Dokumentation (Funktionsbeschreibung, Ordnerstruktur).
+
+### 2. `public/` – Browser-Anwendung & Anwenderhilfen
+Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefert:
+* **`start.html`:** Einstiegsseite zur Erstellung einer Netzwerksitzung (6-stelliges Sitzungskürzel) oder zum Beitritt als Teilnehmer.
+* **`index.html`:** Zentrale Arbeitsfläche mit 2D-Karte (Leaflet), 3D-Gebäudeansicht (MapLibre GL), Zeichenfläche (Canvas), Einsatz-HUD sowie den Verwaltungsdialogen für Fahrzeugtypen und taktische Zeichen.
+* **`organization.js`:** Verwaltung von Fahrzeuginstanzen, taktischen Einheiten und der Einsatzleitung sowie die Rollenvergabe im laufenden Betrieb.
+* **`communication.js`:** Abbildung der Befehlskette (Aufträge von oben nach unten, Meldungen auf dem Dienstweg nach oben).
+* **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
+* **`debriefing.js`:** Chronologische Aufzeichnung aller Übungsereignisse, 2D/3D-Replay, Live-Übertragung an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Exporte.
+* **`Benutzerhandbuch Digitale Planübungsplatte.pdf` & `Hilfe *.html`:** Direkt aus der Anwendung heraus aufrufbare Hilfeseiten und das vollständige Handbuch.
+
+### 3. `server/` – Backend & Schnittstellen
+* **`server/server.js`:** Der zentrale Node.js-Server. Er stellt alle statischen Dateien bereit, verwaltet WebSocket-Verbindungen für die Echtzeit-Synchronisierung, prüft Berechtigungen sowie SVG-/Bild-Uploads und speichert Änderungen atomar im Ordner `data/`.
+* **Karten-Proxy:** Die Pfade `/api/map-export` und `/api/map-tile/…` sind Routen in `server/server.js`; ein eigenes Verzeichnis `api/` existiert nicht.
+
+### 4. `data/` – Persistente Daten & Übungsstände
+Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
+* **`vehicle-types.json`:** Definitionen aller verfügbaren Fahrzeugtypen (ID, Bezeichnung, Standardstärke und optionale eigene SVG-Grafik).
+* **`tactical-symbol-types.json`:** Definitionen aller Nicht-Fahrzeugzeichen über die Kategorien *Einheiten*, *Führung*, *Wasser*, *Material* und *Gefahren*.
+* **`organization.json`:** Dauerhaft angelegte Fahrzeuge (mit Funkrufnamen), Einheiten/Züge und die Einsatzleitung.
+* **`scenarios.json`:** Gespeicherte Übungsszenarien inklusive Kartenausschnitt, Einsatzdaten, gesetzten Zeichen, Zeichnungen und Symbol-Snapshot.
+* **`images/`:** Enthält unter `permanent/` dauerhaft gespeicherte Lage- und Erkundungsbilder samt Indexdatei `library.json`.
+* **`debriefings/`:** Archiv aller abgeschlossenen und gespeicherten Debriefings im JSON-Format.
+* **`sessions/` & `logs/`:** Sitzungsspezifische Uploads (z. B. `LOCAL/images/`) sowie rotierende Server-Diagnoseprotokolle.
+* **Hinweis:** `debriefings/`, `logs/` und `sessions/` sind nicht im Repository enthalten, sondern werden vom Server beim Start bzw. bei Bedarf angelegt.
+
+### 5. `Support/`, `legacy/` & `node_modules/`
+* **`Support/`:** Enthält die technische Dokumentation (`Technische Dokumentation Digitale Planübungsplatte.html`), die Installationsanleitung (`Installationsanleitung Digitale Planübungsplatte.pdf`) sowie unter `feuerwehr_fahrzeuge_svg/` alle einzelnen Fahrzeug-SVGs als Vorlagen.
+* **`legacy/`:** Bewahrt ältere Referenzstände (`V20-original.html`) zur Nachvollziehbarkeit auf.
+* **`node_modules/`:** Enthält die installierten Node.js-Pakete (insbesondere `ws` für WebSockets), sodass das Release-Archiv direkt ohne erneuten Download gestartet werden kann.

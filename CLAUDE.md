@@ -1,0 +1,51 @@
+# CLAUDE.md – Digitale Planübungsplatte
+
+## Projektüberblick
+Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (Node.js ≥ 20 + WebSocket-Server + Vanilla JS / Tailwind / Leaflet / MapLibre GL Frontend).
+- **Sprache:** Code-Kommentare, UI-Texte, Fehlermeldungen und Dokumentation konsequent auf **Deutsch**.
+- **Lizenz:** CC BY-NC-SA 4.0 (`LICENSE`).
+
+## Start & Betrieb
+- **Server starten:** `npm start` (oder `./start-linux.sh` / `start-windows.cmd` / `start-macos.command`), Standardport `8080`.
+- **Einstiegspunkte:** `http://localhost:8080/start.html` (Startseite / Session-Erstellung) und `http://localhost:8080/index.html` (Hauptanwendung).
+- **Abhängigkeiten:** Minimalistisch halten (aktuell nur `ws` in `package.json`; keine Build-Pipeline oder Bundler).
+
+## Wichtige Dateien & Module
+- `server/server.js` – HTTP- & WebSocket-Server, REST-Endpunkte (`/api/sessions`, `/api/vehicle-types`, `/api/tactical-symbol-types`, `/api/organization`, `/api/scenarios`, `/api/images`, `/api/debriefings`), atomare Dateispeicherung und serverseitige Rechte-/Rollenautorisierung.
+- `public/index.html` – Hauptoberfläche, zentraler Laufzeitzustand (`window.state`), 2D-Leaflet-Karte, 3D-MapLibre-Ansicht, Zeichen-Canvas, Laufzeitkataloge und Verwaltungsmodale für Fahrzeugtypen und taktische Zeichen.
+- `public/organization.js` – Stammdatenverwaltung (`organization.json`), Rollenzuweisung (`incident_commander`, `unit_leader`, `vehicle_leader`, `observer`) und Rechteberechnung (`window.planPermissions`).
+- `public/communication.js` – Hierarchische Befehlskette (Aufträge abwärts, Meldungen aufwärts).
+- `public/poi_features.js` – POI-Erkundungspunkte, Erkundungsbilder und Auto-/Manual-Reveal.
+- `public/debriefing.js` – Event-Recorder, Snapshots (`FORMAT_VERSION = 20`), 2D/3D-Replay sowie PNG-, HTML-, JSON- und PDF-Exporte.
+- `data/` – Persistierte JSON-Daten (`vehicle-types.json`, `tactical-symbol-types.json`, `organization.json`, `scenarios.json`), Bilder (`images/`) und Debriefings (`debriefings/`). Lokale Test-/Sessiondaten nicht unabsichtlich verändern.
+- `Support/Technische Dokumentation Digitale Planübungsplatte.html` & `public/Hilfe *.html` – Referenz für Architektur, Datenformate und Anwenderfunktionen.
+- `docs/funktionsbeschreibung.md` – Fachliche Referenz (Ausbildungszweck, Rollen nach DV 100, Übungsablauf, Kernfunktionen). Bei fachlichen Fragen zuerst hier nachlesen.
+- `docs/ordnerstruktur.md` – Aufbau des Projekt- und Release-Verzeichnisses.
+
+## Technische Besonderheiten
+- **Monolithische, teils komprimierte Dateien:** `public/index.html` umfasst rund 10.700 Zeilen, `public/start.html` steht in einer einzigen Zeile, `server/server.js` enthält sehr lange Einzeilen. Für Änderungen eindeutige Ankerstellen suchen (z. B. per `grep -a`, da `index.html` von grep als Binärdatei erkannt wird) und keine ungefragten Umformatierungen vornehmen.
+- **Karten-Proxy:** `/api/map-export` und `/api/map-tile/(street|topo|satellite)/z/x/y` sind Routen in `server/server.js` – es gibt **keinen** Ordner `api/`.
+- **Laufzeitordner:** `data/debriefings/`, `data/logs/` und `data/sessions/` sind nicht im Repo, sondern werden vom Server beim Start bzw. bei Bedarf angelegt.
+- **Formatversionen der Daten:** `vehicle-types.json` = `formatVersion 2` (v1 wird automatisch migriert), `tactical-symbol-types.json` = `formatVersion 1`, Debriefing-Snapshots = `FORMAT_VERSION 20` (`public/debriefing.js`). Bei Formatänderungen Migration und Rückwärtskompatibilität beachten.
+- **`Quick-Start.html`** ist eine eigenständige Einzeldatei-Kopie der Anwendung. Änderungen an `public/index.html` werden dort **nicht** automatisch übernommen.
+- **Bestehende WebSocket-Pakettypen** (nicht ungefragt erweitern):
+  - Lage & Karte: `FULL_SYNC`, `TOKEN_ADDED`, `TOKEN_MOVED`, `TOKENS_SYNC`, `DRAWINGS_SYNC`, `CAMERA_SYNC`, `DISPATCH_UPDATED`, `HOME_STATION_UPDATED`, `WIND_UPDATED`, `WEATHER_UPDATED`, `AUTO_REVEAL`, `MANUAL_REVEAL`
+  - Alarmierung & Status: `ALARM_RECEIVED`, `STUDENT_HELLO`, `STUDENT_ALARM_ACK`, `VEHICLE_STATUS_CHANGED`, `REALARM_REQUESTED`, `REALARM_ALERT`, `REALARM_ARRIVED`
+  - Kommunikation: `STATUS_REPORT_ADDED`, `INCIDENT_LOG_SYNC`, `CONTROL_CENTER_MESSAGE`, `CONTROL_CENTER_ACK`, `ASSIGNMENT_CREATED`, `ASSIGNMENT_ACK`, `ASSIGNMENT_COMPLETED`, `ASSIGNMENT_COMPLETION_ACK`, `COMMUNICATION_REPORT_CREATED`, `ROLE_ASSIGNMENT_CHANGED`
+  - Debriefing: `DEBRIEFING_REMOTE_OPEN`, `DEBRIEFING_REMOTE_STATE`, `DEBRIEFING_REMOTE_CAMERA`, `DEBRIEFING_REMOTE_CLOSE`
+
+## Harte Leitplanken & Konventionen
+1. **Keine ungefragte Fachlogik bei UI-Aufgaben:** Wenn reine UI-/Layout-Optimierungen angefragt sind, dürfen keine neuen Features, API-Endpunkte, WebSocket-Pakettypen oder Datenmodell-Änderungen eingeführt werden.
+2. **DOM-IDs & Modul-Hooks stabil halten:** Vorhandene IDs, CSS-Klassen (`.trainer-only`, `.cat-tab`, `.tool-btn`, `.color-swatch` etc.) und globale Schnittstellen (`window.state`, `window.planPermissions`, `window.planOrganization*`, `window.planCommunication`, `window.Debriefing`) dürfen nicht brechen.
+3. **Rollen- & Ansichtsmodi beachten:** Alle Änderungen müssen in allen Ansichten funktionieren:
+   - Trainer-Ansicht (Standard)
+   - Teilnehmer-Ansicht (`?role=student` / `body.student-window-mode`)
+   - Passiver Observer-Modus (`?role=observer` / `body.observer-mode` / zugewiesene Observer-Rolle – strikt schreibgeschützt)
+   - Präsentationsmodus (`body.presentation-mode`) sowie Responsive-Layout (`< 1024px`)
+4. **2D- und 3D-Konsistenz:** Zeichenwerkzeuge sind nur in 2D aktiv; 3D projiziert vorhandene Tokens und Zeichnungen georeferenziert über MapLibre GL + SVG-Overlay.
+5. **Sicherheit & Validierung:** SVG-Uploads (max. 256 KiB) und Bild-Uploads (max. 8 MB) unterliegen strikten lokalen und serverseitigen Prüfungen – keine Lockerungen vornehmen.
+
+## Arbeitsweise für Änderungen
+- Vor größeren Änderungen zuerst betroffene Stellen lesen und einen kurzen Umsetzungsplan vorschlagen.
+- Nach Änderungen Syntax/Startfähigkeit prüfen (`npm run check` bzw. `node --check server/server.js` sowie Prüfung der Browser-Konsole in Trainer- und Teilnehmer-Ansicht).
+- Bei funktionalen Änderungen prüfen, ob `public/Hilfe für Übungsleiter.html`, `public/Hilfe für Teilnehmer.html`, `Support/Technische Dokumentation Digitale Planübungsplatte.html` `readme.md` oder die Dokumente in `docs/` nachgezogen werden müssen.

@@ -1,0 +1,131 @@
+# 🚒 Fachliche Funktionsbeschreibung – Digitale Planübungsplatte
+
+Diese Beschreibung dient als fachliche Referenz für die Weiterentwicklung der **Digitalen Planübungsplatte** (z. B. zur Einbindung in Claude Code). Sie erklärt den Ausbildungszweck, die Rollen und Führungsstrukturen, den typischen Übungsablauf sowie sämtliche Kernfunktionen aus feuerwehrtaktischer Sicht.
+
+---
+
+## 1. Ausbildungszweck und Grundprinzip
+
+Die **Digitale Planübungsplatte** ist ein browserbasiertes Ausbildungswerkzeug für die **Führungs- und Einsatzausbildung der Feuerwehr** (z. B. Truppführer-, Gruppenführer-, Zugführer- und Verbandsführerausbildung sowie Stabs-/Führungsunterstützungsübungen).
+
+Sie überträgt das klassische analoge Planübungskonzept (Lagekarte, Modellfahrzeuge, taktische Zeichen, Lagemeldungen) in eine vernetzte Echtzeit-Umgebung:
+- **Übungsleitung** bereitet Lagen vor, steuert Einsatzentwicklung, Erkundungsergebnisse, Leitstelle und Nachbesprechung.
+- **Teilnehmende** übernehmen konkrete Führungsfunktionen, treffen taktische Entscheidungen auf der Karte, erteilen Aufträge, geben Lagemeldungen ab und melden Digitalfunk-Status.
+- **Beobachtende (Observer)** verfolgen die Lageentwicklung passiv und schreibgeschützt (z. B. auf Beamer/Smartboard oder eigenen Endgeräten).
+
+---
+
+## 2. Betriebsarten & Sitzungsmodell
+
+1. **Netzwerkbetrieb (Standard):**
+   - Die Übungsleitung startet auf `start.html` eine Übungssitzung und erhält einen **6-stelligen Übungscode** sowie die lokalen IPv4-Netzwerkadressen des Servers.
+   - Teilnehmende treten über ihren Browser mit eindeutigem **Benutzernamen** und **Übungscode** bei.
+2. **Ein-PC- / Beamer-Betrieb:**
+   - Übungsleitung und zusätzliche Teilnehmer- oder Observer-Fenster laufen parallel auf demselben Rechner (über `http://localhost:8080` bzw. die Schaltfläche **Teilnehmer beobachten**).
+3. **Offline-Modus (Taktik-Brett & Quick-Start):**
+   - Ohne Internetverbindung steht innerhalb der Anwendung das neutrale **Taktik-Brett** zur Verfügung; zusätzlich existiert mit `Quick-Start.html` eine eigenständige Einzeldatei-Variante.
+
+---
+
+## 3. Rollenmodell & Führungsstruktur (DV 100)
+
+Die Anwendung unterscheidet zwischen der steuernden **Übungsleitung** und den **Teilnehmenden** mit zugewiesenen Führungsfunktionen:
+
+| Rolle | Vergabe | Fachliche Aufgabe & Berechtigungen |
+| :--- | :--- | :--- |
+| **Übungsleitung** | 1× pro Sitzung | Steuert Gesamtübung: pflegt Stammdaten/Kataloge, löst Einsätze aus, weist Teilnehmenden Rollen zu, deckt verdeckte Lageelemente manuell auf, versendet Leitstellenmeldungen, dokumentiert eingehende Funksprüche und leitet das Debriefing. |
+| **Einsatzleiter (EL)** | Exklusiv (max. 1×) | Führt den Gesamteinsatz: sieht alle alarmierten Kräfte, stellt das Führungsfahrzeug der Einsatzleitung auf, setzt dessen Funkstatus, gibt Lagemeldungen an die Leitstelle ab, löst Nachalarme aus und erteilt Aufträge an Einheitsführer. |
+| **Einheitsführer (EinFü)** | 1× je aktivierter Einheit | Führt die Fahrzeuge seiner taktischen Einheit (z. B. Löschzug), soweit diese keinem eigenen Fahrzeugführer unterstehen. Empfängt Aufträge vom Einsatzleiter, meldet auf dem Dienstweg nach oben und erteilt Aufträge an unterstellte Fahrzeugführer. |
+| **Fahrzeugführer (FzFü)** | 1× je aktiviertem Fahrzeug | Stellt sein zugewiesenes Fahrzeug auf, bewegt es auf der Platte, setzt dessen Digitalfunk-Status (inkl. Ausrückstärke bei Status 3), empfängt Aufträge vom Einheitsführer und gibt Meldungen an diesen ab. |
+| **Observer** | Beliebig oft | Passiver, schreibgeschützter Beobachtungsmodus: wählt einen verbundenen Teilnehmer aus und spiegelt dessen Kartenausschnitt (2D/3D), Aufträge, Nachalarm-Countdowns und Pop-ups live. |
+
+### Fachliche Rückfallberechtigung
+Ist in einer Übung **kein Einsatzleiter** besetzt, dürfen Einheitsführer alarmierter Einheiten (bzw. Fahrzeugführer alarmierter Fahrzeuge ohne besetzten Einheitsführer) ebenfalls Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen.
+
+---
+
+## 4. Stammdaten & Katalogverwaltung
+
+Vor oder zwischen Übungen pflegt die Übungsleitung dauerhaft gespeicherte Grundlagen:
+
+1. **Fahrzeugtypen (`vehicle-types.json`):**
+   - Pflege verfügbarer Fahrzeugtypen mit unveränderlicher technischer ID, Anzeigename, **Standard-Ausrückstärke** (*Führer / Mannschaft / Atemschutzgeräteträger*) sowie optional eigener SVG-Grafik (max. 256 KiB).
+   - Löschschutz bei aktiver Verwendung in Stammdaten oder Szenarien.
+2. **Taktische Zeichen (`tactical-symbol-types.json`):**
+   - Pflege der Nicht-Fahrzeugzeichen über fünf fachliche Kategorien:
+     - *Einheiten / Formationen* (z. B. Trupp, Staffel, Gruppe, Zug, AGT, ASÜ)
+     - *Führung / Orte* (z. B. Befehlsstelle, Abschnittsleitung, Bereitstellungsraum, Patientenablage, Sammelplatz, RTH-Landeplatz)
+     - *Löschwasser* (Unterflurhydrant, Überflurhydrant, offenes Gewässer)
+     - *Material* (Tragkraftspritze, B-/C-/D-/Schaumstrahlrohr, Verteiler, Material-/Schrottablage, Beleuchtung, Leiter, Lüfter)
+     - *Gefahren* (Entstehungsbrand, Vollbrand, VU, Gefahrgut/ABC, Vermisst, Verletzt, Einsturz, Explosion, Hochwasser, Ölspur, Baum, POI)
+   - Unterstützung eigener SVG-Grafiken, Schutz eingebauter Systemzeichen sowie automatischer **Szenario-Symbolsnapshots** für rückwärtskompatible Szenarien.
+3. **Einheiten & Führung (`organization.json`):**
+   - Anlegen konkreter **Fahrzeuginstanzen** (Fahrzeugtyp, Funkrufname wie `5-44-1`, Standardstärke, Option *Fahrzeugführer*).
+   - Zusammenfassen von Fahrzeugen zu **taktischen Einheiten** (z. B. Löschzug, Option *Einheitsführer*).
+   - Optionale Aktivierung einer übergeordneten **Einsatzleitung** samt Führungsfahrzeug (z. B. KdoW / ELW).
+
+---
+
+## 5. Einsatzvorbereitung, Szenarien & Alarmierung
+
+### Neuen Einsatz anlegen
+Die Übungsleitung erfasst:
+- **Alarmstichwort & Alarmstufe** (z. B. B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4 oder Schnellwahl-Vorlagen),
+- **Einsatzzeit** und **Einsatzadresse** (inkl. Adresssuche auf der Vorschaukarte),
+- **Initiale Einsatzmeldung / Lagebeschreibung**,
+- **Alarmierte Kräfte** (ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten; ohne Stammdaten Fahrzeugtypen nach Stückzahl),
+- **Initiales Gefahrensymbol** auf der Karte (wahlweise sofort sichtbar oder zunächst verdeckt, mit Aufdeckungsmodus und optionalem Erkundungsbild).
+
+### Wirkung der Alarmierung
+- Bei den betroffenen Teilnehmenden öffnet sich ein **bestätigungspflichtiges Alarm-Pop-up** mit Stichwort, Adresse, Lage und den für ihren Führungsbereich relevanten Fahrzeugen.
+- Der **Einsatz-Timer** startet automatisch (während der Übung pausierbar und auf `1×`, `5×` oder `15×` beschleunigbar).
+
+### Szenarien speichern & laden (`scenarios.json`)
+- Vollständige Übungslagen (Kartenausschnitt, Kartenebene, Einsatzdaten, Wind/Wetter, gesetzte Zeichen, Zeichnungen und Symbol-Snapshot) lassen sich speichern, aktualisieren, filtern sowie als JSON ex- und importieren.
+- Beim Laden eines Szenarios fragt die Anwendung automatisch bis zu zwei reale **OpenStreetMap-Hydranten** im Umkreis von 250 m ab und setzt sie auf die Karte.
+
+---
+
+## 6. Taktische Lagearbeit in 2D und 3D
+
+1. **Kartenebenen & Umgebung:**
+   - **2D-Karten:** Gebäudekarte mit Hausnummern (OpenFreeMap / optional MapTiler-Key), Straßenkarte, Topografische Karte, Luftbild mit Straßennamen sowie das offline nutzbare Taktik-Brett.
+   - **3D-Gebäudeansicht:** Bei aktiver Gebäudekarte umschaltbar auf dreh- und neigbare 3D-Gebäudekörper; alle taktischen Zeichen und 2D-Zeichnungen werden georeferenziert in 3D projiziert.
+   - **Orientierung & Rahmenbedingungen:** Definierbares Heimat-Gerätehaus (Startpunkt), Planquadrat-Raster (`A1–H8` in drei Größen), Kartenausschnitt fixieren (*Platte fixieren*), synchronisierte **Windrichtung** (45°-Schritte) und **Wetterlage**.
+2. **Taktische Zeichen:**
+   - Alarmierte Fahrzeuge werden über Schnellzugriff-Chips im Einsatz-HUD auf der Platte positioniert (jeweils einmalig).
+   - Freie taktische Zeichen werden per Klick oder Drag & Drop aus der linken Palette gesetzt und im **Objekt-Inspektor** bearbeitet (Funkrufname/Bezeichnung, Auftrag/Zusatzinfo, Drehung, Größe, Verdeckt-Status).
+3. **Taktische Zeichnungen (in 2D):**
+   - *B-Leitung* (blau gestrichelt), *C-Leitung* (rot gestrichelt), *Angriffs-/Vornahmepfeil*, *Arbeitsbereich* (rot), *Absperrbereich* (gelb), *Äußerer Bereich* (grün), *Freihand-Stift* und *Textnotiz*.
+
+---
+
+## 7. Verdeckte Lageelemente, POI & Erkundung
+
+Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezielle **POI – Erkundungspunkte** zunächst verborgen vorbereitet werden:
+- **Aufdeckungsmodus „Automatisch bei Annäherung“:** Sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit (z. B. Trupp, AGT, Gruppenführer, Löschfahrzeug, ELW) auf ca. **28 m** (bzw. 90 px im Offline-Brett) heranführen, wird das Objekt automatisch für alle sichtbar.
+- **Aufdeckungsmodus „Nur manuell durch Übungsleitung“:** Das Objekt bleibt verborgen, bis die Übungsleitung es nach entsprechender Erkundungsmeldung manuell freigibt.
+- **Erkundungsbilder:** Gefahren- und POI-Symbole können mit Fotos (PNG, JPG, WebP bis 8 MB aus Upload oder dauerhafter Bildbibliothek) verknüpft werden. Nach dem Aufdecken öffnet ein Bild-Badge am Symbol die Großansicht.
+
+---
+
+## 8. Funk, Befehlskette & Einsatzprotokoll
+
+1. **Hierarchische Auftragskommunikation (Befehlskette):**
+   - **Abwärts (Aufträge):** Einsatzleiter erteilen Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Aufträge erscheinen beim Empfänger als bestätigungspflichtiges Pop-up sowie als *Aktueller Auftrag* und werden über **Erledigt melden** abgeschlossen.
+   - **Aufwärts (Meldungen):** Fahrzeugführer melden an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter.
+2. **Leitstellenkommunikation:**
+   - **Meldung der Leitstelle:** Die Übungsleitung sendet Funksprüche oder Lagebilder entweder als Broadcast an alle oder gezielt an ausgewählte Teilnehmende (mit Empfangsbestätigung).
+   - **Lagemeldung & Nachalarm:** Berechtigte Führungskräfte senden Lagemeldungen (optional mit Alarmstufenerhöhung) und fordern Kräfte per **Nachalarm** an (60-Sekunden-Anfahrtscountdown bis zur Freigabe auf der Platte). Zusätzlich kann die Übungsleitung per Funk eingegangene Meldungen direkt im Einsatzprotokoll erfassen.
+3. **Digitalfunk-Status (0–6) & Ausrückstärke:**
+   - Führungskräfte setzen für ihre Fahrzeuge die Status `0` bis `6` (`0` = Prioritärer Sprechwunsch, `1` = Einsatzbereit über Funk, `2` = Einsatzbereit auf Wache, `3` = Einsatz übernommen / Anfahrt, `4` = Einsatzstelle erreicht, `5` = Sprechwunsch, `6` = Nicht einsatzbereit).
+   - Bei **Status 3** wird die konkrete **Ausrückstärke** (`Führer/Mannschaft (PA-Träger)`, z. B. `1/8 (4PA)`) erfasst und für den Einsatz festgeschrieben.
+
+---
+
+## 9. Übungsende & Debriefing (Nachbesprechung)
+
+Beim Beenden eines Einsatzes entscheidet die Übungsleitung zwischen **Platte leeren** oder **Debriefing starten**:
+- **Chronologische Timeline & 2D/3D-Replay:** Alle relevanten Ereignisse (Alarmierung, Aufträge, Meldungen, Statuswechsel, Rollenwechsel, Aufdeckungen, Bewegungen, Zeichnungen) werden mit Übungszeit aufgezeichnet. Jeder Eintrag rekonstruiert den damaligen Lage- und Kommunikationszustand und lässt sich per Zeitleiste oder Wiedergabe-Funktion in **2D und 3D** abspielen.
+- **Mehrkriterien-Filter:** Filterung nach Ereignisart (*Führung, Aufträge, Meldungen, Status, Lage, Alarmierung*), Organisationsbezug (*Einsatzleitung, Einheit, Fahrzeug*) und *Nur Kommunikation*.
+- **Live-Übertragung & Exporte:** Die Übungsleitung kann die Debriefing-Ansicht inklusive Kameraposition live auf alle Teilnehmergeräte übertragen. Alle Erkundungs- und Leitstellenbilder werden eingebettet, und das Debriefing kann im Archiv gespeichert sowie als **PNG**, **JSON**, eigenständige **HTML-Datei** oder **PDF / Druckansicht** exportiert werden.
