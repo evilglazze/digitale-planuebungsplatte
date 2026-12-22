@@ -366,6 +366,33 @@ async function hauptprogramm() {
     const mal = ul.nachrichten.slice(ab).filter(m => m.packet?.messageId === 's_doppelt').length;
     pruefung('S-39', 'AT-10.05', 'Nach einer Störung erneut gesendetes Paket wird nur einmal verarbeitet', mal === 1, `${mal}-mal verteilt`);
 
+    // S-41 bis S-43 Störung der Übungsleitung: Ereignisse der Teilnehmenden gehen nicht verloren
+    const ulAlt = await new Promise(async ok => { ul.abbrechen(); await pause(200); const c = await neu('UL-Wieder', ul.senderId); ok({ c, ack: await c.beitreten(sessionCode, 'trainer', '', trainerToken) }); });
+    const seqVorher = ulAlt.ack?.seq;
+    ulAlt.c.abbrechen(); await pause(200);
+    tn.el.paket('STATUS_REPORT_ADDED', { incidentLog: [{ type: 'status', time: '12:34:56', text: 'Lage waehrend Stoerung' }] });
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [strich('s_z_stoerung')], removed: [] });
+    tn.fza.paket('VEHICLE_STATUS_CHANGED', { code: 5, vehicleId: 's_v1' });
+    await pause(300);
+    const ulNeu = await neu('UL-Zurueck', ul.senderId);
+    ulNeu.sessionCode = sessionCode; ulNeu.rolle = 'trainer';
+    ulNeu.roh({ kind: 'JOIN', sessionCode, role: 'trainer', senderId: ul.senderId, trainerToken, lastSeq: seqVorher });
+    const zurueck = await ulNeu.warteAuf(m => m.kind === 'JOIN_ACK');
+    const typen = (zurueck?.missed || []).map(e => e.packet.type).join();
+    pruefung('S-41', 'AT-10.05', 'Übungsleitung erhält nach einer Störung die verpassten Ereignisse in richtiger Reihenfolge', typen === 'STATUS_REPORT_ADDED,DRAWINGS_SYNC,VEHICLE_STATUS_CHANGED' && zurueck.missed.every(e => e.ageMs >= 0 && e.packet.senderName), typen);
+    ab = tn.el.nachrichten.length; let abNeu = ulNeu.nachrichten.length;
+    ulNeu.paket('FULL_SYNC', { ...r2, keepTokens: true, incidentLog: [], vehicleStatuses: { s_v1: 1 } });
+    const nachStoerung = (await tn.el.sync('FULL_SYNC', ab))?.packet?.payload, korrektur = await ulNeu.sync('INCIDENT_LOG_SYNC', abNeu);
+    pruefung('S-42', 'AT-10.05', 'Veralteter Stand der Übungsleitung löscht weder Einsatzprotokoll noch Fahrzeugstatus', nachStoerung?.vehicleStatuses?.s_v1 === 5 && [nachStoerung, korrektur?.packet?.payload].every(p => p?.incidentLog?.some(e => e.text === 'Lage waehrend Stoerung')), `Status ${nachStoerung?.vehicleStatuses?.s_v1}`);
+    ulNeu.roh({ kind: 'PING', id: 1, seq: zurueck?.seq }); await ulNeu.warteAuf(m => m.kind === 'PONG');
+    ulNeu.abbrechen(); await pause(200);
+    const ulWieder = await neu('UL-Bestaetigt', ul.senderId);
+    ulWieder.sessionCode = sessionCode; ulWieder.rolle = 'trainer';
+    ulWieder.roh({ kind: 'JOIN', sessionCode, role: 'trainer', senderId: ul.senderId, trainerToken, lastSeq: seqVorher });
+    const erneut43 = await ulWieder.warteAuf(m => m.kind === 'JOIN_ACK');
+    pruefung('S-43', 'AT-10.05', 'Bestätigte Ereignisse werden nicht erneut geliefert', Array.isArray(erneut43?.missed) && erneut43.missed.length === 0, `${erneut43?.missed?.length} Ereignisse`);
+    ul = ulWieder;
+
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
     ab = tn.el.nachrichten.length;
     ul.paket('FULL_SYNC', { ...r2, timer: { running: true, seconds: 100, speed: 1, snapshotAt: Date.now() - 33000 } });

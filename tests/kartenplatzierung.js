@@ -80,11 +80,18 @@ async function netzausfall(browser, basis, fehlerImBrowser) {
     const ul = await fenster(ueber, 'trainer'), tn = await fenster(basis, 'student', '&username=Netz');
     const banner = () => ul.evaluate(() => { const b = document.getElementById('network-connection-banner'); return !!b && !b.classList.contains('hidden'); });
     const strich = (seite, id) => seite.evaluate(id => { const m = state.map.getCenter(), z = { id, type: 'arrow', color: '#EF4444', ownerRole: state.isStudentWindow ? 'student' : 'trainer', ownerName: currentActorName(), points: [{ lat: m.lat, lng: m.lng }, { lat: m.lat + 0.0003, lng: m.lng }] }; state.drawings.push(z); broadcastDrawingChange([z]); }, id);
+    await ul.evaluate(() => { const d = canonicalDispatch(state.dispatch); broadcastLiveSync('ALARM_RECEIVED', { dispatch: { ...d, keyword: 'Netz' } }); const m = state.map.getCenter(), t = { uid: 'n_z', symbolId: 'trupp', lat: m.lat, lng: m.lng, label: 'Trupp', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Netz' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); });
     await pause(5000);
     const ruhigVorher = !(await banner());
     stumm = true; for (const v of offen) v.stumm = true;
     const beginn = Date.now();
     await strich(ul, 'n_ul'); await strich(tn, 'n_tn');
+    await tn.evaluate(() => {
+      const t = state.tokens.find(x => x.uid === 'n_z');
+      for (const text of ['Tr', 'Trupp', 'Trupp 1']) { t.label = text; broadcastTokenChange(t, ['label']); }
+      broadcastLiveSync('STUDENT_ALARM_ACK', { keyword: 'Netz' });
+    });
+    const stoerungsZeit = await tn.evaluate(() => Date.now());
     await ul.evaluate(() => { state.windAngle = 123; broadcastLiveSync('WIND_UPDATED', { windAngle: 123, windSpeed: 7 }); });
     const gemeldet = await ul.waitForFunction(() => !networkJoined && /unterbrochen/.test(document.getElementById('network-connection-banner')?.textContent || ''), null, { timeout: 20000 }).then(() => true, () => false);
     const dauer = Date.now() - beginn;
@@ -92,7 +99,9 @@ async function netzausfall(browser, basis, fehlerImBrowser) {
     stumm = false;
     const zurueck = await ul.waitForFunction(() => networkJoined, null, { timeout: 25000 }).then(() => true, () => false); await pause(800);
     const stand = await Promise.all([ul, tn].map(s => s.evaluate(() => `${state.drawings.map(d => d.id).sort().join()} Wind ${state.windAngle}`)));
-    return { ruhigVorher, gemeldet, dauer, zurueck, bannerWeg: !(await banner()), stand };
+    const verlauf = await ul.evaluate(() => state.debrief.events.map(e => ({ actor: e.actor, type: e.type, label: e.label, at: Date.parse(e.timestamp), sek: e.exerciseSeconds, striche: 0 })).map((e, i) => ({ ...e, striche: state.debrief.snapshots.find(s => s.eventIndex === i)?.state.drawings.length })));
+    const protokolle = await Promise.all([ul, tn].map(s => s.evaluate(() => state.incidentLog.filter(e => e.type === 'alarm_ack' && e.actor === 'Netz').length)));
+    return { verlauf, stoerungsZeit, protokolle, ruhigVorher, gemeldet, dauer, zurueck, bannerWeg: !(await banner()), stand };
   } finally { for (const v of offen) v.zu(); leitung.close(); }
 }
 
@@ -373,9 +382,9 @@ async function hauptprogramm() {
     await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); const leer = await alleGleich('');
     pruefung('K-45', '„Alle löschen“ entfernt bei Teilnehmenden nur eigene, bei der Übungsleitung alle Zeichnungen', nurUl.every(x => x === 'u3,u4') && leer.every(x => x === ''), { nurUl, leer });
 
-    // t4 entstand, während die Übungsleitung getrennt war: steht in der Lage, aber nicht als eigener Eintrag im Verlauf (siehe docs/todo.md).
+    // Vier Leitungen: t4 entstand, während die Übungsleitung getrennt war, und wird nachgetragen.
     const zVerlauf = await ul.evaluate(() => state.debrief.events.filter(e => e.type === 'DRAWINGS_SYNC').map(e => `${e.actor}: ${e.title || ''} ${e.text || e.description || e.label || ''}`.trim()));
-    pruefung('K-46', 'Debriefing: Zeichnungen stehen einzeln mit richtigem Urheber und Text im Verlauf', zVerlauf.filter(x => /^Karte: .*C-Schlauchleitung eingezeichnet/.test(x)).length === 3 && zVerlauf.some(x => /^Karte: .*Pfeil eingezeichnet/.test(x)) && zVerlauf.some(x => /^Übungsleitung: .*C-Schlauchleitung gelöscht/.test(x)) && zVerlauf.some(x => /^Karte: .*Taktische Eintragungen gelöscht/.test(x)), zVerlauf);
+    pruefung('K-46', 'Debriefing: Zeichnungen stehen einzeln mit richtigem Urheber und Text im Verlauf', zVerlauf.filter(x => /^Karte: .*C-Schlauchleitung eingezeichnet/.test(x)).length === 4 && zVerlauf.some(x => /^Karte: .*Pfeil eingezeichnet/.test(x)) && zVerlauf.some(x => /^Übungsleitung: .*C-Schlauchleitung gelöscht/.test(x)) && zVerlauf.some(x => /^Karte: .*Taktische Eintragungen gelöscht/.test(x)), zVerlauf);
 
     console.log('── Nur Koordinaten: Fenstergröße, Speicherung, Altdaten');
     await ul.evaluate(() => {
@@ -516,6 +525,9 @@ async function hauptprogramm() {
     const ausfall = await ausfallPruefung;
     pruefung('K-47', 'Verstummt das Netz, erscheint der Hinweis nach rund zehn Sekunden, vorher nicht', ausfall.ruhigVorher && ausfall.gemeldet && ausfall.dauer < 14000, ausfall);
     pruefung('K-48', 'Danach verbindet sich das Fenster selbst; Zeichnungen beider Seiten und die Windänderung sind überall da', ausfall.zurueck && ausfall.bannerWeg && ausfall.stand.every(x => x === 'n_tn,n_ul Wind 123'), ausfall);
+    const nachgetragen = (ausfall.verlauf || []).filter(e => e.actor === 'Netz'), aufsteigend = (ausfall.verlauf || []).every((e, i, a) => !i || (e.at >= a[i - 1].at && e.sek >= a[i - 1].sek));
+    pruefung('K-49', 'Debriefing: Ereignisse der Teilnehmenden während der Störung stehen einzeln mit Urheber und tatsächlicher Zeit im Verlauf', nachgetragen.map(e => e.type).join() === 'DRAWINGS_SYNC,TOKENS_SYNC,STUDENT_ALARM_ACK' && /„Trupp 1“/.test(nachgetragen[1].label) && nachgetragen.every(e => Math.abs(e.at - ausfall.stoerungsZeit) < 2000 || /geschehen um/.test(e.label)) && aufsteigend, ausfall.verlauf);
+    pruefung('K-50', 'Alarmquittung aus der Störung steht danach genau einmal im Einsatzprotokoll beider Fenster', ausfall.protokolle?.every(n => n === 1), ausfall.protokolle);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

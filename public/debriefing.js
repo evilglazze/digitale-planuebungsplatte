@@ -95,6 +95,7 @@ function queueTokenEdit(payload,actor){const tokens=clone(state.tokens);(payload
  for(const uid of uids){
   const pending=pendingTokenEdits.get(uid),before=pending?pending.before:recorded.get(uid);if(pending)clearTimeout(pending.timer);
   const current=()=>state.tokens.find(t=>t.uid===uid);
+  if(replayedPacket&&!pending){const label=replayedPacket.superseded?'':tokenChangeText(before,current());if(label)record('TOKENS_SYNC',{tokens:clone(state.tokens),label},actor);continue;}
   if(!tokenChangeText(before,current())){pendingTokenEdits.delete(uid);continue;}
   pendingTokenEdits.set(uid,{before,timer:setTimeout(()=>{pendingTokenEdits.delete(uid);record('TOKENS_SYNC',{tokens:clone(state.tokens),label:tokenChangeText(before,current())},actor);},1000)});
  }
@@ -176,6 +177,15 @@ function friendlyText(type,p={}){
  }
 }
 function category(t){if(/ASSIGNMENT/.test(t))return'auftrag';if(/STATUS|ACK/.test(t))return'status';if(/TOKEN|DRAWING|MAP_LAYER|AUTO_REVEAL|MANUAL_REVEAL/.test(t))return'lage';if(/CONTROL_CENTER|REPORT/.test(t))return'meldung';if(/ALARM|REALARM|DISPATCH/.test(t))return'einsatz';return'sonstiges';}
+// Zeitpunkt eines Eintrags. Nach einer Verbindungsstörung nachgetragene Ereignisse erhalten ihre tatsächliche Zeit. Hat die
+// Übungsleitung inzwischen selbst etwas aufgezeichnet, bleibt der Verlauf aufsteigend und der Text nennt die Uhrzeit.
+function eventTime(d){
+ const now=Date.now(),seconds=Number(state.timerSeconds||0);
+ if(!replayedPacket)return{timestamp:new Date(now).toISOString(),exerciseSeconds:seconds,note:''};
+ const at=now-replayedPacket.ageMs,last=d.events.at(-1),then=Math.max(0,Math.round(seconds-(state.timerRunning?replayedPacket.ageMs/1000*(Number(state.timerSpeed)||1):0)));
+ if(!last||Date.parse(last.timestamp)<=at)return{timestamp:new Date(at).toISOString(),exerciseSeconds:Math.max(then,Number(last?.exerciseSeconds)||0),note:''};
+ return{timestamp:last.timestamp,exerciseSeconds:last.exerciseSeconds,note:` (nachgetragen, geschehen um ${new Date(at).toLocaleTimeString('de-DE')})`};
+}
 function record(type,payload={},actor='Übungsleitung',transportMessageId=''){
  if(!relevantTypes.has(type))return;
  if(type==='TOKEN_MOVED'){if(payload.final!==true)return;if([payload.fromLat,payload.fromLng,payload.lat,payload.lng].every(Number.isFinite)&&metersBetweenGeo(payload.fromLat,payload.fromLng,payload.lat,payload.lng)<0.1)return;}
@@ -188,7 +198,8 @@ function record(type,payload={},actor='Übungsleitung',transportMessageId=''){
  if(communicationId){const message=communicationMessageForDebrief(type,payload);if(message)upsertMessage(message);}
  const eventPayload=communicationId?normalizedCommunicationPayload(payload):clone(payload);
  const text=friendlyText(type,payload);if(!text)return;
- const ev={id:`evt_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,timestamp:type==='ROLE_ASSIGNMENT_CHANGED'&&payload.timestamp?payload.timestamp:new Date().toISOString(),exerciseSeconds:type==='ROLE_ASSIGNMENT_CHANGED'&&Number.isFinite(Number(payload.exerciseSeconds))?Number(payload.exerciseSeconds):Number(state.timerSeconds||0),type,category:category(type),actor:payload.actor||actor||'System',label:text,payload:eventPayload,context:communicationId?{messageId:communicationId}:{}};
+ const when=eventTime(d);
+ const ev={id:`evt_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,timestamp:type==='ROLE_ASSIGNMENT_CHANGED'&&payload.timestamp?payload.timestamp:when.timestamp,exerciseSeconds:type==='ROLE_ASSIGNMENT_CHANGED'&&Number.isFinite(Number(payload.exerciseSeconds))?Number(payload.exerciseSeconds):when.exerciseSeconds,type,category:category(type),actor:payload.actor||actor||'System',label:text+when.note,payload:eventPayload,context:communicationId?{messageId:communicationId}:{}};
  d.events.push(ev);
  if(type==='ROLE_ASSIGNMENT_CHANGED')appendLeadershipEvent({id:payload.id||ev.id,type,timestamp:ev.timestamp,exerciseSeconds:ev.exerciseSeconds,actor:ev.actor,previousAssignment:clone(payload.previousAssignment||null),newAssignment:clone(payload.newAssignment||null)});
  d.snapshots.push({eventIndex:d.events.length-1,exerciseSeconds:ev.exerciseSeconds,state:fullSnapshot()});

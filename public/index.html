@@ -8369,6 +8369,10 @@
         // Gesendete Pakete, deren Empfang noch kein Lebenszeichen des Servers bestätigt hat.
         // Zeichen und Zeichnungen führen dafür unconfirmedTokenPackets.
         let networkUnconfirmedPackets = [];
+        // Übungsleitung: laufende Nummer des letzten Ereignisses der Teilnehmenden, das hier angekommen ist
+        let networkLastEventSeq = null;
+        // Gesetzt, solange verpasste Ereignisse nach einer Störung eingespielt werden: { ageMs, superseded }
+        let replayedPacket = null;
 
         function showNetworkConnectionBanner(text) {
             let banner = document.getElementById('network-connection-banner');
@@ -8964,6 +8968,44 @@
             renderNetworkParticipants();
         }
 
+        function deliverSyncPacket(packet) {
+            handleIncomingSyncMessage(packet);
+            const handler = /^ASSIGNMENT_/.test(packet.type || '') ? 'handleAssignmentPacket' : /^COMMUNICATION_/.test(packet.type || '') ? 'handleMessagePacket' : null;
+            if (!handler) return;
+            if (typeof window.planCommunication?.[handler] === 'function') window.planCommunication[handler](packet);
+            else window.dispatchEvent(new CustomEvent('plan-role-message', { detail: packet }));
+        }
+        // Übungsleitung nach einer Störung: spielt die verpassten Ereignisse der Teilnehmenden in ihrer Reihenfolge ein,
+        // damit Lage, Einsatzprotokoll und Debriefing vollständig sind. Eigene Änderungen gehen erst danach hinaus.
+        function replayMissedPackets(envelope, queued) {
+            const restored = envelope.restore.payload, missed = Array.isArray(envelope.missed) ? envelope.missed : [], log = restored.incidentLog || [];
+            const ownDispatch = queued.some(packet => packet.type === 'DISPATCH_UPDATED') ? JSON.parse(JSON.stringify(state.dispatch)) : null;
+            const uids = packet => [...(packet.payload?.changed || []).map(token => token?.uid), ...(packet.payload?.removed || [])];
+            const arrived = { unitIds: [], vehicleIds: [] };
+            missed.forEach((entry, index) => {
+                const packet = entry.packet;
+                if (Number.isFinite(entry.logLength)) packet.payload.incidentLog = JSON.parse(JSON.stringify(log.slice(0, entry.logLength)));
+                if (packet.type === 'REALARM_ARRIVED') { arrived.unitIds.push(...(packet.payload.addedUnitIds || [])); arrived.vehicleIds.push(...(packet.payload.addedVehicleIds || [])); }
+                // Zwischenstände beim Tippen: nur die letzte Änderung innerhalb einer Sekunde wird aufgezeichnet.
+                const superseded = packet.type === 'TOKENS_SYNC' && missed.slice(index + 1).some(next => next.packet.type === 'TOKENS_SYNC' && next.packet.senderId === packet.senderId && entry.ageMs - next.ageMs < 1000 && uids(next.packet).some(uid => uids(packet).includes(uid)));
+                replayedPacket = { ageMs: entry.ageMs, superseded };
+                try { deliverSyncPacket(packet); }
+                catch (error) { console.error('Verpasstes Ereignis konnte nicht eingespielt werden:', error, packet); }
+                finally { replayedPacket = null; }
+            });
+            // Hat die Übungsleitung die Einsatzdaten ohne Verbindung geändert, gelten ihre Angaben samt inzwischen eingetroffener Kräfte.
+            if (ownDispatch) {
+                state.dispatch = canonicalDispatch({ ...ownDispatch, unitIds: [...new Set([...(ownDispatch.unitIds || []), ...arrived.unitIds])], vehicleIds: [...new Set([...(ownDispatch.vehicleIds || []), ...arrived.vehicleIds])] });
+            }
+            state.incidentLog = log;
+            state.vehicleStatuses = { ...state.vehicleStatuses, ...restored.vehicleStatuses };
+            state.vehicleStrengths = { ...state.vehicleStrengths, ...restored.vehicleStrengths };
+            renderIncidentLog();
+            renderVehicleStatusHud();
+            renderVehicleStatusOverview();
+            if (missed.length) showToast(missed.length === 1 ? 'Verbindung wieder da: 1 Ereignis der Teilnehmenden nachgetragen.' : `Verbindung wieder da: ${missed.length} Ereignisse der Teilnehmenden nachgetragen.`, 'info');
+        }
+
         function initNetworkTransport() {
             if (!NETWORK_SESSION_CODE) {
                 setNetworkStatus('Netzwerkmodus: Übungscode fehlt', 'red');
@@ -8992,7 +9034,8 @@
                         pageId: PAGE_INSTANCE_ID,
                         role: IS_OBSERVER_WINDOW ? 'observer' : (state.isStudentWindow ? 'student' : 'trainer'),
                         username: state.isStudentWindow ? NETWORK_USERNAME : '',
-                        trainerToken: (!IS_OBSERVER_WINDOW && !state.isStudentWindow) ? (window.planTrainerToken || '') : undefined
+                        trainerToken: (!IS_OBSERVER_WINDOW && !state.isStudentWindow) ? (window.planTrainerToken || '') : undefined,
+                        lastSeq: networkLastEventSeq ?? undefined
                     }));
                 });
                 socket.addEventListener('message', event => {
@@ -9038,6 +9081,7 @@
                                     // gilt, außer die Übungsleitung hat inzwischen selbst die ganze Lage ersetzt.
                                     keepTokens = Array.isArray(envelope.restore?.payload?.tokens) && (!lastTokenReplacementId || envelope.tokenBaseId === lastTokenReplacementId);
                                     if (keepTokens) {
+                                        replayMissedPackets(envelope, queued);
                                         state.tokens = envelope.restore.payload.tokens;
                                         if (Array.isArray(envelope.restore.payload.drawings)) { state.drawings = envelope.restore.payload.drawings; redrawCanvas(); refresh3dDrawings(); }
                                         updateGeoAnchoredOverlays();
@@ -9047,21 +9091,14 @@
                                     }
                                 }
                             }
+                            if (Number.isFinite(envelope.seq)) networkLastEventSeq = envelope.seq;
                             if (!IS_OBSERVER_WINDOW) [...queued, ...unconfirmed].forEach(packet => sendNetworkPacket(packet));
                             // Erst nach den aufgestauten Paketen, damit deren ältere Stände nicht das letzte Wort haben.
                             if (sendCurrentState) broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), ...(keepTokens ? { keepTokens: true } : {}) });
                         }
                         if (envelope.kind === 'SYNC' && envelope.packet && !IS_OBSERVER_WINDOW) {
-                            handleIncomingSyncMessage(envelope.packet);
-                            if (/^ASSIGNMENT_/.test(envelope.packet.type || '')) {
-                                const directHandler = window.planCommunication?.handleAssignmentPacket;
-                                if (typeof directHandler === 'function') directHandler(envelope.packet);
-                                else window.dispatchEvent(new CustomEvent('plan-role-message', { detail: envelope.packet }));
-                            } else if (/^COMMUNICATION_/.test(envelope.packet.type || '')) {
-                                const messageHandler = window.planCommunication?.handleMessagePacket;
-                                if (typeof messageHandler === 'function') messageHandler(envelope.packet);
-                                else window.dispatchEvent(new CustomEvent('plan-role-message', { detail: envelope.packet }));
-                            }
+                            if (Number.isFinite(envelope.seq)) networkLastEventSeq = envelope.seq;
+                            deliverSyncPacket(envelope.packet);
                         }
                         if (envelope.kind === 'PRESENCE_JOIN' || envelope.kind === 'PRESENCE_LEAVE' || envelope.kind === 'PRESENCE_LIST') handlePresenceMessage(envelope);
                         if (envelope.kind === 'ROLE_ASSIGNMENTS' || envelope.kind === 'ROLE_ASSIGNED' || envelope.kind === 'ROLE_ASSIGNMENT_CHANGED') {
@@ -9188,7 +9225,7 @@
                     try { socket.close(); } catch (_) {}
                 } else if (networkJoined && networkHeartbeat && !networkPingSentAt && socket.readyState === WebSocket.OPEN) {
                     networkPingSentAt = now;
-                    socket.send(JSON.stringify({ kind: 'PING', id: ++networkPingId }));
+                    socket.send(JSON.stringify({ kind: 'PING', id: ++networkPingId, seq: networkLastEventSeq ?? undefined }));
                 }
             }, 2000);
             // Netz ist zurück: nicht erst die Wartezeit bis zum nächsten Versuch abwarten.
@@ -10369,7 +10406,7 @@
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
-            if (!container) return;
+            if (!container || replayedPacket) return; // nachgetragene Ereignisse werden gesammelt gemeldet
             const toast = document.createElement('div');
             const colors = {
                 success: 'bg-emerald-950/95 border-emerald-500 text-emerald-100',

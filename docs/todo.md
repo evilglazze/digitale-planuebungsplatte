@@ -32,7 +32,8 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Etappe 4 manuell nachgetestet (Nachtest 6): 9 von 11 bestanden, 1 Hinweis ohne Fehler, 1 nicht anwendbar; Kartenbild im Debriefing-PDF korrigiert
 - [x] Einzelne Zeichnungen manuell nachgetestet (Nachtest 7): 4 von 6 bestanden, 1 Hinweis (ZE-05), 1 nicht anwendbar (ZE-06, Debriefing-Verlauf; automatisch durch K-46 geprüft)
 - [x] Hinweis aus ZE-05 behoben: Fällt das Netz aus, ohne dass der Browser es meldet (Browser-Offline, Router-Ausfall), erscheint nach rund 10 Sekunden der Verbindungshinweis; Nachweis automatisch durch K-47/K-48. Manuell bestätigt mit eigenem Server und abgeschaltetem WLAN am Notebook: Hinweise richtig, danach alle Änderungen zwischen Übungsleitung und Teilnehmenden abgeglichen. Der Offline-Schalter der Browser-Entwicklerwerkzeuge eignet sich nicht als Testmethode
-- [ ] Debriefing: Änderungen der Teilnehmenden an Zeichen und Zeichnungen, die während einer Verbindungsstörung der Übungsleitung entstehen, erscheinen nur in der Lage, nicht als eigene Einträge im Verlauf
+- [x] Störung der Übungsleitung: Was Teilnehmende währenddessen tun, wird im Debriefing-Verlauf nachgetragen; Einsatzprotokoll und Fahrzeugstatus werden beim Wiederverbinden nicht mehr mit dem alten Stand überschrieben (S-41 bis S-43, K-46, K-49, K-50)
+- [ ] Debriefing: Lädt die Übungsleitung ihre Seite neu, fehlen Ereignisse der Teilnehmenden aus diesem Zeitraum weiterhin als eigene Einträge im Verlauf
 - [ ] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umstellen
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort
 

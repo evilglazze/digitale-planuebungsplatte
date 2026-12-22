@@ -506,6 +506,15 @@ function updateAuthoritativeState(session, packet) {
     dropScreenPoints(payload.tokens); dropScreenPoints(payload.drawings);
     if (payload.dispatch?.units) session.dispatchUnits = cleanUnits(payload.dispatch.units);
     if (payload.dispatch) Object.assign(session, canonicalStructuredDispatch(payload.dispatch));
+    // Gleiche Lage (Timer, Beitritt, Wiederverbindung): Protokoll und Fahrzeugstatus führt der Server. Der Stand der
+    // Übungsleitung kann älter sein und würde Meldungen löschen, die während einer Störung eingegangen sind.
+    if (payload.keepTokens === true && session.lastSnapshot) {
+      const sentLog = JSON.stringify(payload.incidentLog || []);
+      payload.incidentLog = JSON.parse(JSON.stringify(session.incidentLog || []));
+      packet.logCorrection = sentLog !== JSON.stringify(payload.incidentLog);
+      payload.vehicleStatuses = { ...payload.vehicleStatuses, ...session.vehicleStatuses };
+      payload.vehicleStrengths = { ...payload.vehicleStrengths, ...session.vehicleStrengths };
+    }
     session.vehicleStatuses = payload.vehicleStatuses && typeof payload.vehicleStatuses === 'object' ? {...payload.vehicleStatuses} : {};
     session.vehicleStrengths = payload.vehicleStrengths && typeof payload.vehicleStrengths === 'object' ? {...payload.vehicleStrengths} : {};
     session.incidentLog = Array.isArray(payload.incidentLog) ? payload.incidentLog : [];
@@ -1117,6 +1126,23 @@ function isRepeatedPacket(session, packet) {
   if (seen.size > 2000) seen.delete(seen.values().next().value);
   return false;
 }
+// Merkt sich Ereignisse der Teilnehmenden, bis das Fenster der Übungsleitung ihren Empfang bestätigt (PING mit seq).
+// Nach einer Störung erhält es die verpassten im JOIN_ACK nachgeliefert. Das Einsatzprotokoll wird nur als Länge
+// vermerkt; der vollständige Stand liegt der Antwort ohnehin bei.
+const TRAINER_JOURNAL_LIMIT = 2000;
+function journalForTrainer(session, packet) {
+  if (packet.senderRole !== 'student' || packet.type === 'STUDENT_HELLO' || (packet.type === 'TOKEN_MOVED' && packet.payload?.final !== true)) return undefined;
+  const { incidentLog, ...payload } = packet.payload || {};
+  const entry = { seq: (session.trainerSeq = (session.trainerSeq || 0) + 1), at: Date.now(), packet: { ...packet, payload: JSON.parse(JSON.stringify(payload)) } };
+  if (Array.isArray(incidentLog)) entry.logLength = session.incidentLog.length;
+  const journal = session.trainerJournal ||= [];
+  journal.push(entry);
+  if (journal.length > TRAINER_JOURNAL_LIMIT) journal.shift();
+  return entry.seq;
+}
+function confirmTrainerJournal(session, seq) {
+  if (session?.trainerJournal?.length && Number.isFinite(seq)) session.trainerJournal = session.trainerJournal.filter(entry => entry.seq > seq);
+}
 wss.on('connection', (ws, req) => {
   ws.meta = null;
   ws.on('pong', () => { ws.unansweredPings = 0; });
@@ -1144,7 +1170,12 @@ wss.on('connection', (ws, req) => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     ws.unansweredPings = 0;
     // Lebenszeichen des Browsers: Die Antwort bestätigt zugleich alles, was er vorher gesendet hat.
-    if (msg?.kind === 'PING') { if (ws.meta) send(ws, { kind: 'PONG', id: Number(msg.id) || 0 }); return; }
+    if (msg?.kind === 'PING') {
+      if (!ws.meta) return;
+      if (ws.meta.role === 'trainer') confirmTrainerJournal(sessions.get(ws.meta.sessionCode), Number(msg.seq));
+      send(ws, { kind: 'PONG', id: Number(msg.id) || 0 });
+      return;
+    }
     if (msg.kind === 'JOIN') {
       const sessionCode = String(msg.sessionCode || '').toUpperCase();
       const session = sessions.get(sessionCode);
@@ -1193,6 +1224,14 @@ wss.on('connection', (ws, req) => {
       const joinAck = { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId, heartbeat: true };
       // Die Übungsleitung erhält nach einem Neuladen den laufenden Stand zurück, statt ihn mit einem leeren Stand zu überschreiben.
       if (msg.role === 'trainer') { joinAck.restore = currentSessionSnapshot(session); joinAck.tokenBaseId = session.tokenBaseId || null; }
+      if (msg.role === 'trainer') {
+        // Ohne lastSeq wurde die Seite neu geladen: Sie beginnt mit dem Gesamtstand.
+        if (Number.isFinite(msg.lastSeq)) {
+          confirmTrainerJournal(session, msg.lastSeq);
+          joinAck.missed = (session.trainerJournal || []).map(({ at, ...entry }) => ({ ...entry, ageMs: Math.max(0, Date.now() - at) }));
+        } else session.trainerJournal = [];
+        joinAck.seq = session.trainerSeq || 0;
+      }
       if (msg.role === 'student') joinAck.communicationMessages = participantCommunicationMessages(session, senderId);
       send(ws, joinAck);
       if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) });
@@ -1428,7 +1467,8 @@ wss.on('connection', (ws, req) => {
     if(packet.type==='REALARM_REQUESTED'){
       const incomingLogs=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog.filter(e=>e&&e.type==='realarm'):[];for(const raw of incomingLogs){const entry={...raw,actor:String(raw.actor||(ws.meta.role==='student'?ws.meta.username:'Übungsleitung'))};const exists=(session.incidentLog||[]).some(e=>e.type==='realarm'&&e.time===entry.time&&e.actor===entry.actor);if(!exists)session.incidentLog.push(entry)}if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
       const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
-      for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert});}
+      const alertSeq=journalForTrainer(session,alert);
+      for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert,seq:client.meta?.role==='trainer'?alertSeq:undefined});}
     }
     if(packet.type==='STUDENT_ALARM_ACK'&&ws.meta.role==='student'){
       const assignment=session.roleAssignments.get(ws.meta.senderId)||null,org=readOrganization();
@@ -1450,6 +1490,9 @@ wss.on('connection', (ws, req) => {
       ? new Set(packet.type==='CONTROL_CENTER_MESSAGE' ? (packet.payload?.resolvedRecipientIds||[]) : [packet.payload?.communicationMessage?.sender?.participantId, ...(packet.payload?.communicationMessage?.resolvedRecipientIds || [])].filter(Boolean))
       : null;
     // Änderungen an Zeichen und Zeichnungen gehen als Bestätigung auch an den Absender, damit in allen Fenstern dieselbe Reihenfolge gilt.
+    if (packet.logCorrection) send(ws, { kind: 'SYNC', packet: { senderId: 'server', senderRole: 'server', senderName: 'Server', messageId: `incident_log_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, type: 'INCIDENT_LOG_SYNC', payload: { incidentLog: [...session.incidentLog] }, ts: Date.now() } });
+    delete packet.logCorrection;
+    const trainerSeq = journalForTrainer(session, packet);
     const confirmToSender = packet.type === 'DRAWINGS_SYNC' || TOKEN_PACKET_TYPES.has(packet.type) && (packet.type !== 'TOKEN_MOVED' || packet.payload?.final === true);
     for (const client of session.clients) {
       if (client.readyState !== WebSocket.OPEN || (client === ws && !confirmToSender && !selectiveCommunication)) continue;
@@ -1459,7 +1502,7 @@ wss.on('connection', (ws, req) => {
       if (selectiveCommunication && client.meta?.role === 'student' && !communicationRecipients.has(client.meta.senderId)) continue;
       if (packet.type === 'CONTROL_CENTER_ACK' && client.meta?.role !== 'trainer') continue;
       logSyncDiagnostic('SERVER_SEND',session,client,packet,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});
-      send(client,{ kind: 'SYNC', packet });
+      send(client,{ kind: 'SYNC', packet, seq: client.meta?.role === 'trainer' ? trainerSeq : undefined });
     }
   });
   ws.on('close', () => {
