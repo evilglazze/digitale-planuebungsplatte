@@ -1098,8 +1098,28 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws' });
+// Trennt Verbindungen, deren Browser nicht mehr antwortet (Netzausfall ohne Abmeldung), damit die Teilnehmerliste stimmt.
+// Browser beantworten diese Pings selbst, auch in Tabs im Hintergrund.
+const CLIENT_PING_INTERVAL_MS = 10000;
+setInterval(() => {
+  for (const client of wss.clients) {
+    if (client.unansweredPings >= 2) { client.terminate(); continue; }
+    client.unansweredPings = (client.unansweredPings || 0) + 1;
+    try { client.ping(); } catch (_) {}
+  }
+}, CLIENT_PING_INTERVAL_MS).unref();
+// Nach einer Störung sendet der Browser Pakete ohne Empfangsbestätigung erneut. Bereits verarbeitete werden hier erkannt.
+function isRepeatedPacket(session, packet) {
+  if (typeof packet.messageId !== 'string' || !packet.messageId || packet.messageId.length > 200) return false;
+  const seen = session.seenMessageIds ||= new Set(), key = `${packet.senderId}|${packet.messageId}`;
+  if (seen.has(key)) return true;
+  seen.add(key);
+  if (seen.size > 2000) seen.delete(seen.values().next().value);
+  return false;
+}
 wss.on('connection', (ws, req) => {
   ws.meta = null;
+  ws.on('pong', () => { ws.unansweredPings = 0; });
   ws.isLocal = isLocalRequest(req);
   function notifyParticipantObserverSubscription(session, subscription, active) {
     if(!session||!subscription)return false;
@@ -1122,6 +1142,9 @@ wss.on('connection', (ws, req) => {
   ws.on('message', raw => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
+    ws.unansweredPings = 0;
+    // Lebenszeichen des Browsers: Die Antwort bestätigt zugleich alles, was er vorher gesendet hat.
+    if (msg?.kind === 'PING') { if (ws.meta) send(ws, { kind: 'PONG', id: Number(msg.id) || 0 }); return; }
     if (msg.kind === 'JOIN') {
       const sessionCode = String(msg.sessionCode || '').toUpperCase();
       const session = sessions.get(sessionCode);
@@ -1167,7 +1190,7 @@ wss.on('connection', (ws, req) => {
       ws.meta = { sessionCode, senderId, role: msg.role, username, pageId };
       session.clients.add(ws);
       if (msg.role === 'trainer') session.trainerId = senderId;
-      const joinAck = { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId };
+      const joinAck = { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId, heartbeat: true };
       // Die Übungsleitung erhält nach einem Neuladen den laufenden Stand zurück, statt ihn mit einem leeren Stand zu überschreiben.
       if (msg.role === 'trainer') { joinAck.restore = currentSessionSnapshot(session); joinAck.tokenBaseId = session.tokenBaseId || null; }
       if (msg.role === 'student') joinAck.communicationMessages = participantCommunicationMessages(session, senderId);
@@ -1302,6 +1325,9 @@ wss.on('connection', (ws, req) => {
     if (!session || msg.sessionCode !== ws.meta.sessionCode || !msg.packet) return;
     const packet = msg.packet;
     if (packet.senderRole !== ws.meta.role || packet.senderId !== ws.meta.senderId) return;
+    // Nachzügler einer bereits ersetzten Verbindung: Das Fenster hat sie über die neue Verbindung erneut gesendet.
+    if (!session.clients.has(ws)) return;
+    if (!TOKEN_PACKET_TYPES.has(packet.type) && packet.type !== 'DRAWINGS_SYNC' && isRepeatedPacket(session, packet)) return;
     if (isAuthorizedObserver(session,ws)) {
       ws.meta.diagnosticPacket = packet;
       logSyncReject(session, ws, packet, 'OBSERVER_READ_ONLY');

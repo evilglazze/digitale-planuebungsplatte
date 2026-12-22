@@ -8360,6 +8360,15 @@
         let networkEverJoined = false;
         let networkFatalError = false;
         let networkOutboundQueue = [];
+        // Lebenszeichen (PING/PONG): erkennt einen Netzausfall, den der Browser nicht meldet
+        const NETWORK_TIMEOUT_MS = 8000;
+        let networkHeartbeat = false;
+        let networkPingId = 0;
+        let networkPingSentAt = 0;
+        let networkConnectStartedAt = 0;
+        // Gesendete Pakete, deren Empfang noch kein Lebenszeichen des Servers bestätigt hat.
+        // Zeichen und Zeichnungen führen dafür unconfirmedTokenPackets.
+        let networkUnconfirmedPackets = [];
 
         function showNetworkConnectionBanner(text) {
             let banner = document.getElementById('network-connection-banner');
@@ -8965,11 +8974,14 @@
                 setNetworkStatus(`Verbinde mit Übung ${NETWORK_SESSION_CODE} ...`, 'amber');
                 try {
                     networkSocket = new WebSocket(NETWORK_WS_URL);
+                    networkConnectStartedAt = Date.now();
                 } catch (_) {
                     scheduleReconnect();
                     return;
                 }
-                networkSocket.addEventListener('open', () => {
+                const socket = networkSocket;
+                socket.addEventListener('open', () => {
+                    if (socket !== networkSocket) return;
                     networkReconnectDelay = 1000;
                     networkJoined = false;
                     setNetworkStatus(`Verbindung hergestellt – Anmeldung bei ${NETWORK_SESSION_CODE} …`, 'amber');
@@ -8983,11 +8995,19 @@
                         trainerToken: (!IS_OBSERVER_WINDOW && !state.isStudentWindow) ? (window.planTrainerToken || '') : undefined
                     }));
                 });
-                networkSocket.addEventListener('message', event => {
+                socket.addEventListener('message', event => {
+                    if (socket !== networkSocket) return; // aufgegebene Verbindung
                     try {
                         const envelope = JSON.parse(event.data);
+                        if (envelope.kind === 'PONG') {
+                            if (envelope.id === networkPingId) networkPingSentAt = 0;
+                            networkUnconfirmedPackets = networkUnconfirmedPackets.filter(item => item.pingId >= envelope.id);
+                            return;
+                        }
                         if (envelope.kind === 'JOIN_ACK') {
                             networkJoined = true;
+                            networkHeartbeat = envelope.heartbeat === true;
+                            networkPingSentAt = 0;
                             const firstJoinOfPage = !networkEverJoined;
                             networkEverJoined = true;
                             hideNetworkConnectionBanner();
@@ -9124,26 +9144,59 @@
                         showToast('Fehler bei der Verarbeitung einer Netzwerknachricht.', 'error');
                     }
                 });
-                networkSocket.addEventListener('close', () => {
-                    networkJoined = false;
-                    participantObserverSubscriptions.clear();
-                    clearParticipantObserverStateSyncTimer();
-                    if (networkFatalError) return;
-                    setNetworkStatus('Netzwerk getrennt – Wiederverbindung läuft', 'amber');
-                    showNetworkConnectionBanner(networkEverJoined
-                        ? 'Verbindung zum Server unterbrochen – Wiederverbindung läuft …'
-                        : 'Server nicht erreichbar – Verbindungsaufbau läuft …');
-                    scheduleReconnect();
+                socket.addEventListener('close', () => connectionLost(socket));
+                socket.addEventListener('error', () => {
+                    try { socket.close(); } catch (_) {}
                 });
-                networkSocket.addEventListener('error', () => {
-                    try { networkSocket.close(); } catch (_) {}
-                });
+            };
+            const connectionLost = socket => {
+                if (socket !== networkSocket) return;
+                networkSocket = null;
+                networkJoined = false;
+                // Ob der Server die letzten Pakete noch erhalten hat, ist offen: erneut senden, Doppelte erkennt er.
+                networkOutboundQueue.unshift(...networkUnconfirmedPackets.splice(0).map(item => item.packet));
+                participantObserverSubscriptions.clear();
+                clearParticipantObserverStateSyncTimer();
+                if (networkFatalError) return;
+                setNetworkStatus('Netzwerk getrennt – Wiederverbindung läuft', 'amber');
+                showNetworkConnectionBanner(networkEverJoined
+                    ? 'Verbindung zum Server unterbrochen – Wiederverbindung läuft …'
+                    : 'Server nicht erreichbar – Verbindungsaufbau läuft …');
+                scheduleReconnect();
             };
             const scheduleReconnect = () => {
                 clearTimeout(networkReconnectTimer);
                 networkReconnectTimer = setTimeout(connect, networkReconnectDelay);
                 networkReconnectDelay = Math.min(networkReconnectDelay * 2, 10000);
             };
+            // Fällt nur das Netz aus, meldet der Browser das Ende der Verbindung nicht oder erst nach Minuten.
+            // Ein regelmäßiges Lebenszeichen erkennt den Ausfall nach rund zehn Sekunden.
+            let lastCheckAt = Date.now(), lastBufferedAmount = 0;
+            setInterval(() => {
+                const now = Date.now(), pause = Math.max(0, now - lastCheckAt - 3000), socket = networkSocket;
+                lastCheckAt = now;
+                if (!socket || networkFatalError) return;
+                // War das Fenster angehalten (Ruhezustand, Hintergrund, lange Berechnung), zählt diese Pause nicht
+                // zur Frist. Solange größere Daten abfließen, beginnt sie neu.
+                const sending = socket.bufferedAmount < lastBufferedAmount;
+                lastBufferedAmount = socket.bufferedAmount;
+                networkConnectStartedAt = sending ? now : networkConnectStartedAt + pause;
+                if (networkPingSentAt) networkPingSentAt = sending ? now : networkPingSentAt + pause;
+                const waitingSince = networkJoined ? networkPingSentAt : networkConnectStartedAt;
+                if (waitingSince && now - waitingSince >= NETWORK_TIMEOUT_MS) {
+                    connectionLost(socket);
+                    try { socket.close(); } catch (_) {}
+                } else if (networkJoined && networkHeartbeat && !networkPingSentAt && socket.readyState === WebSocket.OPEN) {
+                    networkPingSentAt = now;
+                    socket.send(JSON.stringify({ kind: 'PING', id: ++networkPingId }));
+                }
+            }, 2000);
+            // Netz ist zurück: nicht erst die Wartezeit bis zum nächsten Versuch abwarten.
+            window.addEventListener('online', () => {
+                if (networkSocket || networkFatalError) return;
+                networkReconnectDelay = 1000;
+                connect();
+            });
             connect();
         }
 
@@ -9319,6 +9372,7 @@
                 return false;
             }
             networkSocket.send(JSON.stringify({ kind: 'SYNC', sessionCode: NETWORK_SESSION_CODE, packet }));
+            if (networkHeartbeat && !TOKEN_PACKET_TYPES.has(packet.type)) networkUnconfirmedPackets.push({ pingId: networkPingId, packet });
             console.debug('[O4.1.2-NETWORK]', { stage: 'PACKET_SENT', ...diagnostic });
             return true;
         }

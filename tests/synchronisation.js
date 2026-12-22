@@ -126,6 +126,11 @@ async function hauptprogramm() {
     const { sessionCode, trainerToken } = (await anfrage(srv.basis, 'POST', '/api/sessions')).json || {};
     if (!sessionCode) throw new Error('Sitzung konnte nicht angelegt werden.');
     const orgAntwort = await anfrage(srv.basis, 'PUT', '/api/organization', { organization: org }, trainerToken);
+    // S-40 läuft im Hintergrund mit: Dieses Fenster antwortet dem Server nicht mehr (Netzausfall ohne Abmeldung).
+    const stumm = new Client('Stumm', srv.basisWs);
+    await new Promise((ok, no) => { stumm.ws = new WebSocket(srv.basisWs, { autoPong: false }); stumm.ws.once('open', ok); stumm.ws.once('error', no); });
+    const stummGetrennt = new Promise(ok => stumm.ws.once('close', () => ok(true)));
+    stumm.roh({ kind: 'JOIN', sessionCode, role: 'observer', senderId: stumm.senderId });
     if (orgAntwort.status !== 200) throw new Error(`Testorganisation konnte nicht angelegt werden (HTTP ${orgAntwort.status}).`);
 
     // Aufbau: Übungsleitung, EL, Einheitsführer, Fahrzeugführer A, Teilnehmer mit Observer-Rolle
@@ -350,6 +355,17 @@ async function hauptprogramm() {
     const zAlt = await ul.sync('DRAWINGS_SYNC', ab, p => p.payload?.correction === true); zStand = await zeichnungsstand('Sync-Zeichnung-4');
     pruefung('S-37', 'AT-06.05', 'Vollständige Zeichnungsliste wird nicht mehr angenommen, der Stand bleibt', zStand.includes('s_z_ul') && !!zAlt?.packet?.payload?.changed?.some(d => d.id === 's_z_ul'), zStand.join(', '));
 
+    // S-38/S-39 Lebenszeichen und erneut gesendete Pakete
+    ab = ul.nachrichten.length;
+    ul.roh({ kind: 'PING', id: 7 });
+    pruefung('S-38', 'AT-10.05', 'Server beantwortet das Lebenszeichen des Browsers', (await ul.warteAuf(m => m.kind === 'PONG', WARTEZEIT_MS, ab))?.id === 7);
+    ab = ul.nachrichten.length;
+    const doppelt39 = { senderId: tn.fza.senderId, senderRole: 'student', type: 'STUDENT_ALARM_ACK', payload: { keyword: 'Doppelt' }, messageId: 's_doppelt', ts: Date.now() };
+    for (let i = 0; i < 2; i++) tn.fza.roh({ kind: 'SYNC', sessionCode, packet: doppelt39 });
+    tn.fza.roh({ kind: 'PING', id: 8 }); await tn.fza.warteAuf(m => m.kind === 'PONG' && m.id === 8); await pause(100);
+    const mal = ul.nachrichten.slice(ab).filter(m => m.packet?.messageId === 's_doppelt').length;
+    pruefung('S-39', 'AT-10.05', 'Nach einer Störung erneut gesendetes Paket wird nur einmal verarbeitet', mal === 1, `${mal}-mal verteilt`);
+
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
     ab = tn.el.nachrichten.length;
     ul.paket('FULL_SYNC', { ...r2, timer: { running: true, seconds: 100, speed: 1, snapshotAt: Date.now() - 33000 } });
@@ -395,6 +411,7 @@ async function hauptprogramm() {
     const altGeloescht = await anfrage(srv.basis, 'DELETE', '/api/debriefings/debrief_sync_alt', undefined, trainerToken);
     const rest = fs.readdirSync(debriefOrdner).filter(f => f.startsWith('alt'));
     pruefung('S-18', 'AT-11.09', 'Löschen entfernt alle Dateien dieses Debriefings', altGeloescht.status === 200 && rest.length === 0, rest.join(', '));
+    pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {
     clients.forEach(c => c.schliessen());
     srv.proc.kill();

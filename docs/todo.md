@@ -31,7 +31,7 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Dabei: Das Symbol selbst auf der Koordinate zentrieren. Bisher zählt die Beschriftung mit, sodass Symbole etwas oberhalb ihrer Koordinate stehen; der unsichtbare Rahmen mancher Fahrzeuge ist deutlich größer als das Symbol
 - [x] Etappe 4 manuell nachgetestet (Nachtest 6): 9 von 11 bestanden, 1 Hinweis ohne Fehler, 1 nicht anwendbar; Kartenbild im Debriefing-PDF korrigiert
 - [x] Einzelne Zeichnungen manuell nachgetestet (Nachtest 7): 4 von 6 bestanden, 1 Hinweis (ZE-05), 1 nicht anwendbar (ZE-06, Debriefing-Verlauf; automatisch durch K-46 geprüft)
-- [ ] Hinweis aus ZE-05: Ist das Netz weg, ohne dass die Verbindung geschlossen wird (Browser-Offline, Router-Ausfall), zeigt die App weiter „verbunden“ und keine Meldung. Nachgestellt: auch nach 20 Sekunden ohne Hinweis. Lösung: regelmäßiges Lebenszeichen zwischen Browser und Server
+- [x] Hinweis aus ZE-05 behoben: Fällt das Netz aus, ohne dass der Browser es meldet (Browser-Offline, Router-Ausfall), erscheint nach rund 10 Sekunden der Verbindungshinweis; Nachweis automatisch durch K-47/K-48
 - [ ] Debriefing: Änderungen der Teilnehmenden an Zeichen und Zeichnungen, die während einer Verbindungsstörung der Übungsleitung entstehen, erscheinen nur in der Lage, nicht als eigene Einträge im Verlauf
 - [ ] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umstellen
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort

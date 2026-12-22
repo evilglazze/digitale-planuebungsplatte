@@ -56,6 +56,46 @@ async function serverStarten() {
   proc.kill(); throw new Error('Server startete nicht.');
 }
 
+// Netzausfall, den der Browser nicht meldet: Zwischen Fenster und Server liegt eine Leitung, die verstummt,
+// ohne die Verbindung zu schließen. Eigene Übung, läuft parallel zu den übrigen Prüfungen.
+async function netzausfall(browser, basis, fehlerImBrowser) {
+  let stumm = false; const offen = new Set();
+  const leitung = net.createServer(c => {
+    const s = net.connect(new URL(basis).port, '127.0.0.1'), v = { stumm, zu() { c.destroy(); s.destroy(); } }; offen.add(v);
+    c.on('data', d => { if (!v.stumm) s.write(d); }); s.on('data', d => { if (!v.stumm) c.write(d); });
+    for (const x of [c, s]) { x.on('error', () => {}); x.on('close', () => { if (!v.stumm) v.zu(); offen.delete(v); }); }
+  });
+  await new Promise(ok => leitung.listen(0, '127.0.0.1', ok));
+  const ueber = `http://127.0.0.1:${leitung.address().port}`;
+  try {
+    const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+    const fenster = async (adresse, rolle, zusatz = '') => {
+      const seite = await (await browser.newContext()).newPage();
+      seite.on('pageerror', e => fehlerImBrowser.push(`Netzausfall: ${e.message}`));
+      if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+      await seite.goto(`${adresse}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+      await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+      return seite;
+    };
+    const ul = await fenster(ueber, 'trainer'), tn = await fenster(basis, 'student', '&username=Netz');
+    const banner = () => ul.evaluate(() => { const b = document.getElementById('network-connection-banner'); return !!b && !b.classList.contains('hidden'); });
+    const strich = (seite, id) => seite.evaluate(id => { const m = state.map.getCenter(), z = { id, type: 'arrow', color: '#EF4444', ownerRole: state.isStudentWindow ? 'student' : 'trainer', ownerName: currentActorName(), points: [{ lat: m.lat, lng: m.lng }, { lat: m.lat + 0.0003, lng: m.lng }] }; state.drawings.push(z); broadcastDrawingChange([z]); }, id);
+    await pause(5000);
+    const ruhigVorher = !(await banner());
+    stumm = true; for (const v of offen) v.stumm = true;
+    const beginn = Date.now();
+    await strich(ul, 'n_ul'); await strich(tn, 'n_tn');
+    await ul.evaluate(() => { state.windAngle = 123; broadcastLiveSync('WIND_UPDATED', { windAngle: 123, windSpeed: 7 }); });
+    const gemeldet = await ul.waitForFunction(() => !networkJoined && /unterbrochen/.test(document.getElementById('network-connection-banner')?.textContent || ''), null, { timeout: 20000 }).then(() => true, () => false);
+    const dauer = Date.now() - beginn;
+    await pause(2000); // der erste neue Versuch läuft ebenfalls ins Leere
+    stumm = false;
+    const zurueck = await ul.waitForFunction(() => networkJoined, null, { timeout: 25000 }).then(() => true, () => false); await pause(800);
+    const stand = await Promise.all([ul, tn].map(s => s.evaluate(() => `${state.drawings.map(d => d.id).sort().join()} Wind ${state.windAngle}`)));
+    return { ruhigVorher, gemeldet, dauer, zurueck, bannerWeg: !(await banner()), stand };
+  } finally { for (const v of offen) v.zu(); leitung.close(); }
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -65,6 +105,7 @@ async function hauptprogramm() {
     browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const { sessionCode, trainerToken } = await (await fetch(srv.basis + '/api/sessions', { method: 'POST' })).json();
     const fehlerImBrowser = [];
+    const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const seite = await kontext.newPage();
@@ -470,6 +511,11 @@ async function hauptprogramm() {
     const druck2d = await druckbild(); await ul.locator('#debrief-view-3d').click(); await pause(3000); const druck3d = await druckbild();
     await ul.evaluate(() => { window.open = window.__open; document.getElementById('debrief-view-2d').click(); document.getElementById('debrief-modal').classList.add('hidden'); });
     pruefung('K-41', 'Debriefing-PDF: Kartenbild vollständig in 2D und 3D, Notiz am Zeichen lesbar', !!druck2d && !!druck3d && druck2d.dunkleZeilen === 0 && druck3d.dunkleZeilen === 0 && druck2d.notiz > 100, { druck2d, druck3d });
+
+    console.log('── Netzausfall ohne Meldung des Browsers');
+    const ausfall = await ausfallPruefung;
+    pruefung('K-47', 'Verstummt das Netz, erscheint der Hinweis nach rund zehn Sekunden, vorher nicht', ausfall.ruhigVorher && ausfall.gemeldet && ausfall.dauer < 14000, ausfall);
+    pruefung('K-48', 'Danach verbindet sich das Fenster selbst; Zeichnungen beider Seiten und die Windänderung sind überall da', ausfall.zurueck && ausfall.bannerWeg && ausfall.stand.every(x => x === 'n_tn,n_ul Wind 123'), ausfall);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
