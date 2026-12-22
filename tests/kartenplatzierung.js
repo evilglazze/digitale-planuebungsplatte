@@ -366,6 +366,57 @@ async function hauptprogramm() {
     const bild = await lagebild();
     pruefung('K-37', 'Lagebild (PNG): ein Download mit Karte, Zeichnung und Zeichensymbol an der richtigen Stelle', downloads.length === 1 && bild.zeichenflaeche > 0.2 && bild.rot > 0.02 && bild.karte > 0.3 && bild.linie > 50, { downloads: downloads.length, ...bild });
 
+    // Gemeinsame Darstellung (map_rendering.js): Hauptkarte, 3D und Einsatzdialog zeigen dasselbe
+    console.log('── Gemeinsame Darstellung');
+    const foto = async (name, wahl) => { if (process.env.PLAN_BILDER) await ul.locator(wahl).screenshot({ path: path.join(process.env.PLAN_BILDER, `${name}.png`) }); };
+    await ul.evaluate(() => {
+      state.tokens = []; state.map.setZoom(18, { animate: false });
+      const s = state.map.getSize(), g = (x, y) => { const p = state.map.containerPointToLatLng([s.x / 2 + x, s.y / 2 + y]); return { lat: p.lat, lng: p.lng }; };
+      const z = (uid, x, y, e) => ({ uid, ...g(x, y), note: '', rotation: 0, scale: 1, hidden: false, revealMode: 'auto', ownerRole: 'trainer', ...e });
+      state.tokens = [z('g1', -170, -110, { symbolId: 'hlf20', label: 'HLF 20', note: 'Riegelstellung' }), z('g2', 150, -110, { symbolId: 'vollbrand', label: 'Vollbrand', scale: 1.5 }), z('g3', -170, 90, { symbolId: 'trupp', label: 'Angriffstrupp', rotation: 60 }), z('g4', 160, 110, { symbolId: 'vu', label: 'VU', hidden: true })];
+      const d = (id, type, ...p) => ({ id, type, color: '#EF4444', ownerRole: 'trainer', ownerName: 'Übungsleitung', points: p.map(q => g(...q)) });
+      state.drawings = [d('z1', 'hose_b', [-220, -20], [-60, -20]), d('z2', 'hose_c', [-220, 0], [-60, 0]), d('z3', 'arrow', [-40, 150], [60, 100]), d('z4', 'work_zone', [20, 0], [70, 0]), d('z5', 'cordon', [20, 0], [110, 0]), d('z6', 'pen', [-60, -150], [-30, -170], [0, -150]), { id: 'z7', type: 'note', text: 'Bereitstellung', color: '#F59E0B', ownerRole: 'trainer', ...g(-40, 190) }];
+      state.drawings.forEach(i => { if (DRAWING_ZONES[i.type]) i.radiusMeters = metersBetweenGeo(i.points[0].lat, i.points[0].lng, i.points[1].lat, i.points[1].lng); });
+      state.selectedTokenId = null; state.selectedDrawingId = null; renderAllTokens(); redrawCanvas();
+    });
+    await ruhe(); await foto('sicht-2d', '#board-container');
+    // Liefert je Ansicht das Aussehen aller Zeichen, den größten Abstand Symbolmitte–Koordinate und die Zeichnungen.
+    const ansicht = art => ul.evaluate(art => {
+      const map = { haupt: state.map, '3d': state.map3d, editor: state.missionDraft.editorMap, pruefen: state.missionDraft.reviewMap }[art];
+      const flaeche = document.getElementById({ haupt: 'map', '3d': 'map-3d', editor: 'nm-editor-map', pruefen: 'nm-review-map' }[art]), r = flaeche.getBoundingClientRect();
+      const punkt = o => { const p = art === '3d' ? map.project([o.lng, o.lat]) : map.latLngToContainerPoint([o.lat, o.lng]); return [r.left + p.x, r.top + p.y]; };
+      const wurzel = art === 'haupt' ? document.getElementById('tokens-layer') : flaeche, ab = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const knoten = state.tokens.map(t => wurzel.querySelector(`.tactical-token[data-uid="${t.uid}"]`)), mitte = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
+      const zeichnungen = art === 'haupt' ? null : [...flaeche.querySelectorAll('#map3d-drawings-overlay > g, .map-drawings-layer > g')];
+      const versatz = zeichnungen?.map((g, i) => { const d = state.drawings[i], e = g.querySelector(DRAWING_ZONES[d.type] ? 'circle' : d.type === 'note' ? 'rect' : 'path'); if (!e) return 999; const m = e.getScreenCTM(); if (DRAWING_ZONES[d.type]) return ab(mitte(e), punkt(d.points[0])); const q = d.type === 'note' ? { x: Number(e.getAttribute('x')) + 4, y: Number(e.getAttribute('y')) + 16 } : e.getPointAtLength(0); return ab([m.a * q.x + m.e, m.d * q.y + m.f], punkt(d.type === 'note' ? d : d.points[0])); });
+      return {
+        aussehen: knoten.map(e => e && [e.innerHTML.replace(/\s+/g, ' '), e.offsetWidth, e.offsetHeight, e.querySelector('.token-box > *')?.getBoundingClientRect().width > 20, e.classList.contains('hidden-fog-trainer'), e.style.transform].join('|')),
+        zeichen: Math.max(...knoten.map((e, i) => e ? ab(mitte(e.querySelector('.token-box')), punkt(state.tokens[i])) : 999)),
+        zeichnungen: versatz && Math.max(...versatz), anzahl: zeichnungen?.length,
+        formen: zeichnungen?.map(g => [...g.children].map(e => [e.tagName, e.getAttribute('stroke'), e.getAttribute('stroke-width'), e.getAttribute('stroke-dasharray'), e.textContent].join(',')).join(';')).join('|')
+      };
+    }, art);
+    const ansichten = { haupt: await ansicht('haupt') };
+    await ul.evaluate(() => { document.querySelector('#map-layer-select').value = 'buildings'; enterPrototype3d(); });
+    await ul.waitForFunction(() => state.view3dActive && state.map3dMarkers.has('g4') && document.querySelectorAll('#map3d-drawings-overlay > g').length === 7, null, { timeout: 30000 }).catch(() => {}); await pause(800);
+    ansichten['3d'] = await ansicht('3d'); await foto('sicht-3d', '#board-container');
+    await ul.evaluate(() => { select3dItem('drawing', 'z1'); render3dDrawingOverlay(); });
+    const auswahl3d = await ul.evaluate(() => document.querySelector('#map3d-drawings-overlay > g').querySelectorAll('[stroke="#F59E0B"]').length);
+    await ul.evaluate(() => { select3dItem(null, null); leavePrototype3d(); const s = buildCurrentScenarioObject('Darstellung', ''); openScenarioInMissionModal(s, 'edit'); }); await pause(700);
+    await foto('dialog-1', '#nm-preview-map');
+    const vorschau = await ul.evaluate(() => { const e = document.querySelector('#nm-preview-map .tactical-token[data-uid="g2"]'); return { html: e?.innerHTML.replace(/\s+/g, ' '), zeichnungen: document.querySelectorAll('#nm-preview-map .map-drawings-layer > g').length }; });
+    await ul.evaluate(() => setNewMissionPage(2)); await pause(700); ansichten.editor = await ansicht('editor'); await foto('dialog-2', '#nm-editor-map');
+    // Ziehen im Dialog: Das Symbol bleibt am Zeiger
+    const griff = await mitte(ul, '#nm-editor-map .tactical-token[data-uid="g2"]'); await ul.mouse.move(...griff); await ul.mouse.down(); await ul.mouse.move(griff[0] + 30, griff[1] + 25, { steps: 4 }); await ul.mouse.up(); await ruhe();
+    const abgelegt = await mitte(ul, '#nm-editor-map .tactical-token[data-uid="g2"]');
+    await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'g2'), o = state.missionDraft.boardObjects.find(x => x.uid === 'g2'); if (o) { o.lat = t.lat; o.lng = t.lng; } setNewMissionPage(3); }); await pause(900);
+    ansichten.pruefen = await ansicht('pruefen'); await foto('dialog-3', '#nm-review-map');
+    await ul.evaluate(() => { document.getElementById('new-mission-modal')?.classList.add('hidden'); });
+    const aussehen = Object.values(ansichten).map(a => a.aussehen.join('\n')), abstaende = Object.fromEntries(Object.entries(ansichten).map(([k, a]) => [k, [a.zeichen, a.zeichnungen].map(v => v == null ? null : Math.round(v * 10) / 10)]));
+    pruefung('K-38', 'Zeichen sehen in Hauptkarte, 3D und Einsatzdialog gleich aus, das Symbol sitzt auf der Koordinate', aussehen.every(a => a === aussehen[0]) && ansichten.haupt.aussehen.every(a => a && a.split('|').at(-3) === 'true') && Object.values(ansichten).every(a => a.zeichen <= 1.5) && ansichten.haupt.aussehen[1].includes(vorschau.html), { abstaende, gleich: aussehen.map(a => a === aussehen[0]) });
+    pruefung('K-39', 'Zeichnungen sehen in 3D und Einsatzdialog gleich aus und liegen an ihrer Koordinate', ['3d', 'editor', 'pruefen'].every(k => ansichten[k].anzahl === 7 && ansichten[k].zeichnungen <= 1.5 && ansichten[k].formen === ansichten['3d'].formen) && vorschau.zeichnungen === 7 && auswahl3d === 1, { abstaende, anzahl: Object.values(ansichten).map(a => a.anzahl), vorschau: vorschau.zeichnungen, auswahl3d });
+    pruefung('K-40', 'Einsatzdialog: Gezogenes Zeichen bleibt am Zeiger', nah(abgelegt, [griff[0] + 30, griff[1] + 25], 3), { abgelegt, griff });
+
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
     pruefung('K-14', 'Mitgeliefertes Szenario „Verkehrsunfall“: alle Zeichen liegen am Einsatzort', vu.every(m => m < 200), vu);

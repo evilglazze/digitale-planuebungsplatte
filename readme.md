@@ -208,6 +208,7 @@ digitale-planuebungsplatte/
 ├── public/                 # Browser-Anwendung, Hilfen und Handbuch
 │   ├── index.html
 │   ├── start.html
+│   ├── map_rendering.js
 │   ├── poi_features.js
 │   └── debriefing.js
 ├── server/                 # Node.js-Server

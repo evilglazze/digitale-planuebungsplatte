@@ -209,6 +209,7 @@ index.html  ──────────────── Hauptanwendung, Fah
    │
    ├── organization.js ───── Stammdaten (Fahrzeuge/Einheiten), Rollenzuweisung &amp; Rechte
    ├── communication.js ──── Hierarchische Aufträge (Down) &amp; Meldungen (Up)
+   ├── map_rendering.js ──── Gemeinsame Darstellung von Zeichen und Zeichnungen
    ├── poi_features.js ───── POI-Symbol, Erkundungsbilder &amp; Auto-/Manual-Reveal
    ├── debriefing.js ─────── Event-Recorder, Snapshots (v19), 2D/3D-Replay &amp; Exporte
    │
@@ -232,6 +233,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="file">index.html</td><td>Kern-UI und Basislogik: Tailwind-Layout, <code>TACTICAL_SYMBOLS</code> sowie Laufzeitkataloge für Fahrzeugtypen (<code>loadVehicleTypeRuntimeCatalog()</code>) und taktische Nicht-Fahrzeugzeichen (<code>loadTacticalSymbolRuntimeCatalog()</code>), Verwaltungsmodale für Fahrzeugtypen und taktische Zeichen, historisch stabile Szenario-Symbolauflösung, globaler <code>state</code>, Leaflet-2D-Karte, MapLibre-3D-Ansicht, Zeichen-Canvas, Einsatz-HUD, Alarmierung, Nachalarm, Digitalfunk-Status, Leitstellenmeldungen und WebSocket-Transport.</td></tr>
     <tr><td class="file">organization.js</td><td>Verwaltung der Organisations-Stammdaten (<code>organization.json</code>), modalbasierte Pflege von Fahrzeuginstanzen (inkl. <code>defaultStrength</code>), Einheiten und Einsatzleitung, Rollenzuweisung (<code>ROLE_ASSIGN</code> / <code>ROLE_UNASSIGN</code>) sowie clientseitige Rechteberechnung (<code>window.planPermissions</code>).</td></tr>
     <tr><td class="file">communication.js</td><td>Hierarchische Befehlsketten-Kommunikation: Auftragserteilung von oben nach unten (<code>ASSIGNMENT_CREATED</code>, <code>ASSIGNMENT_ACK</code>, <code>ASSIGNMENT_COMPLETED</code>, <code>ASSIGNMENT_COMPLETION_ACK</code>), Meldungen auf dem Dienstweg nach oben (<code>COMMUNICATION_REPORT_CREATED</code>) sowie Observer-UI-Spiegelung für Auftrags- und Meldungs-Popups.</td></tr>
+    <tr><td class="file">map_rendering.js</td><td>Gemeinsame Darstellung von Zeichen (<code>tokenElement()</code>, <code>fillTokenElement()</code>, <code>tokenLeafletIcon()</code>) und Zeichnungen (<code>drawingShapes()</code> mit Ausgabe auf Canvas, SVG oder als Leaflet-Ebene) für Hauptkarte, 3D-Ansicht und die Karten im Einsatzdialog. Wird vor dem Hauptskript geladen.</td></tr>
     <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
     <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 21</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
     <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, ArcGIS-Kartenexport-Proxy, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
@@ -340,7 +342,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <p>Die 3D-Ansicht steht immer dann zur Verfügung, wenn der Basislayer <code>buildings</code> aktiv ist. <code>ensurePrototype3dMap()</code> initialisiert eine zweite MapLibre-Instanz (<code>#map-3d</code>) mit <code>pitch: 45</code> und extrudierten 3D-Gebäudekörpern (<code>addPrototype3dBuildings()</code> aus dem OpenFreeMap-Vektorlayer <code>building</code>).</p>
   <ul>
     <li><b>Taktische Zeichen in 3D:</b> <code>refresh3dTokens()</code> erzeugt DOM-basierte <code>maplibregl.Marker</code> mit Drag-and-Drop-Unterstützung und Proximity-Reveal-Prüfung.</li>
-    <li><b>Zeichnungen in 3D:</b> Da extrudierte 3D-Gebäude flache GeoJSON-Linien verdecken können, projiziert <code>render3dDrawingOverlay()</code> sämtliche Zeichnungen, Kreise (<code>circlePolygon3d()</code>) und Pfeilspitzen über ein deckungsgleiches SVG-Overlay (<code>#map3d-drawings-overlay</code>) live in Bildschirmkoordinaten.</li>
+    <li><b>Zeichnungen in 3D:</b> Da extrudierte 3D-Gebäude flache GeoJSON-Linien verdecken können, projiziert <code>render3dDrawingOverlay()</code> sämtliche Zeichnungen (Formen aus <code>drawingShapes()</code> in <code>map_rendering.js</code>) über ein deckungsgleiches SVG-Overlay (<code>#map3d-drawings-overlay</code>) live in Bildschirmkoordinaten.</li>
   </ul>
 </section>
 

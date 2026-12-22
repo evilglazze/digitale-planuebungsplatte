@@ -1,6 +1,6 @@
 # Umsetzungsplan Karte und Platzierung – Teil 1a „Stabilität“
 
-Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; Etappe 2 umgesetzt, Test mit mehreren Geräten zurückgestellt; Etappe 3 umgesetzt und getestet; Etappe 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
+Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; Etappe 2 umgesetzt, Test mit mehreren Geräten zurückgestellt; Etappe 3 umgesetzt und getestet; Etappe 4 umgesetzt, manueller Test steht aus** · Gehört zu `docs/todo.md`, Abschnitt 1a
 
 **Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
 
@@ -76,6 +76,10 @@ Risiko: mittel, wegen der Altdaten. Vorher `data/` sichern.
 ### Etappe 4 – Gemeinsame Darstellung
 
 - Eine Stelle im Code zeichnet Zeichen und Zeichnungen für Hauptkarte, 3D und Einsatzdialog
+- Umgesetzt (22.12.2026) in `public/map_rendering.js`: gleiche Symbole, Farben, Linien, Beschriftungen, Drehung und Größe in allen Ansichten
+- Symbole sitzen genau auf ihrer Koordinate; Beschriftung und Notiz verschieben sie nicht mehr
+- Zusätzlich behoben: In Schritt 2 des Einsatzdialogs sprangen gezogene Zeichen an ihren alten Platz zurück
+- Automatisch geprüft mit K-38 bis K-40; manueller Test steht aus
 
 Risiko: mittel, viel sichtbare Oberfläche. Danach folgt Abschnitt 1b (Schlauchlängen, maßstäbliche Fahrzeuge).
 

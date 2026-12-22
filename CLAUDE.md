@@ -15,6 +15,7 @@ Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (No
 - `public/index.html` – Hauptoberfläche, zentraler Laufzeitzustand (`window.state`), 2D-Leaflet-Karte, 3D-MapLibre-Ansicht, Zeichen-Canvas, Laufzeitkataloge und Verwaltungsmodale für Fahrzeugtypen und taktische Zeichen.
 - `public/organization.js` – Stammdatenverwaltung (`organization.json`), Rollenzuweisung (`incident_commander`, `unit_leader`, `vehicle_leader`, `observer`) und Rechteberechnung (`window.planPermissions`).
 - `public/communication.js` – Hierarchische Befehlskette (Aufträge abwärts, Meldungen aufwärts).
+- `public/map_rendering.js` – Einzige Stelle für das Aussehen von Zeichen und Zeichnungen (Hauptkarte, 3D, Einsatzdialog). Darstellung nur hier ändern; das Symbol sitzt mittig auf der Koordinate, Beschriftung und Notiz hängen darunter. Das Debriefing-Replay (`debriefing.js`) hat eine eigene Darstellung.
 - `public/poi_features.js` – POI-Erkundungspunkte, Erkundungsbilder und Auto-/Manual-Reveal.
 - `public/debriefing.js` – Event-Recorder, Snapshots (`FORMAT_VERSION = 21`), 2D/3D-Replay sowie PNG-, HTML-, JSON- und PDF-Exporte.
 - `data/` – Persistierte JSON-Daten (`vehicle-types.json`, `tactical-symbol-types.json`, `organization.json`, `scenarios.json`), Bilder (`images/`) und Debriefings (`debriefings/`). Lokale Test-/Sessiondaten nicht unabsichtlich verändern.

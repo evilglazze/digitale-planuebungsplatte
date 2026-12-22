@@ -135,7 +135,8 @@
             z-index: 850;
             pointer-events: auto !important;
         }
-        body.drawing-mode-active .tactical-token {
+        body.drawing-mode-active #tokens-layer .tactical-token,
+        body.drawing-mode-active #tokens-layer .tactical-token * {
             pointer-events: none !important;
         }
 
@@ -151,22 +152,40 @@
             overflow: hidden;
         }
 
-        /* Einzelnes taktisches Zeichen auf der Platte */
+        /* Einzelnes taktisches Zeichen (Hauptkarte, 3D, Einsatzdialog) – siehe map_rendering.js */
         .tactical-token {
             position: absolute;
             transform-origin: center center;
             cursor: grab;
             pointer-events: auto;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
             touch-action: none;
             will-change: left, top;
             transition: filter 0.15s ease;
         }
         .tactical-token * {
             pointer-events: none;
+        }
+        .tactical-token .token-texts > * {
+            pointer-events: auto;
+        }
+        .token-box {
+            width: 100%;
+            height: 100%;
+            padding: 4px;
+        }
+        .token-box > svg {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .token-texts {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: max-content;
         }
         .tactical-token.is-dragging {
             cursor: grabbing;
@@ -190,6 +209,8 @@
             content: "VERDECKT";
             position: absolute;
             top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
             background: #7C3AED;
             color: white;
             font-size: 9px;
@@ -217,6 +238,24 @@
             max-width: 180px;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+        .token-note, .token-image-hint {
+            margin-top: 2px;
+            padding: 0 6px;
+            border-radius: 4px;
+            background: rgba(245, 158, 11, 0.9);
+            color: #020617;
+            font-size: 9px;
+            line-height: 13.5px;
+            font-weight: 700;
+            max-width: 160px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .token-image-hint {
+            background: #0369A1;
+            color: #FFFFFF;
         }
 
         /* Custom Scrollbar */
@@ -614,7 +653,7 @@
         body.observer-mode #map,
         body.observer-mode #map-3d,
         body.observer-mode #drawing-canvas,
-        body.observer-mode .tactical-token { pointer-events: none !important; }
+        body.observer-mode .tactical-token, body.observer-mode .tactical-token * { pointer-events: none !important; }
         body.observer-mode #wind-widget { pointer-events: none !important; cursor: default !important; }
 
         /* Responsive Mobile/Tablet-Ansicht (< 1024px) */
@@ -2173,6 +2212,7 @@
     <!-- TOAST BENACHRICHTIGUNG (Statt alert()) -->
     <div id="toast-container" class="fixed bottom-16 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
+    <script src="map_rendering.js"></script>
     <script>
         // =========================================================================
         // 1. BIBLIOTHEK DER TAKTISCHEN ZEICHEN (AUTHENTISCHE SVGs)
@@ -4336,7 +4376,6 @@
             map: null,
             map3d: null,
             map3dMarkers: new Map(),
-            map3dDrawingHandlersReady: false,
             selected3dKind: null,
             selected3dId: null,
             view3dActive: false,
@@ -4734,32 +4773,17 @@
         function ensure3dMarkerInteractionStyle() {
             if (document.getElementById('map3d-marker-interaction-style')) return;
             const style=document.createElement('style');style.id='map3d-marker-interaction-style';
-            style.textContent='.map3d-token.maplibregl-marker-covered{pointer-events:auto!important;cursor:grab!important}.map3d-token .map3d-token-visual{pointer-events:auto!important}';
+            style.textContent='.map3d-token.maplibregl-marker-covered{pointer-events:auto!important;cursor:grab!important}';
             document.head.appendChild(style);
         }
 
         function update3dTokenElement(el, token) {
-            const sym = resolveTokenSymbolDefinition(token);
-            const scale = Math.max(.65, Math.min(1.6, Number(token.scale) || 1));
-            const isVehicle = sym?.category === 'vehicles';
-            const visualWidth = isVehicle ? 96 : 48;
-            const visualHeight = isVehicle ? 45 : 36;
-            const labelTop = isVehicle ? visualHeight + 3 : 39;
-            const noteTop = isVehicle ? labelTop + 20 : 59;
-            const imageTop = isVehicle ? noteTop + (token.note ? 20 : 0) : (token.note ? 79 : 59);
+            // Am Wurzelelement kein transform setzen: Dort schreibt MapLibre die Kartenposition hinein.
             el.dataset.uid = token.uid;
-            // Never replace cssText here: MapLibre writes the geographic screen position
-            // into the root element's transform property on every render frame.
-            el.style.width = `${visualWidth}px`;
-            el.style.height = `${visualHeight}px`;
-            el.style.display = 'block';
-            el.style.cursor = state.isStudentWindow && !canOperateToken(token) ? 'not-allowed' : 'grab';
-            el.style.filter = 'drop-shadow(0 2px 3px rgba(0,0,0,.8))';
-            el.style.zIndex = '40';
-            el.style.pointerEvents = 'auto';
-            el.style.overflow = 'visible';
-            const selected = state.selected3dKind === 'token' && state.selected3dId === token.uid;
-            el.innerHTML = `<div class="map3d-token-visual" style="position:absolute;left:50%;top:50%;width:${visualWidth}px;height:${visualHeight}px;transform:translate(-50%,-50%) scale(${scale});transform-origin:center center;opacity:${token.hidden?.45:1};filter:${token.hidden?'grayscale(35%)':'none'};pointer-events:auto"><div style="width:${visualWidth}px;height:${visualHeight}px;transform:rotate(${Number(token.rotation)||0}deg);background:rgba(15,23,42,.88);border:${selected?'3px solid #f59e0b':'1px solid #94a3b8'};border-radius:6px;padding:2px;box-sizing:border-box">${symbolGraphicMarkup(sym, { style: `width:${visualWidth}px;height:${visualHeight}px;object-fit:contain;display:block;` })}</div><div style="position:absolute;top:${labelTop}px;left:50%;transform:translateX(-50%);max-width:170px;padding:2px 6px;border-radius:5px;background:rgba(15,23,42,.94);color:white;font:bold 10px Arial;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(token.label||sym?.defaultLabel||token.symbolId)}${token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : ''}${token.hidden?' · VERDECKT':''}</div>${token.note?`<div style="position:absolute;top:${noteTop}px;left:50%;transform:translateX(-50%);max-width:180px;padding:2px 6px;border-radius:5px;background:rgba(245,158,11,.95);color:#0f172a;font:bold 9px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(token.note)}</div>`:''}${token.linkedImage?.url&&!token.hidden?`<div style="position:absolute;top:${imageTop}px;left:50%;transform:translateX(-50%);background:#0369a1;color:white;border-radius:999px;padding:1px 5px;font:bold 9px Arial;white-space:nowrap">📷 Bild</div>`:''}</div>`;
+            Object.assign(el.style, { width: '0', height: '0', overflow: 'visible', zIndex: '40' });
+            const look = tokenElement(token, { selected: state.selected3dKind === 'token' && state.selected3dId === token.uid, imageBadge: true });
+            if (state.isStudentWindow && !canOperateToken(token)) look.style.cursor = 'not-allowed';
+            el.replaceChildren(look);
         }
 
         function create3dTokenElement(token) {
@@ -4839,68 +4863,12 @@
             state.map3d.triggerRepaint();
         }
 
-        function circlePolygon3d(lat,lng,radius,steps=64){const out=[];const R=6378137;for(let i=0;i<=steps;i++){const a=i/steps*Math.PI*2;const dLat=radius*Math.cos(a)/R*180/Math.PI;const dLng=radius*Math.sin(a)/(R*Math.cos(lat*Math.PI/180))*180/Math.PI;out.push([lng+dLng,lat+dLat]);}return out;}
-        function bearing3d(a,b){
-            const y=Math.sin((b[0]-a[0])*Math.PI/180)*Math.cos(b[1]*Math.PI/180);
-            const x=Math.cos(a[1]*Math.PI/180)*Math.sin(b[1]*Math.PI/180)-Math.sin(a[1]*Math.PI/180)*Math.cos(b[1]*Math.PI/180)*Math.cos((b[0]-a[0])*Math.PI/180);
-            return (Math.atan2(y,x)*180/Math.PI+360)%360;
-        }
-        function drawingFeatures3d(d){
-            const props={id:d.id,type:d.type,kind:'drawing',color:d.color||'#ef4444',selected:state.selected3dKind==='drawing'&&state.selected3dId===d.id,label:drawingTypeLabel(d.type),ownerRole:d.ownerRole||'trainer'};
-            if(d.type==='note'&&Number.isFinite(d.lat)&&Number.isFinite(d.lng))return[{type:'Feature',properties:{...props,kind:'note',text:d.text||'Notiz'},geometry:{type:'Point',coordinates:[d.lng,d.lat]}}];
-            const pts=(d.points||[]).map(p=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))return[p.lng,p.lat];return null}).filter(Boolean);
-            if(!pts.length)return[];
-            if(['cordon','work_zone','outer_zone'].includes(d.type)){
-                const radius=Number(d.radiusMeters)||1, center=pts[0];
-                return[
-                    {type:'Feature',properties:{...props,kind:'zone'},geometry:{type:'Polygon',coordinates:[circlePolygon3d(center[1],center[0],radius)]}},
-                    {type:'Feature',properties:{...props,kind:'zone-label',text:drawingTypeLabel(d.type)},geometry:{type:'Point',coordinates:center}}
-                ];
-            }
-            const features=[{type:'Feature',properties:props,geometry:{type:'LineString',coordinates:pts}}];
-            if(d.type==='arrow'&&pts.length>=2){
-                const a=pts[pts.length-2],b=pts[pts.length-1];
-                features.push({type:'Feature',properties:{...props,kind:'arrow-head',rotation:bearing3d(a,b)},geometry:{type:'Point',coordinates:b}});
-            }
-            return features;
-        }
-        function drawingsGeoJson3d(){ensureDrawingIds();return{type:'FeatureCollection',features:state.drawings.flatMap(drawingFeatures3d).filter(Boolean)};}
-
-        function ensure3dDrawingLayers(){
-            const map=state.map3d;if(!map||!map.isStyleLoaded())return false;
-            const data=drawingsGeoJson3d();
-            if(!map.getSource('tactical-drawings'))map.addSource('tactical-drawings',{type:'geojson',data});else map.getSource('tactical-drawings').setData(data);
-            if(!map.getLayer('tactical-drawing-fills'))map.addLayer({id:'tactical-drawing-fills',type:'fill',source:'tactical-drawings',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':['get','color'],'fill-opacity':['case',['get','selected'],.22,.07]}});
-            if(!map.getLayer('tactical-drawing-lines'))map.addLayer({id:'tactical-drawing-lines',type:'line',source:'tactical-drawings',filter:['in',['geometry-type'],['literal',['LineString','Polygon']]],paint:{'line-color':['case',['get','selected'],'#f59e0b',['get','color']],'line-width':['case',['get','selected'],7,4],'line-dasharray':[3,2]}});
-            if(!map.getLayer('tactical-drawing-arrowheads'))map.addLayer({id:'tactical-drawing-arrowheads',type:'symbol',source:'tactical-drawings',filter:['==',['get','kind'],'arrow-head'],layout:{'text-field':'➤','text-size':28,'text-rotate':['get','rotation'],'text-rotation-alignment':'map','text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':['get','color'],'text-halo-color':'rgba(15,23,42,.85)','text-halo-width':1.5}});
-            if(!map.getLayer('tactical-drawing-zone-labels'))map.addLayer({id:'tactical-drawing-zone-labels',type:'symbol',source:'tactical-drawings',filter:['==',['get','kind'],'zone-label'],layout:{'text-field':['get','text'],'text-size':12,'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#fff','text-halo-color':'#7f1d1d','text-halo-width':4}});
-            if(!map.getLayer('tactical-drawing-notes'))map.addLayer({id:'tactical-drawing-notes',type:'symbol',source:'tactical-drawings',filter:['==',['get','kind'],'note'],layout:{'text-field':['get','text'],'text-size':13,'text-allow-overlap':true},paint:{'text-color':'#fff','text-halo-color':['case',['get','selected'],'#f59e0b','#0f172a'],'text-halo-width':3}});
-            if(!state.map3dDrawingHandlersReady){
-                state.map3dDrawingHandlersReady=true;
-                ['tactical-drawing-lines','tactical-drawing-fills','tactical-drawing-notes','tactical-drawing-arrowheads','tactical-drawing-zone-labels'].forEach(layer=>{
-                    map.on('click',layer,e=>{
-                        if(!e.features?.[0]) return;
-                        e.originalEvent.stopPropagation();
-                        if(state.isStudentWindow) {
-                            select3dItem(null,null);
-                            return;
-                        }
-                        select3dItem('drawing',e.features[0].properties.id);
-                    });
-                    map.on('mouseenter',layer,()=>map.getCanvas().style.cursor='move');map.on('mouseleave',layer,()=>map.getCanvas().style.cursor='');
-                });
-            }
-            return true;
-        }
-
-
         function ensure3dDrawingOverlay(){
             const host=document.getElementById('map-3d');if(!host)return null;
             let svg=document.getElementById('map3d-drawings-overlay');
             if(!svg){
                 svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='map3d-drawings-overlay';
                 svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:12;pointer-events:none;overflow:visible;';
-                svg.innerHTML='<defs><marker id="map3d-arrow-head" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke"/></marker></defs>';
                 host.appendChild(svg);
             }
             return svg;
@@ -4908,31 +4876,22 @@
         function render3dDrawingOverlay(){
             if(!state.map3d||!state.view3dActive)return;
             const svg=ensure3dDrawingOverlay();if(!svg)return;
-            [...svg.children].filter(n=>n.tagName.toLowerCase()!=='defs').forEach(n=>n.remove());
-            const NS='http://www.w3.org/2000/svg',project=g=>state.map3d.project([g[0],g[1]]);
-            const add=(name,attrs,drawing)=>{const el=document.createElementNS(NS,name);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));if(drawing&&!state.isStudentWindow){el.style.pointerEvents=name==='text'?'all':'stroke';el.addEventListener('click',ev=>{ev.stopPropagation();select3dItem('drawing',drawing.id);});}svg.appendChild(el);return el;};
-            state.drawings.forEach(d=>{
-                const color=d.color||'#ef4444',selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
-                if(d.type==='note'&&Number.isFinite(d.lat)&&Number.isFinite(d.lng)){const q=project([d.lng,d.lat]);const text=add('text',{x:q.x,y:q.y,fill:'#fff','font-size':13,'font-weight':700,'text-anchor':'middle',stroke:selected?'#f59e0b':'#0f172a','stroke-width':5,'paint-order':'stroke'},d);text.textContent=d.text||'Notiz';return;}
-                const geo=(d.points||[]).map(pt=>Number.isFinite(pt.lat)&&Number.isFinite(pt.lng)?[pt.lng,pt.lat]:null).filter(Boolean);if(!geo.length)return;
-                if(['cordon','work_zone','outer_zone'].includes(d.type)){
-                    const ring=circlePolygon3d(geo[0][1],geo[0][0],Number(d.radiusMeters)||1).map(project);
-                    const points=ring.map(q=>`${q.x},${q.y}`).join(' ');
-                    add('polygon',{points,fill:color,'fill-opacity':selected?.18:.06,stroke:selected?'#f59e0b':color,'stroke-width':selected?6:4,'stroke-dasharray':'12 8','stroke-linejoin':'round'},d);
-                    const c=project(geo[0]);const label=add('text',{x:c.x,y:c.y-8,fill:'#fff','font-size':12,'font-weight':800,'text-anchor':'middle',stroke:'#0f172a','stroke-width':7,'paint-order':'stroke'},d);label.textContent=drawingTypeLabel(d.type).toUpperCase();return;
+            const project=pt=>state.map3d.project([pt.lng,pt.lat]);
+            svg.replaceChildren(...state.drawings.map(d=>{
+                const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
+                const group=drawingShapesSvg([...drawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
+                if(!state.isStudentWindow){
+                    group.style.pointerEvents='visiblePainted';
+                    group.addEventListener('click',ev=>{ev.stopPropagation();select3dItem('drawing',d.id);});
                 }
-                const pts=geo.map(project),path=pts.map((q,i)=>`${i?'L':'M'} ${q.x} ${q.y}`).join(' ');
-                const attrs={d:path,fill:'none',stroke:selected?'#f59e0b':color,'stroke-width':selected?7:4,'stroke-linecap':'round','stroke-linejoin':'round'};
-                if(d.type==='arrow')attrs['marker-end']='url(#map3d-arrow-head)';
-                else if(!['hose_b','hose_c','hose','pen'].includes(d.type))attrs['stroke-dasharray']='11 8';
-                add('path',attrs,d);
-            });
+                return group;
+            }));
         }
         function refresh3dDrawings(){
             if(!state.map3d||!state.view3dActive)return;
-            const hideLegacy=()=>['tactical-drawing-fills','tactical-drawing-lines','tactical-drawing-notes','tactical-drawing-arrowheads','tactical-drawing-zone-labels'].forEach(id=>{if(state.map3d.getLayer(id))state.map3d.setLayoutProperty(id,'visibility','none');});
-            if(state.map3d.isStyleLoaded()){ensure3dDrawingLayers();hideLegacy();render3dDrawingOverlay();}
-            else state.map3d.once('load',()=>{ensure3dDrawingLayers();hideLegacy();render3dDrawingOverlay();});
+            ensureDrawingIds();
+            if(state.map3d.isStyleLoaded())render3dDrawingOverlay();
+            else state.map3d.once('load',render3dDrawingOverlay);
         }
         function refresh3dHomeStationMarker() {
             if (!state.map3d || !state.view3dActive || !state.homeStation) return;
@@ -5010,7 +4969,7 @@
             state.view3dActive = false;
             updateDrawingToolbarForMapMode();
             document.getElementById('map-3d').classList.add('hidden');
-            document.getElementById('map3d-drawings-overlay')?.replaceChildren(document.getElementById('map3d-drawings-overlay')?.querySelector('defs'));
+            document.getElementById('map3d-drawings-overlay')?.replaceChildren();
             document.getElementById('map-3d-controls').classList.toggle('hidden', document.getElementById('map-layer-select')?.value !== 'buildings');
             document.getElementById('map-3d-help')?.classList.add('hidden');
             document.getElementById('map-3d-selection')?.classList.add('hidden');
@@ -5826,40 +5785,16 @@
             document.getElementById('token-count-badge').textContent = `${visibleCount} Zeichen`;
 
             state.tokens.forEach(token => {
-                const symDef = resolveTokenSymbolDefinition(token) || unknownHistoricalSymbolDefinition(token.symbolId);
-
                 // Im Teilnehmer-Fenster verdeckte Objekte gar nicht erst ins DOM rendern
                 if (token.hidden && state.isStudentWindow) return;
 
                 const isDraggedEl = !!draggedEl && token.uid === state.activeDraggingUid;
                 const el = isDraggedEl ? draggedEl : document.createElement('div');
-                el.className = isDraggedEl ? 'tactical-token is-dragging' : 'tactical-token';
-                el.dataset.uid = token.uid;
+                fillTokenElement(el, token, { selected: token.uid === state.selectedTokenId, fogStudent: state.fogStudentView });
                 const creatorName = token.ownerName || (token.ownerRole === 'student' ? 'Teilnehmer' : 'Übungsleitung');
                 el.title = `Gesetzt von: ${creatorName}`;
-                if (state.isStudentWindow && !canOperateToken(token)) {
-                    el.style.cursor = 'not-allowed';
-                }
-                if (token.uid === state.selectedTokenId) el.classList.add('selected');
-
-                if (token.hidden) {
-                    el.classList.add(state.fogStudentView ? 'hidden-fog-student' : 'hidden-fog-trainer');
-                }
-
+                if (state.isStudentWindow && !canOperateToken(token)) el.style.cursor = 'not-allowed';
                 positionTokenNode(el, token);
-                el.style.transform = `translate(-50%, -50%) scale(${Number(token.scale) || 1})`;
-
-                const labelHtml = token.label ? `<div class="token-label">${escapeHtml(token.label)}${token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : ''}</div>` : '';
-                const noteBadge = token.note ? `<div class="text-[9px] bg-amber-500/90 text-slate-950 font-bold px-1.5 rounded mt-0.5 max-w-[160px] truncate">${escapeHtml(token.note)}</div>` : '';
-
-                const vehicleRenderScale = symDef.category === 'vehicles' ? 0.36 : 1;
-                el.innerHTML = `
-                    <div class="token-box p-1" style="transform: rotate(${Number(token.rotation) || 0}deg) scale(${vehicleRenderScale});">
-                        ${symbolGraphicMarkup(symDef, { style: 'width:100%;height:100%;object-fit:contain;display:block;' })}
-                    </div>
-                    ${labelHtml}
-                    ${noteBadge}
-                `;
 
                 if (isDraggedEl) { draggedPlaced = true; return; }
                 setupTokenDrag(el, token.uid);
@@ -6272,135 +6207,9 @@
             updateDrawingSelectionToolbar();
         }
 
-        function drawDrawingSelection(ctx,item){const p=drawingScreenPoints(item);if(!p.length)return;ctx.save();ctx.strokeStyle='#F59E0B';ctx.lineWidth=7;ctx.setLineDash([7,5]);ctx.globalAlpha=.95;ctx.lineCap='round';ctx.lineJoin='round';if(item.type==='note'){ctx.font='bold 12px "Inter", sans-serif';const w=ctx.measureText(item.text||'').width+16;ctx.strokeRect(p[0].x-8,p[0].y-25,w+8,34);}else if(['work_zone','cordon','outer_zone'].includes(item.type)&&p[1]){ctx.beginPath();ctx.arc(p[0].x,p[0].y,Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y),0,Math.PI*2);ctx.stroke();}else if(p.length>=2){ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let n=1;n<p.length;n++)ctx.lineTo(p[n].x,p[n].y);ctx.stroke();}ctx.restore();}
-
-
-        function drawSingleItem(ctx, item) {
-            if (!item) return;
-            ctx.save();
-            ctx.strokeStyle = item.color || '#EF4444';
-            ctx.fillStyle = item.color || '#EF4444';
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-
-            if (item.type === 'note') {
-                const at = drawingScreenPoints(item)[0];
-                if (!at) { ctx.restore(); return; }
-                const nx = at.x, ny = at.y;
-                ctx.font = 'bold 12px "Inter", sans-serif';
-                const text = item.text || '';
-                const padX = 8;
-                const width = ctx.measureText(text).width + padX * 2;
-                const height = 24;
-
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-                ctx.beginPath();
-                if (ctx.roundRect) {
-                    ctx.roundRect(nx - 4, ny - 16, width, height, 6);
-                } else {
-                    ctx.rect(nx - 4, ny - 16, width, height);
-                }
-                ctx.fill();
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = item.color || '#F59E0B';
-                ctx.stroke();
-
-                ctx.fillStyle = '#F8FAFC';
-                ctx.fillText(text, nx - 4 + padX, ny);
-                ctx.restore();
-                return;
-            }
-
-            const pts = drawingScreenPoints(item);
-            if (pts.length < 2) {
-                ctx.restore();
-                return;
-            }
-
-            if (item.type === 'pen' || item.type === 'hose_b' || item.type === 'hose_c' || item.type === 'hose') {
-                const isHoseB = item.type === 'hose_b';
-                const isHoseC = item.type === 'hose_c';
-                ctx.lineWidth = isHoseB ? 6 : (isHoseC ? 4 : 3.5);
-                if (isHoseB || isHoseC) {
-                    ctx.setLineDash(isHoseB ? [14, 5] : [8, 4]);
-                }
-                ctx.beginPath();
-                ctx.moveTo(pts[0].x, pts[0].y);
-                for (let i = 1; i < pts.length; i++) {
-                    ctx.lineTo(pts[i].x, pts[i].y);
-                }
-                ctx.stroke();
-                ctx.setLineDash([]);
-            } else if (item.type === 'cordon' || item.type === 'work_zone' || item.type === 'outer_zone') {
-                const p1 = pts[0], p2 = pts[1];
-                const radius = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-                const zoneConfig = {
-                    work_zone:  { color: '#EF4444', label: 'ARBEITSBEREICH',  dash: [10, 6] },
-                    cordon:     { color: '#FACC15', label: 'ABSPERRBEREICH',  dash: [12, 6] },
-                    outer_zone: { color: '#22C55E', label: 'ÄUSSERER BEREICH', dash: [14, 7] }
-                }[item.type];
-
-                const zoneColor = zoneConfig.color;
-                const zoneLabel = zoneConfig.label;
-
-                ctx.strokeStyle = zoneColor;
-                ctx.fillStyle = zoneColor;
-
-                // Nur gestrichelte Umrandungslinie ohne Flächenfüllung (volle Lesbarkeit der Karte)
-                ctx.lineWidth = 3.5;
-                ctx.setLineDash(zoneConfig.dash);
-                ctx.beginPath();
-                ctx.arc(p1.x, p1.y, radius, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.setLineDash([]);
-
-                // Mittelpunkt-Markierung
-                ctx.beginPath();
-                ctx.arc(p1.x, p1.y, 4, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Beschriftung am oberen Kreisrand (ab Mindestradius sichtbar)
-                if (radius >= 24) {
-                    ctx.font = 'bold 10px "Inter", sans-serif';
-                    const textW = ctx.measureText(zoneLabel).width + 12;
-                    const badgeX = p1.x - textW / 2;
-                    const badgeY = p1.y - radius - 10;
-
-                    ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
-                    ctx.beginPath();
-                    if (ctx.roundRect) {
-                        ctx.roundRect(badgeX, badgeY - 9, textW, 18, 5);
-                    } else {
-                        ctx.rect(badgeX, badgeY - 9, textW, 18);
-                    }
-                    ctx.fill();
-                    ctx.lineWidth = 1.75;
-                    ctx.strokeStyle = zoneColor;
-                    ctx.stroke();
-
-                    ctx.fillStyle = zoneColor;
-                    ctx.textAlign = 'center';
-                    ctx.fillText(zoneLabel, p1.x, badgeY + 3.5);
-                }
-            } else if (item.type === 'arrow') {
-                const p1 = pts[0], p2 = pts[1];
-                const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-                const headLen = 15;
-                ctx.lineWidth = 4;
-                ctx.beginPath();
-                ctx.moveTo(p1.x, p1.y);
-                ctx.lineTo(p2.x, p2.y);
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.moveTo(p2.x, p2.y);
-                ctx.lineTo(p2.x - headLen * Math.cos(angle - Math.PI / 6), p2.y - headLen * Math.sin(angle - Math.PI / 6));
-                ctx.lineTo(p2.x - headLen * Math.cos(angle + Math.PI / 6), p2.y - headLen * Math.sin(angle + Math.PI / 6));
-                ctx.closePath();
-                ctx.fill();
-            }
-            ctx.restore();
-        }
+        const projectDrawingPoint = pt => geoToScreen(pt.lat, pt.lng);
+        function drawDrawingSelection(ctx, item) { paintDrawingShapes(ctx, drawingSelectionShapes(item, projectDrawingPoint)); }
+        function drawSingleItem(ctx, item) { paintDrawingShapes(ctx, drawingShapes(item, projectDrawingPoint)); }
 
         window.addEventListener('plan-organization-loaded', () => {
             renderNewMissionUnitsGrid();
@@ -7488,29 +7297,14 @@
             list.querySelectorAll('[data-nm-object]').forEach(button=>button.addEventListener('click',()=>{state.missionDraft.selectedBoardObjectUid=button.dataset.nmObject;state.missionDraft.placementMode=false;renderNewMissionHazardPreviews();}));
         }
 
-        function nm52EditorIcon(object,selected=false){const symbol=resolveSymbolDefinition(object?.symbolId);if(!symbol||typeof L==='undefined')return null;const border=selected?'#38BDF8':'#64748B';return L.divIcon({className:'nm-editor-token',html:`<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.85))"><div style="background:rgba(15,23,42,.9);border:3px solid ${border};border-radius:8px;padding:2px">${symbol.svg||''}</div><span style="margin-top:2px;background:#0F172A;color:#E2E8F0;border:1px solid ${border};font-size:10px;font-weight:800;padding:0 5px;border-radius:4px;white-space:nowrap">${escapeHtml(object.label||symbol.defaultLabel||symbol.name||symbol.id)}</span></div>`,iconSize:[0,0],iconAnchor:[0,0]});}
-        function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=nm52EditorIcon(object,object.uid===d.selectedBoardObjectUid);if(!icon)return;const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();object.lat=pos.lat;object.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
+        function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=tokenLeafletIcon(object,{selected:object.uid===d.selectedBoardObjectUid});const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();/* object ist eine Kopie: die Position gehört an das Element im Entwurf */let target=d.boardObjects.find(item=>item.uid===object.uid);if(!target){target=object;d.boardObjects.push(target)}target.lat=pos.lat;target.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
         function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
         function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorBuildings=createBuildingsLayer(state.mapApiKey);d.editorOsm=L.tileLayer(TILE_PROVIDERS.esriStreet.url,TILE_PROVIDERS.esriStreet.options);d.editorTopo=L.tileLayer(TILE_PROVIDERS.esriTopo.url,TILE_PROVIDERS.esriTopo.options);d.editorSat=L.tileLayer(TILE_PROVIDERS.esriSatellite.url,TILE_PROVIDERS.esriSatellite.options);d.editorSatLabels=createHybridLabelsLayer(state.mapApiKey);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} [d.editorBuildings,d.editorOsm,d.editorTopo,d.editorSat,d.editorSatLabels].forEach(layer=>{if(layer&&d.editorMap.hasLayer(layer))d.editorMap.removeLayer(layer)});if(d.baseLayer==='buildings')d.editorBuildings.addTo(d.editorMap);else if(d.baseLayer==='satellite'){d.editorSat.addTo(d.editorMap);if(d.editorSatLabels)d.editorSatLabels.addTo(d.editorMap)}else if(d.baseLayer==='topo')d.editorTopo.addTo(d.editorMap);else d.editorOsm.addTo(d.editorMap);d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
 
-        // Zeichnungen des Entwurfs schreibgeschützt darstellen. interactive=false lässt Klicks zur Karte durch (Zeichen setzen).
-        function drawMissionDraftDrawings(layer, interactive = true) {
-            (Array.isArray(state.missionDraft.drawings) ? state.missionDraft.drawings : []).forEach(item => {
-                const color = item.color || '#ef4444';
-                if (item.type === 'note') {
-                    if (Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))) {
-                        L.circleMarker([Number(item.lat), Number(item.lng)], { radius: 5, color, weight: 2, fillOpacity: 0.6, interactive }).bindTooltip(escapeHtml(item.text || 'Notiz'), { permanent: !interactive }).addTo(layer);
-                    }
-                    return;
-                }
-                const points = (item.points || []).filter(pt => Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lng))).map(pt => [Number(pt.lat), Number(pt.lng)]);
-                if (!points.length) return;
-                if (['cordon', 'work_zone', 'outer_zone'].includes(item.type) && Number.isFinite(Number(item.radiusMeters))) {
-                    L.circle(points[0], { radius: Number(item.radiusMeters), color, weight: 2, fillOpacity: 0.08, dashArray: '6 4', interactive }).addTo(layer);
-                } else if (points.length > 1) {
-                    L.polyline(points, { color, weight: Math.max(2, Math.min(6, Number(item.width) || 3)), interactive }).addTo(layer);
-                }
-            });
+        // Zeichnungen des Entwurfs schreibgeschützt darstellen; Klicks gehen zur Karte durch (Zeichen setzen).
+        function drawMissionDraftDrawings(layer) {
+            const drawings = (Array.isArray(state.missionDraft.drawings) ? state.missionDraft.drawings : []).filter(item => drawingGeoPoints(item).length);
+            if (drawings.length) drawingsLeafletLayer(drawings).addTo(layer);
         }
         // Zeichnungsebene der Karten in Schritt 1 (previewMap) und Schritt 2 (editorMap) neu aufbauen.
         function refreshMissionDraftDrawings(mapKey) {
@@ -7518,7 +7312,7 @@
             if (!map || typeof L === 'undefined') return;
             if (!d[layerKey]) d[layerKey] = L.layerGroup().addTo(map);
             d[layerKey].clearLayers();
-            drawMissionDraftDrawings(d[layerKey], false);
+            drawMissionDraftDrawings(d[layerKey]);
         }
 
         // Schreibgeschützte Kartenvorschau auf „Prüfen & Auslösen“ – wird bei jedem Aufruf vollständig neu aufgebaut.
@@ -7556,11 +7350,9 @@
                 drawMissionDraftDrawings(d.reviewLayer);
                 objects.forEach(object => {
                     if (!Number.isFinite(Number(object.lat)) || !Number.isFinite(Number(object.lng))) return;
-                    const icon = nm52EditorIcon(object, false);
-                    if (!icon) return;
                     const def = resolveSymbolDefinition(object.symbolId);
                     const label = object.label || def?.name || def?.defaultLabel || object.symbolId;
-                    L.marker([Number(object.lat), Number(object.lng)], { icon, keyboard: false, opacity: object.hidden ? 0.45 : 1 })
+                    L.marker([Number(object.lat), Number(object.lng)], { icon: tokenLeafletIcon(object), keyboard: false })
                         .bindTooltip(escapeHtml(label + (object.hidden ? ' (verdeckt)' : '')))
                         .addTo(d.reviewLayer);
                 });
@@ -7589,6 +7381,7 @@
         function setNewMissionReview(active){setNewMissionPage(active?3:1);}
 
         function openNewMissionModal() {
+            selectDrawing(null); // sonst liegt die Auswahlleiste einer Zeichnung über dem Dialog
             const d = state.missionDraft;
             const openRequest = state.missionDraftOpenRequest;
             state.missionDraftMode = openRequest?.mode === 'edit' ? 'edit' : 'new';
@@ -7925,15 +7718,6 @@
             renderNewMissionHazardPreviews();
         }
 
-        function buildHazardLeafletIconForObject(object, selected = false) {
-            const symbol = resolveSymbolDefinition(object?.symbolId || state.missionDraft.hazardId) || TACTICAL_SYMBOLS.find(item => item.category === 'hazards');
-            const border = selected ? '#38BDF8' : '#F59E0B';
-            return L.divIcon({ className: 'nm-hazard-preview-icon', html:
-                `<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.85));">
-                   <div style="background:rgba(15,23,42,.9);border:3px solid ${border};border-radius:8px;padding:2px;box-shadow:${selected ? '0 0 0 3px rgba(56,189,248,.28)' : 'none'}">${symbol.svg}</div>
-                   <span style="margin-top:2px;background:#0F172A;color:#FDE047;border:1px solid ${border};font-size:10px;font-weight:800;padding:0 5px;border-radius:4px;white-space:nowrap">${escapeHtml(object?.label || symbol.defaultLabel)}</span>
-                 </div>`, iconSize:[0,0], iconAnchor:[0,0] });
-        }
 
         function renderNewMissionHazardPreviews() {
             const d = state.missionDraft;
@@ -7945,7 +7729,7 @@
             if (d.previewMap && typeof L !== 'undefined') {
                 hazards.forEach(object => {
                     if (!Number.isFinite(Number(object.lat)) || !Number.isFinite(Number(object.lng))) return;
-                    const marker = L.marker([Number(object.lat), Number(object.lng)], { draggable:true, icon:buildHazardLeafletIconForObject(object, object.uid === d.selectedBoardObjectUid) }).addTo(d.previewMap);
+                    const marker = L.marker([Number(object.lat), Number(object.lng)], { draggable:true, icon:tokenLeafletIcon(object, { selected: object.uid === d.selectedBoardObjectUid }) }).addTo(d.previewMap);
                     marker.on('click', event => { if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent); selectDraftHazard(object.uid); });
                     marker.on('dragstart', () => selectDraftHazard(object.uid));
                     marker.on('dragend', () => {
@@ -8026,7 +7810,6 @@
             } catch (error) { console.error('[NM-5.2.3] Fehler beim Initialisieren der Einsatzvorschau:',error);if(!d.previewMap)showNewMissionMapError();try{renderNewMissionHazardPreviews();}catch(renderError){console.error('[NM-5.2.3] Fehler beim Rendern der Einsatzvorschau:',renderError);} }
         }
 
-        function buildHazardLeafletIcon() { return buildHazardLeafletIconForObject(selectedDraftHazard() || { symbolId:state.missionDraft.hazardId, label:resolveSymbolDefinition(state.missionDraft.hazardId)?.defaultLabel }, true); }
         function updateNewMissionMarkerIcon() { renderNewMissionHazardPreviews(); }
 
 
