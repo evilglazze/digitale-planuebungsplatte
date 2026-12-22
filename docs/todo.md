@@ -4,8 +4,8 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ## 0. Voraussetzung
 
-- [ ] Nachtest 2 bestanden (Stand `bd5ceb6` oder neuer, 14 Prüfungen); Befunde behoben
-- [ ] Stand als stabile Version festgehalten
+- [x] Nachtest 2 bestanden: 14 von 14 Prüfungen, keine Befunde (Teststand laut Vorgabe `bd5ceb6` oder neuer)
+- [ ] Stand als stabile Version festhalten (Übernahme nach `main`, Release)
 
 ## 1. Karte und Platzierung (nächstes Thema)
 
@@ -15,7 +15,8 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ### 1a. Stabilität
 
-- [ ] Umsetzungsplan ausarbeiten und freigeben lassen
+- [x] Umsetzungsplan ausarbeiten: `docs/plan-karte-platzierung.md`
+- [ ] Umsetzungsplan freigeben
 - [ ] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen (2D, 3D, Zoom, Fenstergröße, Neuladen, gleichzeitiges Verschieben)
 - [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Eigenes Koordinatensystem für die leere Planfläche; alte Szenarien und Debriefings müssen ladbar bleiben
 - [ ] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand

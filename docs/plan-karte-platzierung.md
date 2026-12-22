@@ -1,0 +1,61 @@
+# Umsetzungsplan Karte und Platzierung – Teil 1a „Stabilität“
+
+Stand: 22.12.2026 · Status: **Entwurf, wartet auf Freigabe** · Gehört zu `docs/todo.md`, Abschnitt 1a
+
+**Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
+
+## Nachgestellte Ursachen
+
+Alle vier Fälle wurden mit Stand `bd5ceb6` im Browser nachgestellt (Übungsleitung und ein Teilnehmer).
+
+| Nr. | Auslöser | Folge | Ursache |
+|---|---|---|---|
+| V1 | Beim Ziehen in 2D trifft ein Paket mit der Zeichenliste ein | Zeichen bleibt mitten in der Bewegung stehen. Danach ignoriert das Fenster Verschiebungen dieses Zeichens durch andere | `renderAllTokens()` baut alle Elemente neu auf und entfernt das gezogene; `activeDraggingUid` bleibt gesetzt |
+| V2 | Verschieben in 3D, nachdem irgendein Paket mit der Zeichenliste eingetroffen ist | Zeichen springt in allen Fenstern an die alte Position zurück | Der 3D-Marker hält das alte Zeichenobjekt fest. `dragend` ändert nur dieses, verteilt danach aber die Liste mit der alten Position |
+| V3 | Zwei Personen ändern im selben Moment etwas | Eine Verschiebung geht verloren, die Fenster zeigen dauerhaft Unterschiedliches | Für fast jede Änderung wird die komplette Zeichenliste verteilt (`TOKENS_SYNC`) |
+| V4 | Karte verschoben, dann auf „leere Planfläche“ gewechselt (auch automatisch bei Kartenausfall) | Neue Zeichen erscheinen um genau diese Verschiebung neben dem Klick | Zwei verschiedene Bildschirm-Bezugspunkte (Container und Kartenebene) |
+
+Nur aus dem Code abgeleitet, noch nicht nachgestellt: Lehnt der Server eine Verschiebung ab, bleibt das Zeichen im eigenen Fenster trotzdem an der neuen Stelle, weil keine Korrektur zurückkommt.
+
+## Etappen
+
+Jede Etappe wird einzeln getestet, committet und kann für sich genutzt werden.
+
+### Etappe 1 – Springende Zeichen beheben (V1, V2, V4)
+
+- Ziehen in 2D und 3D arbeitet mit der Zeichen-ID statt mit einem festgehaltenen Objekt
+- Während des Ziehens bleibt das gezogene Element erhalten; Abbruch räumt `activeDraggingUid` sicher auf
+- Einheitlicher Bezugspunkt beim Platzieren
+- Szenario „Verkehrsunfall mit eingeklemmter Person“: Position von „Betriebsstoffe“ berichtigen
+- Neuer Browsertest für alle Fälle; Playwright bleibt außerhalb der `package.json`
+
+Keine Änderung an Datenformat oder Paketen. Risiko: gering.
+
+### Etappe 2 – Nur Änderungen übertragen (V3)
+
+- `TOKENS_SYNC` erhält zusätzliche Felder für geänderte und gelöschte Zeichen; kein neuer Pakettyp
+- Der Server wendet jede Änderung einzeln auf seinen Stand an und verteilt das Ergebnis
+- Abgelehnte Änderungen: Absender erhält die gültige Position zurück
+- Die komplette Liste bleibt nur für `FULL_SYNC` (Beitritt, Alarm, Neuladen)
+- Einsatzprotokoll und Debriefing-Aufzeichnung (`queueTokenEdit()`) anpassen; `test:sync` und `test:rechte` erweitern
+
+Risiko: mittel, betrifft alle Rollen und das Debriefing.
+
+### Etappe 3 – Nur noch echte Koordinaten
+
+- `lat`/`lng` als einzige gespeicherte Position; Bildschirmpunkte nur noch für die Anzeige
+- Leere Planfläche: relative Position auf der Fläche statt Bildschirmpunkte
+- Alte Szenarien und Debriefings werden beim Laden umgerechnet und bleiben nutzbar; Formatversionen anheben
+
+Risiko: mittel, wegen der Altdaten. Vorher `data/` sichern.
+
+### Etappe 4 – Gemeinsame Darstellung
+
+- Eine Stelle im Code zeichnet Zeichen und Zeichnungen für Hauptkarte, 3D und Einsatzdialog
+
+Risiko: mittel, viel sichtbare Oberfläche. Danach folgt Abschnitt 1b (Schlauchlängen, maßstäbliche Fahrzeuge).
+
+## Abnahme
+
+- Automatisch: Browsertest V1–V4, `test:sync`, `test:rechte` ohne neue Befunde
+- Manuell: nach Etappe 1 und nach Etappe 3 je eine kurze Testdatei; nach Etappe 2 zusätzlich ein Test mit mehreren Geräten gleichzeitig
