@@ -376,6 +376,15 @@ function updateAuthoritativeState(session, packet) {
     const timer = cleanSessionTimer(payload.timer);
     if (timer) session.timer = timer;
     if (payload.camera && typeof payload.camera === 'object') session.lastCamera = { ...payload.camera };
+    // Einsatz beendet oder durch einen neuen ersetzt: offene Aufträge und Nachalarme gehören zum alten Einsatz.
+    if (payload.missionReset === true) { session.messages.clear(); session.pendingVehicleIds = []; session.pendingUntil = 0; }
+  }
+  // Einzeländerungen der Übungsleitung an Zeichen nachziehen, sonst springt die Lage nach dem Neuladen zurück.
+  if (['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC'].includes(packet.type)) {
+    const cloneToken = token => JSON.parse(JSON.stringify(token));
+    if (Array.isArray(payload.tokens)) session.tokens = new Map(payload.tokens.filter(t => t && typeof t.uid === 'string').map(t => [t.uid, cloneToken(t)]));
+    else if (packet.type === 'TOKEN_ADDED' && typeof payload.token?.uid === 'string') session.tokens.set(payload.token.uid, cloneToken(payload.token));
+    else if (packet.type === 'TOKEN_MOVED' && session.tokens.has(payload.uid)) Object.assign(session.tokens.get(payload.uid), { x: payload.x, y: payload.y, lat: payload.lat, lng: payload.lng });
   }
   if ((packet.type === 'DISPATCH_UPDATED' || packet.type === 'ALARM_RECEIVED') && payload.dispatch) {
     session.dispatchUnits = cleanUnits(payload.dispatch.units);
@@ -394,7 +403,8 @@ function updateAuthoritativeState(session, packet) {
 
 function cleanSessionTimer(value) {
   if (!value || typeof value !== 'object') return null;
-  const seconds = Number(value.seconds), speed = Number(value.speed) || 1, snapshotAt = Number(value.snapshotAt) || Date.now();
+  // Maßgeblich ist die Serveruhr: Die Uhren der beteiligten Rechner können voneinander abweichen.
+  const seconds = Number(value.seconds), speed = Number(value.speed) || 1, snapshotAt = Date.now();
   if (!Number.isFinite(seconds)) return null;
   return { running: !!value.running, seconds: Math.max(0, seconds), speed: [1, 5, 15].includes(speed) ? speed : 1, snapshotAt };
 }
@@ -433,6 +443,17 @@ function participantCommunicationMessages(session, participantId) {
 function code() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from(crypto.randomBytes(6), b => alphabet[b % alphabet.length]).join('');
+}
+// Prüft per Ping, ob der Browser hinter einer Verbindung noch antwortet.
+function connectionIsAlive(client, timeoutMs = 1500) {
+  return new Promise(resolve => {
+    if (client.readyState !== WebSocket.OPEN) return resolve(false);
+    const finish = alive => { clearTimeout(timer); client.off('pong', onPong); client.off('close', onClose); resolve(alive); };
+    const onPong = () => finish(true), onClose = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    client.on('pong', onPong); client.on('close', onClose);
+    try { client.ping(); } catch (_) { finish(false); }
+  });
 }
 function safeUsername(value) {
   return String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32);
@@ -969,6 +990,21 @@ wss.on('connection', (ws, req) => {
       if (msg.role === 'student' && !username) return send(ws, { kind: 'ERROR', message: 'Bitte einen Benutzernamen eingeben.' });
       const senderId = String(msg.senderId || '').slice(0, 100);
       if (!senderId) return send(ws, { kind: 'ERROR', message: 'Ungültige Teilnehmer-ID.' });
+      const pageId = String(msg.pageId || '').slice(0, 100);
+      // Zweiter Tab im selben Browser: gleiche Teilnehmer-ID, aber andere Seite. Nur wenn die bisherige
+      // Verbindung nicht mehr antwortet (Neuladen, Absturz, Netzabbruch), darf sie ersetzt werden.
+      if (msg.role === 'student' && pageId && !ws.previousConnectionChecked) {
+        const other = [...session.clients].find(client => client !== ws && client.meta?.role === 'student' && client.meta.senderId === senderId && client.meta.pageId && client.meta.pageId !== pageId);
+        if (other) {
+          connectionIsAlive(other).then(alive => {
+            if (ws.readyState !== WebSocket.OPEN) return;
+            if (alive) return send(ws, { kind: 'ERROR', message: 'Dieser Teilnehmername ist in der Sitzung bereits verbunden.' });
+            ws.previousConnectionChecked = true;
+            ws.emit('message', raw);
+          });
+          return;
+        }
+      }
       if (msg.role === 'student') {
         const duplicate = [...session.clients].find(client => client.meta?.role === 'student' && client.meta.username === username && client.meta.senderId !== senderId && client.readyState === WebSocket.OPEN);
         if (duplicate) return send(ws, { kind: 'ERROR', message: 'Dieser Teilnehmername ist in der Sitzung bereits verbunden.' });
@@ -985,7 +1021,7 @@ wss.on('connection', (ws, req) => {
         send(stale, { kind: 'ERROR', code: 'REPLACED', message: 'Dieses Fenster wurde durch eine neuere Verbindung desselben Teilnehmers bzw. derselben Übungsleitung ersetzt (z. B. ein weiterer Tab).' });
         setTimeout(() => { try { stale.terminate(); } catch (_) {} }, 200);
       }
-      ws.meta = { sessionCode, senderId, role: msg.role, username };
+      ws.meta = { sessionCode, senderId, role: msg.role, username, pageId };
       session.clients.add(ws);
       if (msg.role === 'trainer') session.trainerId = senderId;
       const joinAck = { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId };
@@ -1175,7 +1211,11 @@ wss.on('connection', (ws, req) => {
     }
     if (ws.meta.role === 'trainer') {
       updateAuthoritativeState(session, packet);
-      if (packet.type === 'FULL_SYNC') session.lastSnapshot = packet;
+      if (packet.type === 'FULL_SYNC') {
+        // missionReset gilt nur für den Moment der Verteilung, nicht für spätere Beitritte.
+        const { missionReset, ...snapshotPayload } = packet.payload || {};
+        session.lastSnapshot = { ...packet, payload: snapshotPayload };
+      }
       if (packet.type === 'ALARM_RECEIVED') {
         const timerStartedAt = Date.now();
         packet.payload = { ...packet.payload, timerStartedAt };

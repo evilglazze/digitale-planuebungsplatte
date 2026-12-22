@@ -64,11 +64,11 @@ class Client {
     });
   }
   roh(obj) { this.ws.send(JSON.stringify(obj)); }
-  async beitreten(sessionCode, rolle, username = '', trainerToken) {
+  async beitreten(sessionCode, rolle, username = '', trainerToken, pageId, ms = WARTEZEIT_MS) {
     this.sessionCode = sessionCode; this.rolle = rolle; this.username = username;
     const ab = this.nachrichten.length;
-    this.roh({ kind: 'JOIN', sessionCode, role: rolle, username, senderId: this.senderId, trainerToken });
-    return this.warteAuf(m => m.kind === 'JOIN_ACK' || m.kind === 'ERROR', WARTEZEIT_MS, ab);
+    this.roh({ kind: 'JOIN', sessionCode, role: rolle, username, senderId: this.senderId, trainerToken, pageId });
+    return this.warteAuf(m => m.kind === 'JOIN_ACK' || m.kind === 'ERROR', ms, ab);
   }
   paket(typ, payload) {
     const ab = this.nachrichten.length;
@@ -242,6 +242,68 @@ async function hauptprogramm() {
     const dublette = await neu('dublette');
     const dublAck = await dublette.beitreten(sessionCode, 'student', 'Sync-EL');
     pruefung('S-15', 'AT-01.06', 'Beitritt mit bereits verbundenem Namen (anderes Gerät) wird abgelehnt', dublAck?.kind === 'ERROR', dublAck?.message || '');
+
+    // S-19 Zweiter Tab im selben Browser: gleiche Teilnehmer-ID, andere Seite
+    const tab1 = await neu('tab1'); await tab1.beitreten(sessionCode, 'student', 'Sync-Tab', undefined, 'seite_1');
+    const tab2 = await neu('tab2', tab1.senderId);
+    const tab2Ack = await tab2.beitreten(sessionCode, 'student', 'Sync-Tab', undefined, 'seite_2', 4000);
+    await pause(300);
+    pruefung('S-19', 'AT-01.06b', 'Zweiter Tab im selben Browser mit gleichem Namen wird abgelehnt, der erste bleibt verbunden', tab2Ack?.kind === 'ERROR' && tab1.ws.readyState === WebSocket.OPEN && !tab1.nachrichten.some(m => m.code === 'REPLACED'), tab2Ack?.message || '');
+    // S-20 Antwortet die alte Seite nicht mehr (Absturz, Netzabbruch), wird sie ersetzt
+    tab1.ws._socket.pause();
+    const tab3 = await neu('tab3', tab1.senderId);
+    const tab3Ack = await tab3.beitreten(sessionCode, 'student', 'Sync-Tab', undefined, 'seite_3', 4000);
+    pruefung('S-20', 'AT-10.06', 'Nicht mehr antwortende Altverbindung wird durch die neue Seite ersetzt', tab3Ack?.kind === 'JOIN_ACK', tab3Ack?.message || '');
+    // S-21 Wiederverbindung derselben Seite bei noch offener Altverbindung ohne Ablehnung
+    const tab4 = await neu('tab4', tab1.senderId);
+    const tab4Ack = await tab4.beitreten(sessionCode, 'student', 'Sync-Tab', undefined, 'seite_3');
+    pruefung('S-21', 'AT-10.05', 'Wiederverbindung derselben Seite wird sofort angenommen', tab4Ack?.kind === 'JOIN_ACK', tab4Ack?.message || '');
+
+    console.log('── Lageänderungen der Übungsleitung');
+    // S-22/S-23 Einzeländerungen ohne Gesamtabgleich müssen das Neuladen überstehen
+    ab = tn.el.nachrichten.length;
+    ul.paket('TOKEN_ADDED', { token: { uid: 's_tok_ul', symbolId: 'vu', lat: 50.1, lng: 8.1, ownerRole: 'trainer' }, tokens: null });
+    ul.paket('TOKEN_MOVED', { uid: 's_tok_v1', x: 5, y: 6, lat: 50.0777, lng: 8.0777, final: true });
+    await tn.el.sync('TOKEN_MOVED', ab);
+    ul.abbrechen(); await pause(150);
+    ul = await neu('UL_neu2', ulId);
+    const r2 = (await ul.beitreten(sessionCode, 'trainer', '', trainerToken))?.restore?.payload || {};
+    const bewegt = (r2.tokens || []).find(t => t.uid === 's_tok_v1');
+    pruefung('S-22', 'AT-10.07a', 'Verschiebungen und neue Zeichen der Übungsleitung bleiben nach dem Neuladen erhalten', bewegt?.lat === 50.0777 && (r2.tokens || []).some(t => t.uid === 's_tok_ul'), `Fahrzeug bei ${bewegt?.lat}`);
+    ab = tn.el.nachrichten.length;
+    ul.paket('TOKENS_SYNC', { tokens: (r2.tokens || []).filter(t => t.uid !== 's_tok_ul') });
+    await tn.el.sync('TOKENS_SYNC', ab);
+    const spaet2 = await neu('spaet2'); const abS2 = spaet2.nachrichten.length;
+    await spaet2.beitreten(sessionCode, 'student', 'Sync-Spät-2');
+    const stand2 = (await spaet2.sync('FULL_SYNC', abS2))?.packet?.payload || {};
+    pruefung('S-23', 'AT-10.04', 'Von der Übungsleitung gelöschte Zeichen erscheinen bei spätem Beitritt nicht mehr', (stand2.tokens || []).length > 0 && !(stand2.tokens || []).some(t => t.uid === 's_tok_ul'));
+
+    // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
+    ab = tn.el.nachrichten.length;
+    ul.paket('FULL_SYNC', { ...r2, timer: { running: true, seconds: 100, speed: 1, snapshotAt: Date.now() - 33000 } });
+    await tn.el.sync('FULL_SYNC', ab);
+    const spaet3 = await neu('spaet3'); const abS3 = spaet3.nachrichten.length;
+    await spaet3.beitreten(sessionCode, 'student', 'Sync-Spät-3');
+    const t3 = (await spaet3.sync('FULL_SYNC', abS3))?.packet?.payload?.timer;
+    pruefung('S-24', 'AT-10.07a', 'Timer bleibt richtig, wenn die Uhr der Übungsleitung 33 s abweicht', t3?.seconds >= 100 && t3?.seconds <= 102, JSON.stringify(t3 || null));
+
+    console.log('── Einsatz ersetzen');
+    // S-25/S-26 Offener Auftrag des alten Einsatzes ist nach dem Ersetzen erledigt
+    ab = tn.el.nachrichten.length;
+    ul.paket('FULL_SYNC', { dispatch, tokens: [], drawings: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [], timer: { running: true, seconds: 0, speed: 1 }, missionReset: true });
+    const ersetzt = await tn.el.sync('FULL_SYNC', ab);
+    const abEf = tn.einfu.nachrichten.length;
+    tn.einfu.paket('ASSIGNMENT_COMPLETED', { id: 's_auftrag_1', completionText: 'verspätet' });
+    const abgelehnt = await tn.einfu.warteAuf(m => m.kind === 'ERROR', WARTEZEIT_MS, abEf);
+    const nochLog = tn.el.nachrichten.slice(ab).some(m => m.packet?.type === 'INCIDENT_LOG_SYNC');
+    pruefung('S-25', 'AT-04.14b', 'Auftrag des ersetzten Einsatzes kann nicht mehr erledigt gemeldet werden', ersetzt?.packet?.payload?.missionReset === true && !!abgelehnt && !nochLog, abgelehnt?.message || 'keine Ablehnung');
+    const spaet4 = await neu('spaet4'); const abS4 = spaet4.nachrichten.length;
+    await spaet4.beitreten(sessionCode, 'student', 'Sync-Spät-4');
+    const stand4 = (await spaet4.sync('FULL_SYNC', abS4))?.packet?.payload;
+    ab = tn.einfu.nachrichten.length;
+    tn.el.paket('ASSIGNMENT_CREATED', { id: 's_auftrag_neu', text: 'Neuer Auftrag', recipientId: tn.einfu.senderId, requiresAck: true });
+    const neuerAuftrag = await tn.einfu.sync('ASSIGNMENT_CREATED', ab);
+    pruefung('S-26', 'AT-04.14b', 'Im neuen Einsatz ist sofort ein neuer Auftrag möglich; späte Beitritte lösen kein erneutes Zurücksetzen aus', !!neuerAuftrag && !!stand4 && !('missionReset' in stand4));
 
     console.log('── Debriefing-Archiv');
     const debrief = { id: 'debrief_sync_1', title: 'Sync-Prüfung', address: 'Prüfweg 1', startedAt: new Date().toISOString(), events: [{ id: 'e1', type: 'ALARM_RECEIVED' }] };

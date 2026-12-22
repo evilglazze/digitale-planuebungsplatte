@@ -1894,7 +1894,7 @@
                 <h2 id="nm-replace-confirm-title" class="text-base font-extrabold text-white">Laufenden Einsatz ersetzen?</h2>
             </div>
             <div class="p-5 space-y-2 text-sm text-slate-200">
-                <p>Es läuft bereits ein Einsatz. Mit der neuen Alarmierung wird die aktuelle Lage auf der Planübungsplatte für alle Teilnehmenden ersetzt.</p>
+                <p>Es läuft bereits ein Einsatz. Mit der neuen Alarmierung wird die aktuelle Lage auf der Planübungsplatte für alle Teilnehmenden ersetzt. Offene Aufträge, Fahrzeugstatus und Einsatzprotokoll beginnen neu.</p>
                 <p class="text-xs text-slate-400">Für ein Debriefing des laufenden Einsatzes zuerst abbrechen und „Einsatz beenden“ wählen.</p>
             </div>
             <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
@@ -4291,6 +4291,8 @@
             }
         }
         const WINDOW_INSTANCE_ID = getStableWindowInstanceId();
+        // Kennung dieses Seitenaufrufs: unterscheidet einen zweiten Tab von einer Wiederverbindung derselben Seite.
+        const PAGE_INSTANCE_ID = 'page_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
         const NETWORK_WS_URL = APP_PARAMS.get('ws') || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
         const DEFAULT_HOME_STATION = {
@@ -4400,6 +4402,7 @@
             timerRunning: false,
             timerSpeed: 1,
             timerInterval: null,
+            timerLastTickAt: 0,
             selectedControlCenterImage: null,
             selectedControlCenterUpload: null,
             imageLibrary: [],
@@ -5257,6 +5260,21 @@
             document.getElementById('scale-badge').textContent = `Zoom ${z} (~1:${approxScale.toLocaleString('de-DE')})`;
         }
 
+        // Laufzeitreste des bisherigen Einsatzes (Aufträge, Nachalarm-Countdowns) in diesem Fenster verwerfen.
+        function resetMissionRuntimeState() {
+            [state.studentRealarmTimer, state.incomingRealarmTimer, trainerSituationRealarmTimer].forEach(timer => { if (timer) clearInterval(timer); });
+            state.studentRealarmTimer = null; state.incomingRealarmTimer = null; trainerSituationRealarmTimer = null;
+            state.studentRealarmEndsAt = null;
+            state.studentRealarmPending = {};
+            state.pendingAlarmVehicleIds = []; state.pendingAlarmEndsAt = 0;
+            setParticipantRealarmCountdownVisible(false, 'MISSION_RESET');
+            document.getElementById('student-realarm-countdown')?.classList.add('hidden');
+            const realarmButton = document.getElementById('btn-student-realarm');
+            if (realarmButton && !isEffectiveObserver()) realarmButton.disabled = false;
+            clearStudentRealarmSummary();
+            window.planCommunication?.resetMessages?.();
+        }
+
         function endMissionAndReturnHome() {
             autoRevealedTokenIds.clear();
             if (state.isStudentWindow) return;
@@ -5272,11 +5290,7 @@
             state.vehicleStatuses = {};
             state.vehicleStrengths = {};
             state.ownVehicleStatus = 2;
-            if (state.studentRealarmTimer) clearInterval(state.studentRealarmTimer);
-            state.studentRealarmTimer = null;
-            state.studentRealarmEndsAt = null;
-            state.studentRealarmPending = {};
-            state.pendingAlarmVehicleIds=[];state.pendingAlarmEndsAt=0;state.participantRealarmCountdownVisible=false;
+            resetMissionRuntimeState();
             document.getElementById('inp-dispatch-keyword').value = '';
             document.getElementById('inp-dispatch-datetime').value = getCurrentLocalDateTimeValue();
             document.getElementById('inp-dispatch-address').value = '';
@@ -5292,7 +5306,7 @@
                 if (state.mapLocked) toggleMapLock();
                 state.map.setView([state.homeStation.lat, state.homeStation.lng], state.homeStation.zoom || 18);
             }
-            broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+            broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), missionReset: true });
             broadcastLiveSync('DISPATCH_UPDATED', { dispatch: state.dispatch });
             showToast('Einsatz beendet. Planübungsplatte geleert und zum Gerätehaus zurückgekehrt.', 'success');
         }
@@ -7459,9 +7473,37 @@
         }
 
         function nm52EditorIcon(object,selected=false){const symbol=resolveSymbolDefinition(object?.symbolId);if(!symbol||typeof L==='undefined')return null;const border=selected?'#38BDF8':'#64748B';return L.divIcon({className:'nm-editor-token',html:`<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.85))"><div style="background:rgba(15,23,42,.9);border:3px solid ${border};border-radius:8px;padding:2px">${symbol.svg||''}</div><span style="margin-top:2px;background:#0F172A;color:#E2E8F0;border:1px solid ${border};font-size:10px;font-weight:800;padding:0 5px;border-radius:4px;white-space:nowrap">${escapeHtml(object.label||symbol.defaultLabel||symbol.name||symbol.id)}</span></div>`,iconSize:[0,0],iconAnchor:[0,0]});}
-        function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=nm52EditorIcon(object,object.uid===d.selectedBoardObjectUid);if(!icon)return;const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();object.lat=pos.lat;object.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
+        function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=nm52EditorIcon(object,object.uid===d.selectedBoardObjectUid);if(!icon)return;const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();object.lat=pos.lat;object.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
         function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,x:300,y:225,relX:null,relY:null,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
         function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(d.baseLayer==='blank'){el.innerHTML='<div class="w-full h-full flex items-center justify-center text-xs text-slate-500">Der erweiterte Lageeditor benötigt eine Kartenebene. Bitte auf Seite 1 eine Kartenebene wählen.</div>';return}if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorBuildings=createBuildingsLayer(state.mapApiKey);d.editorOsm=L.tileLayer(TILE_PROVIDERS.esriStreet.url,TILE_PROVIDERS.esriStreet.options);d.editorTopo=L.tileLayer(TILE_PROVIDERS.esriTopo.url,TILE_PROVIDERS.esriTopo.options);d.editorSat=L.tileLayer(TILE_PROVIDERS.esriSatellite.url,TILE_PROVIDERS.esriSatellite.options);d.editorSatLabels=createHybridLabelsLayer(state.mapApiKey);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} [d.editorBuildings,d.editorOsm,d.editorTopo,d.editorSat,d.editorSatLabels].forEach(layer=>{if(layer&&d.editorMap.hasLayer(layer))d.editorMap.removeLayer(layer)});if(d.baseLayer==='buildings')d.editorBuildings.addTo(d.editorMap);else if(d.baseLayer==='satellite'){d.editorSat.addTo(d.editorMap);if(d.editorSatLabels)d.editorSatLabels.addTo(d.editorMap)}else if(d.baseLayer==='topo')d.editorTopo.addTo(d.editorMap);else d.editorOsm.addTo(d.editorMap);d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
+
+        // Zeichnungen des Entwurfs schreibgeschützt darstellen. interactive=false lässt Klicks zur Karte durch (Zeichen setzen).
+        function drawMissionDraftDrawings(layer, interactive = true) {
+            (Array.isArray(state.missionDraft.drawings) ? state.missionDraft.drawings : []).forEach(item => {
+                const color = item.color || '#ef4444';
+                if (item.type === 'note') {
+                    if (Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))) {
+                        L.circleMarker([Number(item.lat), Number(item.lng)], { radius: 5, color, weight: 2, fillOpacity: 0.6, interactive }).bindTooltip(escapeHtml(item.text || 'Notiz'), { permanent: !interactive }).addTo(layer);
+                    }
+                    return;
+                }
+                const points = (item.points || []).filter(pt => Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lng))).map(pt => [Number(pt.lat), Number(pt.lng)]);
+                if (!points.length) return;
+                if (['cordon', 'work_zone', 'outer_zone'].includes(item.type) && Number.isFinite(Number(item.radiusMeters))) {
+                    L.circle(points[0], { radius: Number(item.radiusMeters), color, weight: 2, fillOpacity: 0.08, dashArray: '6 4', interactive }).addTo(layer);
+                } else if (points.length > 1) {
+                    L.polyline(points, { color, weight: Math.max(2, Math.min(6, Number(item.width) || 3)), interactive }).addTo(layer);
+                }
+            });
+        }
+        // Zeichnungsebene der Karten in Schritt 1 (previewMap) und Schritt 2 (editorMap) neu aufbauen.
+        function refreshMissionDraftDrawings(mapKey) {
+            const d = state.missionDraft, map = d[mapKey], layerKey = `${mapKey}Drawings`;
+            if (!map || typeof L === 'undefined') return;
+            if (!d[layerKey]) d[layerKey] = L.layerGroup().addTo(map);
+            d[layerKey].clearLayers();
+            drawMissionDraftDrawings(d[layerKey], false);
+        }
 
         // Schreibgeschützte Kartenvorschau auf „Prüfen & Auslösen“ – wird bei jedem Aufruf vollständig neu aufgebaut.
         function renderNmReviewMap() {
@@ -7495,22 +7537,7 @@
                 else if (d.baseLayer === 'topo') d.reviewTopo.addTo(d.reviewMap);
                 else d.reviewOsm.addTo(d.reviewMap);
                 d.reviewLayer.clearLayers();
-                drawings.forEach(item => {
-                    const color = item.color || '#ef4444';
-                    if (item.type === 'note') {
-                        if (Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))) {
-                            L.circleMarker([Number(item.lat), Number(item.lng)], { radius: 5, color, weight: 2, fillOpacity: 0.6 }).bindTooltip(escapeHtml(item.text || 'Notiz')).addTo(d.reviewLayer);
-                        }
-                        return;
-                    }
-                    const points = (item.points || []).filter(pt => Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lng))).map(pt => [Number(pt.lat), Number(pt.lng)]);
-                    if (!points.length) return;
-                    if (['cordon', 'work_zone', 'outer_zone'].includes(item.type) && Number.isFinite(Number(item.radiusMeters))) {
-                        L.circle(points[0], { radius: Number(item.radiusMeters), color, weight: 2, fillOpacity: 0.08, dashArray: '6 4' }).addTo(d.reviewLayer);
-                    } else if (points.length > 1) {
-                        L.polyline(points, { color, weight: Math.max(2, Math.min(6, Number(item.width) || 3)) }).addTo(d.reviewLayer);
-                    }
-                });
+                drawMissionDraftDrawings(d.reviewLayer);
                 objects.forEach(object => {
                     if (!Number.isFinite(Number(object.lat)) || !Number.isFinite(Number(object.lng))) return;
                     const icon = nm52EditorIcon(object, false);
@@ -7586,7 +7613,8 @@
             d.baseLayer = document.getElementById('map-layer-select').value || 'buildings';
 
             document.getElementById('nm-keyword').value = d.keyword;
-            const detectedLevel = (d.keyword.match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || d.alarmLevel || '';
+            const detectedLevel = (d.keyword.match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || '';
+            // Die Stufe eines früheren Entwurfs darf nicht unbemerkt vorausgewählt bleiben.
             d.alarmLevel = detectedLevel.toUpperCase();
             const alarmLevelSelect = document.getElementById('nm-alarm-level');
             if (alarmLevelSelect) alarmLevelSelect.value = d.alarmLevel;
@@ -7902,6 +7930,7 @@
             if (!(d.previewMarkers instanceof Map)) d.previewMarkers = new Map();
             d.previewMarkers.forEach(marker => { try { marker.remove(); } catch (_) {} });
             d.previewMarkers.clear();
+            refreshMissionDraftDrawings('previewMap');
             const hazards = draftHazardObjects();
             if (d.previewMap && d.baseLayer !== 'blank' && typeof L !== 'undefined') {
                 hazards.forEach(object => {
@@ -8147,7 +8176,8 @@
                 return;
             }
             if (!validateNewMissionAlarmFields()) return;
-            if (missionIsRunning() && !(await confirmReplaceRunningMission())) return;
+            const replacesMission = missionIsRunning();
+            if (replacesMission && !(await confirmReplaceRunningMission())) return;
             const d = state.missionDraft;
             const alarmSource = { id: d.sourceScenarioIsPreset ? null : (d.sourceScenarioId || null), title: d.sourceScenarioTitle || '', snapshot: d.sourceSymbolCatalogSnapshot || null, fromScenario: !!d.sourceScenarioId };
             d.keyword = document.getElementById('nm-keyword').value.trim();
@@ -8238,8 +8268,17 @@
                     setTimeout(() => applyLocalAlarmCamera(trainerAlarmCamera, false), 180);
                     if (!state.mapLocked) toggleMapLock();
                     updateDispatchHudBanner();
+                    if (replacesMission) {
+                        // Protokoll, Fahrzeugstatus und Aufträge des ersetzten Einsatzes nicht in den neuen übernehmen.
+                        state.incidentLog = [];
+                        state.vehicleStatuses = {};
+                        state.vehicleStrengths = {};
+                        resetMissionRuntimeState();
+                        renderIncidentLog();
+                        renderVehicleStatusOverview();
+                    }
                     startScenarioTimer(true);
-                    broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+                    broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), ...(replacesMission ? { missionReset: true } : {}) });
                     broadcastLiveSync('ALARM_RECEIVED', { dispatch: JSON.parse(JSON.stringify(canonicalDispatch(state.dispatch))), notes: document.getElementById('scenario-notes-textarea').value, timerStartedAt: Date.now(), timerSpeed: state.timerSpeed, initialImages: initialVisibleTokenImages(), camera: currentAlarmCameraSnapshot() });
                     showToast(`ALARM ausgelöst: ${d.keyword || 'Neuer Einsatz'} – Karte auf Einsatzort zentriert!`, 'success');
                     if (alarmSource.fromScenario) loadRealHydrantsForScenario({ mapState: { lat: targetLat, lng: targetLng } });
@@ -8886,7 +8925,7 @@
                 const gridSize = document.getElementById('grid-size-select'); if (gridSize && Number.isFinite(Number(snapshot.display.gridSize))) gridSize.value = String(snapshot.display.gridSize);
                 pauseScenarioTimer();
                 const timer = incident.timer || {}; state.timerSpeed = Number(timer.speed) || 1;
-                const elapsed = timer.running && Number.isFinite(Number(timer.snapshotAt)) ? Math.max(0, Math.floor((Date.now() - Number(timer.snapshotAt)) / 1000)) * state.timerSpeed : 0;
+                const elapsed = timer.running ? timerElapsedSince(timer.snapshotAt, state.timerSpeed) : 0;
                 state.timerSeconds = Math.max(0, Number(timer.seconds) || 0) + elapsed; renderTimerValue(); if (timer.running) startScenarioTimer(false);
                 updateHomeStationUI(); renderHomeStationMarker(); renderTacticalGrid(); updateDispatchHudBanner(); renderVehicleStatusHud(); renderAllTokens(); redrawCanvas(); updateGeoAnchoredOverlays();
                 if (state.view3dActive) refresh3dTacticalContent();
@@ -9115,6 +9154,7 @@
                         kind: 'JOIN',
                         sessionCode: NETWORK_SESSION_CODE,
                         senderId: WINDOW_INSTANCE_ID,
+                        pageId: PAGE_INSTANCE_ID,
                         role: IS_OBSERVER_WINDOW ? 'observer' : (state.isStudentWindow ? 'student' : 'trainer'),
                         username: state.isStudentWindow ? NETWORK_USERNAME : '',
                         trainerToken: (!IS_OBSERVER_WINDOW && !state.isStudentWindow) ? (window.planTrainerToken || '') : undefined
@@ -9138,6 +9178,7 @@
                             }
                             setNetworkStatus(`Netzwerk: ${NETWORK_SESSION_CODE} verbunden`, 'green');
                             const queued = networkOutboundQueue.splice(0);
+                            let sendCurrentState = false;
                             if (state.isStudentWindow) {
                                 broadcastLiveSync('STUDENT_HELLO', {});
                                 if (Array.isArray(envelope.communicationMessages)) window.planCommunication?.restoreMessages?.(envelope.communicationMessages);
@@ -9145,9 +9186,11 @@
                                 // Nach dem Neuladen übernimmt die Übungsleitung den laufenden Stand vom Server,
                                 // statt ihren leeren Anfangszustand an alle zu verteilen.
                                 if (firstJoinOfPage && envelope.restore?.payload) restoreTrainerSessionState(envelope.restore);
-                                else broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+                                else sendCurrentState = true;
                             }
                             if (!IS_OBSERVER_WINDOW) queued.forEach(packet => sendNetworkPacket(packet));
+                            // Erst nach den aufgestauten Paketen, damit deren ältere Stände nicht das letzte Wort haben.
+                            if (sendCurrentState) broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
                         }
                         if (envelope.kind === 'SYNC' && envelope.packet && !IS_OBSERVER_WINDOW) {
                             handleIncomingSyncMessage(envelope.packet);
@@ -9895,6 +9938,7 @@
         }
 
         function buildLiveSyncSnapshot(includeCamera = false) {
+            advanceScenarioTimer();
             const center = (state.mapAvailable && state.map)
                 ? state.map.getCenter()
                 : { lat: state.homeStation.lat, lng: state.homeStation.lng };
@@ -10013,6 +10057,7 @@
                     showToast('Teilnehmer verbunden und synchronisiert.', 'success');
                 } else if (msg.type === 'FULL_SYNC' && msg.payload) {
                     const snap = msg.payload;
+                    if (snap.missionReset === true) resetMissionRuntimeState();
                     if (snap.homeStation) {
                         state.homeStation = snap.homeStation;
                         renderHomeStationMarker();
@@ -10052,9 +10097,7 @@
                     if (snap.timer && state.isStudentWindow) {
                         pauseScenarioTimer();
                         state.timerSpeed = Number(snap.timer.speed) || 1;
-                        const elapsed = snap.timer.running && snap.timer.snapshotAt
-                            ? Math.max(0, Math.floor((Date.now() - Number(snap.timer.snapshotAt)) / 1000)) * state.timerSpeed
-                            : 0;
+                        const elapsed = snap.timer.running ? timerElapsedSince(snap.timer.snapshotAt, state.timerSpeed) : 0;
                         state.timerSeconds = Math.max(0, Number(snap.timer.seconds) || 0) + elapsed;
                         renderTimerValue();
                         if (snap.timer.running) startScenarioTimer(false);
@@ -10223,7 +10266,7 @@
                     state.timerSpeed = Number(msg.payload.timerSpeed) || 1;
                     startScenarioTimer(true);
                     if (msg.payload.timerStartedAt) {
-                        state.timerSeconds = Math.max(0, Math.floor((Date.now() - Number(msg.payload.timerStartedAt)) / 1000)) * state.timerSpeed;
+                        state.timerSeconds = timerElapsedSince(msg.payload.timerStartedAt, state.timerSpeed);
                         renderTimerValue();
                     }
                     updateDispatchHudBanner();
@@ -10551,9 +10594,13 @@
         // 10. EVENT-LISTENER & START-INITIALISIERUNG
         // =========================================================================
         function renderTimerValue(){const h=String(Math.floor(state.timerSeconds/3600)).padStart(2,'0'),m=String(Math.floor((state.timerSeconds%3600)/60)).padStart(2,'0'),x=String(state.timerSeconds%60).padStart(2,'0');document.getElementById('scenario-timer').textContent=`${h}:${m}:${x}`;}
-        function pauseScenarioTimer(){state.timerRunning=false;if(state.timerInterval)clearInterval(state.timerInterval);state.timerInterval=null;}
+        // Die Übungszeit folgt der Uhr statt der Anzahl der Intervall-Aufrufe: Browser drosseln Intervalle in Hintergrund-Tabs.
+        function advanceScenarioTimer(){if(!state.timerRunning||!state.timerLastTickAt)return;const elapsed=Math.floor((Date.now()-state.timerLastTickAt)/1000);if(elapsed<0){state.timerLastTickAt=Date.now();return;}if(!elapsed)return;state.timerLastTickAt+=elapsed*1000;state.timerSeconds+=elapsed*state.timerSpeed;renderTimerValue();}
+        // Im Netzwerk ist ein Timerstand beim Eintreffen aktuell; snapshotAt stammt von einer fremden Rechneruhr und zählt nur lokal.
+        function timerElapsedSince(timestamp,speed){if(SYNC_MODE==='network'||!Number.isFinite(Number(timestamp))||!Number(timestamp))return 0;return Math.max(0,Math.floor((Date.now()-Number(timestamp))/1000))*speed;}
+        function pauseScenarioTimer(){advanceScenarioTimer();state.timerRunning=false;state.timerLastTickAt=0;if(state.timerInterval)clearInterval(state.timerInterval);state.timerInterval=null;}
         function resetScenarioTimer(){pauseScenarioTimer();state.timerSeconds=0;renderTimerValue();}
-        function startScenarioTimer(reset=false){pauseScenarioTimer();if(reset)state.timerSeconds=0;state.timerRunning=true;renderTimerValue();state.timerInterval=setInterval(()=>{state.timerSeconds+=state.timerSpeed;renderTimerValue();},1000);}
+        function startScenarioTimer(reset=false){pauseScenarioTimer();if(reset)state.timerSeconds=0;state.timerRunning=true;state.timerLastTickAt=Date.now();renderTimerValue();state.timerInterval=setInterval(advanceScenarioTimer,250);}
         const _phase2RedrawCanvas = redrawCanvas;
         redrawCanvas = function(...args) { const result = _phase2RedrawCanvas.apply(this,args); if(state.view3dActive) refresh3dDrawings(); return result; };
 
@@ -10994,6 +11041,7 @@
                 if (state.isStudentWindow) return;
                 const speeds = [1, 5, 15];
                 const next = speeds[(speeds.indexOf(state.timerSpeed) + 1) % speeds.length];
+                advanceScenarioTimer();
                 state.timerSpeed = next;
                 e.target.textContent = `${next}x`;
                 broadcastTimerState();

@@ -167,7 +167,15 @@ Erledigtmeldung: ${p.completionText}`;
         if(restored)notifyParticipantObserverUi('ASSIGNMENT_RESTORED');
         return restored;
     }
+    // Einsatz beendet oder ersetzt: Aufträge des alten Einsatzes samt offener Fenster verwerfen.
+    function resetMessages(){
+        assignmentStore.clear();activeAssignmentId=null;currentReceivedAssignmentId=null;participantObserverPopup=null;
+        const popup=document.getElementById('assignment-receive-modal');if(popup)delete popup.dataset.confirmEvent;
+        ['assignment-receive-modal','assignment-compose-modal','assignment-complete-modal'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+        refreshAssignmentUi();notifyParticipantObserverUi('ASSIGNMENT_CHANGED');
+    }
     window.planCommunication = window.planCommunication || {};
+    window.planCommunication.resetMessages=resetMessages;
     window.planCommunication.handleAssignmentPacket=handleAssignmentPacket;
     window.planCommunication.restoreMessages=restoreMessages;
     window.addEventListener('plan-role-message',e=>{if(/^ASSIGNMENT_/.test(e.detail?.type||''))handleAssignmentPacket(e.detail);setTimeout(refreshAssignmentUi,0);});
