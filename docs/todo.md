@@ -5,7 +5,7 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 ## 0. Voraussetzung
 
 - [x] Nachtest 2 bestanden: 14 von 14 Prüfungen, keine Befunde (Teststand laut Vorgabe `bd5ceb6` oder neuer)
-- [ ] Stand als stabile Version festhalten (Übernahme nach `main`, Release)
+- [x] Stand als stabile Version festgehalten: Release 0.5 (`v0.5`)
 
 ## 1. Karte und Platzierung (nächstes Thema)
 
