@@ -344,6 +344,16 @@ function normalizeStudentToken(token, ws) {
   if (!isParticipantFreeTacticalSymbol(symbolId) && !getVehicleTypeIds().has(symbolId)) return null;
   return { ...token, symbolId, ownerRole: 'student', ownerName: ws.meta.username };
 }
+// Gespeichert und verteilt werden nur Koordinaten (lat/lng). Bildschirmpunkte x/y gelten allein im
+// Fenster des Absenders und werden aus Zeichen und Zeichnungen entfernt (verändert die übergebene Liste).
+function dropScreenPoints(items) {
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || typeof item !== 'object') continue;
+    delete item.x; delete item.y;
+    if (Array.isArray(item.points)) dropScreenPoints(item.points);
+  }
+  return items;
+}
 function isStudentDrawingOf(drawing, username) { return !!drawing && drawing.ownerRole === 'student' && drawing.ownerName === username; }
 // Führt die Zeichnungsliste eines Teilnehmers mit dem Serverstand zusammen: Fremde Zeichnungen
 // (Übungsleitung, andere Teilnehmende) bleiben unverändert erhalten; eigene dürfen angelegt,
@@ -415,6 +425,7 @@ function applyTokenPacket(session, ws, packet) {
       const message = trainer ? 'Dieses Fahrzeug ist bereits aufgestellt.' : 'Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich oder ist bereits aufgestellt.';
       return reject(syncRejectReasonCode(message), message, { tokenId: token.uid });
     }
+    dropScreenPoints([token]);
     session.tokens.set(token.uid, token);
     packet.payload = { token };
     return true;
@@ -426,8 +437,9 @@ function applyTokenPacket(session, ws, packet) {
       const message = getVehicleTypeIds().has(existing.symbolId) ? 'Dieses Fahrzeug darf nicht bewegt werden.' : '';
       return reject(message ? syncRejectReasonCode(message) : 'TOKEN_NOT_EDITABLE', message, { tokenId: payload.uid, symbolId: existing.symbolId || null });
     }
-    Object.assign(existing, { x: payload.x, y: payload.y, lat: payload.lat, lng: payload.lng });
-    const { tokens, ...move } = payload;
+    if (!Number.isFinite(payload.lat) || !Number.isFinite(payload.lng)) return reject('INVALID_POSITION', '', { tokenId: payload.uid });
+    Object.assign(existing, { lat: payload.lat, lng: payload.lng });
+    const { tokens, x, y, fromX, fromY, ...move } = payload;
     packet.payload = move;
     return true;
   }
@@ -440,7 +452,7 @@ function applyTokenPacket(session, ws, packet) {
     if (!existing || !mayEditToken(session, ws, existing)) { refused.push(raw.uid); continue; }
     const patch = { uid: raw.uid };
     for (const [key, value] of Object.entries(raw)) {
-      if (key === 'uid' || key === '__proto__' || (!trainer && STUDENT_LOCKED_TOKEN_FIELDS.has(key))) continue;
+      if (['uid', 'x', 'y', '__proto__'].includes(key) || (!trainer && STUDENT_LOCKED_TOKEN_FIELDS.has(key))) continue;
       patch[key] = JSON.parse(JSON.stringify(value));
     }
     Object.assign(existing, patch);
@@ -465,6 +477,7 @@ function applyTokenPacket(session, ws, packet) {
 function updateAuthoritativeState(session, packet) {
   const payload = packet.payload || {};
   if (packet.type === 'FULL_SYNC') {
+    dropScreenPoints(payload.tokens); dropScreenPoints(payload.drawings);
     if (payload.dispatch?.units) session.dispatchUnits = cleanUnits(payload.dispatch.units);
     if (payload.dispatch) Object.assign(session, canonicalStructuredDispatch(payload.dispatch));
     session.vehicleStatuses = payload.vehicleStatuses && typeof payload.vehicleStatuses === 'object' ? {...payload.vehicleStatuses} : {};
@@ -1371,6 +1384,7 @@ wss.on('connection', (ws, req) => {
         // Teilnehmende dürfen nur eigene Zeichnungen anlegen, ändern oder löschen; alle übrigen bleiben unverändert.
         packet.payload={...packet.payload,drawings:mergeStudentDrawings(session.drawings,packet.payload.drawings,ws.meta.username)};
       }
+      dropScreenPoints(packet.payload.drawings);
       session.drawings=JSON.parse(JSON.stringify(packet.payload.drawings));
     }
     if(SYNC_DIAGNOSTIC_TYPES.has(packet.type)){

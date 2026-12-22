@@ -4479,14 +4479,15 @@
             const pt=state.map.latLngToContainerPoint([lat,lng]);
             return { x: pt.x, y: pt.y };
         }
+        // Zeichen und Zeichnungen speichern ausschließlich Koordinaten (lat/lng). Bildschirmpunkte entstehen
+        // erst hier bei der Anzeige und werden weder gespeichert noch übertragen.
         function geoToTokenScreen(lat,lng){if(!isGeoAnchoredMode()||typeof lat!=='number'||typeof lng!=='number')return null;const pt=state.map.latLngToLayerPoint([lat,lng]);return{x:pt.x,y:pt.y}}
-        function tokenPointToGeo(x,y){if(!isGeoAnchoredMode())return null;const ll=state.map.layerPointToLatLng([x,y]);return{lat:ll.lat,lng:ll.lng}}
 
         // #tokens-layer liegt in einer Leaflet-Ebene, die sich beim Verschieben der Karte mitbewegt.
         // Plattenpunkte (ab linker oberer Ecke der sichtbaren Karte) und Zeichenpunkte unterscheiden
         // sich deshalb um diese Verschiebung.
         function boardToTokenPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.containerPointToLayerPoint([x,y]);return{x:pt.x,y:pt.y}}
-        function tokenToBoardPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.layerPointToContainerPoint([x,y]);return{x:pt.x,y:pt.y}}
+        function positionTokenNode(node,token){const pt=geoToTokenScreen(token.lat,token.lng);if(!pt)return;node.style.left=`${pt.x}px`;node.style.top=`${pt.y}px`}
 
         function metersBetweenGeo(lat1, lng1, lat2, lng2) {
             if (state.map && typeof state.map.distance === 'function') {
@@ -4497,37 +4498,6 @@
             const dLng = (lng2 - lng1) * Math.PI / 180;
             const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        function syncAllItemsToGeo() {
-            if (!isGeoAnchoredMode()) return;
-            state.tokens.forEach(tok => {
-                if (typeof tok.lat !== 'number' || typeof tok.lng !== 'number') {
-                    const g = tokenPointToGeo(tok.x, tok.y);
-                    if (g) { tok.lat = g.lat; tok.lng = g.lng; }
-                }
-            });
-            state.drawings.forEach(item => {
-                if (item.type === 'note') {
-                    if (typeof item.lat !== 'number' || typeof item.lng !== 'number') {
-                        const g = screenToGeo(item.x, item.y);
-                        if (g) { item.lat = g.lat; item.lng = g.lng; }
-                    }
-                } else if (Array.isArray(item.points)) {
-                    item.points.forEach(pt => {
-                        if (typeof pt.lat !== 'number' || typeof pt.lng !== 'number') {
-                            const g = screenToGeo(pt.x, pt.y);
-                            if (g) { pt.lat = g.lat; pt.lng = g.lng; }
-                        }
-                    });
-                    if ((item.type === 'cordon' || item.type === 'work_zone' || item.type === 'outer_zone') && item.points.length >= 2 && typeof item.radiusMeters !== 'number') {
-                        const p1 = item.points[0], p2 = item.points[1];
-                        if (typeof p1.lat === 'number' && typeof p2.lat === 'number') {
-                            item.radiusMeters = metersBetweenGeo(p1.lat, p1.lng, p2.lat, p2.lng);
-                        }
-                    }
-                }
-            });
         }
 
         let pendingDrawingMapFrame = null;
@@ -4543,21 +4513,10 @@
         function updateGeoAnchoredOverlays() {
             if (!isGeoAnchoredMode()) return;
 
-            state.tokens.forEach(tok => {
-                if (typeof tok.lat === 'number' && typeof tok.lng === 'number') {
-                    const pt = geoToTokenScreen(tok.lat, tok.lng);
-                    if (pt) {
-                        tok.x = pt.x;
-                        tok.y = pt.y;
-                    }
-                }
-            });
-
             document.querySelectorAll('#tokens-layer .tactical-token').forEach(node => {
                 const tok = state.tokens.find(t => t.uid === node.dataset.uid);
                 if (tok && !node.classList.contains('is-dragging')) {
-                    node.style.left = `${tok.x}px`;
-                    node.style.top = `${tok.y}px`;
+                    positionTokenNode(node, tok);
                 }
             });
 
@@ -4712,8 +4671,7 @@
                     const lngLat=e.lngLat;
                     const symDef=resolveSymbolDefinition(pending.symbolId);
                     if(!symDef)return;
-                    const p2=geoToTokenScreen(lngLat.lat,lngLat.lng)||{x:0,y:0};
-                    const token={uid:'tok_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),symbolId:symDef.id,x:p2.x,y:p2.y,lat:lngLat.lat,lng:lngLat.lng,label:pending.customProps.label!==undefined?pending.customProps.label:symDef.defaultLabel,note:pending.customProps.note||'',rotation:pending.customProps.rotation||0,scale:pending.customProps.scale||1,hidden:!!pending.customProps.hidden,revealMode:pending.customProps.revealMode||'auto',linkedImage:pending.customProps.linkedImage?JSON.parse(JSON.stringify(pending.customProps.linkedImage)):null,ownerRole:pending.customProps.ownerRole||(state.isStudentWindow?'student':'trainer'),ownerName:pending.customProps.ownerName||currentActorName(),source:pending.customProps.source||null,osmId:pending.customProps.osmId||null,vehicleId:pending.customProps.vehicleId||null};
+                    const token={uid:'tok_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),symbolId:symDef.id,lat:lngLat.lat,lng:lngLat.lng,label:pending.customProps.label!==undefined?pending.customProps.label:symDef.defaultLabel,note:pending.customProps.note||'',rotation:pending.customProps.rotation||0,scale:pending.customProps.scale||1,hidden:!!pending.customProps.hidden,revealMode:pending.customProps.revealMode||'auto',linkedImage:pending.customProps.linkedImage?JSON.parse(JSON.stringify(pending.customProps.linkedImage)):null,ownerRole:pending.customProps.ownerRole||(state.isStudentWindow?'student':'trainer'),ownerName:pending.customProps.ownerName||currentActorName(),source:pending.customProps.source||null,osmId:pending.customProps.osmId||null,vehicleId:pending.customProps.vehicleId||null};
                     state.tokens.push(token);renderAllTokens();updateDispatchHudBanner();broadcastLiveSync('TOKEN_ADDED',{token});refresh3dTacticalContent();state.map3d.triggerRepaint();select3dItem('token',token.uid);
                     showToast(`${sym?.name||'Taktisches Zeichen'} in der 3D-Karte platziert.`,'success');
                     return;
@@ -4736,9 +4694,7 @@
 
         function tokenGeoFor3d(token) {
             if (Number.isFinite(token.lat) && Number.isFinite(token.lng)) return { lat: token.lat, lng: token.lng };
-            const geo = tokenPointToGeo(token.x, token.y);
-            if (geo) { token.lat = geo.lat; token.lng = geo.lng; }
-            return geo;
+            return null;
         }
 
         function canEdit3dToken(token) {
@@ -4839,8 +4795,8 @@
                     const uid = token.uid, currentToken = () => state.tokens.find(t => t.uid === uid);
                     let orig = null;
                     const followMarker = current => {
-                        const pos = marker.getLngLat(), pt = geoToTokenScreen(pos.lat, pos.lng);
-                        state.activeDragPosition = { x: pt ? pt.x : current.x, y: pt ? pt.y : current.y, lat: pos.lat, lng: pos.lng };
+                        const pos = marker.getLngLat();
+                        state.activeDragPosition = { lat: pos.lat, lng: pos.lng };
                         Object.assign(current, state.activeDragPosition);
                     };
                     marker.on('click', () => select3dItem('token', uid));
@@ -4892,7 +4848,7 @@
         function drawingFeatures3d(d){
             const props={id:d.id,type:d.type,kind:'drawing',color:d.color||'#ef4444',selected:state.selected3dKind==='drawing'&&state.selected3dId===d.id,label:drawingTypeLabel(d.type),ownerRole:d.ownerRole||'trainer'};
             if(d.type==='note'&&Number.isFinite(d.lat)&&Number.isFinite(d.lng))return[{type:'Feature',properties:{...props,kind:'note',text:d.text||'Notiz'},geometry:{type:'Point',coordinates:[d.lng,d.lat]}}];
-            const pts=(d.points||[]).map(p=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))return[p.lng,p.lat];const g=screenToGeo(p.x,p.y);if(g){p.lat=g.lat;p.lng=g.lng;return[g.lng,g.lat]}return null}).filter(Boolean);
+            const pts=(d.points||[]).map(p=>{if(Number.isFinite(p.lat)&&Number.isFinite(p.lng))return[p.lng,p.lat];return null}).filter(Boolean);
             if(!pts.length)return[];
             if(['cordon','work_zone','outer_zone'].includes(d.type)){
                 const radius=Number(d.radiusMeters)||1, center=pts[0];
@@ -4958,7 +4914,7 @@
             state.drawings.forEach(d=>{
                 const color=d.color||'#ef4444',selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
                 if(d.type==='note'&&Number.isFinite(d.lat)&&Number.isFinite(d.lng)){const q=project([d.lng,d.lat]);const text=add('text',{x:q.x,y:q.y,fill:'#fff','font-size':13,'font-weight':700,'text-anchor':'middle',stroke:selected?'#f59e0b':'#0f172a','stroke-width':5,'paint-order':'stroke'},d);text.textContent=d.text||'Notiz';return;}
-                const geo=(d.points||[]).map(pt=>Number.isFinite(pt.lat)&&Number.isFinite(pt.lng)?[pt.lng,pt.lat]:(()=>{const g=screenToGeo(pt.x,pt.y);return g?[g.lng,g.lat]:null})()).filter(Boolean);if(!geo.length)return;
+                const geo=(d.points||[]).map(pt=>Number.isFinite(pt.lat)&&Number.isFinite(pt.lng)?[pt.lng,pt.lat]:null).filter(Boolean);if(!geo.length)return;
                 if(['cordon','work_zone','outer_zone'].includes(d.type)){
                     const ring=circlePolygon3d(geo[0][1],geo[0][0],Number(d.radiusMeters)||1).map(project);
                     const points=ring.map(q=>`${q.x},${q.y}`).join(' ');
@@ -5017,7 +4973,6 @@
                 showToast('Die 3D-Ansicht steht im Prototyp nur für „Gebäudekarte + Hausnr.“ bereit.', 'info');
                 return;
             }
-            syncAllItemsToGeo();
             const map3d = ensurePrototype3dMap();
             if (!map3d) return;
             const center = state.map.getCenter();
@@ -5721,15 +5676,16 @@
             const geo = (typeof customProps.lat === 'number' && typeof customProps.lng === 'number')
                 ? { lat: customProps.lat, lng: customProps.lng }
                 : screenToGeo(x, y);
-            const tokenPoint = boardToTokenPoint(x, y);
+            if (!geo) {
+                showToast('Ohne Karte können keine Zeichen aufgestellt werden. Internetverbindung prüfen und die Seite neu laden.', 'error');
+                return;
+            }
 
             const token = {
                 uid: 'tok_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
                 symbolId: symDef.id,
-                x: tokenPoint.x,
-                y: tokenPoint.y,
-                lat: geo ? geo.lat : null,
-                lng: geo ? geo.lng : null,
+                lat: geo.lat,
+                lng: geo.lng,
                 label: customProps.label !== undefined ? customProps.label : symDef.defaultLabel,
                 note: customProps.note || '',
                 rotation: customProps.rotation || 0,
@@ -5796,7 +5752,7 @@
         function ownTokenFieldPending(uid, field) {
             for (const { type, payload } of unconfirmedTokenPackets.values()) {
                 if (type === 'TOKEN_ADDED' && payload.token?.uid === uid) return true;
-                if (type === 'TOKEN_MOVED' && payload.uid === uid && ['x', 'y', 'lat', 'lng'].includes(field)) return true;
+                if (type === 'TOKEN_MOVED' && payload.uid === uid && ['lat', 'lng'].includes(field)) return true;
                 if (type === 'TOKENS_SYNC' && (payload.changed || []).some(patch => patch.uid === uid && field in patch)) return true;
             }
             return false;
@@ -5837,19 +5793,13 @@
             if (state.isStudentWindow || !moverToken || moverToken.hidden) return false;
             if (!RECON_SYMBOL_IDS.has(moverToken.symbolId)) return false;
 
-            const revealRadiusPx = 90;
             const revealRadiusMeters = 28;
             const revealedItems = [];
 
             state.tokens.forEach(target => {
                 if (!target.hidden || target.uid === moverToken.uid || target.revealMode === 'manual') return;
-                let closeEnough = false;
-                if (isGeoAnchoredMode() && typeof moverToken.lat === 'number' && typeof target.lat === 'number') {
-                    closeEnough = metersBetweenGeo(moverToken.lat, moverToken.lng, target.lat, target.lng) <= revealRadiusMeters;
-                } else {
-                    closeEnough = Math.hypot(target.x - moverToken.x, target.y - moverToken.y) <= revealRadiusPx;
-                }
-                if (closeEnough) {
+                if (typeof moverToken.lat !== 'number' || typeof target.lat !== 'number') return;
+                if (metersBetweenGeo(moverToken.lat, moverToken.lng, target.lat, target.lng) <= revealRadiusMeters) {
                     target.hidden = false;
                     revealedItems.push(target);
                 }
@@ -5867,7 +5817,6 @@
 
         function renderAllTokens() {
             applyActiveDragPosition();
-            if(isGeoAnchoredMode())state.tokens.forEach(tok=>{if(typeof tok.lat==='number'&&typeof tok.lng==='number'){const pt=geoToTokenScreen(tok.lat,tok.lng);if(pt){tok.x=pt.x;tok.y=pt.y}}});
             const layer = document.getElementById('tokens-layer');
             // Das gerade gezogene Element muss im DOM bleiben, sonst bricht der Browser das Ziehen ab.
             const draggedEl = state.activeDraggingUid ? [...layer.children].find(node => node.dataset.uid === state.activeDraggingUid && node.classList.contains('is-dragging')) : null;
@@ -5897,8 +5846,7 @@
                     el.classList.add(state.fogStudentView ? 'hidden-fog-student' : 'hidden-fog-trainer');
                 }
 
-                el.style.left = `${token.x}px`;
-                el.style.top = `${token.y}px`;
+                positionTokenNode(el, token);
                 el.style.transform = `translate(-50%, -50%) scale(${Number(token.scale) || 1})`;
 
                 const labelHtml = token.label ? `<div class="token-label">${escapeHtml(token.label)}${token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : ''}</div>` : '';
@@ -5938,7 +5886,7 @@
         // Gemeinsamer Abschluss einer Verschiebung in 2D und 3D.
         function finishTokenMove(token, moved, from = {}) {
             if (moved) {
-                broadcastLiveSync('TOKEN_MOVED', { uid: token.uid, x: token.x, y: token.y, lat: token.lat, lng: token.lng, ...from, final: true });
+                broadcastLiveSync('TOKEN_MOVED', { uid: token.uid, lat: token.lat, lng: token.lng, ...from, final: true });
             }
             if (checkProximityReveal(token)) {
                 renderAllTokens();
@@ -5972,10 +5920,10 @@
                 activePointerId = e.pointerId;
                 startX = e.clientX;
                 startY = e.clientY;
-                orig = { x: token.x, y: token.y, lat: token.lat, lng: token.lng };
+                orig = { lat: token.lat, lng: token.lng };
                 leftClickRange = false;
                 // Abstand zwischen Zeiger und Zeichenmitte auf der sichtbaren Platte
-                const boardPoint = tokenToBoardPoint(token.x, token.y);
+                const boardPoint = geoToScreen(token.lat, token.lng) || { x: e.clientX, y: e.clientY };
                 grabX = boardPoint.x - e.clientX;
                 grabY = boardPoint.y - e.clientY;
                 state.activeDraggingUid = uid;
@@ -5989,13 +5937,6 @@
                 selectToken(uid, true);
             });
 
-            const moveTo = (token, position) => {
-                Object.assign(token, position);
-                if (state.activeDraggingUid === uid) state.activeDragPosition = { ...position };
-                el.style.left = `${token.x}px`;
-                el.style.top = `${token.y}px`;
-            };
-
             el.addEventListener('pointermove', (e) => {
                 if (e.pointerId !== activePointerId) return;
                 const token = currentToken();
@@ -6007,8 +5948,12 @@
                 leftClickRange = true;
 
                 const point = boardToTokenPoint(e.clientX + grabX, e.clientY + grabY);
-                const geo = tokenPointToGeo(point.x, point.y);
-                moveTo(token, { x: point.x, y: point.y, lat: geo ? geo.lat : token.lat, lng: geo ? geo.lng : token.lng });
+                const geo = screenToGeo(e.clientX + grabX, e.clientY + grabY);
+                if (!geo) return;
+                Object.assign(token, geo);
+                if (state.activeDraggingUid === uid) state.activeDragPosition = geo;
+                el.style.left = `${point.x}px`;
+                el.style.top = `${point.y}px`;
                 throttledBroadcastTokenMove(token);
             });
 
@@ -6022,7 +5967,7 @@
                     try { el.releasePointerCapture(e.pointerId); } catch (_) {}
                 }
                 if (!token) return;
-                finishTokenMove(token, leftClickRange, { fromX: orig.x, fromY: orig.y });
+                finishTokenMove(token, leftClickRange, { fromLat: orig.lat, fromLng: orig.lng });
             };
 
             el.addEventListener('pointerup', finishDrag);
@@ -6187,8 +6132,7 @@
         function drawingTypeLabel(type) { return ({ hose_b:'B-Schlauchleitung', hose_c:'C-Schlauchleitung', hose:'Schlauchleitung', arrow:'Pfeil', work_zone:'Arbeitsbereich', cordon:'Absperrbereich', outer_zone:'Äußerer Bereich', pen:'Freihandzeichnung', note:'Textnotiz' })[type] || 'Zeichnung'; }
         function drawingScreenPoints(item) {
             if (!item) return [];
-            if (item.type === 'note') { let x=item.x,y=item.y; if (isGeoAnchoredMode() && typeof item.lat==='number' && typeof item.lng==='number') { const p=geoToScreen(item.lat,item.lng); if(p){x=p.x;y=p.y;} } return [{x,y}]; }
-            return (item.points||[]).map(pt => (isGeoAnchoredMode() && typeof pt.lat==='number' && typeof pt.lng==='number') ? (geoToScreen(pt.lat,pt.lng)||pt) : pt);
+            return (item.type === 'note' ? [item] : (item.points||[])).map(pt => geoToScreen(pt?.lat,pt?.lng)).filter(Boolean);
         }
         function pointSegmentDistance(px,py,a,b) { const dx=b.x-a.x,dy=b.y-a.y;if(!dx&&!dy)return Math.hypot(px-a.x,py-a.y);const t=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(px-(a.x+t*dx),py-(a.y+t*dy)); }
         function isDrawingHit(item,x,y) {
@@ -6211,13 +6155,11 @@
             const text = document.getElementById('inp-inline-note').value.trim();
             if (text && state.pendingNotePos) {
                 const geo = screenToGeo(state.pendingNotePos.x, state.pendingNotePos.y);
-                state.drawings.push({
+                if (geo) state.drawings.push({
                     id: createDrawingId(),
                     type: 'note',
-                    x: state.pendingNotePos.x,
-                    y: state.pendingNotePos.y,
-                    lat: geo ? geo.lat : null,
-                    lng: geo ? geo.lng : null,
+                    lat: geo.lat,
+                    lng: geo.lng,
                     text: text,
                     color: state.activeColor,
                     ownerRole: state.isStudentWindow ? 'student' : 'trainer',
@@ -6241,13 +6183,7 @@
                 const clientY = e.touches ? e.touches[0].clientY : e.clientY;
                 const x = clientX - rect.left;
                 const y = clientY - rect.top;
-                const geo = screenToGeo(x, y);
-                return {
-                    x,
-                    y,
-                    lat: geo ? geo.lat : null,
-                    lng: geo ? geo.lng : null
-                };
+                return { x, y, geo: screenToGeo(x, y) };
             };
 
             const startDraw = (e) => {
@@ -6261,6 +6197,7 @@
                     return;
                 }
 
+                if (!pos.geo) return;
                 state.isDrawing = true;
                 const zonePresetColors = {
                     hose_b: '#0EA5E9',      // B-Schlauchleitung: Blau
@@ -6275,7 +6212,7 @@
                     color: zonePresetColors[state.activeTool] || state.activeColor,
                     ownerRole: state.isStudentWindow ? 'student' : 'trainer',
                     ownerName: currentActorName(),
-                    points: [pos]
+                    points: [pos.geo]
                 };
             };
 
@@ -6283,7 +6220,8 @@
                 if (!state.isDrawing || !state.currentPath) return;
                 e.preventDefault();
                 e.stopPropagation();
-                const pos = getPos(e);
+                const pos = getPos(e).geo;
+                if (!pos) return;
                 if (state.currentPath.type === 'pen' || state.currentPath.type === 'hose_b' || state.currentPath.type === 'hose_c' || state.currentPath.type === 'hose') {
                     state.currentPath.points.push(pos);
                 } else {
@@ -6346,12 +6284,9 @@
             ctx.lineJoin = 'round';
 
             if (item.type === 'note') {
-                let nx = item.x;
-                let ny = item.y;
-                if (isGeoAnchoredMode() && typeof item.lat === 'number' && typeof item.lng === 'number') {
-                    const pt = geoToScreen(item.lat, item.lng);
-                    if (pt) { nx = pt.x; ny = pt.y; item.x = nx; item.y = ny; }
-                }
+                const at = drawingScreenPoints(item)[0];
+                if (!at) { ctx.restore(); return; }
+                const nx = at.x, ny = at.y;
                 ctx.font = 'bold 12px "Inter", sans-serif';
                 const text = item.text || '';
                 const padX = 8;
@@ -6376,23 +6311,11 @@
                 return;
             }
 
-            const rawPts = item.points || [];
-            if (rawPts.length < 2) {
+            const pts = drawingScreenPoints(item);
+            if (pts.length < 2) {
                 ctx.restore();
                 return;
             }
-
-            const pts = rawPts.map(pt => {
-                if (isGeoAnchoredMode() && typeof pt.lat === 'number' && typeof pt.lng === 'number') {
-                    const projected = geoToScreen(pt.lat, pt.lng);
-                    if (projected) {
-                        pt.x = projected.x;
-                        pt.y = projected.y;
-                        return projected;
-                    }
-                }
-                return { x: pt.x, y: pt.y };
-            });
 
             if (item.type === 'pen' || item.type === 'hose_b' || item.type === 'hose_c' || item.type === 'hose') {
                 const isHoseB = item.type === 'hose_b';
@@ -6770,8 +6693,8 @@
                     },
                     hazardLocation: { hazardId: 'vollbrand', lat: 52.376420, lng: 9.733180, baseLayer: 'buildings', keyword: 'B3 – Wohnungsbrand', address: 'Beispielstraße 12, 00000 Musterstadt' },
                     boardObjects: [
-                        { uid: 'demo_brand_1', symbolId: 'vollbrand', x: 520, y: 315, lat: 52.376420, lng: 9.733180, label: 'Brandwohnung 1. OG', note: 'Dichte Rauchentwicklung', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
-                        { uid: 'demo_brand_2', symbolId: 'vermisst', x: 550, y: 290, lat: 52.376455, lng: 9.733225, label: '1 Person vermisst', note: 'Aufenthaltsort unklar', rotation: 0, scale: 1.0, hidden: true, ownerRole: 'trainer' },
+                        { uid: 'demo_brand_1', symbolId: 'vollbrand', lat: 52.376420, lng: 9.733180, label: 'Brandwohnung 1. OG', note: 'Dichte Rauchentwicklung', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'demo_brand_2', symbolId: 'vermisst', lat: 52.376455, lng: 9.733225, label: '1 Person vermisst', note: 'Aufenthaltsort unklar', rotation: 0, scale: 1.0, hidden: true, ownerRole: 'trainer' },
                     ],
                     drawings: []
                 },
@@ -6792,9 +6715,9 @@
                     },
                     hazardLocation: { hazardId: 'vu', lat: 52.374980, lng: 9.730920, baseLayer: 'buildings', keyword: 'H2 – Verkehrsunfall', address: 'Musterweg 8, 00000 Musterstadt' },
                     boardObjects: [
-                        { uid: 'demo_vu_1', symbolId: 'vu', x: 520, y: 325, lat: 52.374980, lng: 9.730920, label: 'VU – zwei Pkw', note: 'Eine Person eingeklemmt', rotation: 20, scale: 1.0, hidden: false, ownerRole: 'trainer' },
-                        { uid: 'demo_vu_2', symbolId: 'verletzt', x: 550, y: 300, lat: 52.375020, lng: 9.730970, label: 'Fahrer eingeklemmt', note: '', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
-                        { uid: 'rod_vu_3', symbolId: 'oelspur', x: 485, y: 350, lat: 52.374940, lng: 9.730860, label: 'Betriebsstoffe', note: '', rotation: 0, scale: 0.9, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'demo_vu_1', symbolId: 'vu', lat: 52.374980, lng: 9.730920, label: 'VU – zwei Pkw', note: 'Eine Person eingeklemmt', rotation: 20, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'demo_vu_2', symbolId: 'verletzt', lat: 52.375020, lng: 9.730970, label: 'Fahrer eingeklemmt', note: '', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'rod_vu_3', symbolId: 'oelspur', lat: 52.374940, lng: 9.730860, label: 'Betriebsstoffe', note: '', rotation: 0, scale: 0.9, hidden: false, ownerRole: 'trainer' },
                     ],
                     drawings: []
                 },
@@ -6815,8 +6738,8 @@
                     },
                     hazardLocation: { hazardId: 'verletzt', lat: 52.377310, lng: 9.731640, baseLayer: 'buildings', keyword: 'H1 – Tragehilfe', address: 'Parkstraße 5, 00000 Musterstadt' },
                     boardObjects: [
-                        { uid: 'demo_trage_1', symbolId: 'verletzt', x: 520, y: 315, lat: 52.377310, lng: 9.731640, label: 'Patient im Obergeschoss', note: 'Nicht gehfähig', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
-                        { uid: 'demo_rtw_1', symbolId: 'rtw', x: 575, y: 345, lat: 52.377220, lng: 9.731760, label: 'RTW', note: 'Bereits vor Ort', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'demo_trage_1', symbolId: 'verletzt', lat: 52.377310, lng: 9.731640, label: 'Patient im Obergeschoss', note: 'Nicht gehfähig', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'demo_rtw_1', symbolId: 'rtw', lat: 52.377220, lng: 9.731760, label: 'RTW', note: 'Bereits vor Ort', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
                     ],
                     drawings: []
                 },
@@ -6837,8 +6760,8 @@
                     },
                     hazardLocation: { hazardId: 'brand_klein', lat: 52.378600, lng: 9.735100, baseLayer: 'satellite', keyword: 'B2 – Flächenbrand', address: 'Feldweg 3, 00000 Musterstadt' },
                     boardObjects: [
-                        { uid: 'demo_flaeche_1', symbolId: 'brand_klein', x: 500, y: 330, lat: 52.378600, lng: 9.735100, label: 'Flächenbrand', note: 'Mehrere Brandstellen', rotation: 0, scale: 1.2, hidden: false, ownerRole: 'trainer' },
-                        { uid: 'demo_flaeche_2', symbolId: 'vollbrand', x: 550, y: 300, lat: 52.378700, lng: 9.735200, label: 'Ausbreitungsbereich', note: 'Hangaufwärts', rotation: 0, scale: 0.9, hidden: true, ownerRole: 'trainer' },
+                        { uid: 'demo_flaeche_1', symbolId: 'brand_klein', lat: 52.378600, lng: 9.735100, label: 'Flächenbrand', note: 'Mehrere Brandstellen', rotation: 0, scale: 1.2, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'demo_flaeche_2', symbolId: 'vollbrand', lat: 52.378700, lng: 9.735200, label: 'Ausbreitungsbereich', note: 'Hangaufwärts', rotation: 0, scale: 0.9, hidden: true, ownerRole: 'trainer' },
                     ],
                     drawings: []
                 }
@@ -6897,6 +6820,7 @@
             const symbolCatalogSnapshot = buildSymbolCatalogSnapshot(collectScenarioSymbolIds(snapshotSource), boardObjects);
 
             return {
+                formatVersion: SCENARIO_FORMAT_VERSION,
                 id: id,
                 title: title,
                 lastSavedAt: new Date().toISOString(),
@@ -7304,8 +7228,7 @@
                 const label = tags.ref
                     ? `${typeLabels[hydrantType] || 'Hydrant'} ${tags.ref}`
                     : `${typeLabels[hydrantType] || 'Hydrant'} ${index + 1}`;
-                const pt = geoToScreen(hydrant.lat, hydrant.lon) || { x: 500 + index * 80, y: 350 };
-                addTokenToBoard(symbolId, pt.x, pt.y, {
+                addTokenToBoard(symbolId, 0, 0, {
                     lat: hydrant.lat,
                     lng: hydrant.lon,
                     label,
@@ -7402,7 +7325,6 @@
             state.currentScenarioTitle = scen.title || '';
             updateActiveScenarioBadge();
 
-            syncAllItemsToGeo();
             updateGeoAnchoredOverlays();
             renderAllTokens();
             redrawCanvas();
@@ -7471,8 +7393,6 @@
             return {
                 uid: `draft_hazard_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                 symbolId: symbol.id,
-                x: 300,
-                y: 225,
                 lat: Number.isFinite(Number(draft.lat)) ? Number(draft.lat) : null,
                 lng: Number.isFinite(Number(draft.lng)) ? Number(draft.lng) : null,
                 label: draft.keyword ? `${symbol.defaultLabel} (${draft.keyword.split('–')[0].trim()})` : symbol.defaultLabel,
@@ -7570,7 +7490,7 @@
 
         function nm52EditorIcon(object,selected=false){const symbol=resolveSymbolDefinition(object?.symbolId);if(!symbol||typeof L==='undefined')return null;const border=selected?'#38BDF8':'#64748B';return L.divIcon({className:'nm-editor-token',html:`<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.85))"><div style="background:rgba(15,23,42,.9);border:3px solid ${border};border-radius:8px;padding:2px">${symbol.svg||''}</div><span style="margin-top:2px;background:#0F172A;color:#E2E8F0;border:1px solid ${border};font-size:10px;font-weight:800;padding:0 5px;border-radius:4px;white-space:nowrap">${escapeHtml(object.label||symbol.defaultLabel||symbol.name||symbol.id)}</span></div>`,iconSize:[0,0],iconAnchor:[0,0]});}
         function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=nm52EditorIcon(object,object.uid===d.selectedBoardObjectUid);if(!icon)return;const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();object.lat=pos.lat;object.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
-        function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,x:300,y:225,relX:null,relY:null,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
+        function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
         function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorBuildings=createBuildingsLayer(state.mapApiKey);d.editorOsm=L.tileLayer(TILE_PROVIDERS.esriStreet.url,TILE_PROVIDERS.esriStreet.options);d.editorTopo=L.tileLayer(TILE_PROVIDERS.esriTopo.url,TILE_PROVIDERS.esriTopo.options);d.editorSat=L.tileLayer(TILE_PROVIDERS.esriSatellite.url,TILE_PROVIDERS.esriSatellite.options);d.editorSatLabels=createHybridLabelsLayer(state.mapApiKey);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} [d.editorBuildings,d.editorOsm,d.editorTopo,d.editorSat,d.editorSatLabels].forEach(layer=>{if(layer&&d.editorMap.hasLayer(layer))d.editorMap.removeLayer(layer)});if(d.baseLayer==='buildings')d.editorBuildings.addTo(d.editorMap);else if(d.baseLayer==='satellite'){d.editorSat.addTo(d.editorMap);if(d.editorSatLabels)d.editorSatLabels.addTo(d.editorMap)}else if(d.baseLayer==='topo')d.editorTopo.addTo(d.editorMap);else d.editorOsm.addTo(d.editorMap);d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
 
         // Zeichnungen des Entwurfs schreibgeschützt darstellen. interactive=false lässt Klicks zur Karte durch (Zeichen setzen).
@@ -7977,8 +7897,6 @@
             const object = {
                 uid: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 symbolId: symbol.id,
-                x: 300,
-                y: 225,
                 lat: Number.isFinite(Number(lat)) ? Number(lat) : null,
                 lng: Number.isFinite(Number(lng)) ? Number(lng) : null,
                 label: symbol.defaultLabel,
@@ -8309,6 +8227,7 @@
                     applyLocalAlarmCamera(trainerAlarmCamera, false);
                     state.tokens = cloneMissionDraftItems(d.boardObjects).map(token => ({ ...token, ownerRole: token.ownerRole || 'trainer' }));
                     state.drawings = cloneMissionDraftItems(d.drawings);
+                    convertScreenPoints([{ tokens: state.tokens, drawings: state.drawings }], { lat: targetLat, lng: targetLng }, targetZoom);
                     if (alarmSource.snapshot) installHistoricalScenarioSymbolContext(alarmSource.snapshot, state.tokens);
                     else resetHistoricalScenarioSymbolContext();
                     state.currentScenarioId = alarmSource.id;
@@ -8317,7 +8236,6 @@
                     ensureDrawingIds();
                     state.selectedTokenId = null;
                     state.selectedDrawingId = null;
-                    syncAllItemsToGeo();
                     updateGeoAnchoredOverlays();
                     renderAllTokens();
                     redrawCanvas();
@@ -8424,31 +8342,43 @@
             openLoadScenarioModal();
         }
 
-        // Ältere Szenarien vom früheren „Taktik-Brett“ enthalten nur Bildschirmpunkte. Sie werden mit
-        // unveränderter Anordnung um den Einsatzort (ersatzweise das Gerätehaus) auf die Karte gelegt.
-        // Das gespeicherte Szenario selbst bleibt unberührt; ohne solche Elemente ist es ein Durchreichen.
+        // Formatversion der Szenarien: 1 (ohne Angabe) = mit Bildschirmpunkten x/y, 2 = nur Koordinaten.
+        const SCENARIO_FORMAT_VERSION = 2;
+        const hasGeoPosition = item => Number.isFinite(item?.lat) && Number.isFinite(item?.lng);
+
+        // Bereinigt Altbestände (Szenarien, Debriefings) direkt in den übergebenen Lagen { tokens, drawings }:
+        // Elemente, die nur Bildschirmpunkte kennen (früheres „Taktik-Brett“), werden mit unveränderter Anordnung
+        // um den Mittelpunkt gelegt. Mehrere Lagen teilen sich denselben Maßstab, damit Ruhendes nicht springt.
+        function convertScreenPoints(situations, center, zoom) {
+            const list = value => (Array.isArray(value) ? value : []).filter(Boolean);
+            const drawings = situations.flatMap(lage => list(lage.drawings));
+            const items = [...situations.flatMap(lage => list(lage.tokens)), ...drawings.flatMap(d => [...list(d.points), ...(d.type === 'note' ? [d] : [])])];
+            const open = items.filter(item => !hasGeoPosition(item));
+            const xs = open.map(item => Number(item.x) || 0), ys = open.map(item => Number(item.y) || 0);
+            const middle = values => { const [lo, hi] = values.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity]); return (lo + hi) / 2; };
+            const midX = middle(xs), midY = middle(ys), cosLat = Math.cos(center.lat * Math.PI / 180);
+            const metersPerPixel = 156543.03392 * cosLat / Math.pow(2, Number(zoom) || 18);
+            open.forEach((item, index) => {
+                item.lat = center.lat - (ys[index] - midY) * metersPerPixel / 111320;
+                item.lng = center.lng + (xs[index] - midX) * metersPerPixel / (111320 * cosLat);
+            });
+            items.forEach(item => { delete item.x; delete item.y; });
+            drawings.forEach(d => {
+                const [a, b] = list(d.points);
+                if (['cordon', 'work_zone', 'outer_zone'].includes(d.type) && b && typeof d.radiusMeters !== 'number') d.radiusMeters = metersBetweenGeo(a.lat, a.lng, b.lat, b.lng);
+            });
+        }
+
+        // Liefert eine Kopie des Szenarios im aktuellen Format. Die gespeicherte Fassung bleibt unberührt,
+        // bis das Szenario erneut gespeichert wird.
         function withGeoCoordinates(scen) {
             if (!scen) return scen;
-            const hasGeo = item => Number.isFinite(item?.lat) && Number.isFinite(item?.lng);
-            const objectKey = Array.isArray(scen.boardObjects) ? 'boardObjects' : 'tokens';
-            const pointsOf = drawing => [...(Array.isArray(drawing?.points) ? drawing.points : []), ...(drawing?.type === 'note' ? [drawing] : [])];
-            const missing = list => list.filter(item => item && !hasGeo(item));
-            const hazardMissing = !!scen.hazardLocation && !hasGeo(scen.hazardLocation);
-            if (!hazardMissing && !missing(scen[objectKey] || []).length && !missing((scen.drawings || []).flatMap(pointsOf)).length) return scen;
             const copy = JSON.parse(JSON.stringify(scen));
-            const center = [copy.mapState, copy.hazardLocation, state.homeStation].find(hasGeo);
-            if (!center) return scen;
-            const open = [...missing(copy[objectKey] || []), ...missing((copy.drawings || []).flatMap(pointsOf))];
-            const xs = open.map(item => Number(item.x) || 0), ys = open.map(item => Number(item.y) || 0);
-            const range = values => values.reduce(([lo, hi], v) => [Math.min(lo, v), Math.max(hi, v)], [Infinity, -Infinity]);
-            const [x0, x1] = range(xs), [y0, y1] = range(ys);
-            const cosLat = Math.cos(center.lat * Math.PI / 180);
-            const metersPerPixel = 156543.03392 * cosLat / Math.pow(2, Number(copy.mapState?.zoom) || 18);
-            open.forEach((item, index) => {
-                item.lat = center.lat - (ys[index] - (y0 + y1) / 2) * metersPerPixel / 111320;
-                item.lng = center.lng + (xs[index] - (x0 + x1) / 2) * metersPerPixel / (111320 * cosLat);
-            });
-            if (hazardMissing) { copy.hazardLocation.lat = center.lat; copy.hazardLocation.lng = center.lng; }
+            const center = [copy.mapState, copy.hazardLocation, state.homeStation].find(hasGeoPosition);
+            if (!center) return copy;
+            convertScreenPoints([{ tokens: Array.isArray(copy.boardObjects) ? copy.boardObjects : copy.tokens, drawings: copy.drawings }], center, copy.mapState?.zoom);
+            if (copy.hazardLocation && !hasGeoPosition(copy.hazardLocation)) Object.assign(copy.hazardLocation, { lat: center.lat, lng: center.lng });
+            copy.formatVersion = SCENARIO_FORMAT_VERSION;
             return copy;
         }
 
@@ -8575,7 +8505,7 @@
                         return;
                     }
                     const importedTitle = data.title || `Importiertes Szenario (${new Date().toLocaleDateString('de-DE')})`;
-                    const normalized = {
+                    const normalized = withGeoCoordinates({
                         id: 'scen_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
                         title: importedTitle,
                         lastSavedAt: data.lastSavedAt || data.timestamp || new Date().toISOString(),
@@ -8599,7 +8529,7 @@
                         boardObjects: data.boardObjects || data.tokens || [],
                         drawings: data.drawings || [],
                         symbolCatalogSnapshot: validateSymbolCatalogSnapshot(data.symbolCatalogSnapshot)
-                    };
+                    });
 
                     const savedList = getSavedScenariosFromStorage();
                     savedList.unshift(normalized);
@@ -9633,8 +9563,6 @@
             lastMoveSyncTs = now;
             broadcastLiveSync('TOKEN_MOVED', {
                 uid: token.uid,
-                x: token.x,
-                y: token.y,
                 lat: token.lat,
                 lng: token.lng,
                 live: true
@@ -10247,7 +10175,6 @@
                             ownerName: msg.payload.token.ownerName || (msg.senderRole === 'student' ? (msg.senderName || 'Teilnehmer') : 'Übungsleitung')
                         });
                     }
-                    if(isGeoAnchoredMode())state.tokens.forEach(tok=>{if(typeof tok.lat==='number'&&typeof tok.lng==='number'){const pt=geoToTokenScreen(tok.lat,tok.lng);if(pt){tok.x=pt.x;tok.y=pt.y}}});
                     if (!ownPacket && !state.isStudentWindow) {
                         const added = state.tokens.find(t => t.uid === msg.payload.token?.uid);
                         if (added) revealAfterRemoteMove(added);
@@ -10260,21 +10187,11 @@
                     if (p.uid === state.activeDraggingUid) return;
                     const tok = state.tokens.find(t => t.uid === p.uid);
                     if (tok && !ownTokenFieldPending(p.uid, 'lat')) {
-                        tok.x = p.x;
-                        tok.y = p.y;
                         tok.lat = p.lat;
                         tok.lng = p.lng;
-                        if (isGeoAnchoredMode() && typeof tok.lat === 'number' && typeof tok.lng === 'number') {
-                            const pt = geoToTokenScreen(tok.lat, tok.lng);
-                            if (pt) {
-                                tok.x = pt.x;
-                                tok.y = pt.y;
-                            }
-                        }
                         const node = document.querySelector(`#tokens-layer .tactical-token[data-uid="${tok.uid}"]`);
                         if (node) {
-                            node.style.left = `${tok.x}px`;
-                            node.style.top = `${tok.y}px`;
+                            positionTokenNode(node, tok);
                         }
                         if (state.view3dActive) refresh3dTokens();
                     }
@@ -10629,8 +10546,11 @@
 
                 state.tokens.forEach(tok => {
                     if (tok.hidden && (state.fogStudentView || state.isStudentWindow)) return;
+                    const at = geoToScreen(tok.lat, tok.lng);
+                    if (!at) return;
                     ctx.save();
-                    ctx.translate(tok.x, tok.y);
+                    // Raster und Zeichnungen werden auf die Bildgröße gestreckt, die Zeichen müssen mitwandern.
+                    ctx.translate(at.x * outCanvas.width / rect.width, at.y * outCanvas.height / rect.height);
                     ctx.scale(tok.scale || 1, tok.scale || 1);
                     ctx.fillStyle = '#DC2626';
                     ctx.strokeStyle = '#FFFFFF';
@@ -11028,9 +10948,9 @@
             });
             document.getElementById('btn-duplicate-token').addEventListener('click', () => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
-                if (tok) {
-                    const boardPoint = tokenToBoardPoint(tok.x + 28, tok.y + 28);
-                    addTokenToBoard(tok.symbolId, boardPoint.x, boardPoint.y, {
+                const boardPoint = tok && geoToScreen(tok.lat, tok.lng);
+                if (boardPoint) {
+                    addTokenToBoard(tok.symbolId, boardPoint.x + 28, boardPoint.y + 28, {
                         label: tok.label,
                         note: tok.note,
                         rotation: tok.rotation,

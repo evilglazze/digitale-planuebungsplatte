@@ -306,6 +306,23 @@ async function hauptprogramm() {
     const erneut = await tn.fza.sync('TOKENS_SYNC', ab, p => p.payload?.correction === true);
     pruefung('S-31', 'AT-10.05', 'Erneut gesendetes Aufstellen wird bestätigt, ohne den Stand zurückzusetzen', erneut?.packet?.payload?.changed?.[0]?.lat === 50.0333 && !tn.fza.nachrichten.slice(ab).some(m => m.kind === 'ERROR'));
 
+    // S-32/S-33 Der Server speichert und verteilt nur Koordinaten, auch wenn ein Fenster Bildschirmpunkte mitschickt
+    ab = tn.el.nachrichten.length;
+    ul.paket('TOKEN_ADDED', { token: { uid: 's_tok_xy', symbolId: 'vu', x: 7, y: 8, lat: 50.2, lng: 8.2, ownerRole: 'trainer' } });
+    ul.paket('TOKENS_SYNC', { changed: [{ uid: 's_tok_xy', x: 9, y: 9, label: 'nur Koordinaten' }], removed: [] });
+    ul.paket('DRAWINGS_SYNC', { drawings: [{ id: 's_dz', type: 'pen', ownerRole: 'trainer', points: [{ x: 1, y: 2, lat: 50.1, lng: 8.1 }, { x: 3, y: 4, lat: 50.2, lng: 8.2 }] }] });
+    ul.paket('TOKEN_MOVED', { uid: 's_tok_xy', x: 5, y: 6, lat: 50.3, lng: 8.3, final: true });
+    await tn.el.sync('TOKEN_MOVED', ab);
+    const spaetXy = await neu('spaetXy'), abXy = spaetXy.nachrichten.length;
+    await spaetXy.beitreten(sessionCode, 'student', 'Sync-Spät-XY');
+    const standXy = (await spaetXy.sync('FULL_SYNC', abXy))?.packet?.payload || {}, xy = JSON.stringify([tn.el.nachrichten.slice(ab), standXy]).match(/"(x|y)":/g) || [];
+    pruefung('S-32', 'AT-10.04', 'Server speichert und verteilt keine Bildschirmpunkte', xy.length === 0 && standXy.drawings?.[0]?.points?.[1]?.lat === 50.2 && standXy.tokens?.find(t => t.uid === 's_tok_xy')?.lat === 50.3, `${xy.length} gefunden`);
+    ab = ul.nachrichten.length;
+    ul.paket('TOKEN_MOVED', { uid: 's_tok_xy', x: 5, y: 6, final: true });
+    const ohneOrt = await ul.sync('TOKENS_SYNC', ab, p => p.payload?.correction === true);
+    pruefung('S-33', 'AT-10.04', 'Verschiebung ohne Koordinaten wird abgelehnt, die Position bleibt', ohneOrt?.packet?.payload?.changed?.[0]?.lat === 50.3);
+    spaetXy.schliessen();
+
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
     ab = tn.el.nachrichten.length;
     ul.paket('FULL_SYNC', { ...r2, timer: { running: true, seconds: 100, speed: 1, snapshotAt: Date.now() - 33000 } });

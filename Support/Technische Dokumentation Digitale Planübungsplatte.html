@@ -233,7 +233,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="file">organization.js</td><td>Verwaltung der Organisations-Stammdaten (<code>organization.json</code>), modalbasierte Pflege von Fahrzeuginstanzen (inkl. <code>defaultStrength</code>), Einheiten und Einsatzleitung, Rollenzuweisung (<code>ROLE_ASSIGN</code> / <code>ROLE_UNASSIGN</code>) sowie clientseitige Rechteberechnung (<code>window.planPermissions</code>).</td></tr>
     <tr><td class="file">communication.js</td><td>Hierarchische Befehlsketten-Kommunikation: Auftragserteilung von oben nach unten (<code>ASSIGNMENT_CREATED</code>, <code>ASSIGNMENT_ACK</code>, <code>ASSIGNMENT_COMPLETED</code>, <code>ASSIGNMENT_COMPLETION_ACK</code>), Meldungen auf dem Dienstweg nach oben (<code>COMMUNICATION_REPORT_CREATED</code>) sowie Observer-UI-Spiegelung für Auftrags- und Meldungs-Popups.</td></tr>
     <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
-    <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 19</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
+    <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 21</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
     <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, ArcGIS-Kartenexport-Proxy, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
     <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 2</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code> und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
     <tr><td class="file">tactical-symbol-types.json</td><td>Persistierte Nicht-Fahrzeugzeichen (<code>formatVersion: 1</code>) über die fünf Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code> mit <code>id</code>, <code>category</code>, <code>name</code>, <code>defaultLabel</code> und optionalem <code>svg</code>.</td></tr>
@@ -282,7 +282,8 @@ index.html  ──────────────── Hauptanwendung, Fah
   </ul>
 
   <h3>5.2 Duales Koordinatensystem (Pixel &amp; WGS84)</h3>
-  <p>Taktische Zeichen und Zeichnungen speichern sowohl Bildschirmkoordinaten (<code>x, y</code>) als auch geografische Koordinaten (<code>lat, lng</code>). Bei aktiven Geokarten (<code>isGeoAnchoredMode()</code>) übersetzen <code>screenToGeo()</code>, <code>geoToScreen()</code> sowie <code>geoToTokenScreen()</code> / <code>tokenPointToGeo()</code> (über Leaflets <code>layerPoint</code>) bei jedem Zoom- und Verschiebevorgang alle Positionen neu. Radien von Gefahren- und Absperrbereichen werden zusätzlich in Metern (<code>radiusMeters</code> via <code>metersBetweenGeo()</code>) gesichert, sodass Kreise beim Zoomen maßstabsgetreu skalieren.</p>
+  <p>Taktische Zeichen und Zeichnungen speichern und übertragen ausschließlich geografische Koordinaten (<code>lat, lng</code>). Bildschirmpunkte entstehen erst bei der Anzeige: <code>geoToTokenScreen()</code> liefert Punkte der Leaflet-Ebene für <code>#tokens-layer</code>, <code>geoToScreen()</code> / <code>screenToGeo()</code> arbeiten mit Punkten der sichtbaren Platte (Klicks, Zeichenfläche). Der Server entfernt mitgesendete <code>x</code>/<code>y</code> (<code>dropScreenPoints()</code>) und lehnt Verschiebungen ohne Koordinaten ab. Ohne geladene Karte lassen sich keine Zeichen aufstellen. Radien von Gefahren- und Absperrbereichen werden zusätzlich in Metern (<code>radiusMeters</code> via <code>metersBetweenGeo()</code>) gesichert, sodass Kreise beim Zoomen maßstabsgetreu skalieren.</p>
+  <p><b>Altbestände:</b> <code>withGeoCoordinates()</code> bringt Szenarien beim Laden und Importieren auf <code>formatVersion: 2</code>, <code>migrateDebrief()</code> Debriefings beim Öffnen auf <code>FORMAT_VERSION = 21</code>. Elemente ohne Koordinaten (früheres „Taktik-Brett“) legt <code>convertScreenPoints()</code> mit unveränderter Anordnung um den Einsatzort. Die gespeicherten Dateien bleiben dabei unverändert; ein Szenario wird erst beim erneuten Speichern im neuen Format abgelegt.</p>
 </section>
 
 <section id="tokens">
@@ -311,7 +312,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <pre>{
   uid: "tok_...",
   symbolId: "hlf20",
-  x, y, lat, lng,
+  lat, lng,
   label: "1-46-1 · HLF 20 / LF 20",
   note: "",
   rotation: 0,
@@ -470,9 +471,9 @@ index.html  ──────────────── Hauptanwendung, Fah
 
 <section id="debrief">
   <h2>17. Debriefing und Snapshots (<code>debriefing.js</code>)</h2>
-  <p><code>debriefing.js</code> (aktuell <code>FORMAT_VERSION = 19</code>) zeichnet alle relevanten Ereignisse in <code>state.debrief</code> auf:</p>
-  <pre>Debriefing (v19) = {
-  formatVersion: 19,
+  <p><code>debriefing.js</code> (aktuell <code>FORMAT_VERSION = 21</code>) zeichnet alle relevanten Ereignisse in <code>state.debrief</code> auf:</p>
+  <pre>Debriefing (v21) = {
+  formatVersion: 21,
   id, sessionCode, startedAt, endedAt,
   title, address,
   organizationInitial,
@@ -556,7 +557,7 @@ index.html  ──────────────── Hauptanwendung, Fah
         <rect class="box" width="310" height="205" rx="10"/>
         <path class="head" d="M10 0h290a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
         <text class="ttl" x="15" y="28">Scenario</text>
-        <text class="f" x="15" y="64">id, title, lastSavedAt</text>
+        <text class="f" x="15" y="64">formatVersion: 2, id, title, lastSavedAt</text>
         <text class="f" x="15" y="86">mapState, windAngle, weatherId</text>
         <text class="f" x="15" y="108">dispatch { keyword, datetime, address, unitIds, vehicleIds }</text>
         <text class="f" x="15" y="130">boardObjects[] &rarr; Token</text>
@@ -579,7 +580,7 @@ index.html  ──────────────── Hauptanwendung, Fah
         <path class="head" d="M10 0h290a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
         <text class="ttl" x="15" y="28">Token</text>
         <text class="f" x="15" y="64">uid, symbolId, vehicleId?</text>
-        <text class="f" x="15" y="86">x, y, lat, lng</text>
+        <text class="f" x="15" y="86">lat, lng</text>
         <text class="f" x="15" y="108">label, note, rotation, scale</text>
         <text class="f" x="15" y="130">hidden, revealMode ("auto"|"manual")</text>
         <text class="f" x="15" y="152">ownerRole, ownerName, source, osmId</text>
@@ -591,7 +592,7 @@ index.html  ──────────────── Hauptanwendung, Fah
         <path class="head" d="M10 0h290a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
         <text class="ttl" x="15" y="28">Drawing</text>
         <text class="f" x="15" y="64">id, type, color</text>
-        <text class="f" x="15" y="86">points[] { x, y, lat, lng }</text>
+        <text class="f" x="15" y="86">points[] { lat, lng }</text>
         <text class="f" x="15" y="108">radiusMeters? (für Zonen)</text>
         <text class="f" x="15" y="130">text? (für Notizen)</text>
         <text class="f" x="15" y="152">ownerRole, ownerName</text>
@@ -600,8 +601,8 @@ index.html  ──────────────── Hauptanwendung, Fah
       <g transform="translate(790,295)">
         <rect class="box" width="320" height="255" rx="10"/>
         <path class="head" d="M10 0h300a10 10 0 0 1 10 10v35H0V10A10 10 0 0 1 10 0"/>
-        <text class="ttl" x="15" y="28">Debriefing (v19)</text>
-        <text class="f" x="15" y="64">formatVersion: 19, id, sessionCode</text>
+        <text class="ttl" x="15" y="28">Debriefing (v21)</text>
+        <text class="f" x="15" y="64">formatVersion: 21, id, sessionCode</text>
         <text class="f" x="15" y="86">startedAt, endedAt, title, address</text>
         <text class="f" x="15" y="108">organizationInitial, messages{}</text>
         <text class="f" x="15" y="130">leadershipEvents[], events[]</text>
@@ -755,7 +756,7 @@ index.html  ──────────────── Hauptanwendung, Fah
       <path class="life" d="M100 62V425M330 62V425M565 62V425M792 62V425M972 62V425"/>
       <path class="msg" marker-end="url(#sa3)" d="M100 105H330"/><text class="msgText" x="135" y="97">Einsatz beenden &rarr; Debriefing starten</text>
       <path class="msg" marker-end="url(#sa3)" d="M330 148H330"/><text class="msgText" x="345" y="140">prepareDebrief(): Abschlussbild + Thumbnails einbetten</text>
-      <path class="msg" marker-end="url(#sa3)" d="M330 192H565"/><text class="msgText" x="385" y="184">POST /api/debriefings (v19)</text>
+      <path class="msg" marker-end="url(#sa3)" d="M330 192H565"/><text class="msgText" x="385" y="184">POST /api/debriefings (v21)</text>
       <path class="msg" marker-end="url(#sa3)" d="M565 235H792"/><text class="msgText" x="605" y="227">debrief_&lt;titel&gt;_&lt;zeit&gt;_&lt;code&gt;.json</text>
       <path class="ret" marker-end="url(#sr3)" d="M565 275H330"/><text class="msgText" x="405" y="267">HTTP 201 { ok, id, filename }</text>
       <path class="msg" marker-end="url(#sa3)" d="M100 325H330"/><text class="msgText" x="150" y="317">„An Teilnehmer senden“</text>

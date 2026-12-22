@@ -22,8 +22,8 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Taktik-Brett entfernt; bei Kartenausfall bleiben Zeichen sichtbar
 - [x] Entfernung des Taktik-Bretts manuell nachgetestet: keine Auffälligkeiten
 - [x] Stand vor Etappe 2 festgehalten: Release 0.6 (`v0.6`)
-- [x] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen: `npm run test:karte`. Fenstergröße folgt mit Etappe 3
-- [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Alte Szenarien und Debriefings müssen ladbar bleiben
+- [x] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen: `npm run test:karte`, einschließlich geänderter Fenstergröße
+- [x] Etappe 3: Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Alte Szenarien und Debriefings müssen ladbar bleiben
 - [x] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand (Test mit mehreren Geräten steht noch aus)
 - [ ] Zeichnungen (`DRAWINGS_SYNC`) ebenso einzeln übertragen: Zeichnet jemand im selben Moment wie die Übungsleitung, kann eine Zeichnung noch verloren gehen
 - [ ] Gemeinsame Darstellung von Zeichen und Zeichnungen für Hauptkarte, 3D und die Karten im Einsatzdialog

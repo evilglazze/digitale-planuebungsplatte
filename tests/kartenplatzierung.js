@@ -92,14 +92,14 @@ async function hauptprogramm() {
     const sichtbar = async (seite, uid) => { const p = await istPunkt(seite, uid); return !!p && seite.evaluate(([x, y, u]) => document.elementFromPoint(x, y)?.closest('.tactical-token')?.dataset.uid === u, [...p, uid]); };
     const zeichen = (uid, dx, dy, extra = {}) => ul.evaluate(([uid, dx, dy, extra]) => {
       const s = state.map.getSize(), g = state.map.containerPointToLatLng([s.x / 2 + dx, s.y / 2 + dy]);
-      const token = { uid, symbolId: 'vu', x: 0, y: 0, lat: g.lat, lng: g.lng, label: uid, note: '', rotation: 0, scale: 1, hidden: false, revealMode: 'auto', ownerRole: 'trainer', ...extra };
+      const token = { uid, symbolId: 'vu', lat: g.lat, lng: g.lng, label: uid, note: '', rotation: 0, scale: 1, hidden: false, revealMode: 'auto', ownerRole: 'trainer', ...extra };
       state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token });
     }, [uid, dx, dy, extra]);
     // Änderung aus dem anderen Fenster, nach der die Übungsleitung alle Zeichen neu aufbaut.
     // Sie betrifft ein eigenes Zeichen des Teilnehmers weit außerhalb des Kartenausschnitts.
     const listeVomTeilnehmer = () => tn.evaluate(() => {
       let t = state.tokens.find(x => x.uid === 'hilf');
-      if (!t) { const m = state.map.getCenter(); t = { uid: 'hilf', symbolId: 'trupp', x: 0, y: 0, lat: m.lat + 0.05, lng: m.lng, label: 'hilf', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Karte' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); }
+      if (!t) { const m = state.map.getCenter(); t = { uid: 'hilf', symbolId: 'trupp', lat: m.lat + 0.05, lng: m.lng, label: 'hilf', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Karte' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); }
       t.note = String(Math.random()); broadcastTokenChange(t, ['note']);
     });
 
@@ -207,7 +207,7 @@ async function hauptprogramm() {
     await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; });
     await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; t.ownerName = 'Karte'; broadcastTokenChange(t, ['ownerRole', 'ownerName']); }); await ruhe();
     const vorher3d = await m3('k5');
-    await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.lng += 0.0003; renderAllTokens(); broadcastLiveSync('TOKEN_MOVED', { uid: t.uid, x: t.x, y: t.y, lat: t.lat, lng: t.lng, final: true }); }); await ruhe();
+    await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.lng += 0.0003; renderAllTokens(); broadcastLiveSync('TOKEN_MOVED', { uid: t.uid, lat: t.lat, lng: t.lng, final: true }); }); await ruhe();
     pruefung('K-10', '3D: Verschiebung durch Teilnehmende ist sofort sichtbar', !nah(await m3('k5'), vorher3d, 10) && await einig('k5'), { vorher3d, nachher: await m3('k5') });
     // Aufdeckung durch Annäherung in 3D muss bei Teilnehmenden ankommen
     await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); const token = { ...t, uid: 'k6', symbolId: 'vu', label: 'k6', hidden: true, ownerRole: 'trainer', lng: t.lng + 0.0006 }; state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token }); }); await ruhe();
@@ -230,7 +230,7 @@ async function hauptprogramm() {
     await zeichen('g3', 200, -120, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await ruhe();
     const feld = (seite, uid, name) => seite.evaluate(([u, n]) => state.tokens.find(t => t.uid === u)?.[n], [uid, name]);
     const beschriften = (seite, uid, text) => seite.evaluate(([u, x]) => { selectToken(u); const e = document.getElementById('inp-token-label'); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, [uid, text]);
-    const bewegen = (seite, uid, d) => seite.evaluate(([u, d]) => { const t = state.tokens.find(x => x.uid === u), from = { fromX: t.x, fromY: t.y }; t.lng += d; renderAllTokens(); finishTokenMove(state.tokens.find(x => x.uid === u), true, from); }, [uid, d]);
+    const bewegen = (seite, uid, d) => seite.evaluate(([u, d]) => { const t = state.tokens.find(x => x.uid === u), from = { fromLat: t.lat, fromLng: t.lng }; t.lng += d; renderAllTokens(); finishTokenMove(state.tokens.find(x => x.uid === u), true, from); }, [uid, d]);
     let verloren = 0;
     for (let i = 0; i < 10; i++) {
       const soll = (await lage(tn, 'g2'))[1] + 0.00002;
@@ -301,6 +301,49 @@ async function hauptprogramm() {
     pruefung('K-31', 'Übungsleitung leert die Platte ohne Verbindung: gilt danach in allen Fenstern', geleert.every(x => x === 'g6'), geleert);
     pruefung('K-28', 'Alle eigenen Änderungen sind vom Server bestätigt', (await Promise.all([ul, tn].map(s => s.evaluate(() => typeof unconfirmedTokenPackets === 'undefined' ? -1 : unconfirmedTokenPackets.size)))).every(n => n === 0), '');
     await spaet.close();
+
+    console.log('── Nur Koordinaten: Fenstergröße, Speicherung, Altdaten');
+    await ul.evaluate(() => {
+      const c = state.map.getCenter(), z = (id, type, extra) => ({ id, type, color: '#ef4444', ownerRole: 'trainer', ownerName: 'Übungsleitung', ...extra });
+      state.drawings = [z('n1', 'note', { text: 'Notiz', lat: c.lat + 0.0002, lng: c.lng }), z('l1', 'hose_b', { points: [{ lat: c.lat, lng: c.lng }, { lat: c.lat - 0.0003, lng: c.lng + 0.0004 }] })];
+      redrawCanvas(); broadcastLiveSync('DRAWINGS_SYNC', { drawings: state.drawings });
+    });
+    await zeichen('f1', -120, 80); await ruhe();
+    const vorGroesse = await lage(ul, 'f1');
+    const anKoordinate = async s => nah(await istPunkt(s, 'f1'), await sollPunkt(s, 'f1')) && s.evaluate(() => { const q = state.drawings.find(d => d.id === 'n1'), p = drawingScreenPoints(q)[0], m = state.map.latLngToContainerPoint([q.lat, q.lng]); return Math.hypot(p.x - m.x, p.y - m.y) <= 1; });
+    const groessen = [];
+    for (const [w, h] of [[1600, 1000], [820, 640], [1280, 800]]) {
+      await tn.setViewportSize({ width: w, height: h }); await ul.setViewportSize({ width: 2100 - w, height: 1500 - h }); await pause(500);
+      groessen.push(await anKoordinate(ul), await anKoordinate(tn), gleich(vorGroesse, await lage(ul, 'f1')) && gleich(vorGroesse, await lage(tn, 'f1')));
+    }
+    await ul.setViewportSize({ width: 1280, height: 800 }); await pause(400);
+    pruefung('K-33', 'Fenstergröße geändert: Zeichen und Zeichnungen bleiben an ihrer Koordinate', groessen.every(Boolean), groessen);
+    await tn.setViewportSize({ width: 900, height: 700 }); await pause(400);
+    await tn.evaluate(() => document.getElementById('student-alarm-modal')?.classList.add('hidden'));
+    await zeichen('f2', 40, 40, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await ruhe();
+    await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'f2'); state.map.setView([t.lat, t.lng], state.map.getZoom(), { animate: false }); }); await ruhe();
+    ziel = await ziehen(tn, 'f2', 70, -50);
+    pruefung('K-34', 'Ziehen im kleineren Fenster: Zeichen folgt dem Zeiger und steht überall an derselben Koordinate', nah(await istPunkt(tn, 'f2'), ziel) && await einig('f2') && nah(await istPunkt(ul, 'f2'), await sollPunkt(ul, 'f2')), { ist: await istPunkt(tn, 'f2'), ziel });
+    await tn.setViewportSize({ width: 1280, height: 800 });
+    // Freihandlinie und Notiz mit der Maus erzeugen
+    await ul.evaluate(() => { state.activeTool = 'pen'; const c = document.getElementById('drawing-canvas'), r = c.getBoundingClientRect(), e = (t, x, y, w = c) => w.dispatchEvent(new MouseEvent(t, { clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true })); e('mousedown', 300, 300); e('mousemove', 350, 320); e('mousemove', 400, 380); e('mouseup', 400, 380); state.activeTool = 'note'; e('mousedown', 450, 300); document.getElementById('inp-inline-note').value = 'mit Maus'; confirmInlineNote(); state.activeTool = 'select'; });
+    await tn.waitForFunction(() => state.drawings.length === 4, null, { timeout: 5000 }).catch(() => {});
+    const punkte = o => JSON.stringify(o).match(/"(x|y|fromX|fromY)":/g) || [];
+    const gespeichert = await ul.evaluate(() => ({ zeichen: state.tokens, zeichnungen: state.drawings, szenario: buildCurrentScenarioObject('s', 's'), debriefing: window.planDebriefData.snapshot(), ereignisse: state.debrief?.events }));
+    const beimTn = await tn.evaluate(() => ({ zeichen: state.tokens, zeichnungen: state.drawings }));
+    pruefung('K-35', 'Zeichen, Zeichnungen, Szenario und Debriefing enthalten nur Koordinaten', !punkte(gespeichert).length && !punkte(beimTn).length && beimTn.zeichnungen.length === 4 && beimTn.zeichnungen.every(d => (d.type === 'note' ? [d] : d.points).every(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))) && gespeichert.szenario.formatVersion === 2, { ul: punkte(gespeichert).length, tn: punkte(beimTn).length, anzahl: beimTn.zeichnungen.length, version: gespeichert.szenario.formatVersion });
+    // Archiviertes Debriefing im alten Format: Koordinaten fehlen, Fenster sind verschieden groß
+    const altesDebriefing = { formatVersion: 20, id: 'debrief_alt_1', title: 'Altbestand', address: '', startedAt: '2026-01-01T10:00:00.000Z', events: [{ type: 'ALARM_RECEIVED', label: 'a', seconds: 0 }, { type: 'TOKEN_MOVED', label: 'b', seconds: 5 }], leadershipEvents: [], messages: [], snapshots: [0, 1].map(i => ({ eventIndex: i, state: {
+      tokens: [{ uid: 'd1', symbolId: 'vu', x: 200, y: 100, lat: null, lng: null, label: 'd1' }, { uid: 'd2', symbolId: 'trupp', x: 400 + i * 100, y: 300, lat: null, lng: null, label: 'd2' }],
+      drawings: [{ id: 'dz', type: 'hose_b', color: '#ef4444', points: [{ x: 200, y: 100 }, { x: 400, y: 300 }] }], map: { layer: 'buildings', center: i ? null : { lat: 52.38, lng: 9.74 }, zoom: i ? null : 18 }, vehicleStatuses: {}, incidentLog: [], timerSeconds: i } })) };
+    const alteAnsicht = await ul.evaluate(async d => {
+      await fetch('/api/debriefings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ debrief: d }) });
+      if (!window.planDebriefData.migrate) return null;
+      const neu = window.planDebriefData.migrate(JSON.parse(JSON.stringify(d))), px = o => { const q = state.map.project([o.lat, o.lng], 18); return [q.x, q.y]; };
+      const [s0, s1] = neu.snapshots.map(x => x.state), diff = (a, b) => px(b).map((v, i) => v - px(a)[i]);
+      return { version: neu.formatVersion, abstand: diff(s0.tokens[0], s0.tokens[1]), ruhend: diff(s0.tokens[0], s1.tokens[0]), bewegt: diff(s0.tokens[1], s1.tokens[1]), linie: diff(s0.tokens[0], s0.drawings[0].points[0]), mitte: !!s1.map.center, reste: (JSON.stringify(neu).match(/"(x|y)":/g) || []).length };
+    }, altesDebriefing);
+    pruefung('K-36', 'Altes Debriefing ohne Koordinaten: Anordnung und Bewegung bleiben über den Verlauf erhalten', !!alteAnsicht && alteAnsicht.version === 21 && nah(alteAnsicht.abstand, [200, 200], 3) && nah(alteAnsicht.ruhend, [0, 0], 0.1) && nah(alteAnsicht.bewegt, [100, 0], 3) && nah(alteAnsicht.linie, [0, 0], 0.1) && alteAnsicht.mitte && alteAnsicht.reste === 0, alteAnsicht);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
