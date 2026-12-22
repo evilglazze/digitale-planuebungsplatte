@@ -417,6 +417,26 @@ async function hauptprogramm() {
     pruefung('K-39', 'Zeichnungen sehen in 3D und Einsatzdialog gleich aus und liegen an ihrer Koordinate', ['3d', 'editor', 'pruefen'].every(k => ansichten[k].anzahl === 7 && ansichten[k].zeichnungen <= 1.5 && ansichten[k].formen === ansichten['3d'].formen) && vorschau.zeichnungen === 7 && auswahl3d === 1, { abstaende, anzahl: Object.values(ansichten).map(a => a.anzahl), vorschau: vorschau.zeichnungen, auswahl3d });
     pruefung('K-40', 'Einsatzdialog: Gezogenes Zeichen bleibt am Zeiger', nah(abgelegt, [griff[0] + 30, griff[1] + 25], 3), { abgelegt, griff });
 
+    // Kartenbild im Debriefing-PDF: zeigt nach dem Verschieben die ganze Fläche, auch in 3D, Notizen sind lesbar
+    await ul.evaluate(() => { window.__open = window.open; window.open = () => ({ document: { write(h) { window.__bericht = h; }, close() {} }, print() {} }); window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Probe', address: '' } }, 'Übungsleitung'); window.Debriefing.openDebriefing(); });
+    await pause(2000);
+    const druckbild = async () => {
+      await ul.evaluate(() => { window.__bericht = null; document.getElementById('debrief-print').click(); });
+      await ul.waitForFunction(() => window.__bericht, null, { timeout: 12000 }).catch(() => {});
+      return ul.evaluate(async () => {
+        const quelle = /id="print-map"[^>]*src="([^"]+)"/.exec(window.__bericht || '')?.[1]; if (!quelle) return null;
+        const im = new Image(); im.src = quelle; if (!await im.decode().then(() => true, () => false)) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const p = x.getImageData(0, 0, c.width, c.height).data; let dunkel = 0, notiz = 0;
+        for (let y = 0; y < c.height; y += 2) { let d = 0; for (let q = 0; q < c.width; q += 4) { const i = (y * c.width + q) * 4; if (p[i] < 60 && p[i + 1] < 60 && p[i + 2] < 70) d++; if (p[i] > 95 && p[i] < 145 && p[i + 1] > 35 && p[i + 1] < 75 && p[i + 2] < 45) notiz++; } if (d > c.width / 4 * 0.9) dunkel++; }
+        return { breite: c.width, dunkleZeilen: dunkel, notiz };
+      });
+    };
+    const flaeche = await ul.locator('#debrief-replay-map').boundingBox();
+    await ul.mouse.move(flaeche.x + 200, flaeche.y + 250); await ul.mouse.down(); await ul.mouse.move(flaeche.x + 260, flaeche.y + 370, { steps: 6 }); await ul.mouse.up(); await pause(800);
+    const druck2d = await druckbild(); await ul.locator('#debrief-view-3d').click(); await pause(3000); const druck3d = await druckbild();
+    await ul.evaluate(() => { window.open = window.__open; document.getElementById('debrief-view-2d').click(); document.getElementById('debrief-modal').classList.add('hidden'); });
+    pruefung('K-41', 'Debriefing-PDF: Kartenbild vollständig in 2D und 3D, Notiz am Zeichen lesbar', !!druck2d && !!druck3d && druck2d.dunkleZeilen === 0 && druck3d.dunkleZeilen === 0 && druck2d.notiz > 100, { druck2d, druck3d });
+
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
     pruefung('K-14', 'Mitgeliefertes Szenario „Verkehrsunfall“: alle Zeichen liegen am Einsatzort', vu.every(m => m < 200), vu);

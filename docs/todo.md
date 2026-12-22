@@ -27,8 +27,10 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Etappe 3 manuell nachgetestet: 9 von 10 bestanden, Hinweis zum PNG-Export (KO-06) behoben
 - [x] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand (Test mit mehreren Geräten steht noch aus)
 - [ ] Zeichnungen (`DRAWINGS_SYNC`) ebenso einzeln übertragen: Zeichnet jemand im selben Moment wie die Übungsleitung, kann eine Zeichnung noch verloren gehen
-- [x] Etappe 4 (manueller Test steht noch aus): Gemeinsame Darstellung von Zeichen und Zeichnungen für Hauptkarte, 3D und die Karten im Einsatzdialog
+- [x] Etappe 4: Gemeinsame Darstellung von Zeichen und Zeichnungen für Hauptkarte, 3D und die Karten im Einsatzdialog
 - [x] Dabei: Das Symbol selbst auf der Koordinate zentrieren. Bisher zählt die Beschriftung mit, sodass Symbole etwas oberhalb ihrer Koordinate stehen; der unsichtbare Rahmen mancher Fahrzeuge ist deutlich größer als das Symbol
+- [x] Etappe 4 manuell nachgetestet (Nachtest 6): 9 von 11 bestanden, 1 Hinweis ohne Fehler, 1 nicht anwendbar; Kartenbild im Debriefing-PDF korrigiert
+- [ ] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umstellen
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort
 
 ### 1b. Nutzen für die Ausbildung
