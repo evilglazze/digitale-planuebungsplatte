@@ -183,7 +183,7 @@ Die Übungsleitungsansicht zeigt Sitzungscode, Verbindungsstatus und verbundene 
 
 Vorbereitete Lagen können als Szenario gespeichert und später wieder geladen werden. Gespeichert werden unter anderem Einsatzdaten, Kartenstatus, Wetter, Wind, taktische Zeichen und Zeichnungen.
 
-Die Szenarioverwaltung unterstützt außerdem JSON-Import/-Export. Beim Bearbeiten eines geladenen Szenarios kann der vorhandene Stand aktualisiert oder eine neue Variante gespeichert werden.
+Die Szenarioverwaltung unterstützt außerdem JSON-Import/-Export. Szenarien werden immer im Einsatzdialog geöffnet: „Vorschau & Alarm“ zeigt die Übersicht mit Kartenvorschau und alarmiert erst auf Knopfdruck, „Bearbeiten“ öffnet einen Bearbeitungsmodus ohne Alarmierung, in dem der vorhandene Stand überschrieben oder eine neue Variante gespeichert werden kann – ohne Auswirkung auf eine laufende Übung.
 
 ---
 

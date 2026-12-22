@@ -1680,8 +1680,8 @@
                 <div class="flex items-center gap-2">
                     <span class="w-7 h-7 rounded-lg bg-red-600 flex items-center justify-center text-white"><i data-lucide="siren" class="w-4 h-4"></i></span>
                     <div>
-                        <h2 class="text-sm font-extrabold text-white">Neuen Einsatz anlegen & alarmieren</h2>
-                        <p class="text-[11px] text-slate-400">Einsatzdaten erfassen, Kartenausschnitt prüfen und Gefahrensymbol setzen</p>
+                        <h2 id="nm-modal-title" class="text-sm font-extrabold text-white">Neuen Einsatz anlegen & alarmieren</h2>
+                        <p id="nm-modal-subtitle" class="text-[11px] text-slate-400">Einsatzdaten erfassen, Kartenausschnitt prüfen und Gefahrensymbol setzen</p>
                     </div>
                 </div>
                 <button id="btn-close-mission-x" type="button" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1847,8 +1847,9 @@
               </section>
               <section id="nm-review-view" class="hidden max-w-3xl mx-auto">
                 <div class="bg-slate-950/70 border border-sky-700/60 rounded-2xl p-4 sm:p-5">
-                  <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-sky-600 flex items-center justify-center font-extrabold">4</span><div><h3 class="text-base font-extrabold text-white">Übersicht & Auslösen</h3><p class="text-xs text-slate-400">Prüfe die vorbereitete Ausgangslage vor der Alarmierung.</p></div></div>
+                  <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-sky-600 flex items-center justify-center font-extrabold">3</span><div><h3 id="nm-review-heading" class="text-base font-extrabold text-white">Übersicht & Auslösen</h3><p class="text-xs text-slate-400">Prüfe die vorbereitete Ausgangslage vor der Alarmierung.</p></div></div>
                   <div id="nm-review-content" class="mt-4 grid sm:grid-cols-2 gap-3"></div>
+                  <div class="mt-3"><div class="text-[9px] uppercase font-extrabold text-sky-300 mb-1">Kartenvorschau (schreibgeschützt)</div><div id="nm-review-map" class="w-full h-72 rounded-xl border border-slate-700 overflow-hidden bg-slate-950"></div><p id="nm-review-map-info" class="mt-1 text-[11px] text-slate-400"></p></div>
                   <div class="mt-4 flex flex-wrap justify-between gap-2"><button id="btn-nm-review-back" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-4 py-2.5 rounded-xl text-xs font-bold">Zurück zur Bearbeitung</button><div class="flex flex-wrap gap-2"><button id="btn-nm-review-save" type="button" class="bg-sky-700 hover:bg-sky-600 border border-sky-500/60 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i>Einsatz als Szenario speichern</button><button id="btn-nm-review-alarm" type="button" class="bg-red-600 hover:bg-red-500 px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2"><i data-lucide="siren" class="w-4 h-4"></i>Einsatz alarmieren</button></div></div>
                 </div>
               </section>
@@ -1881,6 +1882,24 @@
                         <span>Direkt alarmieren</span>
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: RÜCKFRAGE VOR ERSETZEN EINES LAUFENDEN EINSATZES -->
+    <div id="nm-replace-confirm-modal" class="hidden fixed inset-0 z-[96] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="nm-replace-confirm-title">
+        <div class="bg-slate-900 border border-amber-500/70 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 bg-amber-950/50 border-b border-amber-700/60 flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-300"></i>
+                <h2 id="nm-replace-confirm-title" class="text-base font-extrabold text-white">Laufenden Einsatz ersetzen?</h2>
+            </div>
+            <div class="p-5 space-y-2 text-sm text-slate-200">
+                <p>Es läuft bereits ein Einsatz. Mit der neuen Alarmierung wird die aktuelle Lage auf der Planübungsplatte für alle Teilnehmenden ersetzt.</p>
+                <p class="text-xs text-slate-400">Für ein Debriefing des laufenden Einsatzes zuerst abbrechen und „Einsatz beenden“ wählen.</p>
+            </div>
+            <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
+                <button type="button" id="btn-nm-replace-cancel" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-4 py-2 rounded-xl text-xs font-bold">Abbrechen</button>
+                <button type="button" id="btn-nm-replace-confirm" class="bg-red-600 hover:bg-red-500 border border-red-400/50 text-white px-4 py-2 rounded-xl text-xs font-extrabold">Ersetzen &amp; alarmieren</button>
             </div>
         </div>
     </div>
@@ -4397,6 +4416,9 @@
             pendingDeleteId: null,
             scenarioLoadTarget: 'board', // 'board' | 'mission_modal'
             scenarioEditMode: false,
+            missionDraftMode: 'new', // 'new' | 'edit' – Bearbeitungsmodus des Einsatzdialogs
+            missionDraftOpenRequest: null,
+            saveScenarioFromDraft: false,
             missionScenarioEnvironmentOverride: null,
             missionSavePreviousScenarioContext: null,
 
@@ -6798,6 +6820,7 @@
 
         // --- DIALOG: SZENARIO SPEICHERN ÖFFNEN & AUSFÜHREN ---
         function restoreMissionSaveScenarioContext() {
+            state.saveScenarioFromDraft = false;
             const previous = state.missionSavePreviousScenarioContext;
             if (!previous) return;
             state.currentScenarioId = previous.id;
@@ -6813,6 +6836,13 @@
             const modeBox = document.getElementById('save-mode-box');
 
             errEl.classList.add('hidden');
+
+            if (state.saveScenarioFromDraft) {
+                openSaveScenarioModalForDraft(titleInp, modeBox);
+                modal.classList.remove('hidden');
+                setTimeout(() => { titleInp.focus(); titleInp.select(); }, 50);
+                return;
+            }
 
             if (state.currentScenarioTitle) {
                 titleInp.value = state.currentScenarioTitle;
@@ -6852,6 +6882,61 @@
             setTimeout(() => { titleInp.focus(); titleInp.select(); }, 50);
         }
 
+        function draftSaveTargetScenario() {
+            const d = state.missionDraft;
+            if (!d.sourceScenarioId || d.sourceScenarioIsPreset) return null;
+            return getSavedScenariosFromStorage().find(s => s.id === d.sourceScenarioId) || null;
+        }
+
+        function openSaveScenarioModalForDraft(titleInp, modeBox) {
+            const d = state.missionDraft;
+            const existing = draftSaveTargetScenario();
+            titleInp.value = d.sourceScenarioTitle || (d.keyword ? `${d.keyword}${d.address ? ' – ' + d.address : ''}` : `Dienstabend-Übung (${new Date().toLocaleDateString('de-DE')})`);
+            if (existing) {
+                modeBox.classList.remove('hidden');
+                document.getElementById('existing-scenario-name-lbl').textContent = existing.title;
+                document.querySelector('input[name="saveMode"][value="overwrite"]').checked = true;
+            } else {
+                modeBox.classList.add('hidden');
+            }
+            const layerSelect = document.getElementById('nm-map-layer');
+            const layerText = layerSelect?.options[layerSelect.selectedIndex]?.text || d.baseLayer;
+            const draftDispatch = window.planOrganizationDispatch?.normalize?.(d) || { units: d.units || {} };
+            const unitCount = Object.values(draftDispatch.units || {}).reduce((sum, count) => sum + (Number(count) || 0), 0);
+            const objectCount = missionDraftObjectsWithLegacyHazard(d).length;
+            document.getElementById('save-preview-keyword').textContent = d.keyword || 'Nicht angegeben';
+            document.getElementById('save-preview-address').textContent = d.address || 'Aktueller Kartenausschnitt';
+            document.getElementById('save-preview-layer').textContent = `${layerText} (Zoom ${d.zoom || 18})`;
+            document.getElementById('save-preview-units').textContent = `${unitCount} ${unitCount === 1 ? 'Einheit' : 'Einheiten'}`;
+            document.getElementById('save-preview-tokens').textContent = `${objectCount} Zeichen`;
+        }
+
+        function confirmSaveDraftScenario(title) {
+            const d = state.missionDraft;
+            const savedList = getSavedScenariosFromStorage();
+            const existing = draftSaveTargetScenario();
+            const modeRadio = document.querySelector('input[name="saveMode"]:checked');
+            const isOverwrite = !!existing && modeRadio && modeRadio.value === 'overwrite';
+            const targetId = isOverwrite ? existing.id : ('scen_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
+            const scenarioObj = buildScenarioObjectFromDraft(targetId, title);
+            if (isOverwrite) {
+                const idx = savedList.findIndex(s => s.id === targetId);
+                if (idx >= 0) savedList[idx] = scenarioObj;
+                else savedList.unshift(scenarioObj);
+            } else {
+                savedList.unshift(scenarioObj);
+            }
+            saveScenariosToStorage(savedList);
+            d.sourceScenarioId = targetId;
+            d.sourceScenarioTitle = title;
+            d.sourceScenarioIsPreset = false;
+            state.saveScenarioFromDraft = false;
+            state.missionSavePreviousScenarioContext = null;
+            applyMissionDraftModeUi();
+            document.getElementById('save-scenario-modal').classList.add('hidden');
+            showToast(`Szenario „${title}“ ${isOverwrite ? 'überschrieben' : 'gespeichert'} (${formatGermanDateTime(scenarioObj.lastSavedAt)}). Die laufende Übung bleibt unverändert.`, 'success');
+        }
+
         function confirmSaveScenario() {
             const titleInp = document.getElementById('inp-scenario-title');
             const errEl = document.getElementById('save-title-error');
@@ -6860,6 +6945,11 @@
             if (!title) {
                 errEl.classList.remove('hidden');
                 titleInp.focus();
+                return;
+            }
+
+            if (state.saveScenarioFromDraft) {
+                confirmSaveDraftScenario(title);
                 return;
             }
 
@@ -7015,11 +7105,11 @@
 
                     <!-- Aktions-Buttons -->
                     <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-700/60">
-                        <button type="button" data-action="load" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow transition shrink-0">
-                            <i data-lucide="play-circle" class="w-4 h-4"></i> ${state.scenarioLoadTarget === 'mission_modal' ? 'In Einsatz laden' : 'Szenario laden'}
+                        <button type="button" data-action="load" title="Szenario im Einsatzdialog prüfen und anschließend alarmieren" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow transition shrink-0">
+                            <i data-lucide="play-circle" class="w-4 h-4"></i> Vorschau &amp; Alarm
                         </button>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" data-action="edit" title="Szenario laden, bearbeiten und anschließend überschreiben" class="bg-sky-800 hover:bg-sky-700 text-sky-100 border border-sky-600/60 px-3 py-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition shrink-0">
+                            <button type="button" data-action="edit" title="Szenario im Einsatzdialog bearbeiten und speichern – ohne Alarmierung und ohne Auswirkung auf die laufende Übung" class="bg-sky-800 hover:bg-sky-700 text-sky-100 border border-sky-600/60 px-3 py-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition shrink-0">
                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Bearbeiten
                             </button>
                             <button type="button" data-action="export" title="Als JSON-Datei herunterladen" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition shrink-0">
@@ -7034,22 +7124,8 @@
                     </div>
                 `;
 
-                card.querySelector('[data-action="load"]').addEventListener('click', () => {
-                    if (state.scenarioLoadTarget === 'mission_modal') {
-                        loadScenarioIntoNewMissionModal(scen);
-                    } else {
-                        applyScenarioToBoard(scen);
-                    }
-                });
-                card.querySelector('[data-action="edit"]').addEventListener('click', () => {
-                    state.scenarioEditMode = true;
-                    applyScenarioToBoard(scen);
-                    state.scenarioEditMode = false;
-                    state.currentScenarioId = scen.id;
-                    state.currentScenarioTitle = scen.title || '';
-                    updateActiveScenarioBadge();
-                    showToast(`Szenario „${scen.title}“ ist zur Bearbeitung geladen. Änderungen anschließend über „Szenario speichern“ überschreiben.`, 'info');
-                });
+                card.querySelector('[data-action="load"]').addEventListener('click', () => openScenarioInMissionModal(scen, 'preview'));
+                card.querySelector('[data-action="edit"]').addEventListener('click', () => openScenarioInMissionModal(scen, 'edit'));
                 card.querySelector('[data-action="export"]').addEventListener('click', () => downloadSingleScenarioJSON(scen));
 
                 const delBtn = card.querySelector('[data-action="delete"]');
@@ -7366,7 +7442,7 @@
         function nmWindLabel(angle){const n=((Number(angle)||0)%360+360)%360,dirs=['N','NO','O','SO','S','SW','W','NW'];return `${dirs[Math.round(n/45)%8]} (${n}°)`;}
         function formatMissionDateTime(value){if(!value)return'Keine Angabe';const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);return m?`${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}`:value;}
         function nmReviewSelectedNames(){const grid=document.getElementById('nm-units-grid'),result=[];grid?.querySelectorAll('input[type="checkbox"]:checked').forEach(input=>{const box=input.closest('label,button,[class*="border"]')||input.parentElement,text=(box?.innerText||'').replace(/\s+/g,' ').trim();if(text&&!result.includes(text))result.push(text)});if(!result.length){(state.missionDraft.unitIds||[]).forEach(id=>result.push(`Einheit: ${id}`));(state.missionDraft.vehicleIds||[]).forEach(id=>result.push(`Fahrzeug: ${id}`));}return result;}
-        function renderNewMissionReview(){syncMissionDraftFromForm();const d=state.missionDraft,objects=missionDraftObjectsWithLegacyHazard(d),forces=nmReviewSelectedNames(),card=(label,value,wide=false)=>`<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 ${wide?'sm:col-span-2':''}"><div class="text-[9px] uppercase font-extrabold text-sky-300">${label}</div><div class="mt-1 text-sm text-white whitespace-pre-wrap">${value}</div></div>`,forcesHtml=forces.length?`<ul>${forces.map(x=>`<li>• ${escapeHtml(x)}</li>`).join('')}</ul>`:'Keine Kräfte ausgewählt',objectsHtml=objects.length?`<ul>${objects.map(x=>{const def=resolveSymbolDefinition(x.symbolId);return `<li class="mb-1">• ${escapeHtml(x.label||def?.name||def?.defaultLabel||x.symbolId)}${x.hidden?' (verdeckt)':''}${x.note?`<div class="ml-3 text-xs text-slate-400">${escapeHtml(x.note)}</div>`:''}</li>`}).join('')}</ul>`:'Keine Lageelemente';document.getElementById('nm-review-content').innerHTML=card('Einsatz',escapeHtml(d.keyword||'Ohne Stichwort'))+card('Ort',escapeHtml(d.address||`${d.lat}, ${d.lng}`))+card('Alarmierte Einheiten / Fahrzeuge',forcesHtml,true)+card('Vorbereitete Lageelemente',objectsHtml,true)+card('Umwelt',escapeHtml(`${nmWeatherLabel(d.weatherId)} · ${d.temperature} °C\n${nmWindLabel(d.windAngle)} · ${d.windSpeed} km/h`))+card('Zeitpunkt',escapeHtml(formatMissionDateTime(d.datetime)));}
+        function renderNewMissionReview(){syncMissionDraftFromForm();const d=state.missionDraft,objects=missionDraftObjectsWithLegacyHazard(d),forces=nmReviewSelectedNames(),card=(label,value,wide=false)=>`<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 ${wide?'sm:col-span-2':''}"><div class="text-[9px] uppercase font-extrabold text-sky-300">${label}</div><div class="mt-1 text-sm text-white whitespace-pre-wrap">${value}</div></div>`,forcesHtml=forces.length?`<ul>${forces.map(x=>`<li>• ${escapeHtml(x)}</li>`).join('')}</ul>`:'Keine Kräfte ausgewählt',objectsHtml=objects.length?`<ul>${objects.map(x=>{const def=resolveSymbolDefinition(x.symbolId);return `<li class="mb-1">• ${escapeHtml(x.label||def?.name||def?.defaultLabel||x.symbolId)}${x.hidden?' (verdeckt)':''}${x.note?`<div class="ml-3 text-xs text-slate-400">${escapeHtml(x.note)}</div>`:''}</li>`}).join('')}</ul>`:'Keine Lageelemente';document.getElementById('nm-review-content').innerHTML=card('Einsatz',escapeHtml(d.keyword||'Ohne Stichwort'))+card('Ort',escapeHtml(d.address||`${d.lat}, ${d.lng}`))+card('Alarmierte Einheiten / Fahrzeuge',forcesHtml,true)+card('Vorbereitete Lageelemente',objectsHtml,true)+card('Umwelt',escapeHtml(`${nmWeatherLabel(d.weatherId)} · ${d.temperature} °C\n${nmWindLabel(d.windAngle)} · ${d.windSpeed} km/h`))+card('Zeitpunkt',escapeHtml(formatMissionDateTime(d.datetime)))+card('Einsatzmeldung / Lage',escapeHtml(d.notes||'Keine Einsatzmeldung hinterlegt'),true);renderNmReviewMap();}
         function renderNm52Catalog(){const categories=document.getElementById('nm-symbol-categories'),catalog=document.getElementById('nm-symbol-catalog');if(!categories||!catalog)return;categories.innerHTML=Object.entries(NM_CATEGORY_LABELS).map(([id,label])=>`<button type="button" data-nm-category="${id}" class="rounded-lg border px-2 py-1.5 text-[10px] font-bold ${id===missionDraftSelectedCategory?'border-sky-400 bg-sky-950 text-sky-200':'border-slate-700 bg-slate-900 text-slate-400'}">${label}</button>`).join('');categories.querySelectorAll('button').forEach(b=>b.onclick=()=>{missionDraftSelectedCategory=b.dataset.nmCategory;renderNm52Catalog()});const q=(document.getElementById('nm-symbol-search')?.value||'').trim().toLowerCase();const symbols=TACTICAL_SYMBOLS.filter(x=>x.category===missionDraftSelectedCategory&&(!q||`${x.id} ${x.name||''} ${x.defaultLabel||''}`.toLowerCase().includes(q)));catalog.innerHTML=symbols.map(x=>`<button type="button" data-nm-symbol="${escapeHtml(x.id)}" class="rounded-xl border p-2 flex flex-col items-center gap-1 ${x.id===missionDraftSelectedSymbolId?'border-amber-400 bg-amber-950/40':'border-slate-700 bg-slate-900'}"><span class="scale-75">${x.svg||''}</span><span class="text-[10px] font-bold text-slate-200 text-center">${escapeHtml(x.name||x.defaultLabel||x.id)}</span></button>`).join('')||'<p class="col-span-2 text-xs text-slate-500">Keine Zeichen gefunden.</p>';catalog.querySelectorAll('[data-nm-symbol]').forEach(b=>b.onclick=()=>{missionDraftSelectedSymbolId=b.dataset.nmSymbol;state.missionDraft.selectedBoardObjectUid=null;state.missionDraft.placementMode=true;renderNm52Catalog();renderNm52EditorObjects()});}
         function selectedNm52BoardObject(){return state.missionDraft.boardObjects.find(object=>object.uid===state.missionDraft.selectedBoardObjectUid)||null;}
         function refreshNm52ObjectPresentation(){state.missionDraft.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
@@ -7387,12 +7463,96 @@
         function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,x:300,y:225,relX:null,relY:null,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
         function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(d.baseLayer==='blank'){el.innerHTML='<div class="w-full h-full flex items-center justify-center text-xs text-slate-500">Der erweiterte Lageeditor benötigt eine Kartenebene. Bitte auf Seite 1 eine Kartenebene wählen.</div>';return}if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorBuildings=createBuildingsLayer(state.mapApiKey);d.editorOsm=L.tileLayer(TILE_PROVIDERS.esriStreet.url,TILE_PROVIDERS.esriStreet.options);d.editorTopo=L.tileLayer(TILE_PROVIDERS.esriTopo.url,TILE_PROVIDERS.esriTopo.options);d.editorSat=L.tileLayer(TILE_PROVIDERS.esriSatellite.url,TILE_PROVIDERS.esriSatellite.options);d.editorSatLabels=createHybridLabelsLayer(state.mapApiKey);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} [d.editorBuildings,d.editorOsm,d.editorTopo,d.editorSat,d.editorSatLabels].forEach(layer=>{if(layer&&d.editorMap.hasLayer(layer))d.editorMap.removeLayer(layer)});if(d.baseLayer==='buildings')d.editorBuildings.addTo(d.editorMap);else if(d.baseLayer==='satellite'){d.editorSat.addTo(d.editorMap);if(d.editorSatLabels)d.editorSatLabels.addTo(d.editorMap)}else if(d.baseLayer==='topo')d.editorTopo.addTo(d.editorMap);else d.editorOsm.addTo(d.editorMap);d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
 
+        // Schreibgeschützte Kartenvorschau auf „Prüfen & Auslösen“ – wird bei jedem Aufruf vollständig neu aufgebaut.
+        function renderNmReviewMap() {
+            const d = state.missionDraft, el = document.getElementById('nm-review-map'), info = document.getElementById('nm-review-map-info');
+            if (!el) return;
+            const objects = missionDraftObjectsWithLegacyHazard(d);
+            const drawings = Array.isArray(d.drawings) ? d.drawings : [];
+            const hiddenCount = objects.filter(object => object.hidden).length;
+            const layerSelect = document.getElementById('nm-map-layer');
+            const layerText = layerSelect?.options[layerSelect.selectedIndex]?.text || d.baseLayer;
+            if (info) info.textContent = `${layerText} · Zoom ${d.zoom || 18} · ${objects.length} Lageelement${objects.length === 1 ? '' : 'e'}${hiddenCount ? ` (davon ${hiddenCount} verdeckt, halbtransparent)` : ''} · ${drawings.length} Zeichnung${drawings.length === 1 ? '' : 'en'}`;
+            if (d.baseLayer === 'blank' || typeof L === 'undefined') {
+                if (d.reviewMap) { try { d.reviewMap.remove(); } catch {} d.reviewMap = null; d.reviewLayer = null; }
+                el.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-slate-500 p-4 text-center">Leere Planfläche ohne Kartenebene – keine Kartenvorschau.</div>';
+                return;
+            }
+            try {
+                if (!d.reviewMap) {
+                    el.innerHTML = '';
+                    d.reviewMap = L.map(el, { center: [d.lat, d.lng], zoom: d.zoom || 18, zoomControl: true, attributionControl: false });
+                    d.reviewBuildings = createBuildingsLayer(state.mapApiKey);
+                    d.reviewOsm = L.tileLayer(TILE_PROVIDERS.esriStreet.url, TILE_PROVIDERS.esriStreet.options);
+                    d.reviewTopo = L.tileLayer(TILE_PROVIDERS.esriTopo.url, TILE_PROVIDERS.esriTopo.options);
+                    d.reviewSat = L.tileLayer(TILE_PROVIDERS.esriSatellite.url, TILE_PROVIDERS.esriSatellite.options);
+                    d.reviewSatLabels = createHybridLabelsLayer(state.mapApiKey);
+                    d.reviewLayer = L.layerGroup().addTo(d.reviewMap);
+                }
+                [d.reviewBuildings, d.reviewOsm, d.reviewTopo, d.reviewSat, d.reviewSatLabels].forEach(layer => { if (layer && d.reviewMap.hasLayer(layer)) d.reviewMap.removeLayer(layer); });
+                if (d.baseLayer === 'buildings') d.reviewBuildings.addTo(d.reviewMap);
+                else if (d.baseLayer === 'satellite') { d.reviewSat.addTo(d.reviewMap); if (d.reviewSatLabels) d.reviewSatLabels.addTo(d.reviewMap); }
+                else if (d.baseLayer === 'topo') d.reviewTopo.addTo(d.reviewMap);
+                else d.reviewOsm.addTo(d.reviewMap);
+                d.reviewLayer.clearLayers();
+                drawings.forEach(item => {
+                    const color = item.color || '#ef4444';
+                    if (item.type === 'note') {
+                        if (Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))) {
+                            L.circleMarker([Number(item.lat), Number(item.lng)], { radius: 5, color, weight: 2, fillOpacity: 0.6 }).bindTooltip(escapeHtml(item.text || 'Notiz')).addTo(d.reviewLayer);
+                        }
+                        return;
+                    }
+                    const points = (item.points || []).filter(pt => Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lng))).map(pt => [Number(pt.lat), Number(pt.lng)]);
+                    if (!points.length) return;
+                    if (['cordon', 'work_zone', 'outer_zone'].includes(item.type) && Number.isFinite(Number(item.radiusMeters))) {
+                        L.circle(points[0], { radius: Number(item.radiusMeters), color, weight: 2, fillOpacity: 0.08, dashArray: '6 4' }).addTo(d.reviewLayer);
+                    } else if (points.length > 1) {
+                        L.polyline(points, { color, weight: Math.max(2, Math.min(6, Number(item.width) || 3)) }).addTo(d.reviewLayer);
+                    }
+                });
+                objects.forEach(object => {
+                    if (!Number.isFinite(Number(object.lat)) || !Number.isFinite(Number(object.lng))) return;
+                    const icon = nm52EditorIcon(object, false);
+                    if (!icon) return;
+                    const def = resolveSymbolDefinition(object.symbolId);
+                    const label = object.label || def?.name || def?.defaultLabel || object.symbolId;
+                    L.marker([Number(object.lat), Number(object.lng)], { icon, keyboard: false, opacity: object.hidden ? 0.45 : 1 })
+                        .bindTooltip(escapeHtml(label + (object.hidden ? ' (verdeckt)' : '')))
+                        .addTo(d.reviewLayer);
+                });
+                const fitReviewMap = () => {
+                    if (!d.reviewMap) return;
+                    d.reviewMap.invalidateSize();
+                    const points = [[Number(d.lat), Number(d.lng)]];
+                    d.reviewLayer.eachLayer(layer => {
+                        if (layer.getBounds) { const b = layer.getBounds(); points.push([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]); }
+                        else if (layer.getLatLng) { const ll = layer.getLatLng(); points.push([ll.lat, ll.lng]); }
+                    });
+                    const valid = points.filter(pt => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+                    if (valid.length > 1) d.reviewMap.fitBounds(L.latLngBounds(valid), { padding: [40, 40], maxZoom: d.zoom || 18, animate: false });
+                    else d.reviewMap.setView([d.lat, d.lng], d.zoom || 18, { animate: false });
+                };
+                fitReviewMap();
+                requestAnimationFrame(fitReviewMap);
+                setTimeout(fitReviewMap, 80);
+            } catch (error) {
+                console.error('[Paket 3] Kartenvorschau konnte nicht aufgebaut werden:', error);
+            }
+        }
+
         function updateNewMissionSteps(active=1){document.querySelectorAll('#nm-stepbar .nm-step').forEach(btn=>{const n=Number(btn.dataset.nmStep),current=n===active,done=n<active;btn.className=`nm-step rounded-lg border px-3 py-2 text-left text-[10px] font-bold transition ${current?'border-sky-400 bg-sky-950/70 text-sky-200':done?'border-emerald-700 bg-emerald-950/40 text-emerald-300':'border-slate-700 bg-slate-900 text-slate-500'}`;});}
         function setNewMissionPage(page){page=Math.max(1,Math.min(3,Number(page)||1));syncMissionDraftFromForm();missionDraftUiPage=page;document.getElementById('nm-page-1')?.classList.toggle('hidden',page!==1);document.getElementById('nm-page-2')?.classList.toggle('hidden',page!==2);document.getElementById('nm-review-view')?.classList.toggle('hidden',page!==3);document.getElementById('nm-elements-summary')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-next')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-save')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-load')?.classList.toggle('hidden',page!==1);if(page===1)setTimeout(()=>{initOrUpdateNewMissionPreviewMap();state.missionDraft.previewMap?.invalidateSize()},50);if(page===2){missionDraftSelectedSymbolId=missionDraftSelectedSymbolId||state.missionDraft.hazardId;renderNm52Catalog();renderNm52ElementList();setTimeout(initOrUpdateNm52EditorMap,30)}if(page===3)renderNewMissionReview();updateNewMissionSteps(page);document.getElementById('nm-modal-scroll')?.scrollTo({top:0});if(typeof lucide!=='undefined')lucide.createIcons();}
         function setNewMissionReview(active){setNewMissionPage(active?3:1);}
 
         function openNewMissionModal() {
             const d = state.missionDraft;
+            const openRequest = state.missionDraftOpenRequest;
+            state.missionDraftMode = openRequest?.mode === 'edit' ? 'edit' : 'new';
+            d.hazardImage = null;
+            d.hazardHidden = false;
+            d.sourceMapExtras = null;
+            d.sourceSymbolCatalogSnapshot = null;
             d.keyword = state.dispatch.keyword || '';
             d.datetime = state.dispatch.datetime || getCurrentLocalDateTimeValue();
             d.address = state.dispatch.address || '';
@@ -7444,7 +7604,14 @@
 
             document.getElementById('new-mission-modal').classList.remove('hidden');
 
+            applyMissionDraftModeUi();
             setTimeout(async () => {
+                const request = state.missionDraftOpenRequest;
+                state.missionDraftOpenRequest = null;
+                if (request?.page && request.page !== 1) {
+                    setNewMissionPage(request.page);
+                    return;
+                }
                 missionDraftUiPage = 1;
                 document.getElementById('nm-page-1')?.classList.remove('hidden');
                 document.getElementById('nm-page-2')?.classList.add('hidden');
@@ -7453,7 +7620,7 @@
                 updateNewMissionSteps(1);
                 initOrUpdateNewMissionPreviewMap();
                 updateNewMissionBlankPreview();
-                if (d.address.trim()) {
+                if (!request && d.address.trim()) {
                     await searchAddressInNewMissionModal(true);
                 }
             }, 90);
@@ -7461,7 +7628,64 @@
 
         function closeNewMissionModal() {
             state.missionScenarioEnvironmentOverride = null;
+            state.missionDraftMode = 'new';
             document.getElementById('new-mission-modal').classList.add('hidden');
+        }
+
+        // Paket 3: Szenarien werden immer über den Einsatzdialog geladen.
+        // 'preview' öffnet „Prüfen & Auslösen“, 'edit' den Bearbeitungsmodus ohne Alarmierung.
+        // Platte, Einsatzdaten und Teilnehmende bleiben bis zur Alarmierung unberührt.
+        function openScenarioInMissionModal(scen, mode = 'preview') {
+            if (!scen) return;
+            const editMode = mode === 'edit';
+            state.missionDraftOpenRequest = { mode: editMode ? 'edit' : 'new', page: editMode ? 1 : 3 };
+            state.scenarioLoadTarget = 'board';
+            openNewMissionModal();
+            loadScenarioIntoNewMissionModal(scen);
+            applyMissionDraftModeUi();
+        }
+
+        function applyMissionDraftModeUi() {
+            const editMode = state.missionDraftMode === 'edit';
+            const d = state.missionDraft;
+            const title = document.getElementById('nm-modal-title');
+            const subtitle = document.getElementById('nm-modal-subtitle');
+            if (title) title.textContent = editMode ? `Szenario bearbeiten: ${d.sourceScenarioTitle || 'Neues Szenario'}` : 'Neuen Einsatz anlegen & alarmieren';
+            if (subtitle) subtitle.textContent = editMode ? 'Bearbeitungsmodus – Änderungen werden nur im Szenario gespeichert, es wird nicht alarmiert.' : 'Einsatzdaten erfassen, Kartenausschnitt prüfen und Gefahrensymbol setzen';
+            document.getElementById('btn-nm-review-alarm')?.classList.toggle('hidden', editMode);
+            if (editMode) document.getElementById('btn-nm-alarm')?.classList.add('hidden');
+            const reviewSave = document.getElementById('btn-nm-review-save');
+            if (reviewSave) reviewSave.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i>${editMode ? 'Änderungen speichern' : 'Einsatz als Szenario speichern'}`;
+            const footerSaveLabel = document.querySelector('#btn-nm-save span');
+            if (footerSaveLabel) footerSaveLabel.textContent = editMode ? 'Änderungen speichern' : 'Als Szenario speichern';
+            const page2Save = document.getElementById('btn-nm-page2-save');
+            if (page2Save) page2Save.textContent = editMode ? 'Änderungen speichern' : 'Als Szenario speichern';
+            const page2Next = document.getElementById('btn-nm-page2-next');
+            if (page2Next) page2Next.textContent = editMode ? 'Weiter: Prüfen & Speichern' : 'Weiter: Prüfen & Auslösen';
+            const step3 = document.querySelector('#nm-stepbar [data-nm-step="3"]');
+            if (step3?.lastChild) step3.lastChild.textContent = editMode ? 'Prüfen & Speichern' : 'Prüfen & Auslösen';
+            const reviewHeading = document.getElementById('nm-review-heading');
+            if (reviewHeading) reviewHeading.textContent = editMode ? 'Übersicht & Speichern' : 'Übersicht & Auslösen';
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function missionIsRunning() {
+            return !!(String(state.dispatch?.keyword || '').trim() || state.timerRunning || Number(state.timerSeconds) > 0 ||
+                (state.tokens || []).some(tok => tok.source !== 'osm_hydrant'));
+        }
+
+        function confirmReplaceRunningMission() {
+            return new Promise(resolve => {
+                const modal = document.getElementById('nm-replace-confirm-modal');
+                if (!modal) { resolve(true); return; }
+                const finish = result => { modal.classList.add('hidden'); okBtn.onclick = null; cancelBtn.onclick = null; resolve(result); };
+                const okBtn = document.getElementById('btn-nm-replace-confirm');
+                const cancelBtn = document.getElementById('btn-nm-replace-cancel');
+                okBtn.onclick = () => finish(true);
+                cancelBtn.onclick = () => finish(false);
+                modal.classList.remove('hidden');
+                setTimeout(() => cancelBtn.focus(), 30);
+            });
         }
 
         function renderNewMissionUnitsGrid() {
@@ -7918,8 +8142,14 @@
         }
 
         async function executeAlarmFromNewMissionModal() {
+            if (state.missionDraftMode === 'edit') {
+                showToast('Im Bearbeitungsmodus wird nicht alarmiert. Szenario speichern und anschließend über „Vorschau & Alarm“ auslösen.', 'info');
+                return;
+            }
             if (!validateNewMissionAlarmFields()) return;
+            if (missionIsRunning() && !(await confirmReplaceRunningMission())) return;
             const d = state.missionDraft;
+            const alarmSource = { id: d.sourceScenarioIsPreset ? null : (d.sourceScenarioId || null), title: d.sourceScenarioTitle || '', snapshot: d.sourceSymbolCatalogSnapshot || null, fromScenario: !!d.sourceScenarioId };
             d.keyword = document.getElementById('nm-keyword').value.trim();
             d.alarmLevel = document.getElementById('nm-alarm-level')?.value || '';
             d.keyword = d.keyword.replace(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\s*[–-]?\s*/i, '');
@@ -7986,6 +8216,12 @@
                     applyLocalAlarmCamera(trainerAlarmCamera, false);
                     state.tokens = cloneMissionDraftItems(d.boardObjects).map(token => ({ ...token, ownerRole: token.ownerRole || 'trainer' }));
                     state.drawings = cloneMissionDraftItems(d.drawings);
+                    if (alarmSource.snapshot) installHistoricalScenarioSymbolContext(alarmSource.snapshot, state.tokens);
+                    else resetHistoricalScenarioSymbolContext();
+                    autoRevealedTokenIds.clear();
+                    state.currentScenarioId = alarmSource.id;
+                    state.currentScenarioTitle = alarmSource.id ? alarmSource.title : '';
+                    updateActiveScenarioBadge();
                     ensureDrawingIds();
                     state.selectedTokenId = null;
                     state.selectedDrawingId = null;
@@ -8006,6 +8242,7 @@
                     broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
                     broadcastLiveSync('ALARM_RECEIVED', { dispatch: JSON.parse(JSON.stringify(canonicalDispatch(state.dispatch))), notes: document.getElementById('scenario-notes-textarea').value, timerStartedAt: Date.now(), timerSpeed: state.timerSpeed, initialImages: initialVisibleTokenImages(), camera: currentAlarmCameraSnapshot() });
                     showToast(`ALARM ausgelöst: ${d.keyword || 'Neuer Einsatz'} – Karte auf Einsatzort zentriert!`, 'success');
+                    if (alarmSource.fromScenario) loadRealHydrantsForScenario({ mapState: { lat: targetLat, lng: targetLng } });
                 }, 80);
             });
         }
@@ -8030,60 +8267,59 @@
                 await searchAddressInNewMissionModal(true);
             }
 
-            const centerLat = d.lat;
-            const centerLng = d.lng;
-            const zoomVal = d.zoom || 18;
+            // Nur der Entwurf wird gespeichert – laufende Platte, Einsatzdaten und Teilnehmende bleiben unverändert.
+            d.boardObjects = missionDraftObjectsWithLegacyHazard(d);
+            state.saveScenarioFromDraft = true;
+            openSaveScenarioModal();
+        }
 
-            state.dispatch.keyword = d.keyword;
-            state.dispatch.datetime = d.datetime;
-            state.dispatch.address = d.address;
+        function buildScenarioObjectFromDraft(id, title) {
+            const d = state.missionDraft;
+            const base = buildCurrentScenarioObject(id, title);
             const draftDispatch = window.planOrganizationDispatch?.normalize?.(d) || {
-                units: { ...d.units },
+                units: { ...(d.units || {}) },
                 unitIds: [...(d.unitIds || [])],
                 vehicleIds: [...(d.vehicleIds || [])]
             };
-            state.dispatch.units = { ...(draftDispatch.units || {}) };
-            state.dispatch.unitIds = [...(draftDispatch.unitIds || [])];
-            state.dispatch.vehicleIds = [...(draftDispatch.vehicleIds || [])];
-            document.getElementById('inp-dispatch-keyword').value = d.keyword;
-            document.getElementById('inp-dispatch-datetime').value = d.datetime;
-            document.getElementById('inp-dispatch-address').value = d.address;
-
-            if (state.mapAvailable && state.map) {
-                state.map.setView([centerLat, centerLng], zoomVal, { animate: false });
-            }
-            document.getElementById('map-layer-select').value = d.baseLayer;
-
-            d.boardObjects = missionDraftObjectsWithLegacyHazard(d);
-            state.tokens = cloneMissionDraftItems(d.boardObjects).map(token => ({ ...token, ownerRole: token.ownerRole || 'trainer' }));
-            state.drawings = cloneMissionDraftItems(d.drawings);
-            state.missionScenarioEnvironmentOverride = { windAngle: d.windAngle, windSpeed: d.windSpeed, weatherId: d.weatherId, temperature: d.temperature };
-            ensureDrawingIds();
-            renderAllTokens();
-            redrawCanvas();
-
-            document.getElementById('scenario-notes-textarea').value = d.notes;
-            renderDispatchUnitSelector();
-            state.missionSavePreviousScenarioContext = {
-                id: state.currentScenarioId,
-                title: state.currentScenarioTitle,
-                editMode: state.scenarioEditMode
+            const units = { ...(draftDispatch.units || {}) };
+            const totalUnitsCount = Object.values(units).reduce((sum, count) => sum + (Number(count) || 0), 0);
+            const boardObjects = cloneMissionDraftItems(missionDraftObjectsWithLegacyHazard(d)).map(object => ({ ...object, ownerRole: object.ownerRole || 'trainer' }));
+            const drawings = cloneMissionDraftItems(d.drawings || []);
+            const dispatch = {
+                keyword: d.keyword || '',
+                datetime: d.datetime || '',
+                address: d.address || '',
+                units,
+                unitIds: [...(draftDispatch.unitIds || [])],
+                vehicleIds: [...(draftDispatch.vehicleIds || [])],
+                totalUnitsCount,
+                notes: d.notes || ''
             };
-            if (d.sourceScenarioId && !d.sourceScenarioIsPreset) {
-                state.currentScenarioId = d.sourceScenarioId;
-                state.currentScenarioTitle = d.sourceScenarioTitle;
-                state.scenarioEditMode = true;
-            } else {
-                state.currentScenarioId = null;
-                state.currentScenarioTitle = '';
-                state.scenarioEditMode = false;
-            }
-            openSaveScenarioModal();
+            const extras = d.sourceMapExtras || {};
+            return {
+                ...base,
+                mapState: {
+                    lat: d.lat,
+                    lng: d.lng,
+                    zoom: d.zoom || 18,
+                    baseLayer: d.baseLayer || 'buildings',
+                    locked: extras.locked ?? base.mapState.locked,
+                    gridEnabled: extras.gridEnabled ?? base.mapState.gridEnabled,
+                    gridSize: extras.gridSize ?? base.mapState.gridSize
+                },
+                windAngle: d.windAngle,
+                windSpeed: d.windSpeed,
+                weatherId: d.weatherId,
+                temperature: d.temperature,
+                dispatch,
+                boardObjects,
+                drawings,
+                symbolCatalogSnapshot: buildSymbolCatalogSnapshot(collectScenarioSymbolIds({ tokens: boardObjects, dispatch }), boardObjects)
+            };
         }
 
         // AKTION 3 IM POPUP: „LADEN“
         function openLoadForNewMissionModal() {
-            state.scenarioLoadTarget = 'mission_modal';
             openLoadScenarioModal();
         }
 
@@ -8092,7 +8328,14 @@
             d.sourceScenarioId = scen?.id || null;
             d.sourceScenarioTitle = scen?.title || '';
             d.sourceScenarioIsPreset = !!scen?.isPreset;
+            d.hazardImage = null;
+            d.hazardHidden = false;
+            d.sourceSymbolCatalogSnapshot = scen.symbolCatalogSnapshot || null;
+            d.sourceMapExtras = scen.mapState ? { locked: scen.mapState.locked, gridEnabled: scen.mapState.gridEnabled, gridSize: scen.mapState.gridSize } : null;
             d.keyword = scen.dispatch?.keyword || scen.title || '';
+            d.alarmLevel = ((d.keyword.match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || '').toUpperCase();
+            const loadedLevelSelect = document.getElementById('nm-alarm-level');
+            if (loadedLevelSelect) loadedLevelSelect.value = d.alarmLevel;
             d.datetime = scen.dispatch?.datetime || getCurrentLocalDateTimeValue();
             d.address = scen.dispatch?.address || '';
             d.notes = scen.dispatch?.notes || scen.notes || '';
@@ -8173,7 +8416,8 @@
 
             document.getElementById('scenarios-modal').classList.add('hidden');
             state.scenarioLoadTarget = 'board';
-            showToast(`Einsatz „${scen.title}“ zur Bearbeitung in das Einsatz-Formular geladen.`, 'success');
+            if (missionDraftUiPage === 3 && !document.getElementById('nm-review-view')?.classList.contains('hidden')) renderNewMissionReview();
+            showToast(state.missionDraftMode === 'edit' ? `Szenario „${scen.title}“ zur Bearbeitung geöffnet.` : `Szenario „${scen.title}“ geladen – bitte prüfen und anschließend alarmieren.`, 'success');
         }
 
         function downloadSingleScenarioJSON(scen) {
@@ -8233,12 +8477,8 @@
                     savedList.unshift(normalized);
                     saveScenariosToStorage(savedList);
 
-                    if (state.scenarioLoadTarget === 'mission_modal') {
-                        loadScenarioIntoNewMissionModal(normalized);
-                    } else {
-                        applyScenarioToBoard(normalized);
-                    }
-                    showToast(`Szenario „${importedTitle}“ importiert und geladen.`, 'success');
+                    openScenarioInMissionModal(normalized, 'preview');
+                    showToast(`Szenario „${importedTitle}“ importiert. Bitte in der Vorschau prüfen.`, 'success');
                 } catch (err) {
                     showToast('Import abgelehnt: Die Datei ist keine gültige JSON-Szenariodatei (fehlerhaft oder unvollständig). Vorhandene Szenarien bleiben unverändert.', 'error');
                 }

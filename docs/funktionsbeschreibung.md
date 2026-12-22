@@ -82,7 +82,8 @@ Die Übungsleitung erfasst:
 
 ### Szenarien speichern & laden (`scenarios.json`)
 - Vollständige Übungslagen (Kartenausschnitt, Kartenebene, Einsatzdaten, Wind/Wetter, gesetzte Zeichen, Zeichnungen und Symbol-Snapshot) lassen sich speichern, aktualisieren, filtern sowie als JSON ex- und importieren.
-- Beim Laden eines Szenarios fragt die Anwendung automatisch bis zu zwei reale **OpenStreetMap-Hydranten** im Umkreis von 250 m ab und setzt sie auf die Karte.
+- Szenarien werden über den Einsatzdialog geöffnet: **„Vorschau & Alarm“** zeigt Übersicht und Kartenvorschau und alarmiert erst auf Knopfdruck (bei laufendem Einsatz mit Rückfrage); **„Bearbeiten“** ändert ein Szenario ohne Alarmierung und ohne Auswirkung auf eine laufende Übung.
+- Beim Alarmieren eines Szenarios fragt die Anwendung automatisch bis zu zwei reale **OpenStreetMap-Hydranten** im Umkreis von 250 m ab und setzt sie auf die Karte.
 
 ---
 
