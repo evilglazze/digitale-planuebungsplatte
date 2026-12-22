@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+/*
+ * Automatisierte Synchronisationsprüfung – Digitale Planübungsplatte
+ *
+ * Prüft die serverseitigen Grundlagen für Neuladen, Wiederverbindung und späten
+ * Beitritt (Abnahmetest Phase 5, 7, 10 und 11) auf WebSocket- und REST-Ebene:
+ * Wiederherstellung der Übungsleitung, Timer, Einsatzprotokoll, offene Aufträge,
+ * Observer-Teilnehmerliste, Altverbindungen und das Debriefing-Archiv.
+ * Die Darstellung im Browser selbst wird hier nicht geprüft.
+ *
+ * Aufruf:  npm run test:sync      (oder: node tests/synchronisation.js)
+ *
+ * Sicherheit der echten Daten: Der Server läuft wie bei der Rechteprüfung in einer
+ * temporären Kopie auf einem freien Port; data/ des Projekts bleibt unberührt.
+ *
+ * Ergebnisarten: OK – Verhalten wie erwartet · FEHLER – Abweichung.
+ * Exit-Code 1, sobald mindestens ein FEHLER auftritt.
+ */
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const net = require('net');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const { WebSocket } = require('ws');
+
+const PROJEKT = path.resolve(__dirname, '..');
+const WARTEZEIT_MS = 3000;
+const ergebnisse = [];
+let laufendeNummer = 0;
+
+/* ---------------------------------------------------------------- Hilfen */
+function freierPort() {
+  return new Promise((ok, no) => { const s = net.createServer(); s.unref(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+}
+function pause(ms) { return new Promise(r => setTimeout(r, ms)); }
+function eindeutig(prefix) { laufendeNummer += 1; return `${prefix}_${Date.now()}_${laufendeNummer}`; }
+function anfrage(basis, methode, pfad, body, token) {
+  return new Promise((ok, no) => {
+    const daten = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const headers = daten ? { 'Content-Type': 'application/json', 'Content-Length': daten.length } : {};
+    if (token) headers['X-Uebungsleitung-Token'] = token;
+    const req = http.request(basis + pfad, { method: methode, headers }, res => {
+      const teile = []; res.on('data', c => teile.push(c));
+      res.on('end', () => { const text = Buffer.concat(teile).toString('utf8'); let json = null; try { json = JSON.parse(text); } catch (_) {} ok({ status: res.statusCode, text, json }); });
+    });
+    req.on('error', no); if (daten) req.write(daten); req.end();
+  });
+}
+function pruefung(id, bezug, titel, bestanden, detail = '') {
+  const ergebnis = bestanden ? 'OK' : 'FEHLER';
+  ergebnisse.push({ id, bezug, titel, ergebnis, detail });
+  console.log(`${bestanden ? '\x1b[32m' : '\x1b[31m'}${ergebnis.padEnd(6)}\x1b[0m ${id.padEnd(5)} ${bezug.padEnd(9)} ${titel}${detail ? `\n         → ${detail}` : ''}`);
+}
+
+class Client {
+  constructor(name, basisWs, senderId) { this.name = name; this.basisWs = basisWs; this.nachrichten = []; this.senderId = senderId || eindeutig(`sync_${name}`); }
+  verbinden() {
+    return new Promise((ok, no) => {
+      this.ws = new WebSocket(this.basisWs);
+      this.ws.on('message', raw => { try { this.nachrichten.push(JSON.parse(raw.toString())); } catch (_) {} });
+      this.ws.once('open', ok); this.ws.once('error', no);
+    });
+  }
+  roh(obj) { this.ws.send(JSON.stringify(obj)); }
+  async beitreten(sessionCode, rolle, username = '', trainerToken) {
+    this.sessionCode = sessionCode; this.rolle = rolle; this.username = username;
+    const ab = this.nachrichten.length;
+    this.roh({ kind: 'JOIN', sessionCode, role: rolle, username, senderId: this.senderId, trainerToken });
+    return this.warteAuf(m => m.kind === 'JOIN_ACK' || m.kind === 'ERROR', WARTEZEIT_MS, ab);
+  }
+  paket(typ, payload) {
+    const ab = this.nachrichten.length;
+    this.roh({ kind: 'SYNC', sessionCode: this.sessionCode, packet: { senderId: this.senderId, senderRole: this.rolle, type: typ, payload, messageId: eindeutig('msg'), ts: Date.now() } });
+    return ab;
+  }
+  async warteAuf(pred, ms = WARTEZEIT_MS, ab = 0) {
+    const ende = Date.now() + ms;
+    while (Date.now() < ende) { const t = this.nachrichten.slice(ab).find(pred); if (t) return t; await pause(25); }
+    return null;
+  }
+  sync(typ, ab, pred = () => true, ms = WARTEZEIT_MS) { return this.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === typ && pred(m.packet), ms, ab); }
+  schliessen() { try { this.ws.close(); } catch (_) {} }
+  abbrechen() { try { this.ws.terminate(); } catch (_) {} }
+}
+
+async function serverStarten() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-sync-'));
+  for (const d of ['server', 'public', 'data']) fs.mkdirSync(path.join(tmp, d));
+  fs.copyFileSync(path.join(PROJEKT, 'server', 'server.js'), path.join(tmp, 'server', 'server.js'));
+  for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
+    const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
+  }
+  fs.writeFileSync(path.join(tmp, 'public', 'index.html'), '<!doctype html><title>Prüfung</title>');
+  fs.symlinkSync(path.join(PROJEKT, 'node_modules'), path.join(tmp, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+  const stub = path.join(tmp, 'kein-browser.js');
+  fs.writeFileSync(stub, "const cp=require('child_process');const orig=cp.spawn;cp.spawn=function(cmd,...a){if(['xdg-open','open','cmd'].includes(cmd)){const {EventEmitter}=require('events');const e=new EventEmitter();e.unref=()=>{};return e;}return orig.call(this,cmd,...a);};");
+  const port = await freierPort();
+  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let ausgabe = ''; proc.stdout.on('data', d => { ausgabe += d; }); proc.stderr.on('data', d => { ausgabe += d; });
+  const basis = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    try { const r = await anfrage(basis, 'GET', '/api/health'); if (r.status === 200) return { tmp, proc, basis, basisWs: `ws://127.0.0.1:${port}/ws` }; } catch (_) {}
+    if (proc.exitCode !== null) break; await pause(100);
+  }
+  proc.kill(); throw new Error(`Server startete nicht.\n${ausgabe}`);
+}
+
+/* ------------------------------------------------------------- Prüfungen */
+async function hauptprogramm() {
+  console.log('Synchronisationsprüfung – Digitale Planübungsplatte\nServer wird in einer temporären Kopie gestartet …\n');
+  const srv = await serverStarten();
+  const clients = [];
+  const neu = async (name, senderId) => { const c = new Client(name, srv.basisWs, senderId); await c.verbinden(); clients.push(c); return c; };
+  try {
+    const vt = (await anfrage(srv.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.map(x => x.id) || [];
+    const fz = i => vt[i % Math.max(vt.length, 1)] || 'hlf20';
+    const org = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 's_vic' },
+      vehicles: [
+        { id: 's_v1', symbolId: fz(3), callSign: '8-44-1', leaderEnabled: true, defaultStrength: { leaders: 1, crew: 8, pa: 4 } },
+        { id: 's_v2', symbolId: fz(5), callSign: '8-23-1', leaderEnabled: true, defaultStrength: { leaders: 1, crew: 5, pa: 2 } },
+        { id: 's_v3', symbolId: fz(8), callSign: '8-34-1', leaderEnabled: true, defaultStrength: { leaders: 1, crew: 2, pa: 0 } },
+        { id: 's_vic', symbolId: fz(0), callSign: '8-11-1', leaderEnabled: false, defaultStrength: { leaders: 1, crew: 1, pa: 0 } }],
+      units: [{ id: 's_u1', name: 'Sync-Löschzug', type: 'zug', vehicleIds: ['s_v1', 's_v2'], leaderEnabled: true }] };
+    const { sessionCode, trainerToken } = (await anfrage(srv.basis, 'POST', '/api/sessions')).json || {};
+    if (!sessionCode) throw new Error('Sitzung konnte nicht angelegt werden.');
+    const orgAntwort = await anfrage(srv.basis, 'PUT', '/api/organization', { organization: org }, trainerToken);
+    if (orgAntwort.status !== 200) throw new Error(`Testorganisation konnte nicht angelegt werden (HTTP ${orgAntwort.status}).`);
+
+    // Aufbau: Übungsleitung, EL, Einheitsführer, Fahrzeugführer A, Teilnehmer mit Observer-Rolle
+    let ul = await neu('UL'); const ulId = ul.senderId;
+    if ((await ul.beitreten(sessionCode, 'trainer', '', trainerToken))?.kind !== 'JOIN_ACK') throw new Error('Übungsleitung konnte nicht beitreten.');
+    const tn = {};
+    for (const [k, name] of [['el', 'Sync-EL'], ['einfu', 'Sync-EinFü'], ['fza', 'Sync-FzFü-A'], ['obs', 'Sync-Observer']]) {
+      tn[k] = await neu(k); const ack = await tn[k].beitreten(sessionCode, 'student', name);
+      if (ack?.kind !== 'JOIN_ACK') throw new Error(`Beitritt ${name} fehlgeschlagen: ${ack?.message}`);
+    }
+    const zuweisen = async (c, role, targetId) => { const ab = c.nachrichten.length; ul.roh({ kind: 'ROLE_ASSIGN', participantId: c.senderId, role, targetId }); return c.warteAuf(m => m.kind === 'ROLE_ASSIGNED', WARTEZEIT_MS, ab); };
+    if (![await zuweisen(tn.el, 'incident_commander', null), await zuweisen(tn.einfu, 'unit_leader', 's_u1'), await zuweisen(tn.fza, 'vehicle_leader', 's_v1'), await zuweisen(tn.obs, 'observer', null)].every(Boolean)) throw new Error('Rollenzuweisung fehlgeschlagen.');
+
+    // Einsatz: Lage, Alarm, laufender Timer mit Faktor 5
+    const dispatch = { keyword: 'B3 – Sync-Prüfung', address: 'Prüfweg 1', unitIds: ['s_u1'], vehicleIds: ['s_vic'], units: {} };
+    ul.paket('FULL_SYNC', { dispatch, tokens: [{ uid: 's_haz', symbolId: 'vu', lat: 50.0002, lng: 8.0002, hidden: false, label: 'VU', ownerRole: 'trainer' }], drawings: [{ id: 's_draw', type: 'bline', points: [[50, 8], [50.001, 8.001]], owner: 'trainer' }], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [{ type: 'status', time: '10:00:00', actor: 'Übungsleitung', text: 'Erste Lagemeldung' }], timer: { running: true, seconds: 0, speed: 5, snapshotAt: Date.now() } });
+    let ab = tn.fza.nachrichten.length;
+    ul.paket('ALARM_RECEIVED', { dispatch, timerSpeed: 5 });
+    await tn.fza.sync('ALARM_RECEIVED', ab);
+    ab = ul.nachrichten.length;
+    tn.fza.paket('TOKEN_ADDED', { token: { uid: 's_tok_v1', symbolId: fz(3), vehicleId: 's_v1', source: 'dispatch_hud', lat: 50.01, lng: 8.01 } });
+    await ul.sync('TOKEN_ADDED', ab);
+    ab = ul.nachrichten.length;
+    tn.fza.paket('TOKEN_MOVED', { uid: 's_tok_v1', x: 10, y: 20, lat: 50.0155, lng: 8.0155, final: true });
+    await ul.sync('TOKEN_MOVED', ab);
+
+    console.log('── Einsatzprotokoll');
+    // S-01 Alarmquittung wird protokolliert
+    ab = ul.nachrichten.length;
+    tn.fza.paket('STUDENT_ALARM_ACK', { keyword: dispatch.keyword });
+    const quittung = await ul.sync('INCIDENT_LOG_SYNC', ab, p => (p.payload?.incidentLog || []).some(e => e.type === 'alarm_ack' && e.actor === 'Sync-FzFü-A'));
+    pruefung('S-01', 'AT-05.05', 'Alarmquittung eines Teilnehmers erscheint im Einsatzprotokoll', !!quittung);
+
+    // S-02 Lagemeldung der Übungsleitung ersetzt das Protokoll der Teilnehmer nicht
+    ab = tn.el.nachrichten.length;
+    ul.paket('STATUS_REPORT_ADDED', { incidentLog: [{ type: 'status', time: '10:05:00', actor: 'Übungsleitung', text: 'Funkmeldung erfasst' }] });
+    const lage = await tn.el.sync('STATUS_REPORT_ADDED', ab);
+    const lageLog = lage?.packet?.payload?.incidentLog || [];
+    pruefung('S-02', 'AT-07.07', 'Funkmeldung der Übungsleitung kommt bei Teilnehmern mit vollständigem Protokoll an', lageLog.some(e => e.text === 'Erste Lagemeldung') && lageLog.some(e => e.text === 'Funkmeldung erfasst') && lageLog.some(e => e.type === 'alarm_ack'), `${lageLog.length} Einträge empfangen`);
+
+    // S-03 Nachalarm erscheint in den Protokollen aller Teilnehmer
+    ab = tn.fza.nachrichten.length;
+    tn.el.paket('REALARM_REQUESTED', { vehicleIds: ['s_v3'], unitIds: [], units: {}, seconds: 60, endsAt: Date.now() + 60000, incidentLog: [{ type: 'realarm', time: '10:06:00', actor: 'Sync-EL', vehicleIds: ['s_v3'], unitIds: [], units: {} }] });
+    const nachalarm = await tn.fza.sync('INCIDENT_LOG_SYNC', ab, p => (p.payload?.incidentLog || []).some(e => e.type === 'realarm'));
+    pruefung('S-03', 'AT-07.10', 'Nachalarm des EL erscheint auch im Protokoll eines anderen Teilnehmers', !!nachalarm);
+
+    console.log('── Aufträge und Wiederverbindung von Teilnehmenden');
+    // S-04 Offener Auftrag nach Neuladen
+    ab = tn.einfu.nachrichten.length;
+    tn.el.paket('ASSIGNMENT_CREATED', { id: 's_auftrag_1', text: 'Menschenrettung über Treppenraum', recipientId: tn.einfu.senderId, requiresAck: true });
+    const auftrag = await tn.einfu.sync('ASSIGNMENT_CREATED', ab);
+    ab = tn.el.nachrichten.length;
+    tn.einfu.paket('ASSIGNMENT_ACK', { id: 's_auftrag_1', communicationMessage: auftrag?.packet?.payload?.communicationMessage });
+    await tn.el.sync('ASSIGNMENT_ACK', ab);
+    tn.einfu.abbrechen(); await pause(150);
+    const einfuNeu = await neu('einfu_neu', tn.einfu.senderId);
+    const einfuAck = await einfuNeu.beitreten(sessionCode, 'student', 'Sync-EinFü');
+    const wiederAuftrag = (einfuAck?.communicationMessages || []).find(m => m.id === 's_auftrag_1');
+    pruefung('S-04', 'AT-10.06', 'Teilnehmer erhält nach Neuladen seinen bestätigten Auftrag zurück', wiederAuftrag?.status === 'acknowledged', wiederAuftrag ? `Status: ${wiederAuftrag.status}` : 'Auftrag fehlt im JOIN_ACK');
+    tn.einfu = einfuNeu;
+
+    // S-05 Neuladen, während die alte Verbindung noch offen ist
+    const abUl = ul.nachrichten.length;
+    const fzaZweit = await neu('fza_zweit', tn.fza.senderId);
+    const fzaAck = await fzaZweit.beitreten(sessionCode, 'student', 'Sync-FzFü-A');
+    await pause(400);
+    const abgemeldet = ul.nachrichten.slice(abUl).some(m => m.kind === 'PRESENCE_LEAVE' && m.senderId === tn.fza.senderId);
+    pruefung('S-05', 'AT-10.06', 'Neuladen bei noch offener Altverbindung wird angenommen, ohne Abmeldung bei der Übungsleitung', fzaAck?.kind === 'JOIN_ACK' && !abgemeldet, fzaAck?.kind === 'JOIN_ACK' ? (abgemeldet ? 'Übungsleitung erhielt PRESENCE_LEAVE' : '') : `Antwort: ${fzaAck?.message}`);
+    tn.fza = fzaZweit;
+
+    // S-06 Später Beitritt erhält den aktuellen Gesamtstand
+    const spaet = await neu('spaet');
+    const abSpaet = spaet.nachrichten.length;
+    await spaet.beitreten(sessionCode, 'student', 'Sync-Spät');
+    const stand = (await spaet.sync('FULL_SYNC', abSpaet))?.packet?.payload || {};
+    const v1 = (stand.tokens || []).find(t => t.uid === 's_tok_v1');
+    pruefung('S-06', 'AT-10.04', 'Später Beitritt erhält Fahrzeugposition, Zeichnungen und Protokoll in aktuellem Stand', v1?.lat === 50.0155 && (stand.drawings || []).length === 1 && (stand.incidentLog || []).some(e => e.type === 'realarm'), v1 ? `Fahrzeug bei ${v1.lat}` : 'Fahrzeug fehlt');
+    pruefung('S-07', 'AT-05.07', 'Später Beitritt erhält laufenden Timer mit Zeitfaktor', stand.timer?.running === true && stand.timer?.speed === 5, JSON.stringify(stand.timer || null));
+
+    // S-08 Observer-Rolle erhält nach Wiederverbindung die Teilnehmerliste
+    tn.obs.abbrechen(); await pause(150);
+    const obsNeu = await neu('obs_neu', tn.obs.senderId);
+    const abObs = obsNeu.nachrichten.length;
+    await obsNeu.beitreten(sessionCode, 'student', 'Sync-Observer');
+    const liste = await obsNeu.warteAuf(m => m.kind === 'PRESENCE_LIST', WARTEZEIT_MS, abObs);
+    const namen = (liste?.participants || []).map(p => p.username);
+    pruefung('S-08', 'AT-10.05', 'Teilnehmer mit Observer-Rolle erhält nach Wiederverbindung die Teilnehmerliste', ['Sync-EL', 'Sync-EinFü', 'Sync-FzFü-A'].every(n => namen.includes(n)), namen.join(', ') || 'keine Liste');
+    const doppelt = namen.length !== new Set(namen).size;
+    pruefung('S-09', 'AT-10.05', 'Teilnehmerliste enthält keine Altverbindungen doppelt', !doppelt, doppelt ? namen.join(', ') : '');
+
+    console.log('── Timer');
+    // S-10 Pause wird an Teilnehmer verteilt und im Gesamtstand gehalten
+    ab = tn.el.nachrichten.length;
+    ul.paket('FULL_SYNC', { dispatch, tokens: stand.tokens, drawings: stand.drawings, vehicleStatuses: stand.vehicleStatuses, vehicleStrengths: stand.vehicleStrengths, incidentLog: stand.incidentLog, timer: { running: false, seconds: 300, speed: 15, snapshotAt: Date.now() } });
+    const pauseAnEl = await tn.el.sync('FULL_SYNC', ab);
+    pruefung('S-10', 'AT-05.07', 'Pausierter Timer (300 s, Faktor 15) kommt bei Teilnehmern an', pauseAnEl?.packet?.payload?.timer?.running === false && pauseAnEl?.packet?.payload?.timer?.speed === 15);
+
+    console.log('── Neuladen der Übungsleitung');
+    // S-11 Übungsleitung lädt neu: Server liefert den laufenden Stand zurück
+    ul.abbrechen(); await pause(150);
+    ul = await neu('UL_neu', ulId);
+    const wieder = await ul.beitreten(sessionCode, 'trainer', '', trainerToken);
+    const r = wieder?.restore?.payload || {};
+    pruefung('S-11', 'AT-10.07', 'Übungsleitung erhält nach Neuladen den laufenden Stand (Lage, Fahrzeuge, Protokoll, Einsatz)', wieder?.kind === 'JOIN_ACK' && (r.tokens || []).some(t => t.uid === 's_tok_v1' && t.lat === 50.0155) && (r.incidentLog || []).length >= 4 && r.dispatch?.keyword === dispatch.keyword, wieder?.kind === 'JOIN_ACK' ? `${(r.tokens || []).length} Zeichen, ${(r.incidentLog || []).length} Protokolleinträge` : `Antwort: ${wieder?.message}`);
+    pruefung('S-12', 'AT-10.07', 'Wiederhergestellter Timer behält Pause und Zeitfaktor', r.timer?.running === false && r.timer?.seconds === 300 && r.timer?.speed === 15, JSON.stringify(r.timer || null));
+    const zweiteUl = await neu('UL_fremd');
+    const fremd = await zweiteUl.beitreten(sessionCode, 'trainer', '', trainerToken);
+    pruefung('S-13', 'AT-01.07', 'Zweite Übungsleitung (anderes Fenster) wird weiterhin abgelehnt', fremd?.kind === 'ERROR', fremd?.message || '');
+
+    console.log('── Beitritt mit falschen Daten');
+    const falsch = await neu('falsch');
+    const falschAck = await falsch.beitreten('XXXXXX', 'student', 'Irgendwer');
+    pruefung('S-14', 'AT-01.06', 'Beitritt mit falschem Übungscode wird abgelehnt', falschAck?.kind === 'ERROR', falschAck?.message || '');
+    const dublette = await neu('dublette');
+    const dublAck = await dublette.beitreten(sessionCode, 'student', 'Sync-EL');
+    pruefung('S-15', 'AT-01.06', 'Beitritt mit bereits verbundenem Namen (anderes Gerät) wird abgelehnt', dublAck?.kind === 'ERROR', dublAck?.message || '');
+
+    console.log('── Debriefing-Archiv');
+    const debrief = { id: 'debrief_sync_1', title: 'Sync-Prüfung', address: 'Prüfweg 1', startedAt: new Date().toISOString(), events: [{ id: 'e1', type: 'ALARM_RECEIVED' }] };
+    const d1 = await anfrage(srv.basis, 'POST', '/api/debriefings', { debrief, filename: 'sync.json' }, trainerToken);
+    const d2 = await anfrage(srv.basis, 'POST', '/api/debriefings', { debrief: { ...debrief, events: [...debrief.events, { id: 'e2', type: 'TOKEN_ADDED' }] }, filename: 'sync.json' }, trainerToken);
+    const liste2 = (await anfrage(srv.basis, 'GET', '/api/debriefings', undefined, trainerToken)).json?.debriefings || [];
+    const geladen = await anfrage(srv.basis, 'GET', '/api/debriefings/debrief_sync_1', undefined, trainerToken);
+    pruefung('S-16', 'AT-11.09', 'Mehrfaches Speichern desselben Debriefings: genau ein Archiveintrag, ladbar mit neuestem Stand', d1.status < 300 && d2.status < 300 && liste2.filter(x => x.id === 'debrief_sync_1').length === 1 && geladen.status === 200 && geladen.json?.debrief?.events?.length === 2, `Liste: ${liste2.filter(x => x.id === 'debrief_sync_1').length}, Laden: HTTP ${geladen.status}`);
+    // Altbestand mit doppelten Dateien (wie vor der Korrektur entstanden)
+    const debriefOrdner = path.join(srv.tmp, 'data', 'debriefings');
+    const alt = { id: 'debrief_sync_alt', title: 'Altbestand', events: [] };
+    fs.writeFileSync(path.join(debriefOrdner, 'alt.json'), JSON.stringify(alt));
+    await pause(20);
+    fs.writeFileSync(path.join(debriefOrdner, 'alt-2.json'), JSON.stringify({ ...alt, events: [{ id: 'neu' }] }));
+    const altGeladen = await anfrage(srv.basis, 'GET', '/api/debriefings/debrief_sync_alt', undefined, trainerToken);
+    pruefung('S-17', 'AT-11.09', 'Altbestand mit doppelter ID ist wieder ladbar (neueste Datei)', altGeladen.status === 200 && altGeladen.json?.debrief?.events?.length === 1, `HTTP ${altGeladen.status}`);
+    const altGeloescht = await anfrage(srv.basis, 'DELETE', '/api/debriefings/debrief_sync_alt', undefined, trainerToken);
+    const rest = fs.readdirSync(debriefOrdner).filter(f => f.startsWith('alt'));
+    pruefung('S-18', 'AT-11.09', 'Löschen entfernt alle Dateien dieses Debriefings', altGeloescht.status === 200 && rest.length === 0, rest.join(', '));
+  } finally {
+    clients.forEach(c => c.schliessen());
+    srv.proc.kill();
+    await pause(200);
+    try { fs.rmSync(srv.tmp, { recursive: true, force: true }); } catch (_) {}
+  }
+  const fehler = ergebnisse.filter(e => e.ergebnis !== 'OK').length;
+  console.log(`\nErgebnis: ${ergebnisse.length} Prüfungen – OK: ${ergebnisse.length - fehler}, FEHLER: ${fehler}`);
+  process.exitCode = fehler ? 1 : 0;
+}
+
+hauptprogramm().catch(error => { console.error(`\nPrüfung abgebrochen: ${error.message}`); process.exitCode = 2; });

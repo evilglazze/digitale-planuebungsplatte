@@ -2162,7 +2162,7 @@
     </div>
 
     <!-- TOAST BENACHRICHTIGUNG (Statt alert()) -->
-    <div id="toast-container" class="fixed bottom-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-16 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
         // =========================================================================
@@ -4242,6 +4242,20 @@
         const NETWORK_SESSION_CODE = (APP_PARAMS.get('session') || '').trim().toUpperCase();
         const NETWORK_USERNAME = (APP_PARAMS.get('username') || '').trim().slice(0, 32);
         function getStableWindowInstanceId() {
+            if (!IS_STUDENT_WINDOW && !IS_OBSERVER_WINDOW && SYNC_MODE === 'network' && NETWORK_SESSION_CODE) {
+                // Übungsleitung: ID gilt je Browser-Tab und bleibt beim Neuladen erhalten.
+                const trainerKey = `ffw_trainer_window_id_v1_${NETWORK_SESSION_CODE}`;
+                try {
+                    let value = sessionStorage.getItem(trainerKey);
+                    if (!value) {
+                        value = 'win_' + Math.random().toString(36).slice(2, 10);
+                        sessionStorage.setItem(trainerKey, value);
+                    }
+                    return value;
+                } catch (_) {
+                    return 'win_' + Math.random().toString(36).slice(2, 10);
+                }
+            }
             if (!(IS_STUDENT_WINDOW && SYNC_MODE === 'network' && NETWORK_SESSION_CODE && NETWORK_USERNAME)) {
                 return 'win_' + Math.random().toString(36).slice(2, 10);
             }
@@ -7435,6 +7449,7 @@
                 document.getElementById('nm-page-1')?.classList.remove('hidden');
                 document.getElementById('nm-page-2')?.classList.add('hidden');
                 document.getElementById('nm-review-view')?.classList.add('hidden');
+                ['btn-nm-next', 'btn-nm-save', 'btn-nm-load', 'nm-elements-summary'].forEach(id => document.getElementById(id)?.classList.remove('hidden'));
                 updateNewMissionSteps(1);
                 initOrUpdateNewMissionPreviewMap();
                 updateNewMissionBlankPreview();
@@ -7883,7 +7898,27 @@
         }
 
         // AKTION 1 IM POPUP: „ALARMIEREN“
+        // Alarmstichwort und Alarmstufe sind Pflichtangaben; die Einsatzmeldung darf leer bleiben.
+        function validateNewMissionAlarmFields() {
+            const keywordInput = document.getElementById('nm-keyword'), levelSelect = document.getElementById('nm-alarm-level');
+            const levelPattern = /^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b\s*[–-]?\s*/i;
+            const rawKeyword = (keywordInput?.value || '').trim();
+            const prefixLevel = ((rawKeyword.match(levelPattern) || [])[1] || '').toUpperCase();
+            if (levelSelect && !levelSelect.value && prefixLevel && [...levelSelect.options].some(o => o.value === prefixLevel)) levelSelect.value = prefixLevel;
+            const missing = [];
+            if (!rawKeyword.replace(levelPattern, '').trim()) missing.push({ label: 'Alarmstichwort', el: keywordInput });
+            if (!(levelSelect?.value || '').trim()) missing.push({ label: 'Alarmstufe', el: levelSelect });
+            [keywordInput, levelSelect].forEach(el => el?.classList.remove('ring-2', 'ring-red-500'));
+            if (!missing.length) return true;
+            if (missionDraftUiPage !== 1) setNewMissionPage(1);
+            missing.forEach(item => item.el?.classList.add('ring-2', 'ring-red-500'));
+            missing[0].el?.focus();
+            showToast(`Bitte ${missing.map(item => item.label).join(' und ')} angeben – ohne diese Angaben kann nicht alarmiert werden.`, 'error');
+            return false;
+        }
+
         async function executeAlarmFromNewMissionModal() {
+            if (!validateNewMissionAlarmFields()) return;
             const d = state.missionDraft;
             d.keyword = document.getElementById('nm-keyword').value.trim();
             d.alarmLevel = document.getElementById('nm-alarm-level')?.value || '';
@@ -8158,6 +8193,15 @@
             reader.onload = (e) => {
                 try {
                     const data = JSON.parse(e.target.result);
+                    const looksLikeScenario = data && typeof data === 'object' && !Array.isArray(data)
+                        && (typeof data.title === 'string' || (data.dispatch && typeof data.dispatch === 'object') || Array.isArray(data.boardObjects) || Array.isArray(data.tokens) || (data.mapState && typeof data.mapState === 'object') || (data.map && typeof data.map === 'object'))
+                        && (data.boardObjects === undefined || Array.isArray(data.boardObjects))
+                        && (data.tokens === undefined || Array.isArray(data.tokens))
+                        && (data.drawings === undefined || Array.isArray(data.drawings));
+                    if (!looksLikeScenario) {
+                        showToast('Import abgelehnt: Die Datei ist kein gültiges Szenario der Planübungsplatte. Vorhandene Szenarien bleiben unverändert.', 'error');
+                        return;
+                    }
                     const importedTitle = data.title || `Importiertes Szenario (${new Date().toLocaleDateString('de-DE')})`;
                     const normalized = {
                         id: 'scen_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
@@ -8196,9 +8240,10 @@
                     }
                     showToast(`Szenario „${importedTitle}“ importiert und geladen.`, 'success');
                 } catch (err) {
-                    showToast('Ungültige JSON-Szenariodatei.', 'error');
+                    showToast('Import abgelehnt: Die Datei ist keine gültige JSON-Szenariodatei (fehlerhaft oder unvollständig). Vorhandene Szenarien bleiben unverändert.', 'error');
                 }
             };
+            reader.onerror = () => showToast('Die Datei konnte nicht gelesen werden.', 'error');
             reader.readAsText(file);
         }
 
@@ -8210,7 +8255,51 @@
         let networkReconnectTimer = null;
         let networkReconnectDelay = 1000;
         let networkJoined = false;
+        let networkEverJoined = false;
+        let networkFatalError = false;
         let networkOutboundQueue = [];
+
+        function showNetworkConnectionBanner(text) {
+            let banner = document.getElementById('network-connection-banner');
+            if (!banner) {
+                banner = document.createElement('div');
+                banner.id = 'network-connection-banner';
+                banner.setAttribute('role', 'status');
+                banner.className = 'fixed top-2 left-1/2 -translate-x-1/2 z-[9998] max-w-[90vw] text-center bg-amber-600 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-2xl border border-amber-300';
+                document.body.appendChild(banner);
+            }
+            banner.textContent = text;
+            banner.classList.remove('hidden');
+        }
+        function hideNetworkConnectionBanner() {
+            document.getElementById('network-connection-banner')?.classList.add('hidden');
+        }
+        function showNetworkFatalError(message) {
+            networkFatalError = true;
+            clearTimeout(networkReconnectTimer);
+            hideNetworkConnectionBanner();
+            const lostSession = networkEverJoined && /Übungscode nicht gefunden/.test(message);
+            const replaced = /ersetzt/.test(message);
+            const title = lostSession ? 'Übung nicht mehr vorhanden' : replaced ? 'Verbindung übernommen' : 'Beitritt nicht möglich';
+            const text = lostSession
+                ? 'Die Übung ist auf dem Server nicht mehr vorhanden – vermutlich wurde der Server neu gestartet. Laufende Übungen werden nur im Arbeitsspeicher des Servers gehalten. Bitte über die Startseite neu beitreten bzw. eine neue Übung anlegen.'
+                : message;
+            let overlay = document.getElementById('network-fatal-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'network-fatal-overlay';
+                overlay.className = 'fixed inset-0 z-[10000] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4';
+                overlay.setAttribute('role', 'alertdialog');
+                overlay.setAttribute('aria-modal', 'true');
+                overlay.innerHTML = '<div class="max-w-md w-full bg-slate-900 border border-red-700 rounded-2xl shadow-2xl p-6 text-slate-100"><div class="text-lg font-bold text-red-300 mb-2" id="network-fatal-title"></div><p class="text-sm text-slate-200 mb-5" id="network-fatal-text"></p><div class="flex justify-end gap-2"><button type="button" id="network-fatal-retry" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm font-bold">Erneut versuchen</button><button type="button" id="network-fatal-start" class="bg-red-600 hover:bg-red-500 px-4 py-2 rounded-lg text-sm font-bold">Zur Startseite</button></div></div>';
+                document.body.appendChild(overlay);
+                overlay.querySelector('#network-fatal-start').addEventListener('click', () => { location.href = '/start.html'; });
+                overlay.querySelector('#network-fatal-retry').addEventListener('click', () => location.reload());
+            }
+            overlay.querySelector('#network-fatal-title').textContent = title;
+            overlay.querySelector('#network-fatal-text').textContent = text;
+            overlay.classList.remove('hidden');
+        }
         let lastMoveSyncTs = 0;
 
         function setNetworkStatus(text, tone = 'slate') {
@@ -8796,6 +8885,9 @@
                         const envelope = JSON.parse(event.data);
                         if (envelope.kind === 'JOIN_ACK') {
                             networkJoined = true;
+                            const firstJoinOfPage = !networkEverJoined;
+                            networkEverJoined = true;
+                            hideNetworkConnectionBanner();
                             if (isEffectiveObserver() && observerState.observedParticipantId) {
                                 observerState.followStatus = 'connecting';
                                 observerState.lastViewParticipantId = observerState.observedParticipantId;
@@ -8806,8 +8898,15 @@
                             }
                             setNetworkStatus(`Netzwerk: ${NETWORK_SESSION_CODE} verbunden`, 'green');
                             const queued = networkOutboundQueue.splice(0);
-                            if (state.isStudentWindow) broadcastLiveSync('STUDENT_HELLO', {});
-                            else if (!IS_OBSERVER_WINDOW) broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+                            if (state.isStudentWindow) {
+                                broadcastLiveSync('STUDENT_HELLO', {});
+                                if (Array.isArray(envelope.communicationMessages)) window.planCommunication?.restoreMessages?.(envelope.communicationMessages);
+                            } else if (!IS_OBSERVER_WINDOW) {
+                                // Nach dem Neuladen übernimmt die Übungsleitung den laufenden Stand vom Server,
+                                // statt ihren leeren Anfangszustand an alle zu verteilen.
+                                if (firstJoinOfPage && envelope.restore?.payload) restoreTrainerSessionState(envelope.restore);
+                                else broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+                            }
                             if (!IS_OBSERVER_WINDOW) queued.forEach(packet => sendNetworkPacket(packet));
                         }
                         if (envelope.kind === 'SYNC' && envelope.packet && !IS_OBSERVER_WINDOW) {
@@ -8875,6 +8974,19 @@
                             observerState.pendingContentEnvelope = null;
                             renderObserverParticipantSelect();
                         }
+                        if (envelope.kind === 'ERROR' && envelope.code === 'REPLACED') {
+                            networkJoined = false;
+                            showNetworkFatalError(envelope.message || 'Dieses Fenster wurde durch eine neuere Verbindung ersetzt.');
+                            return;
+                        }
+                        if (envelope.kind === 'ERROR' && !networkJoined) {
+                            const message = envelope.message || 'Anmeldung abgelehnt';
+                            console.warn('[O4.1.2-NETWORK]', { stage: 'JOIN_REJECTED', message });
+                            setNetworkStatus(message, 'red');
+                            showNetworkFatalError(message);
+                            try { networkSocket?.close(); } catch (_) {}
+                            return;
+                        }
                         if (envelope.kind === 'ERROR') {
                             const message = envelope.message || 'Anwendungsfehler';
                             console.warn('[O4.1.2-NETWORK]', { stage: 'APPLICATION_ERROR', message, networkJoined, webSocketReadyState: networkSocket?.readyState ?? null, queueLength: networkOutboundQueue.length });
@@ -8894,7 +9006,11 @@
                     networkJoined = false;
                     participantObserverSubscriptions.clear();
                     clearParticipantObserverStateSyncTimer();
+                    if (networkFatalError) return;
                     setNetworkStatus('Netzwerk getrennt – Wiederverbindung läuft', 'amber');
+                    showNetworkConnectionBanner(networkEverJoined
+                        ? 'Verbindung zum Server unterbrochen – Wiederverbindung läuft …'
+                        : 'Server nicht erreichbar – Verbindungsaufbau läuft …');
                     scheduleReconnect();
                 });
                 networkSocket.addEventListener('error', () => {
@@ -8936,6 +9052,9 @@
                 observerState.contentStatus = 'idle';
                 installParticipantViewListeners();
                 window.planPermissions?.refresh?.();
+                // Beim Verlassen des Observer-Modus den eigenen, aktuellen Gesamtstand neu anfordern
+                // (bisher war die Ansicht des beobachteten Teilnehmers gespiegelt).
+                if (state.isStudentWindow && networkJoined) broadcastLiveSync('STUDENT_HELLO', {});
             }
             document.querySelectorAll('button, input, select, textarea').forEach(element => {
                 if (active && element.id !== 'observer-participant-select') {
@@ -9266,6 +9385,9 @@
                     const urgent = Number(entry.to) === 0;
                     return `<div class="${urgent ? 'bg-red-950/70 border-red-600' : 'bg-emerald-950/50 border-emerald-800'} border rounded-lg px-2.5 py-2"><div class="flex justify-between gap-2"><span class="font-bold ${urgent ? 'text-red-200' : 'text-emerald-200'}">Digitalfunk-Status · ${escapeHtml(entry.actor || 'Teilnehmer')} · ${escapeHtml(entry.callSign || organizationVehicle(entry.vehicleId)?.callSign || 'Fahrzeug')}</span><span class="font-mono text-[10px] text-slate-400">${escapeHtml(entry.time || '')}</span></div><div class="mt-1 text-sm font-extrabold text-white">Status ${escapeHtml(entry.from)} → Status ${escapeHtml(entry.to)} · ${escapeHtml(entry.label || def.label)}${entry.strength ? ` · <span class="text-amber-200">${escapeHtml(vehicleStrengthText(entry.strength))}</span>` : ''}</div></div>`;
                 }
+                if (entry.type === 'alarm_ack') {
+                    return `<div class="bg-slate-800/70 border border-slate-600 rounded-lg px-2.5 py-2"><div class="flex justify-between gap-2"><span class="font-bold text-slate-100">Alarm quittiert · ${escapeHtml(entry.actor || 'Teilnehmer')}</span><span class="font-mono text-[10px] text-slate-400">${escapeHtml(entry.time || '')}</span></div><div class="text-[11px] text-slate-300 mt-1">${escapeHtml(entry.roleLabel || 'Teilnehmer')}${entry.keyword ? ' · ' + escapeHtml(entry.keyword) : ''}</div></div>`;
+                }
                 if (entry.type === 'alarmlevel') {
                     return `<div class="bg-red-950/50 border border-red-800 rounded-lg px-2.5 py-2"><div class="flex justify-between gap-2"><span class="font-bold text-red-200">Alarmstufenerhöhung · ${escapeHtml(entry.actor || 'Übungsleitung')}</span><span class="font-mono text-[10px] text-slate-400">${escapeHtml(entry.time || '')}</span></div><div class="mt-1 text-sm font-extrabold text-white">${escapeHtml(entry.from || '–')} → ${escapeHtml(entry.to || '')}</div></div>`;
                 }
@@ -9593,6 +9715,42 @@
             showToast('Beobachtungsfenster geöffnet. Noch kein Teilnehmer ausgewählt.', 'success');
         }
 
+        function restoreTrainerSessionState(packet) {
+            const snap = packet?.payload || {};
+            const hasContent = (Array.isArray(snap.tokens) && snap.tokens.length) || (Array.isArray(snap.drawings) && snap.drawings.length) || (Array.isArray(snap.incidentLog) && snap.incidentLog.length) || (snap.dispatch && (snap.dispatch.keyword || (snap.dispatch.vehicleIds || []).length)) || Number(snap.timer?.seconds) > 0;
+            handleIncomingSyncMessage({ ...packet, type: 'FULL_SYNC', senderId: 'server_restore', senderRole: 'trainer', senderName: 'Übungsleitung' });
+            if (snap.timer) {
+                pauseScenarioTimer();
+                const speed = Number(snap.timer.speed);
+                state.timerSpeed = [1, 5, 15].includes(speed) ? speed : 1;
+                const speedButton = document.getElementById('btn-timer-speed');
+                if (speedButton) speedButton.textContent = `${state.timerSpeed}x`;
+                state.timerSeconds = Math.max(0, Math.floor(Number(snap.timer.seconds) || 0));
+                renderTimerValue();
+                if (snap.timer.running) startScenarioTimer(false);
+            }
+            if (snap.camera && state.mapAvailable && state.map && Number.isFinite(Number(snap.camera.lat)) && Number.isFinite(Number(snap.camera.lng))) {
+                if (snap.camera.baseLayer) {
+                    const sel = document.getElementById('map-layer-select');
+                    if (sel && sel.value !== snap.camera.baseLayer) { sel.value = snap.camera.baseLayer; switchMapLayer(snap.camera.baseLayer); }
+                }
+                state.map.setView([Number(snap.camera.lat), Number(snap.camera.lng)], Number(snap.camera.zoom) || 18, { animate: false });
+            }
+            [['inp-dispatch-keyword', 'keyword'], ['inp-dispatch-datetime', 'datetime'], ['inp-dispatch-address', 'address']].forEach(([id, key]) => {
+                const input = document.getElementById(id);
+                if (input && typeof state.dispatch?.[key] === 'string') input.value = state.dispatch[key];
+            });
+            try { renderDispatchUnitSelector(); } catch (_) {}
+            try { renderVehicleStatusOverview(); } catch (_) {}
+            window.planPermissions?.refresh?.();
+            if (hasContent) showToast('Laufende Übung vom Server wiederhergestellt.', 'success');
+        }
+        // Timer-Änderungen der Übungsleitung an alle verteilen (Gesamtabgleich enthält den Timerstand).
+        function broadcastTimerState() {
+            if (state.isStudentWindow || IS_OBSERVER_WINDOW) return;
+            broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(false));
+        }
+
         function handleIncomingSyncMessage(msg) {
             if (!msg) return;
             const syncDiagnosticBefore = SYNC_DIAGNOSTIC_TYPES.has(msg.type) ? getSyncDiagnosticState() : null;
@@ -9835,7 +9993,7 @@
                     window.planPermissions?.refresh?.();refreshVehicleStatusAction();
                     showStudentAlarmModal(msg.payload);
                 } else if (msg.type === 'STUDENT_ALARM_ACK' && !state.isStudentWindow) {
-                    showToast('Teilnehmer hat die Alarmierung bestätigt.', 'success');
+                    showToast(`${msg.senderName || 'Teilnehmer'} hat die Alarmierung bestätigt.`, 'success');
                 } else if (msg.type === 'DISPATCH_UPDATED' && msg.payload?.dispatch) {
                     state.dispatch = canonicalDispatch(msg.payload.dispatch);
                     updateDispatchHudBanner();
@@ -10591,17 +10749,19 @@
                 }
             });
 
-            document.getElementById('btn-timer-toggle').addEventListener('click', () => { if (state.isStudentWindow) return; if(state.timerRunning) pauseScenarioTimer(); else startScenarioTimer(false); });
+            document.getElementById('btn-timer-toggle').addEventListener('click', () => { if (state.isStudentWindow) return; if(state.timerRunning) pauseScenarioTimer(); else startScenarioTimer(false); broadcastTimerState(); });
             document.getElementById('btn-timer-speed').addEventListener('click', (e) => {
                 if (state.isStudentWindow) return;
                 const speeds = [1, 5, 15];
                 const next = speeds[(speeds.indexOf(state.timerSpeed) + 1) % speeds.length];
                 state.timerSpeed = next;
                 e.target.textContent = `${next}x`;
+                broadcastTimerState();
             });
             document.getElementById('btn-timer-reset').addEventListener('click', () => {
                 if (state.isStudentWindow) return;
                 resetScenarioTimer();
+                broadcastTimerState();
             });
 
             document.getElementById('btn-presentation-mode').addEventListener('click', () => {
@@ -10635,6 +10795,7 @@
             document.getElementById('inp-search-saved-scenarios').addEventListener('input', renderSavedScenariosList);
             document.getElementById('inp-import-json').addEventListener('change', (e) => {
                 if (e.target.files && e.target.files[0]) importScenarioJSON(e.target.files[0]);
+                e.target.value = '';
             });
 
             // „Neuer Einsatz“-Popup Listener

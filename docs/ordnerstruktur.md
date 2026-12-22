@@ -47,7 +47,8 @@ Digitale Planübungsplatte/
 │   ├── Installationsanleitung Digitale Planübungsplatte.pdf
 │   └── Technische Dokumentation Digitale Planübungsplatte.html
 ├── tests/                              # Automatisierte Prüfungen
-│   └── rechtepruefung.js               # Rechte-, Upload- und Pfadprüfung (npm run test:rechte)
+│   ├── rechtepruefung.js               # Rechte-, Upload- und Pfadprüfung (npm run test:rechte)
+│   └── synchronisation.js              # Neuladen, Wiederverbindung, Protokoll, Timer, Debriefing-Archiv (npm run test:sync)
 ├── CLAUDE.md                           # Arbeitsanweisungen & Leitplanken für Claude Code
 ├── LICENSE                             # Lizenzbedingungen (CC BY-NC-SA 4.0)
 ├── package.json                        # Projektmetadaten, Startskripte und Abhängigkeiten

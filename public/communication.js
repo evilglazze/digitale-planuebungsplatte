@@ -149,8 +149,27 @@ Erledigtmeldung: ${p.completionText}`;
         if(handled)notifyParticipantObserverUi('ASSIGNMENT_CHANGED');
         return handled;
     }
+    // Nach Neuladen oder Wiederverbindung: offene Aufträge vom Server übernehmen und den Bearbeitungsstand wiederherstellen.
+    function restoreMessages(messages){
+        if(!Array.isArray(messages))return 0;
+        const me=window.planRoleNetwork?.senderId?.();let restored=0,popupShown=false;
+        for(const raw of messages){
+            if(!raw||raw.type==='report')continue;
+            const p=normalizeAssignmentPayload({communicationMessage:raw,status:raw.status},'ASSIGNMENT_CREATED');
+            if(!p?.id)continue;
+            assignmentStore.set(p.id,{...(assignmentStore.get(p.id)||{}),...p});restored++;
+            if(!me)continue;
+            if(p.recipientId===me&&['acknowledged','active'].includes(p.status)){currentReceivedAssignmentId=p.id;processedAssignmentTransitions.add(`ASSIGNMENT_CREATED:${p.id}`);}
+            else if(p.recipientId===me&&p.status==='sent'&&!popupShown){currentReceivedAssignmentId=p.id;popupShown=showAssignmentPopup(p,'Neuer Auftrag','Auftrag bestätigen','ASSIGNMENT_ACK');}
+            else if(p.senderId===me&&p.status==='completion_sent'&&!popupShown){popupShown=showAssignmentPopup(p,'Auftrag erledigt','Erledigtmeldung bestätigen','ASSIGNMENT_COMPLETION_ACK');}
+        }
+        refreshCurrentAssignmentHud();refreshAssignmentUi();
+        if(restored)notifyParticipantObserverUi('ASSIGNMENT_RESTORED');
+        return restored;
+    }
     window.planCommunication = window.planCommunication || {};
     window.planCommunication.handleAssignmentPacket=handleAssignmentPacket;
+    window.planCommunication.restoreMessages=restoreMessages;
     window.addEventListener('plan-role-message',e=>{if(/^ASSIGNMENT_/.test(e.detail?.type||''))handleAssignmentPacket(e.detail);setTimeout(refreshAssignmentUi,0);});
     const oldRenderIncidentLog=renderIncidentLog;renderIncidentLog=function(){oldRenderIncidentLog();};
 

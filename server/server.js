@@ -372,11 +372,62 @@ function updateAuthoritativeState(session, packet) {
     session.incidentLog = Array.isArray(payload.incidentLog) ? payload.incidentLog : [];
     if (Array.isArray(payload.drawings)) session.drawings = JSON.parse(JSON.stringify(payload.drawings));
     if (Array.isArray(payload.tokens)) session.tokens = new Map(payload.tokens.filter(t => t && typeof t.uid === 'string').map(t => [t.uid, t]));
+    if (payload.dispatch && typeof payload.dispatch === 'object') session.dispatchState = JSON.parse(JSON.stringify(payload.dispatch));
+    const timer = cleanSessionTimer(payload.timer);
+    if (timer) session.timer = timer;
+    if (payload.camera && typeof payload.camera === 'object') session.lastCamera = { ...payload.camera };
   }
   if ((packet.type === 'DISPATCH_UPDATED' || packet.type === 'ALARM_RECEIVED') && payload.dispatch) {
     session.dispatchUnits = cleanUnits(payload.dispatch.units);
     Object.assign(session, canonicalStructuredDispatch(payload.dispatch));
+    session.dispatchState = JSON.parse(JSON.stringify(payload.dispatch));
   }
+  // Einzelne Lageänderungen der Übungsleitung auch im gespeicherten Gesamtstand nachziehen.
+  const snapshotPayload = session.lastSnapshot?.payload;
+  if (snapshotPayload) {
+    if (packet.type === 'WIND_UPDATED') { if (typeof payload.windAngle === 'number') snapshotPayload.windAngle = payload.windAngle; if (typeof payload.windSpeed === 'number') snapshotPayload.windSpeed = payload.windSpeed; }
+    if (packet.type === 'WEATHER_UPDATED') { if (typeof payload.weatherId === 'string') snapshotPayload.weatherId = payload.weatherId; if (typeof payload.temperature === 'number') snapshotPayload.temperature = payload.temperature; }
+    if (packet.type === 'HOME_STATION_UPDATED' && payload.homeStation && typeof payload.homeStation === 'object') snapshotPayload.homeStation = { ...payload.homeStation };
+  }
+  if (packet.type === 'CAMERA_SYNC' && Number.isFinite(Number(payload.lat)) && Number.isFinite(Number(payload.lng))) session.lastCamera = { lat: Number(payload.lat), lng: Number(payload.lng), zoom: Number(payload.zoom) || 18, baseLayer: typeof payload.baseLayer === 'string' ? payload.baseLayer : undefined };
+}
+
+function cleanSessionTimer(value) {
+  if (!value || typeof value !== 'object') return null;
+  const seconds = Number(value.seconds), speed = Number(value.speed) || 1, snapshotAt = Number(value.snapshotAt) || Date.now();
+  if (!Number.isFinite(seconds)) return null;
+  return { running: !!value.running, seconds: Math.max(0, seconds), speed: [1, 5, 15].includes(speed) ? speed : 1, snapshotAt };
+}
+function currentSessionTimer(session) {
+  const timer = session.timer;
+  if (!timer) return null;
+  const now = Date.now();
+  const elapsed = timer.running ? Math.max(0, Math.floor((now - timer.snapshotAt) / 1000)) * timer.speed : 0;
+  return { running: timer.running, seconds: timer.seconds + elapsed, speed: timer.speed, snapshotAt: now };
+}
+// Aktueller Gesamtstand der Sitzung: letzter Gesamtabgleich der Übungsleitung, ergänzt um alle seither
+// serverseitig geprüften Einzeländerungen (Zeichen, Zeichnungen, Status, Protokoll, Kräfte, Timer).
+function currentSessionSnapshot(session) {
+  if (!session?.lastSnapshot) return null;
+  const packet = JSON.parse(JSON.stringify(session.lastSnapshot));
+  const payload = packet.payload = packet.payload && typeof packet.payload === 'object' ? packet.payload : {};
+  payload.tokens = [...session.tokens.values()].map(token => JSON.parse(JSON.stringify(token)));
+  payload.drawings = JSON.parse(JSON.stringify(session.drawings || []));
+  payload.incidentLog = JSON.parse(JSON.stringify(session.incidentLog || []));
+  payload.vehicleStatuses = { ...(session.vehicleStatuses || {}) };
+  payload.vehicleStrengths = JSON.parse(JSON.stringify(session.vehicleStrengths || {}));
+  payload.dispatch = { ...(session.dispatchState || payload.dispatch || {}), units: { ...(session.dispatchUnits || {}) }, unitIds: [...(session.unitIds || [])], vehicleIds: [...(session.vehicleIds || [])] };
+  const timer = currentSessionTimer(session);
+  if (timer) payload.timer = timer;
+  if (!payload.camera && session.lastCamera) payload.camera = { ...session.lastCamera };
+  packet.messageId = `restore_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  packet.ts = Date.now();
+  return packet;
+}
+// Offene Aufträge und Meldungen eines Teilnehmers, damit sie nach dem Neuladen wieder angezeigt werden.
+function participantCommunicationMessages(session, participantId) {
+  if (!participantId) return [];
+  return [...session.messages.values()].filter(message => message && message.status !== 'closed' && (message.sender?.participantId === participantId || message.recipient?.participantId === participantId)).map(message => JSON.parse(JSON.stringify(message)));
 }
 
 function code() {
@@ -402,7 +453,7 @@ function broadcastPresence(session, value, except = null) {
   for (const client of session.clients) if (client !== except && (client.meta?.role === 'trainer' || isAuthorizedObserver(session,client))) send(client, value);
 }
 function participantList(session) {
-  return [...session.clients].filter(c => c.meta?.role === 'student').map(c => ({ senderId: c.meta.senderId, username: c.meta.username }));
+  return [...session.clients].filter(c => c.meta?.role === 'student' && c.readyState === WebSocket.OPEN).map(c => ({ senderId: c.meta.senderId, username: c.meta.username }));
 }
 function connectedStudent(session, senderId) {
   return [...session.clients].find(c => c.meta?.role === 'student' && c.meta.senderId === senderId) || null;
@@ -755,7 +806,9 @@ function findTacticalSymbolTypeReferences(symbolId){const rawScenarios=readJsonF
 function safeDebriefFilename(value,id){const fallback=`${id}.json`,raw=String(value||'');if(!raw||raw!==path.basename(raw)||raw.includes('..')||!/^debrief_[A-Za-z0-9_-]{1,180}\.json$/.test(raw))return fallback;return raw;}
 function availableDebriefFilename(requested){const ext='.json',stem=requested.slice(0,-ext.length);let name=requested,index=2;while(fs.existsSync(path.join(DEBRIEFINGS_DIR,name))){name=`${stem}-${index}${ext}`;index++;}return name;}
 function findDebriefFilesById(id){const legacy=path.join(DEBRIEFINGS_DIR,`${id}.json`);if(fs.existsSync(legacy))return[legacy];const matches=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;const file=path.join(DEBRIEFINGS_DIR,name);try{const d=JSON.parse(fs.readFileSync(file,'utf8'));if(d?.id===id)matches.push(file);}catch{}}return matches;}
-function resolveDebriefFile(id){const matches=findDebriefFilesById(id);if(matches.length>1){console.warn(`[DEBRIEFING] Mehrere Dateien mit interner ID ${id} gefunden.`);const error=new Error('duplicate');error.code='DUPLICATE_DEBRIEF_ID';throw error;}return matches[0]||null;}
+function newestFile(files){return [...files].sort((a,b)=>{try{return fs.statSync(b).mtimeMs-fs.statSync(a).mtimeMs;}catch{return 0;}})[0]||null;}
+// Mehrfach gespeicherte Debriefings (ältere Versionen) bleiben lesbar: Es gilt die zuletzt gespeicherte Datei.
+function resolveDebriefFile(id){const matches=findDebriefFilesById(id);if(matches.length>1)console.warn(`[DEBRIEFING] Mehrere Dateien mit interner ID ${id} gefunden – die neueste wird verwendet.`);return matches.length>1?newestFile(matches):(matches[0]||null);}
 function validateOrganization(value){if(!value||typeof value!=='object'||Array.isArray(value))return null;const rv=Array.isArray(value.vehicles)?value.vehicles:[],ru=Array.isArray(value.units)?value.units:[];if(rv.length>1000||ru.length>500)return null;const vehicleIds=new Set(),vehicles=[];for(const raw of rv){if(!raw||typeof raw!=='object')return null;const id=String(raw.id||'').trim().slice(0,100),symbolId=String(raw.symbolId||'').trim().slice(0,80),callSign=String(raw.callSign||'').trim().slice(0,120);if(!id||!symbolId||!callSign||vehicleIds.has(id))return null;vehicleIds.add(id);vehicles.push({id,symbolId,callSign,leaderEnabled:raw.leaderEnabled===true,defaultStrength:{leaders:Math.max(0,Math.min(99,Number(raw.defaultStrength?.leaders)||0)),crew:Math.max(0,Math.min(99,Number(raw.defaultStrength?.crew)||0)),pa:Math.max(0,Math.min(99,Number(raw.defaultStrength?.pa)||0))}})}const unitIds=new Set(),assigned=new Set(),units=[];for(const raw of ru){if(!raw||typeof raw!=='object')return null;const id=String(raw.id||'').trim().slice(0,100),name=String(raw.name||'').trim().slice(0,160),type=String(raw.type||'').trim().slice(0,80);if(!id||!name||unitIds.has(id)||!Array.isArray(raw.vehicleIds))return null;unitIds.add(id);const refs=[];for(const v of raw.vehicleIds){const vehicleId=String(v);if(!vehicleIds.has(vehicleId)||assigned.has(vehicleId))return null;assigned.add(vehicleId);refs.push(vehicleId)}units.push({id,name,type,vehicleIds:refs,leaderEnabled:raw.leaderEnabled===true})}return{formatVersion:3,incidentCommand:{enabled:value.incidentCommand?.enabled===true,leaderEnabled:value.incidentCommand?.enabled===true&&value.incidentCommand?.leaderEnabled===true,vehicleId:vehicleIds.has(String(value.incidentCommand?.vehicleId||''))?String(value.incidentCommand.vehicleId):null},vehicles,units}}
 function validateScenarioOrganization(value){if(value==null)return undefined;if(typeof value!=='object'||Array.isArray(value))return null;if(Array.isArray(value.vehicles)||Array.isArray(value.units))return validateOrganization(value);const unitIds=[...new Set((Array.isArray(value.unitIds)?value.unitIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,500);const additionalVehicleIds=[...new Set((Array.isArray(value.additionalVehicleIds)?value.additionalVehicleIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,1000),unitLeaderIds=[...new Set((Array.isArray(value.leadership?.unitLeaderIds)?value.leadership.unitLeaderIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,500),vehicleLeaderIds=[...new Set((Array.isArray(value.leadership?.vehicleLeaderIds)?value.leadership.vehicleLeaderIds:[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,1000);return{formatVersion:2,incidentCommand:{enabled:value.incidentCommand?.enabled===true,leaderEnabled:value.incidentCommand?.enabled===true&&value.incidentCommand?.leaderEnabled===true},unitIds,additionalVehicleIds,leadership:{unitLeaderIds,vehicleLeaderIds}}}
 function readOrganization(){try{return validateOrganization(JSON.parse(fs.readFileSync(ORGANIZATION_FILE,'utf8')))||{formatVersion:3,incidentCommand:{enabled:false,leaderEnabled:false,vehicleId:null},vehicles:[],units:[]}}catch(e){if(e.code!=='ENOENT')console.warn(`Organisationsdatei konnte nicht gelesen werden: ${e.message}`);return{formatVersion:3,incidentCommand:{enabled:false,leaderEnabled:false,vehicleId:null},vehicles:[],units:[]}}}
@@ -843,10 +896,10 @@ const server = http.createServer((req, res) => {
     })).catch(error=>{if(error?.message==='large')return sendJson(res,413,{error:'Request ist zu groß.'});if(error?.message==='json')return sendJson(res,400,{error:'Ungültige JSON-Daten.'});console.error('[VEHICLE-TYPES] Aktualisieren fehlgeschlagen:',error);return sendJson(res,500,{error:'Fahrzeugtyp konnte nicht dauerhaft gespeichert werden.'});});
     return queueVehicleTypeMutation(async()=>{const current=readVehicleTypes(),index=current.vehicleTypes.findIndex(x=>x.id===id);if(index<0)return sendJson(res,404,{error:'Fahrzeugtyp nicht gefunden.'});let references;try{references=findVehicleTypeReferences(id);}catch(error){console.error('[VEHICLE-TYPES] Referenzprüfung fehlgeschlagen:',error);return sendJson(res,500,{error:'Referenzen des Fahrzeugtyps konnten nicht zuverlässig geprüft werden.'});}if(references.organizationVehicleIds.length||references.scenarioIds.length)return sendJson(res,409,{error:'Der Fahrzeugtyp wird noch verwendet.',references});await writeVehicleTypesAtomic({...current,vehicleTypes:current.vehicleTypes.filter(x=>x.id!==id)});return sendJson(res,200,{ok:true,id});}).catch(error=>{console.error('[VEHICLE-TYPES] Löschen fehlgeschlagen:',error);return sendJson(res,500,{error:'Fahrzeugtyp konnte nicht dauerhaft gelöscht werden.'});});
   }
-  if(req.method==='GET'&&url.pathname==='/api/debriefings'){const items=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;try{const d=JSON.parse(fs.readFileSync(path.join(DEBRIEFINGS_DIR,name),'utf8'));items.push({id:d.id,filename:name,sessionCode:d.sessionCode??null,title:d.title,address:d.address,startedAt:d.startedAt,endedAt:d.endedAt})}catch{}}return sendJson(res,200,{debriefings:items.sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)))})};
-  if(req.method==='POST'&&url.pathname==='/api/debriefings')return readJsonBody(req).then(b=>{const d=b.debrief;if(!d||typeof d!=='object'||!Array.isArray(d.events))return sendJson(res,400,{error:'Ungueltige Debriefing-Daten.'});const id=String(d.id||`debrief_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,120);d.id=id;const json=JSON.stringify(d,null,2);if(Buffer.byteLength(json)>20*1024*1024)return sendJson(res,413,{error:'Debriefing ist groesser als 20 MB.'});const filename=availableDebriefFilename(safeDebriefFilename(b.filename,id));fs.writeFileSync(path.join(DEBRIEFINGS_DIR,filename),json,{flag:'wx'});return sendJson(res,201,{ok:true,id,filename})}).catch(e=>{console.error('Debriefing konnte nicht gespeichert werden:',e);return sendJson(res,400,{error:'Debriefing konnte nicht gespeichert werden.'})});
+  if(req.method==='GET'&&url.pathname==='/api/debriefings'){const items=[];for(const name of fs.readdirSync(DEBRIEFINGS_DIR)){if(!name.endsWith('.json'))continue;try{const d=JSON.parse(fs.readFileSync(path.join(DEBRIEFINGS_DIR,name),'utf8'));const mtime=fs.statSync(path.join(DEBRIEFINGS_DIR,name)).mtimeMs,previous=items.findIndex(x=>x.id===d.id);const item={id:d.id,filename:name,sessionCode:d.sessionCode??null,title:d.title,address:d.address,startedAt:d.startedAt,endedAt:d.endedAt,_mtime:mtime};if(previous<0)items.push(item);else if(items[previous]._mtime<mtime)items[previous]=item;}catch{}}items.forEach(x=>delete x._mtime);return sendJson(res,200,{debriefings:items.sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)))})};
+  if(req.method==='POST'&&url.pathname==='/api/debriefings')return readJsonBody(req).then(b=>{const d=b.debrief;if(!d||typeof d!=='object'||!Array.isArray(d.events))return sendJson(res,400,{error:'Ungueltige Debriefing-Daten.'});const id=String(d.id||`debrief_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,120);d.id=id;const json=JSON.stringify(d,null,2);if(Buffer.byteLength(json)>20*1024*1024)return sendJson(res,413,{error:'Debriefing ist groesser als 20 MB.'});let existing=[];try{existing=findDebriefFilesById(id);}catch{existing=[];}const filename=existing.length?path.basename(newestFile(existing)):availableDebriefFilename(safeDebriefFilename(b.filename,id));const target=path.join(DEBRIEFINGS_DIR,filename);if(existing.length){const tmp=`${target}.${process.pid}.${Date.now()}.tmp`;fs.writeFileSync(tmp,json);fs.renameSync(tmp,target);}else fs.writeFileSync(target,json,{flag:'wx'});return sendJson(res,existing.length?200:201,{ok:true,id,filename,updated:existing.length>0})}).catch(e=>{console.error('Debriefing konnte nicht gespeichert werden:',e);return sendJson(res,400,{error:'Debriefing konnte nicht gespeichert werden.'})});
   if(req.method==='GET'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});return sendJson(res,200,{debrief:JSON.parse(fs.readFileSync(file,'utf8'))})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});return sendJson(res,404,{error:'Debriefing nicht gefunden.'})}}
-  if(req.method==='DELETE'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});const filename=path.basename(file);fs.unlinkSync(file);return sendJson(res,200,{ok:true,id,filename})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});console.error('Debriefing konnte nicht gelöscht werden:',e);return sendJson(res,500,{error:'Debriefing konnte nicht gelöscht werden.'})}};
+  if(req.method==='DELETE'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});const filename=path.basename(file);for(const match of findDebriefFilesById(id))fs.unlinkSync(match);return sendJson(res,200,{ok:true,id,filename})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});console.error('Debriefing konnte nicht gelöscht werden:',e);return sendJson(res,500,{error:'Debriefing konnte nicht gelöscht werden.'})}};
   if(req.method==='GET'&&url.pathname==='/api/organization')return sendJson(res,200,{organization:readOrganization()});
   if(req.method==='PUT'&&url.pathname==='/api/organization')return readJsonBody(req).then(async b=>{const organization=validateOrganization(b.organization);if(!organization)return sendJson(res,400,{error:'Ungültige Organisationsdaten.'});await writeOrganizationAtomic(organization);return sendJson(res,200,{ok:true,organization})}).catch(e=>{console.error('Organisation konnte nicht gespeichert werden:',e);return sendJson(res,500,{error:'Organisation konnte nicht dauerhaft gespeichert werden.'})});
   if(req.method==='GET'&&url.pathname==='/api/scenarios')return sendJson(res,200,{scenarios:readScenarios()});
@@ -917,7 +970,7 @@ wss.on('connection', (ws, req) => {
       const senderId = String(msg.senderId || '').slice(0, 100);
       if (!senderId) return send(ws, { kind: 'ERROR', message: 'Ungültige Teilnehmer-ID.' });
       if (msg.role === 'student') {
-        const duplicate = [...session.clients].find(client => client.meta?.role === 'student' && client.meta.username === username && client.readyState === WebSocket.OPEN);
+        const duplicate = [...session.clients].find(client => client.meta?.role === 'student' && client.meta.username === username && client.meta.senderId !== senderId && client.readyState === WebSocket.OPEN);
         if (duplicate) return send(ws, { kind: 'ERROR', message: 'Dieser Teilnehmername ist in der Sitzung bereits verbunden.' });
         const previous = [...session.roleAssignments.entries()].find(([, item]) => item.username === username);
         if (previous && previous[0] !== senderId) {
@@ -926,10 +979,20 @@ wss.on('connection', (ws, req) => {
           session.roleAssignments.set(senderId, { ...assignment, senderId, username });
         }
       }
+      // Eine noch offene Altverbindung desselben Fensters (z. B. nach Netzwerkabbruch oder Neuladen) wird ersetzt.
+      for (const stale of [...session.clients].filter(client => client !== ws && client.meta?.role === msg.role && client.meta.senderId === senderId)) {
+        session.clients.delete(stale);
+        send(stale, { kind: 'ERROR', code: 'REPLACED', message: 'Dieses Fenster wurde durch eine neuere Verbindung desselben Teilnehmers bzw. derselben Übungsleitung ersetzt (z. B. ein weiterer Tab).' });
+        setTimeout(() => { try { stale.terminate(); } catch (_) {} }, 200);
+      }
       ws.meta = { sessionCode, senderId, role: msg.role, username };
       session.clients.add(ws);
       if (msg.role === 'trainer') session.trainerId = senderId;
-      send(ws, { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId });
+      const joinAck = { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId };
+      // Die Übungsleitung erhält nach einem Neuladen den laufenden Stand zurück, statt ihn mit einem leeren Stand zu überschreiben.
+      if (msg.role === 'trainer') joinAck.restore = currentSessionSnapshot(session);
+      if (msg.role === 'student') joinAck.communicationMessages = participantCommunicationMessages(session, senderId);
+      send(ws, joinAck);
       if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) });
       if (msg.role === 'trainer' || msg.role === 'observer') {
         send(ws, { kind: 'PRESENCE_LIST', participants: participantList(session) });
@@ -937,7 +1000,9 @@ wss.on('connection', (ws, req) => {
       if (msg.role === 'student') {
         broadcastPresence(session, { kind: 'PRESENCE_JOIN', senderId, username });
         broadcastRoleAssignments(session);
-        if (session.lastSnapshot) send(ws, { kind: 'SYNC', packet: session.lastSnapshot });
+        if (isAuthorizedObserver(session, ws)) send(ws, { kind: 'PRESENCE_LIST', participants: participantList(session) });
+        const snapshot = currentSessionSnapshot(session);
+        if (snapshot) send(ws, { kind: 'SYNC', packet: snapshot });
       }
       return;
     }
@@ -1123,11 +1188,14 @@ wss.on('connection', (ws, req) => {
           };
         }
       }
-    } else if(packet.type==='STATUS_REPORT_ADDED'){
+    }
+    if(packet.type==='STATUS_REPORT_ADDED'){
       const incoming=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog:[],allowedTypes=new Set(['status','alarmlevel','realarm']);
       const known=new Set((session.incidentLog||[]).map(e=>`${e.type}|${e.time}|${e.actor||''}|${e.text||''}|${e.to||''}`));
       for(const raw of incoming){if(!raw||!allowedTypes.has(raw.type))continue;const entry={...raw,actor:ws.meta.role==='student'?ws.meta.username:String(raw.actor||'Übungsleitung')};const key=`${entry.type}|${entry.time}|${entry.actor}|${entry.text||''}|${entry.to||''}`;if(!known.has(key)){session.incidentLog.push(entry);known.add(key)}}
       packet.payload={...(packet.payload||{}),incidentLog:[...session.incidentLog]};if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
+    } else if (ws.meta.role === 'trainer') {
+      // Übrige Pakete der Übungsleitung wurden oben bereits übernommen.
     } else if (packet.type === 'VEHICLE_STATUS_CHANGED') {
       const code = Number(packet.payload?.code), vehicleId=String(packet.payload?.vehicleId||'');
       if (![0,1,2,3,4,5,6].includes(code)) { logSyncReject(session,ws,packet,'INVALID_STATUS',{vehicleId:vehicleId||null}); return; }
@@ -1179,6 +1247,12 @@ wss.on('connection', (ws, req) => {
       const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
       for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert});}
     }
+    if(packet.type==='STUDENT_ALARM_ACK'&&ws.meta.role==='student'){
+      const assignment=session.roleAssignments.get(ws.meta.senderId)||null,org=readOrganization();
+      const entry={type:'alarm_ack',id:`alarmack_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),actor:ws.meta.username,roleLabel:assignment?roleLabelForContext(assignment.role,assignment.targetId,org):'Teilnehmer',keyword:cleanText(packet.payload?.keyword,200)};
+      session.incidentLog.push(entry);if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
+      packet.payload={...(packet.payload||{}),actor:ws.meta.username,roleLabel:entry.roleLabel,incidentLog:[...session.incidentLog]};
+    }
     if(packet.type==='DRAWINGS_SYNC'&&Array.isArray(packet.payload?.drawings)){
       if(ws.meta.role==='student'){
         // Teilnehmende dürfen nur eigene Zeichnungen anlegen, ändern oder löschen; alle übrigen bleiben unverändert.
@@ -1190,7 +1264,7 @@ wss.on('connection', (ws, req) => {
       const diagnosticServerAfter=getServerDiagnosticState(session);
       logSyncDiagnostic('SERVER_ACCEPT',session,ws,packet,{serverStateAfter:diagnosticServerAfter,fullSyncComparison:packet.type==='FULL_SYNC'?{clientPayload:summarizeDiagnosticPayload('FULL_SYNC',packet.payload||{}),serverBefore:diagnosticServerBefore,serverAfter:diagnosticServerAfter,diff:fullSyncDiagnosticDiff(diagnosticServerBefore,diagnosticServerAfter)}:undefined});
     }
-    const communicationEvent=ASSIGNMENT_MESSAGE_EVENTS.has(packet.type)||packet.type==='COMMUNICATION_REPORT_CREATED'||packet.type==='CONTROL_CENTER_MESSAGE'||packet.type==='CONTROL_CENTER_ACK';
+    const communicationEvent=ASSIGNMENT_MESSAGE_EVENTS.has(packet.type)||packet.type==='COMMUNICATION_REPORT_CREATED'||packet.type==='CONTROL_CENTER_MESSAGE'||packet.type==='CONTROL_CENTER_ACK'||packet.type==='STATUS_REPORT_ADDED'||packet.type==='REALARM_REQUESTED'||packet.type==='STUDENT_ALARM_ACK';
     if(communicationEvent){
       const logPacket={senderId:'server',senderRole:'server',senderName:'Server',messageId:`incident_log_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,type:'INCIDENT_LOG_SYNC',payload:{incidentLog:[...(session.incidentLog||[])]},ts:Date.now()};
       for(const client of session.clients)if(client.readyState===WebSocket.OPEN){logSyncDiagnostic('SERVER_SEND',session,client,logPacket,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});send(client,{kind:'SYNC',packet:logPacket});}
@@ -1214,6 +1288,8 @@ wss.on('connection', (ws, req) => {
     if (!ws.meta) return;
     const session = sessions.get(ws.meta.sessionCode);
     if (!session) return;
+    // Bereits durch eine neue Verbindung desselben Fensters ersetzt: keine Abmeldung verteilen.
+    if (!session.clients.has(ws)) return;
     const observerId=ws.meta.senderId;
     const hasObserverSubscription=session.observerSubscriptions.has(observerId)||session.observerStateSubscriptions.has(observerId);
     if(isAuthorizedObserver(session,ws)||hasObserverSubscription)cleanupObserverSubscriptionsFor(session,observerId,'SOCKET_CLOSE');
