@@ -5000,7 +5000,7 @@
             if(state.selected3dKind==='token'){
                 const tok=state.tokens.find(t=>t.uid===state.selected3dId);
                 if(!canEdit3dToken(tok)){showToast('Dieses Zeichen wurde von der Übungsleitung gesetzt und kann nicht gelöscht werden.','info');return;}
-                state.tokens=state.tokens.filter(t=>t.uid!==state.selected3dId);state.selectedTokenId=null;renderAllTokens();broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens});
+                state.tokens=state.tokens.filter(t=>t.uid!==state.selected3dId);state.selectedTokenId=null;renderAllTokens();broadcastTokenRemoval([tok.uid]);
             }
             else if(state.selected3dKind==='drawing'){
                 const drawing=state.drawings.find(d=>d.id===state.selected3dId);
@@ -5009,7 +5009,7 @@
             }
             select3dItem(null,null);updateInspectorPanel();updateDispatchHudBanner();
         }
-        function revealSelected3dToken(){const tok=state.tokens.find(t=>t.uid===state.selected3dId);if(!tok?.hidden||state.isStudentWindow)return;tok.hidden=false;renderAllTokens();broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,manualReveal:true,revealed:[{uid:tok.uid,label:tok.label||'Objekt',image:tok.linkedImage?JSON.parse(JSON.stringify(tok.linkedImage)):null}]});refresh3dTacticalContent();select3dItem('token',tok.uid);}
+        function revealSelected3dToken(){const tok=state.tokens.find(t=>t.uid===state.selected3dId);if(!tok?.hidden||state.isStudentWindow)return;tok.hidden=false;renderAllTokens();broadcastTokenChange(tok,['hidden'],{manualReveal:true,revealed:[{uid:tok.uid,label:tok.label||'Objekt',image:tok.linkedImage?JSON.parse(JSON.stringify(tok.linkedImage)):null}]});refresh3dTacticalContent();select3dItem('token',tok.uid);}
         function openSelected3dImage(){const tok=state.tokens.find(t=>t.uid===state.selected3dId);if(tok?.linkedImage?.url&&!tok.hidden)openControlCenterImageViewer(tok.linkedImage);}
 
         function enterPrototype3d() {
@@ -5308,7 +5308,6 @@
         }
 
         function endMissionAndReturnHome() {
-            autoRevealedTokenIds.clear();
             if (state.isStudentWindow) return;
             resetScenarioTimer();
             state.tokens = [];
@@ -5597,12 +5596,12 @@
         async function openTacticalSymbolManagement(){if(!tacticalSymbolManagementAllowed()){showToast('Diese Verwaltung ist nur für die Übungsleitung verfügbar.','error');return}const modal=document.getElementById('tactical-symbol-types-modal');modal.classList.remove('hidden');modal.classList.add('flex');clearTacticalSymbolMessages();resetTacticalSymbolEditor();await loadTacticalSymbolManagementList();try{lucide.createIcons()}catch{}}
         function closeTacticalSymbolManagement(){const modal=document.getElementById('tactical-symbol-types-modal');modal?.classList.add('hidden');modal?.classList.remove('flex');resetTacticalSymbolEditor()}
         function validateTacticalSymbolForm(){const mode=tacticalSymbolManagementState.mode,id=mode==='edit'?tacticalSymbolManagementState.original.id:document.getElementById('tactical-symbol-id').value.trim(),category=mode==='edit'?tacticalSymbolManagementState.original.category:document.getElementById('tactical-symbol-category').value,name=document.getElementById('tactical-symbol-name').value.trim(),defaultLabel=document.getElementById('tactical-symbol-default-label').value.trim();if(!id||!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id))return{error:'Die technische ID ist ungültig.'};if(!TACTICAL_SYMBOL_CATEGORIES.has(category))return{error:'Die Kategorie ist ungültig.'};if(!name||name.length>120)return{error:'Der Name ist erforderlich und darf maximal 120 Zeichen lang sein.'};if(!defaultLabel||defaultLabel.length>80)return{error:'Die Standardbeschriftung ist erforderlich und darf maximal 80 Zeichen lang sein.'};let svg=tacticalSymbolManagementState.removeSvg?null:(tacticalSymbolManagementState.pendingSvg??tacticalSymbolManagementState.original?.svg??null);if(svg!==null&&!/^\s*<svg(?:\s|>)/i.test(svg))return{error:'Die SVG-Daten sind ungültig.'};return{symbol:{id,category,name,defaultLabel,svg}}}
-        async function saveTacticalSymbol(event){event?.preventDefault();if(!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;const checked=validateTacticalSymbolForm();if(checked.error){setTacticalSymbolMessage('tactical-symbol-form-error',checked.error);return}setTacticalSymbolBusy(true);setTacticalSymbolMessage('tactical-symbol-form-error');try{const mode=tacticalSymbolManagementState.mode,url=mode==='edit'?`/api/tactical-symbol-types/${encodeURIComponent(tacticalSymbolManagementState.original.id)}`:'/api/tactical-symbol-types',method=mode==='edit'?'PUT':'POST';const result=await parseTacticalSymbolResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({symbol:checked.symbol})}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList(result.symbol?.id||checked.symbol.id);broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(checked.symbol.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();renderNewMissionHazardPreviews()}}catch{}showToast(`${checked.symbol.name} wurde gespeichert.`,'success')}catch(e){setTacticalSymbolMessage('tactical-symbol-form-error',e.message);showToast(e.message,'error')}finally{setTacticalSymbolBusy(false)}}
+        async function saveTacticalSymbol(event){event?.preventDefault();if(!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;const checked=validateTacticalSymbolForm();if(checked.error){setTacticalSymbolMessage('tactical-symbol-form-error',checked.error);return}setTacticalSymbolBusy(true);setTacticalSymbolMessage('tactical-symbol-form-error');try{const mode=tacticalSymbolManagementState.mode,url=mode==='edit'?`/api/tactical-symbol-types/${encodeURIComponent(tacticalSymbolManagementState.original.id)}`:'/api/tactical-symbol-types',method=mode==='edit'?'PUT':'POST';const result=await parseTacticalSymbolResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({symbol:checked.symbol})}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList(result.symbol?.id||checked.symbol.id);broadcastLiveSync('TOKENS_SYNC',{changed:[],removed:[],catalogRefresh:true});try{if(checked.symbol.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();renderNewMissionHazardPreviews()}}catch{}showToast(`${checked.symbol.name} wurde gespeichert.`,'success')}catch(e){setTacticalSymbolMessage('tactical-symbol-form-error',e.message);showToast(e.message,'error')}finally{setTacticalSymbolBusy(false)}}
         async function handleTacticalSymbolSvgFile(event){const file=event.target.files?.[0];if(!file)return;try{const text=await file.text(),error=validateLocalVehicleSvg(text,file);if(error)throw new Error(error);tacticalSymbolManagementState.pendingSvg=text;tacticalSymbolManagementState.removeSvg=false;renderTacticalSymbolPreview();setTacticalSymbolMessage('tactical-symbol-form-error')}catch(e){event.target.value='';setTacticalSymbolMessage('tactical-symbol-form-error',e.message)}}
         function removeTacticalSymbolSvg(){tacticalSymbolManagementState.pendingSvg=null;tacticalSymbolManagementState.removeSvg=true;const f=document.getElementById('tactical-symbol-svg-file');if(f)f.value='';renderTacticalSymbolPreview()}
         function startTacticalSymbolDelete(){const item=tacticalSymbolManagementState.original;if(!item||tacticalSymbolManagementState.busy)return;tacticalSymbolManagementState.pendingDelete={...item};document.getElementById('tactical-symbol-form').classList.add('hidden');document.getElementById('tactical-symbol-delete-confirm').classList.remove('hidden');document.getElementById('tactical-symbol-delete-text').textContent=`„${item.name}“ (${item.id}, Kategorie ${item.category}) endgültig löschen?`;setTacticalSymbolMessage('tactical-symbol-delete-error')}
         function cancelTacticalSymbolDelete(){if(tacticalSymbolManagementState.original)populateTacticalSymbolEditor('edit',tacticalSymbolManagementState.original);else resetTacticalSymbolEditor()}
-        async function confirmTacticalSymbolDelete(){const item=tacticalSymbolManagementState.pendingDelete;if(!item||!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;setTacticalSymbolBusy(true);try{await parseTacticalSymbolResponse(await fetch(`/api/tactical-symbol-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList();resetTacticalSymbolEditor();broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(item.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();renderNewMissionHazardPreviews()}}catch{}showToast(`${item.name} wurde gelöscht.`,'success')}catch(e){let message=e.message;if(e.status===409&&e.payload?.references?.scenarioIds)message+=` Szenarien: ${e.payload.references.scenarioIds.slice(0,8).join(', ')||'–'}`;setTacticalSymbolMessage('tactical-symbol-delete-error',message);showToast(message,'error')}finally{setTacticalSymbolBusy(false)}}
+        async function confirmTacticalSymbolDelete(){const item=tacticalSymbolManagementState.pendingDelete;if(!item||!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;setTacticalSymbolBusy(true);try{await parseTacticalSymbolResponse(await fetch(`/api/tactical-symbol-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList();resetTacticalSymbolEditor();broadcastLiveSync('TOKENS_SYNC',{changed:[],removed:[],catalogRefresh:true});try{if(item.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();renderNewMissionHazardPreviews()}}catch{}showToast(`${item.name} wurde gelöscht.`,'success')}catch(e){let message=e.message;if(e.status===409&&e.payload?.references?.scenarioIds)message+=` Szenarien: ${e.payload.references.scenarioIds.slice(0,8).join(', ')||'–'}`;setTacticalSymbolMessage('tactical-symbol-delete-error',message);showToast(message,'error')}finally{setTacticalSymbolBusy(false)}}
 
         // =========================================================================
         // 5. TAKTISCHE ZEICHEN PALETTE & PLATZIERUNG AUF DER PLATTE
@@ -5746,31 +5745,84 @@
             };
 
             state.tokens.push(token);
+            broadcastLiveSync('TOKEN_ADDED', { token });
+            // Beim Aufstellen kann die Erkundung bereits sofort auslösen.
             const revealed = checkProximityReveal(token);
             renderAllTokens();
             selectToken(token.uid);
-            broadcastLiveSync('TOKEN_ADDED', { token, tokens: revealed ? state.tokens : null });
-            // Beim Aufstellen kann die Erkundung bereits sofort ausloesen. Das normale
-            // TOKEN_ADDED-Event protokolliert nur das Aufstellen, daher die Aufdeckung
-            // zusaetzlich als eigener TOKENS_SYNC mit Erkundungs-Metadaten senden.
-            if (revealed) {
-                broadcastLiveSync('TOKENS_SYNC', {
-                    tokens: state.tokens,
-                    autoReveal: true,
-                    revealed: token._lastAutoRevealed || [],
-                    explorer: { uid: token.uid, label: token.label || 'Einheit' }
-                });
-                token._lastAutoRevealed = [];
-            }
+            if (revealed) broadcastAutoReveal(token, token._lastAutoRevealed);
         }
 
-        const autoRevealedTokenIds = new Set();
-        function rememberAutoReveals(payload={}) {
-            if (!payload.autoReveal || !Array.isArray(payload.revealed)) return;
-            payload.revealed.forEach(item => { if (item?.uid) autoRevealedTokenIds.add(item.uid); });
+        // Verteilt nur die genannten Merkmale eines Zeichens. So bleiben gleichzeitige Änderungen
+        // anderer am selben oder an anderen Zeichen erhalten.
+        function broadcastTokenChange(token, fields, meta = {}) {
+            const patch = { uid: token.uid };
+            fields.forEach(field => { patch[field] = token[field] === undefined ? null : token[field]; });
+            broadcastLiveSync('TOKENS_SYNC', { changed: [patch], removed: [], ...meta });
         }
-        function preserveRevealedVisibility(tokens) {
-            return (Array.isArray(tokens) ? tokens : []).map(token => autoRevealedTokenIds.has(token?.uid) ? {...token, hidden:false} : token);
+        function broadcastTokenRemoval(uids) {
+            if (uids.length) broadcastLiveSync('TOKENS_SYNC', { changed: [], removed: uids });
+        }
+        function broadcastAutoReveal(explorer, revealed = []) {
+            if (!revealed.length) return;
+            broadcastLiveSync('TOKENS_SYNC', { changed: revealed.map(item => ({ uid: item.uid, hidden: false })), removed: [], autoReveal: true, revealed, explorer: { uid: explorer.uid, label: explorer.label || 'Einheit' } });
+        }
+        // Zeichen, die durch eine Bewegung anderer aufgedeckt werden: Verteilt wird erst nach Abschluss
+        // der Empfangsverarbeitung, weil währenddessen keine eigenen Pakete gesendet werden.
+        function revealAfterRemoteMove(token) {
+            if (!checkProximityReveal(token)) return false;
+            const revealed = token._lastAutoRevealed;
+            setTimeout(() => broadcastAutoReveal(token, revealed), 0);
+            return true;
+        }
+
+        // Eigene Zeichenänderungen, die der Server noch nicht bestätigt hat (Nachrichten-ID → Paket).
+        // Bis zur Bestätigung haben sie Vorrang vor eintreffenden älteren Werten; nach einem
+        // Verbindungsabbruch werden sie erneut gesendet.
+        const TOKEN_PACKET_TYPES = new Set(['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC']);
+        const unconfirmedTokenPackets = new Map();
+        let lastTokenReplacementId = null;
+        function trackOwnTokenPacket(packet) {
+            if (SYNC_MODE !== 'network') return;
+            if (packet.type === 'FULL_SYNC' && !state.isStudentWindow && packet.payload?.keepTokens !== true) {
+                // Die Übungsleitung ersetzt die ganze Lage; ältere Einzeländerungen sind damit überholt.
+                unconfirmedTokenPackets.clear();
+                lastTokenReplacementId = packet.messageId;
+            } else if (TOKEN_PACKET_TYPES.has(packet.type) && (packet.type !== 'TOKEN_MOVED' || packet.payload?.final === true)) {
+                packet.payload = JSON.parse(JSON.stringify(packet.payload));
+                unconfirmedTokenPackets.set(packet.messageId, packet);
+            }
+        }
+        function ownTokenFieldPending(uid, field) {
+            for (const { type, payload } of unconfirmedTokenPackets.values()) {
+                if (type === 'TOKEN_ADDED' && payload.token?.uid === uid) return true;
+                if (type === 'TOKEN_MOVED' && payload.uid === uid && ['x', 'y', 'lat', 'lng'].includes(field)) return true;
+                if (type === 'TOKENS_SYNC' && (payload.changed || []).some(patch => patch.uid === uid && field in patch)) return true;
+            }
+            return false;
+        }
+        // Übernimmt geänderte und gelöschte Zeichen; liefert die IDs der tatsächlich betroffenen Zeichen.
+        function applyTokenChanges(payload) {
+            const touched = new Set(), removed = new Set(Array.isArray(payload.removed) ? payload.removed : []);
+            if (removed.size) {
+                state.tokens = state.tokens.filter(token => { if (!removed.has(token.uid)) return true; touched.add(token.uid); return false; });
+                if (state.selected3dKind === 'token' && touched.has(state.selected3dId)) select3dItem(null, null);
+                if (touched.has(state.selectedTokenId)) state.selectedTokenId = null;
+            }
+            (Array.isArray(payload.changed) ? payload.changed : []).forEach(patch => {
+                const token = state.tokens.find(t => t.uid === patch?.uid);
+                if (!token) {
+                    // Nur vollständige Zeichen anlegen; eine Teiländerung an einem gelöschten Zeichen verfällt.
+                    if (patch?.uid && patch.symbolId) { state.tokens.push({ ...patch, ownerRole: patch.ownerRole || 'trainer' }); touched.add(patch.uid); }
+                    return;
+                }
+                Object.keys(patch).forEach(field => {
+                    if (field === '__proto__' || JSON.stringify(token[field]) === JSON.stringify(patch[field]) || ownTokenFieldPending(token.uid, field)) return;
+                    token[field] = patch[field];
+                    touched.add(token.uid);
+                });
+            });
+            return touched;
         }
 
         const RECON_SYMBOL_IDS = new Set([
@@ -5781,7 +5833,8 @@
         ]);
 
         function checkProximityReveal(moverToken) {
-            if (!moverToken || moverToken.hidden) return false;
+            // Über Aufdeckungen entscheidet allein das Fenster der Übungsleitung, damit alle dieselbe Lage sehen.
+            if (state.isStudentWindow || !moverToken || moverToken.hidden) return false;
             if (!RECON_SYMBOL_IDS.has(moverToken.symbolId)) return false;
 
             const revealRadiusPx = 90;
@@ -5790,7 +5843,6 @@
 
             state.tokens.forEach(target => {
                 if (!target.hidden || target.uid === moverToken.uid || target.revealMode === 'manual') return;
-                if (autoRevealedTokenIds.has(target.uid)) { target.hidden = false; return; }
                 let closeEnough = false;
                 if (isGeoAnchoredMode() && typeof moverToken.lat === 'number' && typeof target.lat === 'number') {
                     closeEnough = metersBetweenGeo(moverToken.lat, moverToken.lng, target.lat, target.lng) <= revealRadiusMeters;
@@ -5798,7 +5850,6 @@
                     closeEnough = Math.hypot(target.x - moverToken.x, target.y - moverToken.y) <= revealRadiusPx;
                 }
                 if (closeEnough) {
-                    autoRevealedTokenIds.add(target.uid);
                     target.hidden = false;
                     revealedItems.push(target);
                 }
@@ -5884,18 +5935,15 @@
             state.activeDragPosition = null;
         }
 
-        // Gemeinsamer Abschluss einer Verschiebung in 2D und 3D. Verteilt wird nur die Bewegung;
-        // die ganze Zeichenliste geht nur mit, wenn dabei etwas aufgedeckt wurde.
+        // Gemeinsamer Abschluss einer Verschiebung in 2D und 3D.
         function finishTokenMove(token, moved, from = {}) {
-            const revealed = checkProximityReveal(token);
-            if (revealed) {
+            if (moved) {
+                broadcastLiveSync('TOKEN_MOVED', { uid: token.uid, x: token.x, y: token.y, lat: token.lat, lng: token.lng, ...from, final: true });
+            }
+            if (checkProximityReveal(token)) {
                 renderAllTokens();
                 updateInspectorPanel();
-                broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens, autoReveal: true, revealed: token._lastAutoRevealed || [], explorer: { uid: token.uid, label: token.label || 'Einheit' } });
-                token._lastAutoRevealed = [];
-            }
-            if (moved) {
-                broadcastLiveSync('TOKEN_MOVED', { uid: token.uid, x: token.x, y: token.y, lat: token.lat, lng: token.lng, tokens: revealed ? state.tokens : null, ...from, final: true });
+                broadcastAutoReveal(token, token._lastAutoRevealed);
             }
         }
 
@@ -7223,6 +7271,7 @@
             const lng = Number(scen?.mapState?.lng ?? scen?.hazardLocation?.lng);
             if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
             // Bereits geladene Hydranten dieses Szenarios entfernen, andere Lageobjekte bleiben erhalten.
+            broadcastTokenRemoval(state.tokens.filter(tok => tok.source === 'osm_hydrant').map(tok => tok.uid));
             state.tokens = state.tokens.filter(tok => tok.source !== 'osm_hydrant');
             const query = `[out:json][timeout:25];node["emergency"="fire_hydrant"](around:250,${lat},${lng});out body;`;
             const endpoints = [
@@ -7282,7 +7331,7 @@
             } else {
                 showToast('Zwei real erfasste OSM-Hydranten im Umkreis von 250 m wurden geladen.', 'success');
             }
-            broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(false));
+            broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(false), keepTokens: true });
         }
 
         function applyScenarioToBoard(scen) {
@@ -7370,7 +7419,6 @@
             loadRealHydrantsForScenario(scen);
             if (!state.scenarioEditMode) {
                 startScenarioTimer(true);
-                autoRevealedTokenIds.clear();
                 broadcastLiveSync('ALARM_RECEIVED', {
                     dispatch: JSON.parse(JSON.stringify(canonicalDispatch(state.dispatch))),
                     notes: document.getElementById('scenario-notes-textarea').value,
@@ -8263,7 +8311,6 @@
                     state.drawings = cloneMissionDraftItems(d.drawings);
                     if (alarmSource.snapshot) installHistoricalScenarioSymbolContext(alarmSource.snapshot, state.tokens);
                     else resetHistoricalScenarioSymbolContext();
-                    autoRevealedTokenIds.clear();
                     state.currentScenarioId = alarmSource.id;
                     state.currentScenarioTitle = alarmSource.id ? alarmSource.title : '';
                     updateActiveScenarioBadge();
@@ -9219,8 +9266,11 @@
                                 setTimeout(() => subscribeObservedParticipant(observerState.observedParticipantId), 0);
                             }
                             setNetworkStatus(`Netzwerk: ${NETWORK_SESSION_CODE} verbunden`, 'green');
-                            const queued = networkOutboundQueue.splice(0);
-                            let sendCurrentState = false;
+                            // Unbestätigte Zeichenänderungen gehen gesondert und in ihrer Reihenfolge erneut hinaus;
+                            // aufgestaute Zwischenschritte beim Ziehen sind überholt.
+                            const queued = networkOutboundQueue.splice(0).filter(packet => !unconfirmedTokenPackets.has(packet.messageId) && !(packet.type === 'TOKEN_MOVED' && packet.payload?.final !== true));
+                            const unconfirmed = [...unconfirmedTokenPackets.values()];
+                            let sendCurrentState = false, keepTokens = false;
                             if (state.isStudentWindow) {
                                 broadcastLiveSync('STUDENT_HELLO', {});
                                 if (Array.isArray(envelope.communicationMessages)) window.planCommunication?.restoreMessages?.(envelope.communicationMessages);
@@ -9228,11 +9278,23 @@
                                 // Nach dem Neuladen übernimmt die Übungsleitung den laufenden Stand vom Server,
                                 // statt ihren leeren Anfangszustand an alle zu verteilen.
                                 if (firstJoinOfPage && envelope.restore?.payload) restoreTrainerSessionState(envelope.restore);
-                                else sendCurrentState = true;
+                                else {
+                                    sendCurrentState = true;
+                                    // Während der Unterbrechung haben Teilnehmende weitergearbeitet: Der Serverstand der Zeichen
+                                    // gilt, außer die Übungsleitung hat inzwischen selbst die ganze Lage ersetzt.
+                                    keepTokens = Array.isArray(envelope.restore?.payload?.tokens) && (!lastTokenReplacementId || envelope.tokenBaseId === lastTokenReplacementId);
+                                    if (keepTokens) {
+                                        state.tokens = envelope.restore.payload.tokens;
+                                        updateGeoAnchoredOverlays();
+                                        renderAllTokens();
+                                        updateInspectorPanel();
+                                        updateDispatchHudBanner();
+                                    }
+                                }
                             }
-                            if (!IS_OBSERVER_WINDOW) queued.forEach(packet => sendNetworkPacket(packet));
+                            if (!IS_OBSERVER_WINDOW) [...queued, ...unconfirmed].forEach(packet => sendNetworkPacket(packet));
                             // Erst nach den aufgestauten Paketen, damit deren ältere Stände nicht das letzte Wort haben.
-                            if (sendCurrentState) broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+                            if (sendCurrentState) broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), ...(keepTokens ? { keepTokens: true } : {}) });
                         }
                         if (envelope.kind === 'SYNC' && envelope.packet && !IS_OBSERVER_WINDOW) {
                             handleIncomingSyncMessage(envelope.packet);
@@ -9485,7 +9547,7 @@
             if (type === 'VEHICLE_STATUS_CHANGED') return { vehicleId: payload.vehicleId || null, callSign: payload.callSign || null, previous: payload.previous ?? null, code: payload.code ?? null, vehicleStatusCount: Object.keys(statuses).length, incidentLogCount: incidentLog.length };
             if (type === 'TOKEN_ADDED') return { uid: payload.token?.uid || null, symbolId: payload.token?.symbolId || null, vehicleId: payload.token?.vehicleId || null, ownerRole: payload.token?.ownerRole || null, ownerName: payload.token?.ownerName || null };
             if (type === 'TOKEN_MOVED') return { uid: payload.uid || null, lat: payload.lat ?? null, lng: payload.lng ?? null, final: payload.final === true };
-            if (type === 'TOKENS_SYNC') return { tokenCount: tokens.length, tokenIds: tokens.map(item => item?.uid).filter(Boolean), vehicleIds: tokens.map(item => item?.vehicleId).filter(Boolean) };
+            if (type === 'TOKENS_SYNC') return { changedIds: (payload.changed || []).map(item => item?.uid).filter(Boolean), removedIds: payload.removed || [], correction: payload.correction === true };
             if (type === 'DRAWINGS_SYNC') return { drawingCount: drawings.length, drawingIds: drawings.map(item => item?.id).filter(Boolean), drawingTypes: drawings.map(item => item?.type).filter(Boolean) };
             if (type === 'STATUS_REPORT_ADDED') return { incidentLogCount: incidentLog.length, incidentTypes: incidentLog.map(item => item?.type).filter(Boolean), incidentIds: incidentLog.map(item => item?.id).filter(Boolean) };
             if (type === 'FULL_SYNC') return { tokenCount: tokens.length, vehicleIds: tokens.map(item => item?.vehicleId).filter(Boolean), drawingCount: drawings.length, incidentLogCount: incidentLog.length, vehicleStatusCount: Object.keys(statuses).length, vehicleStrengthCount: Object.keys(payload.vehicleStrengths || {}).length, statusByCallSign: { '5-44-1': syncDiagnosticVehicleStatus(statuses, '5-44-1'), '5-23-1': syncDiagnosticVehicleStatus(statuses, '5-23-1'), '5-34-1': syncDiagnosticVehicleStatus(statuses, '5-34-1') } };
@@ -9541,6 +9603,7 @@
                 payload,
                 ts: Date.now()
             };
+            trackOwnTokenPacket(packet);
             syncDiagnostic('CLIENT_SEND', packet, { localState: getSyncDiagnosticState() });
             if (SYNC_MODE === 'network') {
                 try { sendNetworkPacket(packet); } catch (error) {
@@ -10074,7 +10137,7 @@
         // Timer-Änderungen der Übungsleitung an alle verteilen (Gesamtabgleich enthält den Timerstand).
         function broadcastTimerState() {
             if (state.isStudentWindow || IS_OBSERVER_WINDOW) return;
-            broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(false));
+            broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(false), keepTokens: true });
         }
 
         function handleIncomingSyncMessage(msg) {
@@ -10089,13 +10152,16 @@
                 syncDiagnostic('CLIENT_APPLIED', msg, { localStateBefore: syncDiagnosticBefore, localStateAfter: getSyncDiagnosticState() });
                 return;
             }
-            if (msg.senderId === WINDOW_INSTANCE_ID) return;
+            // Eigene Zeichenänderungen kommen als Bestätigung zurück und werden in der Reihenfolge des Servers übernommen.
+            const ownPacket = msg.senderId === WINDOW_INSTANCE_ID;
+            if (ownPacket && !unconfirmedTokenPackets.delete(msg.messageId)) return;
+            if (msg.payload?.correction === true) unconfirmedTokenPackets.delete(msg.payload.rejectedMessageId);
 
             state.suppressSyncBroadcast = true;
             try {
                 if (msg.type === 'STUDENT_HELLO' && !state.isStudentWindow) {
                     setStudentConnectionIndicator(true);
-                    setTimeout(() => broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true)), 0);
+                    setTimeout(() => broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true }), 0);
                     showToast('Teilnehmer verbunden und synchronisiert.', 'success');
                 } else if (msg.type === 'FULL_SYNC' && msg.payload) {
                     const snap = msg.payload;
@@ -10174,9 +10240,7 @@
                         });
                     }
                 } else if (msg.type === 'TOKEN_ADDED' && msg.payload) {
-                    if (Array.isArray(msg.payload.tokens)) {
-                        state.tokens = msg.payload.tokens;
-                    } else if (msg.payload.token && !state.tokens.some(t => t.uid === msg.payload.token.uid)) {
+                    if (msg.payload.token && !state.tokens.some(t => t.uid === msg.payload.token.uid)) {
                         state.tokens.push({
                             ...msg.payload.token,
                             ownerRole: msg.payload.token.ownerRole || msg.senderRole || 'trainer',
@@ -10184,6 +10248,10 @@
                         });
                     }
                     if(isGeoAnchoredMode())state.tokens.forEach(tok=>{if(typeof tok.lat==='number'&&typeof tok.lng==='number'){const pt=geoToTokenScreen(tok.lat,tok.lng);if(pt){tok.x=pt.x;tok.y=pt.y}}});
+                    if (!ownPacket && !state.isStudentWindow) {
+                        const added = state.tokens.find(t => t.uid === msg.payload.token?.uid);
+                        if (added) revealAfterRemoteMove(added);
+                    }
                     updateGeoAnchoredOverlays();
                     renderAllTokens();
                     updateDispatchHudBanner();
@@ -10191,7 +10259,7 @@
                     const p = msg.payload;
                     if (p.uid === state.activeDraggingUid) return;
                     const tok = state.tokens.find(t => t.uid === p.uid);
-                    if (tok) {
+                    if (tok && !ownTokenFieldPending(p.uid, 'lat')) {
                         tok.x = p.x;
                         tok.y = p.y;
                         tok.lat = p.lat;
@@ -10210,36 +10278,26 @@
                         }
                         if (state.view3dActive) refresh3dTokens();
                     }
-                    rememberAutoReveals(p);
-                    if (Array.isArray(p.tokens)) {
-                        state.tokens = preserveRevealedVisibility(p.tokens);
-                        updateGeoAnchoredOverlays();
+                    if (!ownPacket && !state.isStudentWindow && tok && revealAfterRemoteMove(tok)) {
                         renderAllTokens();
                         updateInspectorPanel();
-                    } else if (!state.isStudentWindow && tok && checkProximityReveal(tok)) {
-                        renderAllTokens();
-                        updateInspectorPanel();
-                        broadcastLiveSync('TOKENS_SYNC', {
-                            tokens: state.tokens,
-                            autoReveal: true,
-                            revealed: tok._lastAutoRevealed || [],
-                            explorer: { uid: tok.uid, label: tok.label || msg.senderName || 'Einheit' }
-                        });
-                        tok._lastAutoRevealed = [];
                     }
-                } else if (msg.type === 'TOKENS_SYNC' && Array.isArray(msg.payload?.tokens)) {
-                    if (msg.payload.catalogRefresh === true) {
+                } else if (msg.type === 'TOKENS_SYNC' && msg.payload) {
+                    if (msg.payload.catalogRefresh === true && !ownPacket) {
                         loadTacticalSymbolRuntimeCatalog().catch(error => console.warn('[TACTICAL-SYMBOL-TYPES-UI] Synchronisierter Katalog-Refresh fehlgeschlagen.', error));
                     }
-                    rememberAutoReveals(msg.payload);
-                    state.tokens = preserveRevealedVisibility(msg.payload.tokens).map(tok => ({
-                        ...tok,
-                        ownerRole: tok.ownerRole || msg.senderRole || 'trainer'
-                    }));
-                    updateGeoAnchoredOverlays();
-                    renderAllTokens();
-                    updateInspectorPanel();
-                    updateDispatchHudBanner();
+                    const selectedUid = state.selectedTokenId;
+                    const touched = applyTokenChanges(msg.payload);
+                    if (touched.size) {
+                        updateGeoAnchoredOverlays();
+                        renderAllTokens();
+                        if (touched.has(selectedUid)) updateInspectorPanel();
+                        updateDispatchHudBanner();
+                    }
+                    if (msg.payload.autoReveal && state.isStudentWindow && Array.isArray(msg.payload.revealed)) {
+                        const explorer = state.tokens.find(t => t.uid === msg.payload.explorer?.uid);
+                        if (explorer && canOperateToken(explorer)) showToast(`Erkundung (${explorer.label || 'Einheit'}): „${msg.payload.revealed.map(item => item?.label || 'Verdecktes Objekt').join(', ')}“ entdeckt & aufgedeckt!`, 'success');
+                    }
                 } else if (msg.type === 'VEHICLE_STATUS_CHANGED' && msg.payload) {
                     const actor = msg.senderName || msg.payload.actor || 'Teilnehmer';
                     const code = Number(msg.payload.code);
@@ -10902,7 +10960,7 @@
                 if (tok) {
                     tok.label = e.target.value;
                     renderAllTokens();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['label']);
                 }
             });
             document.getElementById('inp-token-note').addEventListener('input', (e) => {
@@ -10910,7 +10968,7 @@
                 if (tok) {
                     tok.note = e.target.value;
                     renderAllTokens();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['note']);
                 }
             });
             document.getElementById('inp-token-rotation').addEventListener('input', (e) => {
@@ -10919,7 +10977,7 @@
                     tok.rotation = parseInt(e.target.value, 10) || 0;
                     document.getElementById('val-token-rotation').textContent = `${tok.rotation}°`;
                     renderAllTokens();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['rotation']);
                 }
             });
             document.getElementById('btn-rot-left').addEventListener('click', () => {
@@ -10928,7 +10986,7 @@
                     tok.rotation = (tok.rotation - 45 + 360) % 360;
                     updateInspectorPanel();
                     renderAllTokens();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['rotation']);
                 }
             });
             document.getElementById('btn-rot-right').addEventListener('click', () => {
@@ -10937,7 +10995,7 @@
                     tok.rotation = (tok.rotation + 45) % 360;
                     updateInspectorPanel();
                     renderAllTokens();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['rotation']);
                 }
             });
             document.getElementById('inp-token-scale').addEventListener('input', (e) => {
@@ -10946,7 +11004,7 @@
                     tok.scale = parseFloat(e.target.value) || 1.0;
                     document.getElementById('val-token-scale').textContent = `${Math.round(tok.scale * 100)}%`;
                     renderAllTokens();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['scale']);
                 }
             });
             document.getElementById('inp-token-hidden').addEventListener('change', (e) => {
@@ -10955,7 +11013,7 @@
                     tok.hidden = e.target.checked;
                     renderAllTokens();
                     updateInspectorPanel();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                    broadcastTokenChange(tok, ['hidden']);
                 }
             });
             document.getElementById('btn-reveal-token-now').addEventListener('click', () => {
@@ -10964,7 +11022,7 @@
                     tok.hidden = false;
                     renderAllTokens();
                     updateInspectorPanel();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens, manualReveal: true, revealed: [{ uid: tok.uid, label: tok.label || 'Objekt', image: tok.linkedImage ? JSON.parse(JSON.stringify(tok.linkedImage)) : null }] });
+                    broadcastTokenChange(tok, ['hidden'], { manualReveal: true, revealed: [{ uid: tok.uid, label: tok.label || 'Objekt', image: tok.linkedImage ? JSON.parse(JSON.stringify(tok.linkedImage)) : null }] });
                     showToast(`„${tok.label || 'Objekt'}“ wurde aufgedeckt.`, 'success');
                 }
             });
@@ -10985,12 +11043,13 @@
             });
             document.getElementById('btn-delete-token').addEventListener('click', () => {
                 const selected=state.tokens.find(t=>t.uid===state.selectedTokenId);if(state.isStudentWindow&&!canOperateToken(selected)){showToast('Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich.','error');return;}
-                state.tokens = state.tokens.filter(t => t.uid !== state.selectedTokenId);
+                if (!selected) return;
+                state.tokens = state.tokens.filter(t => t.uid !== selected.uid);
                 state.selectedTokenId = null;
                 renderAllTokens();
                 updateInspectorPanel();
                 updateDispatchHudBanner();
-                broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens });
+                broadcastTokenRemoval([selected.uid]);
             });
             document.getElementById('btn-back-to-dispatch').addEventListener('click', () => selectToken(null));
 
@@ -11051,7 +11110,7 @@
 
             document.getElementById('btn-open-student-window').addEventListener('click', openOrFocusStudentWindow);
             document.getElementById('btn-sync-student-camera').addEventListener('click', () => {
-                broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+                broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true });
                 showToast('Kartenausschnitt & Lage auf Teilnehmer-Fenster übertragen.', 'success');
             });
 

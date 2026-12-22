@@ -95,8 +95,13 @@ async function hauptprogramm() {
       const token = { uid, symbolId: 'vu', x: 0, y: 0, lat: g.lat, lng: g.lng, label: uid, note: '', rotation: 0, scale: 1, hidden: false, revealMode: 'auto', ownerRole: 'trainer', ...extra };
       state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token });
     }, [uid, dx, dy, extra]);
-    // Vollständige Zeichenliste aus dem anderen Fenster verteilen, wie es viele Bedienschritte tun
-    const listeVomTeilnehmer = () => tn.evaluate(() => broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }));
+    // Änderung aus dem anderen Fenster, nach der die Übungsleitung alle Zeichen neu aufbaut.
+    // Sie betrifft ein eigenes Zeichen des Teilnehmers weit außerhalb des Kartenausschnitts.
+    const listeVomTeilnehmer = () => tn.evaluate(() => {
+      let t = state.tokens.find(x => x.uid === 'hilf');
+      if (!t) { const m = state.map.getCenter(); t = { uid: 'hilf', symbolId: 'trupp', x: 0, y: 0, lat: m.lat + 0.05, lng: m.lng, label: 'hilf', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Karte' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); }
+      t.note = String(Math.random()); broadcastTokenChange(t, ['note']);
+    });
 
     console.log('── Ziehen in 2D');
     await zeichen('k1', -150, -60); await zeichen('k2', 120, 60);
@@ -131,7 +136,7 @@ async function hauptprogramm() {
     await zeichen('k4', 0, -140); await ruhe();
     const [dx4, dy4] = await istPunkt(tn, 'k3');
     await tn.mouse.move(dx4, dy4); await tn.mouse.down(); await tn.mouse.move(dx4 + 20, dy4 + 10, { steps: 3 });
-    await ul.evaluate(() => { state.tokens = state.tokens.filter(t => t.uid !== 'k3'); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); }); await ruhe();
+    await ul.evaluate(() => { state.tokens = state.tokens.filter(t => t.uid !== 'k3'); renderAllTokens(); broadcastTokenRemoval(['k3']); }); await ruhe();
     await tn.mouse.move(dx4 + 60, dy4 + 20, { steps: 3 }); await tn.mouse.up(); await ruhe();
     const nachLoeschen = [await lage(ul, 'k3'), await lage(tn, 'k3'), await tn.evaluate(() => state.activeDraggingUid)];
     pruefung('K-05', 'Löschen während des Ziehens: Zeichen bleibt gelöscht, das Ziehen wird beendet', nachLoeschen.every(x => x === null), nachLoeschen);
@@ -160,7 +165,7 @@ async function hauptprogramm() {
       const bild = { gemeldet, ebene: await ul.inputValue('#map-layer-select'), alt: await sichtbar(ul, 'k1'), neu: await sichtbar(ul, aus.uid), ort: nah(await istPunkt(ul, aus.uid), aus.klick), einig: await einig(aus.uid) };
       pruefung(id, `Kartenserver fällt aus (${ebene}): Hinweis erscheint, Zeichen bleiben sichtbar und platzierbar`, bild.gemeldet && bild.ebene === ebene && bild.alt && bild.neu && bild.ort && bild.einig, bild);
       if (process.env.PLAN_BILDER) await ul.screenshot({ path: path.join(process.env.PLAN_BILDER, `ausfall-${ebene}.png`) });
-      await ul.evaluate(u => { state.tokens = state.tokens.filter(t => t.uid !== u); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); }, aus.uid); await ruhe();
+      await ul.evaluate(u => { state.tokens = state.tokens.filter(t => t.uid !== u); renderAllTokens(); broadcastTokenRemoval([u]); }, aus.uid); await ruhe();
     }
     await ul.unrouteAll(); await ul.selectOption('#map-layer-select', 'osm'); await ul.selectOption('#map-layer-select', 'buildings'); await ruhe();
 
@@ -181,7 +186,7 @@ async function hauptprogramm() {
     pruefung('K-20', 'Zeichen ohne Größenangabe steht trotzdem genau an seiner Koordinate', nah(await istPunkt(ul, 'k7'), await sollPunkt(ul, 'k7')) && nah(await istPunkt(tn, 'k7'), await sollPunkt(tn, 'k7')), { ist: await istPunkt(ul, 'k7'), soll: await sollPunkt(ul, 'k7') });
 
     console.log('── Ziehen in 3D');
-    await ul.evaluate(() => { state.tokens = state.tokens.filter(t => ['k1', 'k2'].includes(t.uid)); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); });
+    await ul.evaluate(() => { const weg = state.tokens.map(t => t.uid).filter(u => !['k1', 'k2'].includes(u)); state.tokens = state.tokens.filter(t => !weg.includes(t.uid)); renderAllTokens(); broadcastTokenRemoval(weg); });
     await zeichen('k5', 0, 0, { symbolId: 'trupp' });
     await ul.evaluate(() => enterPrototype3d());
     await ul.waitForFunction(() => state.view3dActive && state.map3dMarkers.has('k5') && state.map3dMarkers.has('k2'), null, { timeout: 30000 }); await pause(600);
@@ -200,24 +205,104 @@ async function hauptprogramm() {
     pruefung('K-09', '3D: Zeichenliste trifft beim Ziehen ein, Zeichen bleibt am Zeiger', nah(await m3('k5'), ziel, 3) && !gleich(vorher, await lage(ul, 'k5')) && await einig('k5') && await ul.evaluate(() => state.activeDraggingUid) === null, { ist: await m3('k5'), ziel });
     // Bewegung aus einem anderen Fenster muss im 3D-Bild ankommen
     await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; });
-    await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; t.ownerName = 'Karte'; broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); }); await ruhe();
+    await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; t.ownerName = 'Karte'; broadcastTokenChange(t, ['ownerRole', 'ownerName']); }); await ruhe();
     const vorher3d = await m3('k5');
     await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.lng += 0.0003; renderAllTokens(); broadcastLiveSync('TOKEN_MOVED', { uid: t.uid, x: t.x, y: t.y, lat: t.lat, lng: t.lng, final: true }); }); await ruhe();
     pruefung('K-10', '3D: Verschiebung durch Teilnehmende ist sofort sichtbar', !nah(await m3('k5'), vorher3d, 10) && await einig('k5'), { vorher3d, nachher: await m3('k5') });
     // Aufdeckung durch Annäherung in 3D muss bei Teilnehmenden ankommen
-    await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); state.tokens.push({ ...t, uid: 'k6', symbolId: 'vu', label: 'k6', hidden: true, ownerRole: 'trainer', lng: t.lng + 0.0006 }); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); }); await ruhe();
+    await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); const token = { ...t, uid: 'k6', symbolId: 'vu', label: 'k6', hidden: true, ownerRole: 'trainer', lng: t.lng + 0.0006 }; state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token }); }); await ruhe();
     const [ax, ay] = await m3('k5'), [bx, by] = await m3('k6');
     const vorAufdecken = await tn.evaluate(() => state.tokens.find(t => t.uid === 'k6')?.hidden);
     await ziehen3d('k5', (bx - ax) * 0.8, (by - ay) * 0.8);
     const aufgedeckt = [vorAufdecken, await ul.evaluate(() => state.tokens.find(t => t.uid === 'k6').hidden), await tn.evaluate(() => state.tokens.find(t => t.uid === 'k6')?.hidden)];
     pruefung('K-11', '3D: Annäherung deckt verdeckte Gefahr auch bei Teilnehmenden auf', aufgedeckt[0] === true && aufgedeckt[1] === false && aufgedeckt[2] === false, aufgedeckt);
     // k6 liegt direkt daneben und würde k5 überdecken
-    await ul.evaluate(() => { state.tokens = state.tokens.filter(t => t.uid !== 'k6'); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); leavePrototype3d(); }); await ruhe();
+    await ul.evaluate(() => { state.tokens = state.tokens.filter(t => t.uid !== 'k6'); renderAllTokens(); broadcastTokenRemoval(['k6']); leavePrototype3d(); }); await ruhe();
     pruefung('K-12', 'Zurück in 2D: Zeichen steht an seiner Koordinate', nah(await istPunkt(ul, 'k5'), await sollPunkt(ul, 'k5')) && await sichtbar(ul, 'k5'), { ist: await istPunkt(ul, 'k5'), soll: await sollPunkt(ul, 'k5'), obenauf: await ul.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 3).map(e => e.dataset?.uid || e.id || e.tagName), await istPunkt(ul, 'k5')) });
 
     const endstand = await lage(ul, 'k5');
     await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.tokens.length > 0, null, { timeout: 20000 });
     pruefung('K-13', 'Nach dem Neuladen der Übungsleitung stehen die Zeichen unverändert', gleich(endstand, await lage(ul, 'k5')), { endstand, neu: await lage(ul, 'k5') });
+
+    console.log('── Gleichzeitige Änderungen');
+    await ul.evaluate(() => { document.getElementById('board-container').scrollIntoView(); });
+    await zeichen('g1', -200, -120); await zeichen('g2', -200, 0, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' });
+    await zeichen('g3', 200, -120, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await ruhe();
+    const feld = (seite, uid, name) => seite.evaluate(([u, n]) => state.tokens.find(t => t.uid === u)?.[n], [uid, name]);
+    const beschriften = (seite, uid, text) => seite.evaluate(([u, x]) => { selectToken(u); const e = document.getElementById('inp-token-label'); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, [uid, text]);
+    const bewegen = (seite, uid, d) => seite.evaluate(([u, d]) => { const t = state.tokens.find(x => x.uid === u), from = { fromX: t.x, fromY: t.y }; t.lng += d; renderAllTokens(); finishTokenMove(state.tokens.find(x => x.uid === u), true, from); }, [uid, d]);
+    let verloren = 0;
+    for (let i = 0; i < 10; i++) {
+      const soll = (await lage(tn, 'g2'))[1] + 0.00002;
+      await Promise.all([bewegen(tn, 'g2', 0.00002), beschriften(ul, 'g1', `Runde ${i}`)]); await ruhe();
+      const ok = [ul, tn].map(async s => Math.abs((await lage(s, 'g2'))[1] - soll) < 1e-7 && await feld(s, 'g1', 'label') === `Runde ${i}`);
+      if (!(await Promise.all(ok)).every(Boolean)) verloren += 1;
+    }
+    pruefung('K-21', 'Verschieben und Beschriften im selben Moment: 10 Runden ohne Verlust', verloren === 0, { verloren });
+    verloren = 0;
+    for (let i = 0; i < 5; i++) {
+      const soll = (await lage(tn, 'g2'))[1] - 0.00002;
+      await Promise.all([bewegen(tn, 'g2', -0.00002), beschriften(ul, 'g2', `Selbes ${i}`)]); await ruhe();
+      const ok = [ul, tn].map(async s => Math.abs((await lage(s, 'g2'))[1] - soll) < 1e-7 && await feld(s, 'g2', 'label') === `Selbes ${i}`);
+      if (!(await Promise.all(ok)).every(Boolean)) verloren += 1;
+    }
+    pruefung('K-22', 'Dasselbe Zeichen verschieben und beschriften: beides bleibt erhalten', verloren === 0, { verloren });
+    verloren = 0;
+    for (let i = 0; i < 5; i++) {
+      await Promise.all([beschriften(tn, 'g3', `TN ${i}`), beschriften(ul, 'g3', `UL ${i}`)]); await ruhe();
+      if (await feld(ul, 'g3', 'label') !== await feld(tn, 'g3', 'label')) verloren += 1;
+    }
+    pruefung('K-23', 'Dasselbe Feld im selben Moment geändert: beide Fenster zeigen denselben Text', verloren === 0, { abweichend: verloren });
+    await Promise.all([bewegen(tn, 'g3', 0.0001), ul.evaluate(() => { selectToken('g3'); document.getElementById('btn-delete-token').click(); })]); await ruhe();
+    pruefung('K-24', 'Löschen und Verschieben im selben Moment: Zeichen ist überall weg', !(await lage(ul, 'g3')) && !(await lage(tn, 'g3')), { ul: await lage(ul, 'g3'), tn: await lage(tn, 'g3') });
+    // Unerlaubte Verschiebung (Oberfläche umgangen): Das Fenster darf nicht auf dem falschen Stand stehen bleiben
+    const erlaubt = await lage(ul, 'g1'); await bewegen(tn, 'g1', 0.001); await ruhe();
+    pruefung('K-25', 'Abgelehnte Verschiebung springt sofort an die gültige Stelle zurück', gleich(await lage(tn, 'g1'), erlaubt) && gleich(await lage(ul, 'g1'), erlaubt), { erlaubt, tn: await lage(tn, 'g1') });
+    // Annäherung durch Teilnehmende: alle Fenster und ein später beitretendes müssen dasselbe zeigen
+    await zeichen('g4', -200, 150, { hidden: true });
+    const abstand = await ul.evaluate(() => { const a = state.tokens.find(t => t.uid === 'g2'), b = state.tokens.find(t => t.uid === 'g4'); a.lat = b.lat; selectToken(null); return b.lng - a.lng; }); await ruhe();
+    await tn.evaluate(d => { const t = state.tokens.find(x => x.uid === 'g2'); t.lat = state.tokens.find(x => x.uid === 'g4').lat; t.lng += d; finishTokenMove(t, true); }, abstand + 0.0001); await ruhe();
+    const spaet = await fenster('Später Teilnehmer', 'student', '&username=Spaet'); await spaet.waitForFunction(() => state.tokens.length > 0); await ruhe();
+    const verdeckt = [await feld(ul, 'g4', 'hidden'), await feld(tn, 'g4', 'hidden'), await feld(spaet, 'g4', 'hidden')];
+    pruefung('K-26', 'Erkundung durch Teilnehmende deckt in allen Fenstern auf, auch bei spätem Beitritt', verdeckt.every(v => v === false), verdeckt);
+    // Kurzer Verbindungsabbruch der Übungsleitung: Änderungen beider Seiten bleiben erhalten
+    const vorAbbruch = (await lage(tn, 'g2'))[1];
+    await ul.evaluate(() => networkSocket.close()); await ul.waitForFunction(() => !networkJoined);
+    await beschriften(ul, 'g1', 'offline beschriftet'); await bewegen(tn, 'g2', 0.0002);
+    await ul.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await ruhe(); await ruhe();
+    const nachAbbruch = await Promise.all([ul, tn, spaet].map(async s => [Math.abs((await lage(s, 'g2'))[1] - vorAbbruch - 0.0002) < 1e-7, await feld(s, 'g1', 'label')]));
+    pruefung('K-27', 'Verbindungsabbruch der Übungsleitung: Änderungen beider Seiten bleiben erhalten', nachAbbruch.every(([a, b]) => a && b === 'offline beschriftet'), nachAbbruch);
+    // Debriefing: gleichzeitige Änderungen verschiedener Personen werden einzeln und mit dem richtigen Urheber aufgezeichnet
+    await ul.evaluate(() => { const d = canonicalDispatch(state.dispatch); broadcastLiveSync('ALARM_RECEIVED', { dispatch: { ...d, keyword: 'Prüfung' } }); }); await ruhe();
+    await Promise.all([beschriften(ul, 'g1', 'Text Leitung'), beschriften(tn, 'g2', 'Text Teilnehmer')]); await pause(1500);
+    await ul.evaluate(() => { selectToken('g1'); document.getElementById('btn-delete-token').click(); }); await pause(1300);
+    const protokoll = await ul.evaluate(() => state.debrief.events.filter(e => e.type === 'TOKENS_SYNC').map(e => `${e.actor}: ${e.label}`));
+    pruefung('K-29', 'Debriefing: gleichzeitige Änderungen stehen einzeln mit richtigem Urheber im Verlauf', protokoll.length === 3 && /^Übungsleitung: .*„Text Leitung“/.test(protokoll.find(x => x.includes('Leitung“')) || '') && /^Karte: .*„Text Teilnehmer“/.test(protokoll.find(x => x.includes('Teilnehmer“')) || '') && protokoll[2].includes('entfernt'), protokoll);
+    // Beobachtungsfenster folgt dem Teilnehmer, auch bei Einzeländerungen
+    const beob = await fenster('Beobachtung', 'observer');
+    await beob.waitForFunction(() => [...document.getElementById('observer-participant-select').options].some(o => o.textContent.includes('Karte')));
+    await beob.evaluate(() => { const s = document.getElementById('observer-participant-select'); s.value = [...s.options].find(o => o.textContent.includes('Karte')).value; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await beob.waitForFunction(() => state.tokens.length > 0, null, { timeout: 8000 }).catch(() => {});
+    await beschriften(ul, 'g2', 'für Beobachter'); await bewegen(tn, 'g2', 0.00005); await pause(800);
+    pruefung('K-32', 'Beobachtungsfenster zeigt Verschieben und Beschriften wie der Teilnehmer', await feld(beob, 'g2', 'label') === 'für Beobachter' && gleich(await lage(beob, 'g2'), await lage(tn, 'g2')), [await feld(beob, 'g2', 'label'), await lage(beob, 'g2'), await lage(tn, 'g2')]);
+    await beob.close();
+    const trennen = async s => { await s.evaluate(() => networkSocket.close()); await s.waitForFunction(() => !networkJoined); };
+    const verbunden = async s => { await s.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await ruhe(); await ruhe(); };
+    // Teilnehmer arbeitet ohne Verbindung weiter: verschiebt, stellt auf und löscht
+    await zeichen('g5', 100, 150, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await ruhe();
+    await trennen(tn); await bewegen(tn, 'g2', 0.0001); const ohneNetz = await lage(tn, 'g2');
+    await tn.evaluate(() => { selectToken('g5'); document.getElementById('btn-delete-token').click(); addTokenToBoard('trupp', 300, 300, { label: 'offline neu' }); });
+    await verbunden(tn);
+    const nachher = await Promise.all([ul, tn, spaet].map(async s => gleich(await lage(s, 'g2'), ohneNetz) && !(await lage(s, 'g5')) && await s.evaluate(() => state.tokens.filter(t => t.label === 'offline neu').length) === 1));
+    pruefung('K-30', 'Teilnehmer arbeitet ohne Verbindung weiter: alles kommt genau einmal an', nachher.every(Boolean), nachher);
+    // Übungsleitung ersetzt die Lage ohne Verbindung: Das gilt danach für alle, alte Zeichen kehren nicht zurück
+    await trennen(ul); await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await zeichen('g6', 0, 0); await verbunden(ul);
+    const geleert = await Promise.all([ul, tn, spaet].map(s => s.evaluate(() => state.tokens.map(t => t.uid).join())));
+    pruefung('K-31', 'Übungsleitung leert die Platte ohne Verbindung: gilt danach in allen Fenstern', geleert.every(x => x === 'g6'), geleert);
+    pruefung('K-28', 'Alle eigenen Änderungen sind vom Server bestätigt', (await Promise.all([ul, tn].map(s => s.evaluate(() => typeof unconfirmedTokenPackets === 'undefined' ? -1 : unconfirmedTokenPackets.size)))).every(n => n === 0), '');
+    await spaet.close();
+
+    console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
     pruefung('K-14', 'Mitgeliefertes Szenario „Verkehrsunfall“: alle Zeichen liegen am Einsatzort', vu.every(m => m < 200), vu);
     pruefung('K-15', 'Keine Fehlermeldungen im Browser', fehlerImBrowser.length === 0, fehlerImBrowser);

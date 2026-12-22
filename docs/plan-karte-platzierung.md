@@ -1,6 +1,6 @@
 # Umsetzungsplan Karte und Platzierung – Teil 1a „Stabilität“
 
-Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; Etappen 2 bis 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
+Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; Etappe 2 umgesetzt, Test mit mehreren Geräten steht aus; Etappen 3 und 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
 
 **Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
 
@@ -54,6 +54,13 @@ Im manuellen Test (KP-09) zeigte sich, dass der Hintergrund des Taktik-Bretts al
 - Abgelehnte Änderungen: Absender erhält die gültige Position zurück
 - Die komplette Liste bleibt nur für `FULL_SYNC` (Beitritt, Alarm, Neuladen)
 - Einsatzprotokoll und Debriefing-Aufzeichnung (`queueTokenEdit()`) anpassen; `test:sync` und `test:rechte` erweitern
+
+Umsetzung (technische Einzelheiten in der Technischen Dokumentation, Abschnitt „14. Synchronisierung Technischen Dokumentation, Abschnitt „Synchronisation“amp; Diagnose-Logging“):
+
+- Übertragen werden nur die geänderten Merkmale (`changed`) und gelöschte Zeichen (`removed`); auch Änderungen zweier Personen am selben Zeichen bleiben erhalten
+- Der Server bestätigt jede Änderung dem Absender. Ändern zwei Personen dasselbe Merkmal, gilt überall die zuletzt eingetroffene Änderung
+- Nach einem Verbindungsabbruch werden unbestätigte Änderungen erneut gesendet; Änderungen anderer aus dieser Zeit bleiben erhalten
+- Zusätzlich behoben: Timer, Beitritt und Wiederverbindung überschrieben Verschiebungen; über Aufdeckungen durch Annäherung entscheidet nur noch das Fenster der Übungsleitung
 
 Risiko: mittel, betrifft alle Rollen und das Debriefing.
 

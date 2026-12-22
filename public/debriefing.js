@@ -81,9 +81,24 @@ function vehicleStrengthText(s){return s?`${Number(s.leaders)||0}/${Number(s.cre
 function concreteVehicleList(ids){const api=window.planOrganizationDispatch,items=(ids||[]).map(id=>api?.vehicle?.(id)).filter(Boolean).map(v=>`${v.callSign} · ${symbolName(v.symbolId)}`);return items.join(', ');}
 function tokenMap(list){return new Map((list||[]).filter(t=>t?.uid).map(t=>[t.uid,t]));}
 function tokenDetails(t){const name=t?.label||symbolName(t?.symbolId);return t?.note?`${name} – Auftrag/Hinweis: ${t.note}`:name;}
-function tokenChangeText(payload){const before=state.debrief?.snapshots?.at(-1)?.state?.tokens||[],after=Array.isArray(payload.tokens)?payload.tokens:[],a=tokenMap(before),b=tokenMap(after),added=after.filter(t=>!a.has(t.uid)),removed=before.filter(t=>!b.has(t.uid));if(added.length===1)return`${tokenDetails(added[0])} wurde auf der Lagekarte ergänzt.`;if(removed.length===1)return`${tokenDetails(removed[0])} wurde von der Lagekarte entfernt.`;const changed=[];for(const t of after){const old=a.get(t.uid);if(!old)continue;const fields=[];if(old.label!==t.label)fields.push(`Bezeichnung geändert zu „${t.label||symbolName(t.symbolId)}“`);if(old.note!==t.note)fields.push(t.note?`Auftrag/Hinweis ergänzt: ${t.note}`:'Auftrag/Hinweis entfernt');if(old.hidden!==t.hidden)fields.push(t.hidden?'verdeckt':'aufgedeckt');if(fields.length)changed.push(`${t.label||symbolName(t.symbolId)}: ${fields.join('; ')}`);}return changed.length?changed.join(' · ')+'.':'';}
-function tokenEditKey(tokens){const before=state.debrief?.snapshots?.at(-1)?.state?.tokens||[],a=tokenMap(before);for(const t of tokens||[]){const old=a.get(t.uid);if(old&&(old.label!==t.label||old.note!==t.note||old.hidden!==t.hidden))return t.uid;}return'tokens';}
-function queueTokenEdit(payload,actor){const tokens=Array.isArray(payload.tokens)?clone(payload.tokens):[];const revealItems=(items=[])=>items.filter(x=>{const id=String(x?.uid||x?.label||'').trim();if(!id||recordedRevealIds.has(id))return false;recordedRevealIds.add(id);return true;});if(payload.manualReveal&&Array.isArray(payload.revealed)&&payload.revealed.length){const fresh=revealItems(payload.revealed);if(!fresh.length)return;const names=fresh.map(x=>x?.label||'Verdecktes Objekt').join(', '),images=fresh.map(x=>x?.image).filter(x=>x?.url),image=images[0]?clone(images[0]):null;record('MANUAL_REVEAL',{tokens,revealed:clone(fresh),image,label:`${names}: manuell durch die Übungsleitung aufgedeckt.`},actor);return;}if(payload.autoReveal&&Array.isArray(payload.revealed)&&payload.revealed.length){const fresh=revealItems(payload.revealed);if(!fresh.length)return;const names=fresh.map(x=>x?.label||'Verdecktes Objekt').join(', '),explorer=payload.explorer?.label||actor||'Einheit',images=fresh.map(x=>x?.image).filter(x=>x?.url),image=images[0]?clone(images[0]):null;record('AUTO_REVEAL',{tokens,revealed:clone(fresh),explorer,image,label:`${names}: automatisch durch Erkundung aufgedeckt (${explorer}).`},actor);return;}if(!tokenChangeText({tokens}))return;const key=tokenEditKey(tokens),old=pendingTokenEdits.get(key);if(old)clearTimeout(old.timer);const item={tokens,actor,timer:setTimeout(()=>{pendingTokenEdits.delete(key);record('TOKENS_SYNC',{tokens:item.tokens},item.actor);},1000)};pendingTokenEdits.set(key,item);}
+// Beschreibt die Änderung an einem einzelnen Zeichen; leer, wenn nichts Protokollwürdiges geändert wurde.
+function tokenChangeText(old,t){
+ if(!old&&!t)return'';if(!old)return`${tokenDetails(t)} wurde auf der Lagekarte ergänzt.`;if(!t)return`${tokenDetails(old)} wurde von der Lagekarte entfernt.`;
+ const fields=[];if(old.label!==t.label)fields.push(`Bezeichnung geändert zu „${t.label||symbolName(t.symbolId)}“`);if((old.note||'')!==(t.note||''))fields.push(t.note?`Auftrag/Hinweis ergänzt: ${t.note}`:'Auftrag/Hinweis entfernt');if(!!old.hidden!==!!t.hidden)fields.push(t.hidden?'verdeckt':'aufgedeckt');
+ return fields.length?`${t.label||symbolName(t.symbolId)}: ${fields.join('; ')}.`:'';
+}
+function queueTokenEdit(payload,actor){const tokens=clone(state.tokens);(payload.changed||[]).forEach(t=>{if(t?.hidden===true)recordedRevealIds.delete(t.uid);});const revealItems=(items=[])=>items.filter(x=>{const id=String(x?.uid||x?.label||'').trim();if(!id||recordedRevealIds.has(id))return false;recordedRevealIds.add(id);return true;});if(payload.manualReveal&&Array.isArray(payload.revealed)&&payload.revealed.length){const fresh=revealItems(payload.revealed);if(!fresh.length)return;const names=fresh.map(x=>x?.label||'Verdecktes Objekt').join(', '),images=fresh.map(x=>x?.image).filter(x=>x?.url),image=images[0]?clone(images[0]):null;record('MANUAL_REVEAL',{tokens,revealed:clone(fresh),image,label:`${names}: manuell durch die Übungsleitung aufgedeckt.`},actor);return;}if(payload.autoReveal&&Array.isArray(payload.revealed)&&payload.revealed.length){const fresh=revealItems(payload.revealed);if(!fresh.length)return;const names=fresh.map(x=>x?.label||'Verdecktes Objekt').join(', '),explorer=payload.explorer?.label||actor||'Einheit',images=fresh.map(x=>x?.image).filter(x=>x?.url),image=images[0]?clone(images[0]):null;record('AUTO_REVEAL',{tokens,revealed:clone(fresh),explorer,image,label:`${names}: automatisch durch Erkundung aufgedeckt (${explorer}).`},actor);return;}
+ // Das Paket nennt nur die geänderten Zeichen. Je Zeichen wird bis zu einer Sekunde gesammelt und mit dem Stand
+ // vor der ersten Änderung verglichen; so bleiben gleichzeitige Änderungen verschiedener Personen getrennt.
+ if(!state.debrief?.snapshots?.length)return;
+ const recorded=tokenMap(state.debrief?.snapshots?.at(-1)?.state?.tokens),uids=new Set([...(payload.changed||[]).map(t=>t?.uid),...(payload.removed||[])].filter(Boolean));
+ for(const uid of uids){
+  const pending=pendingTokenEdits.get(uid),before=pending?pending.before:recorded.get(uid);if(pending)clearTimeout(pending.timer);
+  const current=()=>state.tokens.find(t=>t.uid===uid);
+  if(!tokenChangeText(before,current())){pendingTokenEdits.delete(uid);continue;}
+  pendingTokenEdits.set(uid,{before,timer:setTimeout(()=>{pendingTokenEdits.delete(uid);record('TOKENS_SYNC',{tokens:clone(state.tokens),label:tokenChangeText(before,current())},actor);},1000)});
+ }
+}
 function leadershipAssignmentLabel(assignment){
  if(!assignment)return'keine Führungsfunktion';
  return assignment.roleLabel||assignment.participantName||assignment.role||'Führungsfunktion';
@@ -130,7 +145,7 @@ function friendlyText(type,p={}){
   case'DISPATCH_UPDATED':return p.reason==='exercise_finished'?'Die Planübung wurde beendet.':'Die Einsatzdaten oder die alarmierten Kräfte wurden aktualisiert.';
   case'TOKEN_ADDED':return`${tokenDetails(token)} wurde auf der Lagekarte aufgestellt.`;
   case'TOKEN_MOVED':{const t=state.tokens.find(x=>x.uid===p.uid);return`${t?.label||symbolName(t?.symbolId)||'Ein taktisches Zeichen'} wurde auf der Lagekarte verschoben.`;}
-  case'TOKENS_SYNC':return tokenChangeText(p);
+  case'TOKENS_SYNC':return p.label||'';
   case'AUTO_REVEAL':return p.label||'Ein verdecktes Objekt wurde automatisch durch Erkundung aufgedeckt.';
   case'MANUAL_REVEAL':return p.label||'Ein verdecktes Objekt wurde manuell aufgedeckt.';
   case'DRAWINGS_SYNC':return drawingChangeText(p);

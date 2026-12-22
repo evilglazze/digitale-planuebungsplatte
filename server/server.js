@@ -129,7 +129,7 @@ let vehicleTypesMutationQueue=Promise.resolve();
 let tacticalSymbolTypesMutationQueue=Promise.resolve();
 const SYNC_DIAGNOSTIC_TYPES = new Set(['FULL_SYNC','TOKEN_ADDED','TOKEN_MOVED','TOKENS_SYNC','DRAWINGS_SYNC','VEHICLE_STATUS_CHANGED','STATUS_REPORT_ADDED','REALARM_REQUESTED','CONTROL_CENTER_MESSAGE','CONTROL_CENTER_ACK','INCIDENT_LOG_SYNC','STUDENT_HELLO','STUDENT_ALARM_ACK']);
 function diagnosticVehicleStatus(statuses, callSign, org=readOrganization()) { const vehicle=(org?.vehicles||[]).find(item=>item.callSign===callSign); return vehicle ? statuses?.[vehicle.id] ?? null : null; }
-function summarizeDiagnosticPayload(type,payload={}){const tokens=Array.isArray(payload.tokens)?payload.tokens:[],drawings=Array.isArray(payload.drawings)?payload.drawings:[],incidentLog=Array.isArray(payload.incidentLog)?payload.incidentLog:[],statuses=payload.vehicleStatuses&&typeof payload.vehicleStatuses==='object'?payload.vehicleStatuses:{};if(type==='VEHICLE_STATUS_CHANGED')return{vehicleId:payload.vehicleId||null,callSign:payload.callSign||null,previous:payload.previous??null,code:payload.code??null,vehicleStatusCount:Object.keys(statuses).length,incidentLogCount:incidentLog.length};if(type==='TOKEN_ADDED')return{uid:payload.token?.uid||null,symbolId:payload.token?.symbolId||null,vehicleId:payload.token?.vehicleId||null,ownerRole:payload.token?.ownerRole||null,ownerName:payload.token?.ownerName||null};if(type==='TOKEN_MOVED')return{uid:payload.uid||null,lat:payload.lat??null,lng:payload.lng??null,final:payload.final===true};if(type==='TOKENS_SYNC')return{tokenCount:tokens.length,tokenIds:tokens.map(x=>x?.uid).filter(Boolean),vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean)};if(type==='DRAWINGS_SYNC')return{drawingCount:drawings.length,drawingIds:drawings.map(x=>x?.id).filter(Boolean),drawingTypes:drawings.map(x=>x?.type).filter(Boolean)};if(type==='STATUS_REPORT_ADDED')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),incidentIds:incidentLog.map(x=>x?.id).filter(Boolean)};if(type==='FULL_SYNC')return{tokenCount:tokens.length,vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean),drawingCount:drawings.length,incidentLogCount:incidentLog.length,vehicleStatusCount:Object.keys(statuses).length,vehicleStrengthCount:Object.keys(payload.vehicleStrengths||{}).length,statusByCallSign:{'5-44-1':diagnosticVehicleStatus(statuses,'5-44-1'),'5-23-1':diagnosticVehicleStatus(statuses,'5-23-1'),'5-34-1':diagnosticVehicleStatus(statuses,'5-34-1')}};if(type==='INCIDENT_LOG_SYNC')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),vehicleTransitions:incidentLog.filter(x=>x?.type==='vehicle_status').map(x=>({callSign:x.callSign||null,from:x.from??null,to:x.to??null,time:x.time||null}))};return{keys:Object.keys(payload||{}).sort()};}
+function summarizeDiagnosticPayload(type,payload={}){const tokens=Array.isArray(payload.tokens)?payload.tokens:[],drawings=Array.isArray(payload.drawings)?payload.drawings:[],incidentLog=Array.isArray(payload.incidentLog)?payload.incidentLog:[],statuses=payload.vehicleStatuses&&typeof payload.vehicleStatuses==='object'?payload.vehicleStatuses:{};if(type==='VEHICLE_STATUS_CHANGED')return{vehicleId:payload.vehicleId||null,callSign:payload.callSign||null,previous:payload.previous??null,code:payload.code??null,vehicleStatusCount:Object.keys(statuses).length,incidentLogCount:incidentLog.length};if(type==='TOKEN_ADDED')return{uid:payload.token?.uid||null,symbolId:payload.token?.symbolId||null,vehicleId:payload.token?.vehicleId||null,ownerRole:payload.token?.ownerRole||null,ownerName:payload.token?.ownerName||null};if(type==='TOKEN_MOVED')return{uid:payload.uid||null,lat:payload.lat??null,lng:payload.lng??null,final:payload.final===true};if(type==='TOKENS_SYNC')return{changedIds:(Array.isArray(payload.changed)?payload.changed:[]).map(x=>x?.uid).filter(Boolean),removedIds:Array.isArray(payload.removed)?payload.removed:[],correction:payload.correction===true};if(type==='DRAWINGS_SYNC')return{drawingCount:drawings.length,drawingIds:drawings.map(x=>x?.id).filter(Boolean),drawingTypes:drawings.map(x=>x?.type).filter(Boolean)};if(type==='STATUS_REPORT_ADDED')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),incidentIds:incidentLog.map(x=>x?.id).filter(Boolean)};if(type==='FULL_SYNC')return{tokenCount:tokens.length,vehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean),drawingCount:drawings.length,incidentLogCount:incidentLog.length,vehicleStatusCount:Object.keys(statuses).length,vehicleStrengthCount:Object.keys(payload.vehicleStrengths||{}).length,statusByCallSign:{'5-44-1':diagnosticVehicleStatus(statuses,'5-44-1'),'5-23-1':diagnosticVehicleStatus(statuses,'5-23-1'),'5-34-1':diagnosticVehicleStatus(statuses,'5-34-1')}};if(type==='INCIDENT_LOG_SYNC')return{incidentLogCount:incidentLog.length,incidentTypes:incidentLog.map(x=>x?.type).filter(Boolean),vehicleTransitions:incidentLog.filter(x=>x?.type==='vehicle_status').map(x=>({callSign:x.callSign||null,from:x.from??null,to:x.to??null,time:x.time||null}))};return{keys:Object.keys(payload||{}).sort()};}
 function getServerDiagnosticState(session){const tokens=[...(session?.tokens?.values?.()||[])],drawings=Array.isArray(session?.drawings)?session.drawings:null,incidentLog=Array.isArray(session?.incidentLog)?session.incidentLog:[],statuses=session?.vehicleStatuses||{},snap=session?.lastSnapshot?.payload||{};return{tokenCount:tokens.length,tokenIds:tokens.map(x=>x?.uid).filter(Boolean),tokenVehicleIds:tokens.map(x=>x?.vehicleId).filter(Boolean),drawings:{available:Array.isArray(drawings),count:Array.isArray(drawings)?drawings.length:null,ids:Array.isArray(drawings)?drawings.map(x=>x?.id).filter(Boolean):[],types:Array.isArray(drawings)?drawings.map(x=>x?.type).filter(Boolean):[]},vehicleStatuses:{...statuses},statusByCallSign:{'5-44-1':diagnosticVehicleStatus(statuses,'5-44-1'),'5-23-1':diagnosticVehicleStatus(statuses,'5-23-1'),'5-34-1':diagnosticVehicleStatus(statuses,'5-34-1')},incidentLogCount:incidentLog.length,lastIncidentEntries:incidentLog.slice(-3).map(x=>({id:x?.id||null,type:x?.type||null,time:x?.time||null,callSign:x?.callSign||null,from:x?.from??null,to:x?.to??null})),lastSnapshot:{tokenCount:Array.isArray(snap.tokens)?snap.tokens.length:null,drawingCount:Array.isArray(snap.drawings)?snap.drawings.length:null,drawingIds:Array.isArray(snap.drawings)?snap.drawings.map(x=>x?.id).filter(Boolean):[],incidentLogCount:Array.isArray(snap.incidentLog)?snap.incidentLog.length:null,vehicleStatusCount:snap.vehicleStatuses&&typeof snap.vehicleStatuses==='object'?Object.keys(snap.vehicleStatuses).length:null}};}
 function logSyncDiagnostic(direction,session,ws,packet,extra={}){if(!packet||!SYNC_DIAGNOSTIC_TYPES.has(packet.type))return;const entry={timestamp:new Date().toISOString(),direction,sessionCode:ws?.meta?.sessionCode||null,senderId:packet.senderId||ws?.meta?.senderId||null,senderRole:packet.senderRole||ws?.meta?.role||null,senderName:packet.senderName||ws?.meta?.username||null,type:packet.type,messageId:packet.messageId||packet.diagTraceId||null,payload:summarizeDiagnosticPayload(packet.type,packet.payload||{}),...extra};console.log('[SYNC-DIAG]',JSON.stringify(entry));writeServerLog({level:'info',category:'sync',...entry});}
 function logSyncReject(session,ws,packet,reasonCode,details={}){if(!packet)return;const entry={timestamp:new Date().toISOString(),direction:'SERVER_REJECT',sessionCode:ws?.meta?.sessionCode||null,senderId:packet.senderId||ws?.meta?.senderId||null,senderRole:packet.senderRole||ws?.meta?.role||null,senderName:packet.senderName||ws?.meta?.username||null,type:packet.type||null,messageId:packet.messageId||packet.diagTraceId||null,reasonCode:String(reasonCode||'PERMISSION_DENIED'),...details};console.log('[SYNC-DIAG]',JSON.stringify(entry));writeServerLog({level:'info',category:'sync',...entry});}
@@ -362,6 +362,106 @@ function mergeStudentDrawings(current, incoming, username) {
   const kept = existing.filter(d => !isStudentDrawingOf(d, username) && !ownIds.has(d.id));
   return JSON.parse(JSON.stringify([...kept, ...own]));
 }
+const TOKEN_PACKET_TYPES = new Set(['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC']);
+// Merkmale, die Teilnehmende an vorhandenen Zeichen nicht ändern dürfen.
+const STUDENT_LOCKED_TOKEN_FIELDS = new Set(['symbolId', 'vehicleId', 'ownerRole', 'ownerName', 'source', 'osmId']);
+function mayEditToken(session, ws, token) {
+  if (ws.meta.role === 'trainer') return true;
+  if (getVehicleTypeIds().has(token.symbolId)) return canOperateVehicle(session, ws.meta.senderId, token.vehicleId);
+  return token.ownerRole === 'student' && token.ownerName === ws.meta.username;
+}
+function tokenIdList(value) { return (Array.isArray(value) ? value : []).filter(uid => typeof uid === 'string' && uid && uid.length <= 100); }
+function tokenIdsOfPacket(packet) {
+  const payload = packet?.payload || {};
+  if (packet?.type === 'TOKEN_ADDED') return tokenIdList([payload.token?.uid]);
+  if (packet?.type === 'TOKEN_MOVED') return tokenIdList([payload.uid]);
+  if (packet?.type === 'TOKENS_SYNC') return [...new Set([...tokenIdList((Array.isArray(payload.changed) ? payload.changed : []).map(t => t?.uid)), ...tokenIdList(payload.removed)])];
+  return [];
+}
+// Teilt dem Absender den gültigen Stand der betroffenen Zeichen mit, damit sein Fenster nicht
+// auf einer abgelehnten Änderung stehen bleibt. Zwischenschritte beim Ziehen bleiben unbeantwortet.
+function sendTokenCorrection(session, ws, packet, uids = tokenIdsOfPacket(packet)) {
+  if (!TOKEN_PACKET_TYPES.has(packet?.type) || (packet.type === 'TOKEN_MOVED' && packet.payload?.final !== true)) return;
+  const payload = {
+    changed: uids.filter(uid => session.tokens.has(uid)).map(uid => session.tokens.get(uid)),
+    removed: uids.filter(uid => !session.tokens.has(uid)),
+    correction: true,
+    rejectedMessageId: packet.messageId || null
+  };
+  send(ws, { kind: 'SYNC', packet: { senderId: 'server', senderRole: 'server', senderName: 'Server', messageId: `correction_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, type: 'TOKENS_SYNC', payload, ts: Date.now() } });
+}
+// Wendet eine Zeichenänderung einzeln auf den Serverstand an. Rückgabe: true = Ergebnis verteilen,
+// false = nichts zu verteilen (der Absender wurde bereits benachrichtigt).
+function applyTokenPacket(session, ws, packet) {
+  const payload = packet.payload && typeof packet.payload === 'object' ? packet.payload : {};
+  const trainer = ws.meta.role === 'trainer';
+  const reject = (reasonCode, message, details = {}) => {
+    logSyncReject(session, ws, packet, reasonCode, details);
+    if (message) send(ws, { kind: 'ERROR', message });
+    sendTokenCorrection(session, ws, packet);
+    return false;
+  };
+  if (packet.type === 'TOKEN_ADDED') {
+    const raw = payload.token;
+    const token = trainer
+      ? (raw && typeof raw === 'object' && tokenIdList([raw.uid]).length ? JSON.parse(JSON.stringify(raw)) : null)
+      : normalizeStudentToken(raw, ws);
+    if (!token) return reject('INVALID_TOKEN', 'Dieses taktische Zeichen ist für Teilnehmende nicht freigegeben.', { symbolId: raw?.symbolId || null, tokenId: raw?.uid || null });
+    const existing = session.tokens.get(token.uid);
+    // Nach einer Verbindungsstörung erneut gesendet: nur bestätigen. Fremde Zeichen lassen sich so nicht ersetzen.
+    if (existing) return mayEditToken(session, ws, existing) ? (sendTokenCorrection(session, ws, packet), false) : reject('TOKEN_NOT_EDITABLE', '', { tokenId: token.uid });
+    const vehicleId = String(token.vehicleId || ''), placed = !!vehicleId && [...session.tokens.values()].some(t => t.vehicleId === vehicleId);
+    if (trainer ? placed : getVehicleTypeIds().has(token.symbolId) && (token.source !== 'dispatch_hud' || !canOperateVehicle(session, ws.meta.senderId, vehicleId) || placed)) {
+      const message = trainer ? 'Dieses Fahrzeug ist bereits aufgestellt.' : 'Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich oder ist bereits aufgestellt.';
+      return reject(syncRejectReasonCode(message), message, { tokenId: token.uid });
+    }
+    session.tokens.set(token.uid, token);
+    packet.payload = { token };
+    return true;
+  }
+  if (packet.type === 'TOKEN_MOVED') {
+    const existing = session.tokens.get(payload.uid);
+    if (!existing) return reject('TOKEN_NOT_FOUND', '', { tokenId: payload.uid || null });
+    if (!mayEditToken(session, ws, existing)) {
+      const message = getVehicleTypeIds().has(existing.symbolId) ? 'Dieses Fahrzeug darf nicht bewegt werden.' : '';
+      return reject(message ? syncRejectReasonCode(message) : 'TOKEN_NOT_EDITABLE', message, { tokenId: payload.uid, symbolId: existing.symbolId || null });
+    }
+    Object.assign(existing, { x: payload.x, y: payload.y, lat: payload.lat, lng: payload.lng });
+    const { tokens, ...move } = payload;
+    packet.payload = move;
+    return true;
+  }
+  if (!Array.isArray(payload.changed) && !Array.isArray(payload.removed) && payload.catalogRefresh !== true) return reject('INVALID_PACKET', '');
+  const changed = [], removed = [], refused = [];
+  for (const raw of Array.isArray(payload.changed) ? payload.changed : []) {
+    if (!raw || typeof raw !== 'object' || !tokenIdList([raw.uid]).length) continue;
+    const existing = session.tokens.get(raw.uid);
+    // Gelöscht bleibt gelöscht: Eine gleichzeitige Teiländerung legt das Zeichen nicht wieder an.
+    if (!existing || !mayEditToken(session, ws, existing)) { refused.push(raw.uid); continue; }
+    const patch = { uid: raw.uid };
+    for (const [key, value] of Object.entries(raw)) {
+      if (key === 'uid' || key === '__proto__' || (!trainer && STUDENT_LOCKED_TOKEN_FIELDS.has(key))) continue;
+      patch[key] = JSON.parse(JSON.stringify(value));
+    }
+    Object.assign(existing, patch);
+    changed.push(patch);
+  }
+  for (const uid of tokenIdList(payload.removed)) {
+    const existing = session.tokens.get(uid);
+    if (!existing) continue;
+    if (!mayEditToken(session, ws, existing)) { refused.push(uid); continue; }
+    session.tokens.delete(uid);
+    removed.push(uid);
+  }
+  if (refused.length) logSyncReject(session, ws, packet, 'TOKEN_NOT_EDITABLE', { tokenIds: refused });
+  if (!changed.length && !removed.length && !(trainer && payload.catalogRefresh === true)) { sendTokenCorrection(session, ws, packet); return false; }
+  if (refused.length) sendTokenCorrection(session, ws, packet, refused);
+  // Aufdeckungen und Kataloghinweise stammen ausschließlich von der Übungsleitung.
+  const meta = {};
+  if (trainer) for (const key of ['manualReveal', 'autoReveal', 'revealed', 'explorer', 'catalogRefresh']) if (payload[key] !== undefined) meta[key] = payload[key];
+  packet.payload = { ...meta, changed, removed };
+  return true;
+}
 function updateAuthoritativeState(session, packet) {
   const payload = packet.payload || {};
   if (packet.type === 'FULL_SYNC') {
@@ -371,20 +471,20 @@ function updateAuthoritativeState(session, packet) {
     session.vehicleStrengths = payload.vehicleStrengths && typeof payload.vehicleStrengths === 'object' ? {...payload.vehicleStrengths} : {};
     session.incidentLog = Array.isArray(payload.incidentLog) ? payload.incidentLog : [];
     if (Array.isArray(payload.drawings)) session.drawings = JSON.parse(JSON.stringify(payload.drawings));
-    if (Array.isArray(payload.tokens)) session.tokens = new Map(payload.tokens.filter(t => t && typeof t.uid === 'string').map(t => [t.uid, t]));
+    // Unverändert mitgesendete Zeichen (Timer, Beitritt, Kartenausschnitt): Maßgeblich bleibt der Serverstand,
+    // sonst gingen Verschiebungen verloren, die gerade erst eingetroffen sind.
+    if (payload.keepTokens === true && session.lastSnapshot) payload.tokens = [...session.tokens.values()].map(token => JSON.parse(JSON.stringify(token)));
+    else if (Array.isArray(payload.tokens)) {
+      session.tokens = new Map(payload.tokens.filter(t => t && typeof t.uid === 'string').map(t => [t.uid, JSON.parse(JSON.stringify(t))]));
+      session.tokenBaseId = packet.messageId || null;
+    }
+    delete payload.keepTokens;
     if (payload.dispatch && typeof payload.dispatch === 'object') session.dispatchState = JSON.parse(JSON.stringify(payload.dispatch));
     const timer = cleanSessionTimer(payload.timer);
     if (timer) session.timer = timer;
     if (payload.camera && typeof payload.camera === 'object') session.lastCamera = { ...payload.camera };
     // Einsatz beendet oder durch einen neuen ersetzt: offene Aufträge und Nachalarme gehören zum alten Einsatz.
     if (payload.missionReset === true) { session.messages.clear(); session.pendingVehicleIds = []; session.pendingUntil = 0; }
-  }
-  // Einzeländerungen der Übungsleitung an Zeichen nachziehen, sonst springt die Lage nach dem Neuladen zurück.
-  if (['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC'].includes(packet.type)) {
-    const cloneToken = token => JSON.parse(JSON.stringify(token));
-    if (Array.isArray(payload.tokens)) session.tokens = new Map(payload.tokens.filter(t => t && typeof t.uid === 'string').map(t => [t.uid, cloneToken(t)]));
-    else if (packet.type === 'TOKEN_ADDED' && typeof payload.token?.uid === 'string') session.tokens.set(payload.token.uid, cloneToken(payload.token));
-    else if (packet.type === 'TOKEN_MOVED' && session.tokens.has(payload.uid)) Object.assign(session.tokens.get(payload.uid), { x: payload.x, y: payload.y, lat: payload.lat, lng: payload.lng });
   }
   if ((packet.type === 'DISPATCH_UPDATED' || packet.type === 'ALARM_RECEIVED') && payload.dispatch) {
     session.dispatchUnits = cleanUnits(payload.dispatch.units);
@@ -1026,7 +1126,7 @@ wss.on('connection', (ws, req) => {
       if (msg.role === 'trainer') session.trainerId = senderId;
       const joinAck = { kind: 'JOIN_ACK', sessionCode, role: msg.role, senderId };
       // Die Übungsleitung erhält nach einem Neuladen den laufenden Stand zurück, statt ihn mit einem leeren Stand zu überschreiben.
-      if (msg.role === 'trainer') joinAck.restore = currentSessionSnapshot(session);
+      if (msg.role === 'trainer') { joinAck.restore = currentSessionSnapshot(session); joinAck.tokenBaseId = session.tokenBaseId || null; }
       if (msg.role === 'student') joinAck.communicationMessages = participantCommunicationMessages(session, senderId);
       send(ws, joinAck);
       if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) });
@@ -1162,6 +1262,7 @@ wss.on('connection', (ws, req) => {
     if (isAuthorizedObserver(session,ws)) {
       ws.meta.diagnosticPacket = packet;
       logSyncReject(session, ws, packet, 'OBSERVER_READ_ONLY');
+      sendTokenCorrection(session, ws, packet);
       return send(ws, { kind: 'ERROR', message: 'Das Beobachtungsfenster ist schreibgeschützt.' });
     }
     packet.senderName = ws.meta.role === 'student' ? ws.meta.username : 'Übungsleitung';
@@ -1209,6 +1310,7 @@ wss.on('connection', (ws, req) => {
         packet.payload={...(packet.payload||{}),addedUnitIds:add.unitIds,addedVehicleIds:add.vehicleIds,dispatch:{...(packet.payload?.dispatch||{}),units:{...(session.dispatchUnits||{})},unitIds:[...(session.unitIds||[])],vehicleIds:[...(session.vehicleIds||[])]}};
       }
     }
+    if (TOKEN_PACKET_TYPES.has(packet.type) && !applyTokenPacket(session, ws, packet)) return;
     if (ws.meta.role === 'trainer') {
       updateAuthoritativeState(session, packet);
       if (packet.type === 'FULL_SYNC') {
@@ -1252,35 +1354,6 @@ wss.on('connection', (ws, req) => {
       const incidentLog=[...baseLog,entry];session.incidentLog=incidentLog;
       packet.payload = { ...packet.payload, actor, code, vehicleId, callSign:vehicle.callSign, previous, vehicleStatuses:{...session.vehicleStatuses}, vehicleStrengths:{...session.vehicleStrengths}, strength:strength?{...strength}:null, incidentLog };
       if (session.lastSnapshot?.payload) {session.lastSnapshot.payload.vehicleStatuses={...session.vehicleStatuses};session.lastSnapshot.payload.vehicleStrengths={...session.vehicleStrengths};session.lastSnapshot.payload.incidentLog=incidentLog;}
-    } else if (packet.type === 'TOKEN_ADDED') {
-      const token = normalizeStudentToken(packet.payload?.token, ws);
-      if (!token) { logSyncReject(session,ws,packet,'INVALID_TOKEN',{symbolId:packet.payload?.token?.symbolId||null,tokenId:packet.payload?.token?.uid||null}); return send(ws, { kind: 'ERROR', message: 'Dieses taktische Zeichen ist für Teilnehmende nicht freigegeben.' }); }
-      if (getVehicleTypeIds().has(token.symbolId)) {
-        const vehicleId=String(token.vehicleId||'');
-        if(token.source!=='dispatch_hud'||!canOperateVehicle(session,ws.meta.senderId,vehicleId)||[...session.tokens.values()].some(t=>t.vehicleId===vehicleId))return rejectPermission(ws,'Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich oder ist bereits aufgestellt.');
-      }
-      session.tokens.set(token.uid, token);
-      packet.payload = { ...packet.payload, token, tokens: null };
-    } else if (packet.type === 'TOKEN_MOVED') {
-      const uid = packet.payload?.uid;
-      const existing = session.tokens.get(uid);
-      if (!existing) { logSyncReject(session,ws,packet,'TOKEN_NOT_FOUND',{tokenId:uid||null}); return; }
-      if(getVehicleTypeIds().has(existing.symbolId)){if(!canOperateVehicle(session,ws.meta.senderId,existing.vehicleId))return rejectPermission(ws,'Dieses Fahrzeug darf nicht bewegt werden.');}
-      else if(existing.ownerRole!=='student'||existing.ownerName!==ws.meta.username){logSyncReject(session,ws,packet,'TOKEN_NOT_EDITABLE',{tokenId:uid||null,symbolId:existing.symbolId||null});return;}
-      Object.assign(existing, { x: packet.payload.x, y: packet.payload.y, lat: packet.payload.lat, lng: packet.payload.lng });
-    } else if (packet.type === 'TOKENS_SYNC') {
-      if (!Array.isArray(packet.payload?.tokens)) { logSyncReject(session,ws,packet,'INVALID_PACKET'); return; }
-      const incoming=new Map(packet.payload.tokens.filter(t=>t&&typeof t.uid==='string').map(t=>[t.uid,t]));
-      for(const [uid,existing] of [...session.tokens]){
-        const vehicle=getVehicleTypeIds().has(existing.symbolId);
-        const mayEdit=vehicle?canOperateVehicle(session,ws.meta.senderId,existing.vehicleId):(existing.ownerRole==='student'&&existing.ownerName===ws.meta.username);
-        if(!mayEdit)continue;
-        if(!incoming.has(uid)){session.tokens.delete(uid);continue;}
-        const candidate=normalizeStudentToken(incoming.get(uid),ws);if(!candidate||candidate.symbolId!==existing.symbolId)continue;
-        if(vehicle&&(candidate.vehicleId!==existing.vehicleId||!canOperateVehicle(session,ws.meta.senderId,candidate.vehicleId)))continue;
-        session.tokens.set(uid,{...candidate,ownerRole:existing.ownerRole,ownerName:existing.ownerName});
-      }
-      packet.payload={...packet.payload,tokens:[...session.tokens.values()]};
     }
     if(packet.type==='REALARM_REQUESTED'){
       const incomingLogs=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog.filter(e=>e&&e.type==='realarm'):[];for(const raw of incomingLogs){const entry={...raw,actor:String(raw.actor||(ws.meta.role==='student'?ws.meta.username:'Übungsleitung'))};const exists=(session.incidentLog||[]).some(e=>e.type==='realarm'&&e.time===entry.time&&e.actor===entry.actor);if(!exists)session.incidentLog.push(entry)}if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
@@ -1313,8 +1386,10 @@ wss.on('connection', (ws, req) => {
     const communicationRecipients = selectiveCommunication
       ? new Set(packet.type==='CONTROL_CENTER_MESSAGE' ? (packet.payload?.resolvedRecipientIds||[]) : [packet.payload?.communicationMessage?.sender?.participantId, ...(packet.payload?.communicationMessage?.resolvedRecipientIds || [])].filter(Boolean))
       : null;
+    // Zeichenänderungen gehen als Bestätigung auch an den Absender, damit in allen Fenstern dieselbe Reihenfolge gilt.
+    const confirmToSender = TOKEN_PACKET_TYPES.has(packet.type) && (packet.type !== 'TOKEN_MOVED' || packet.payload?.final === true);
     for (const client of session.clients) {
-      if (client.readyState !== WebSocket.OPEN || (client === ws && packet.type !== 'TOKENS_SYNC' && !selectiveCommunication)) continue;
+      if (client.readyState !== WebSocket.OPEN || (client === ws && !confirmToSender && !selectiveCommunication)) continue;
       const observerMirrorOnlyType = packet.type === 'ALARM_RECEIVED' || packet.type === 'REALARM_ALERT' || packet.type === 'REALARM_ARRIVED';
       if (observerMirrorOnlyType && isAuthorizedObserver(session,client)) { console.debug('[O4.1.2-OBSERVER-ROUTING]', { type:packet.type, targetSenderId:client.meta?.senderId||null, targetRole:client.meta?.role||null, reason:'OBSERVER_MIRROR_ONLY' }); continue; }
       if (client.meta?.role === 'student' && packet.type === 'ALARM_RECEIVED' && !isRelevantForParticipant(session, client.meta.senderId, packet.payload)) continue;

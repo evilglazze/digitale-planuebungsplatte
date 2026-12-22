@@ -215,6 +215,29 @@ async function hauptprogramm() {
     await negativ({ id: 'N-06', bezug: 'AT-09.03', titel: 'Teilnehmer setzt Gefahrenzeichen (nur Übungsleitung)', absender: tn.fza, typ: 'TOKEN_ADDED', payload: { token: { uid: 'p_tok_gefahr', symbolId: 'vollbrand', lat: 50, lng: 8 } }, pred: p => p.payload?.token?.uid === 'p_tok_gefahr' });
     await negativ({ id: 'N-07', bezug: 'AT-09.03', titel: 'Teilnehmer verschiebt Gefahrenzeichen der Übungsleitung', absender: tn.el, typ: 'TOKEN_MOVED', payload: { uid: 'p_haz_sichtbar', lat: 51, lng: 9, final: true }, pred: p => p.payload?.uid === 'p_haz_sichtbar' });
 
+    // Einzeländerungen (TOKENS_SYNC mit changed/removed): Ablehnung und Rückmeldung des gültigen Stands
+    const abgelehnt = async (id, titel, absender, payload, uid, typ = 'TOKENS_SYNC') => {
+      const abB = ul.nachrichten.length, abA = absender.nachrichten.length;
+      absender.paket(typ, payload);
+      const antwort = await absender.warteAuf(m => m.kind === 'SYNC' && m.packet?.payload?.correction === true, WARTEZEIT_POSITIV_MS, abA);
+      const verteilt = await empfangen(ul, typ, abB), p = antwort?.packet?.payload;
+      const richtig = !!p && [...p.changed.map(t => t.uid), ...p.removed].includes(uid);
+      pruefung(id, 'AT-09.03', titel, 'Server verwirft die Änderung, Absender erhält den gültigen Stand', verteilt ? 'BEFUND' : richtig ? 'OK' : 'FEHLER', verteilt ? 'Änderung wurde verteilt.' : richtig ? '' : 'Keine Rückmeldung des gültigen Stands.');
+      return p;
+    };
+    await abgelehnt('N-30', 'Teilnehmer ändert Beschriftung eines Zeichens der Übungsleitung', tn.el, { changed: [{ uid: 'p_haz_sichtbar', label: 'Gefälscht' }], removed: [] }, 'p_haz_sichtbar');
+    await abgelehnt('N-31', 'Teilnehmer löscht ein Zeichen der Übungsleitung', tn.el, { changed: [], removed: ['p_haz_sichtbar'] }, 'p_haz_sichtbar');
+    await abgelehnt('N-32', 'Teilnehmer deckt ein verdecktes Zeichen selbst auf', tn.el, { changed: [{ uid: 'p_haz_verdeckt', hidden: false }], removed: [], autoReveal: true, revealed: [{ uid: 'p_haz_verdeckt' }] }, 'p_haz_verdeckt');
+    await abgelehnt('N-33', 'Fahrzeugführer A löscht Fahrzeug von B', tn.fza, { changed: [], removed: ['p_tok_v2'] }, 'p_tok_v2');
+    await abgelehnt('N-34', 'Teilnehmer ersetzt fremdes Zeichen durch erneutes Aufstellen mit derselben ID', tn.el, { token: { uid: 'p_haz_sichtbar', symbolId: 'trupp', lat: 50, lng: 8 } }, 'p_haz_sichtbar', 'TOKEN_ADDED');
+    const n35 = await abgelehnt('N-35', 'Abgelehnte Verschiebung liefert die gültige Position zurück', tn.fza, { uid: 'p_tok_v2', lat: 50.5, lng: 8.5, final: true }, 'p_tok_v2', 'TOKEN_MOVED');
+    if (n35?.changed?.[0]?.lat !== 50.02) pruefung('N-35a', 'AT-09.03', 'Zurückgemeldete Position', 'lat 50.02', 'FEHLER', JSON.stringify(n35));
+    // Eigenes Zeichen: Text ändern ist erlaubt, Zugehörigkeit und Aufdeckungshinweise werden ausgefiltert
+    ab = ul.nachrichten.length;
+    tn.fza.paket('TOKENS_SYNC', { changed: [{ uid: 'p_tok_v1', label: 'Eigener Text', vehicleId: 'p_v2', ownerRole: 'trainer', symbolId: 'vollbrand' }], removed: [], autoReveal: true, revealed: [{ uid: 'p_haz_verdeckt' }], catalogRefresh: true });
+    const eigen = (await ul.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'TOKENS_SYNC', WARTEZEIT_POSITIV_MS, ab))?.packet?.payload;
+    pruefung('P-15', 'AT-06.03', 'Fahrzeugführer A beschriftet eigenes Fahrzeug', 'Nur der Text wird verteilt', JSON.stringify(eigen) === JSON.stringify({ changed: [{ uid: 'p_tok_v1', label: 'Eigener Text' }], removed: [] }) ? 'OK' : eigen ? 'BEFUND' : 'FEHLER', '');
+
     console.log('\n── Funktionen der Übungsleitung (AT-09.03)');
     await negativ({ id: 'N-08', bezug: 'AT-09.03', titel: 'Teilnehmer sendet Meldung der Leitstelle', absender: tn.el, typ: 'CONTROL_CENTER_MESSAGE', beobachter: tn.fza, payload: { id: 'p_cc_tn', text: 'Gefälschte Leitstellenmeldung', recipientMode: 'broadcast' } });
     await negativ({ id: 'N-09', bezug: 'AT-09.03', titel: 'Teilnehmer löst Alarmierung aus', absender: tn.el, typ: 'ALARM_RECEIVED', beobachter: tn.fza, payload: { dispatch: { unitIds: ['p_u1'] }, keyword: 'Gefälscht' } });

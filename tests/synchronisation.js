@@ -271,12 +271,40 @@ async function hauptprogramm() {
     const bewegt = (r2.tokens || []).find(t => t.uid === 's_tok_v1');
     pruefung('S-22', 'AT-10.07a', 'Verschiebungen und neue Zeichen der Übungsleitung bleiben nach dem Neuladen erhalten', bewegt?.lat === 50.0777 && (r2.tokens || []).some(t => t.uid === 's_tok_ul'), `Fahrzeug bei ${bewegt?.lat}`);
     ab = tn.el.nachrichten.length;
-    ul.paket('TOKENS_SYNC', { tokens: (r2.tokens || []).filter(t => t.uid !== 's_tok_ul') });
+    ul.paket('TOKENS_SYNC', { changed: [], removed: ['s_tok_ul'] });
     await tn.el.sync('TOKENS_SYNC', ab);
     const spaet2 = await neu('spaet2'); const abS2 = spaet2.nachrichten.length;
     await spaet2.beitreten(sessionCode, 'student', 'Sync-Spät-2');
     const stand2 = (await spaet2.sync('FULL_SYNC', abS2))?.packet?.payload || {};
     pruefung('S-23', 'AT-10.04', 'Von der Übungsleitung gelöschte Zeichen erscheinen bei spätem Beitritt nicht mehr', (stand2.tokens || []).length > 0 && !(stand2.tokens || []).some(t => t.uid === 's_tok_ul'));
+
+    console.log('── Einzeländerungen an Zeichen');
+    const serverstand = async name => { const c = await neu(name), von = c.nachrichten.length; await c.beitreten(sessionCode, 'student', name); const p = (await c.sync('FULL_SYNC', von))?.packet?.payload; c.schliessen(); return new Map((p?.tokens || []).map(t => [t.uid, t])); };
+    // S-27 Gleichzeitig: Bewegung durch Fahrzeugführer, Beschriftung durch Übungsleitung am selben Fahrzeug
+    ab = ul.nachrichten.length; const abTn = tn.fza.nachrichten.length;
+    ul.paket('TOKENS_SYNC', { changed: [{ uid: 's_tok_v1', label: 'Neuer Text' }], removed: [] });
+    tn.fza.paket('TOKEN_MOVED', { uid: 's_tok_v1', x: 1, y: 2, lat: 50.0333, lng: 8.0333, final: true });
+    const bestaetigt = await tn.fza.sync('TOKEN_MOVED', abTn, p => p.senderId === tn.fza.senderId); await ul.sync('TOKENS_SYNC', ab);
+    let zeichenstand = await serverstand('Sync-Stand-1');
+    pruefung('S-27', 'AT-10.04', 'Gleichzeitige Änderungen am selben Zeichen bleiben beide erhalten', zeichenstand.get('s_tok_v1')?.label === 'Neuer Text' && zeichenstand.get('s_tok_v1')?.lat === 50.0333, JSON.stringify([zeichenstand.get('s_tok_v1')?.label, zeichenstand.get('s_tok_v1')?.lat]));
+    pruefung('S-28', 'AT-10.04', 'Absender erhält seine eigene Änderung als Bestätigung zurück', !!bestaetigt);
+    // S-29 Unverändert mitgesendete Zeichen (Timer, Beitritt) überschreiben den Serverstand nicht
+    ab = tn.el.nachrichten.length;
+    ul.paket('FULL_SYNC', { ...r2, keepTokens: true, tokens: (r2.tokens || []).map(t => ({ ...t, lat: 1, lng: 1 })) });
+    const timerSync = await tn.el.sync('FULL_SYNC', ab);
+    zeichenstand = await serverstand('Sync-Stand-2');
+    pruefung('S-29', 'AT-10.04', 'Timer- und Beitrittsabgleich überschreibt keine Verschiebungen', zeichenstand.get('s_tok_v1')?.lat === 50.0333 && timerSync?.packet?.payload?.tokens?.find(t => t.uid === 's_tok_v1')?.lat === 50.0333);
+    // S-30 Teiländerung an einem gelöschten Zeichen legt es nicht wieder an, der Absender wird benachrichtigt
+    ab = ul.nachrichten.length;
+    ul.paket('TOKENS_SYNC', { changed: [{ uid: 's_tok_ul', label: 'Wiedergänger' }], removed: [] });
+    const weg = await ul.sync('TOKENS_SYNC', ab, p => p.payload?.correction === true);
+    zeichenstand = await serverstand('Sync-Stand-3');
+    pruefung('S-30', 'AT-10.04', 'Gelöschtes Zeichen kehrt durch eine gleichzeitige Änderung nicht zurück', !zeichenstand.has('s_tok_ul') && weg?.packet?.payload?.removed?.includes('s_tok_ul'));
+    // S-31 Nach einer Störung erneut gesendetes Aufstellen erzeugt weder Doppelung noch Rücksprung
+    ab = tn.fza.nachrichten.length;
+    tn.fza.paket('TOKEN_ADDED', { token: { uid: 's_tok_v1', symbolId: fz(3), vehicleId: 's_v1', source: 'dispatch_hud', lat: 50.01, lng: 8.01 } });
+    const erneut = await tn.fza.sync('TOKENS_SYNC', ab, p => p.payload?.correction === true);
+    pruefung('S-31', 'AT-10.05', 'Erneut gesendetes Aufstellen wird bestätigt, ohne den Stand zurückzusetzen', erneut?.packet?.payload?.changed?.[0]?.lat === 50.0333 && !tn.fza.nachrichten.slice(ab).some(m => m.kind === 'ERROR'));
 
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
     ab = tn.el.nachrichten.length;
