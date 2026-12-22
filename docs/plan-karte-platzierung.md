@@ -55,7 +55,7 @@ Im manuellen Test (KP-09) zeigte sich, dass der Hintergrund des Taktik-Bretts al
 - Die komplette Liste bleibt nur für `FULL_SYNC` (Beitritt, Alarm, Neuladen)
 - Einsatzprotokoll und Debriefing-Aufzeichnung (`queueTokenEdit()`) anpassen; `test:sync` und `test:rechte` erweitern
 
-Umsetzung (technische Einzelheiten in der Technischen Dokumentation, Abschnitt „14. Synchronisierung Technischen Dokumentation, Abschnitt „Synchronisation“amp; Diagnose-Logging“):
+Umsetzung (technische Einzelheiten in der Technischen Dokumentation, Abschnitt 14):
 
 - Übertragen werden nur die geänderten Merkmale (`changed`) und gelöschte Zeichen (`removed`); auch Änderungen zweier Personen am selben Zeichen bleiben erhalten
 - Der Server bestätigt jede Änderung dem Absender. Ändern zwei Personen dasselbe Merkmal, gilt überall die zuletzt eingetroffene Änderung
