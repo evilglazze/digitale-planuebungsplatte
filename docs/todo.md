@@ -1,0 +1,50 @@
+# To-do-Liste Weiterentwicklung
+
+Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+
+## 0. Voraussetzung
+
+- [ ] Nachtest 2 bestanden (Stand `bd5ceb6` oder neuer, 14 Prüfungen); Befunde behoben
+- [ ] Stand als stabile Version festgehalten
+
+## 1. Karte und Platzierung (nächstes Thema)
+
+**Anlass:** Springende Zeichen und ähnliche Positionsfehler sind in der Vergangenheit wiederholt aufgetreten. Deshalb kommt die technische Grundlage vor neuen Funktionen.
+
+**Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
+
+### 1a. Stabilität
+
+- [ ] Umsetzungsplan ausarbeiten und freigeben lassen
+- [ ] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen (2D, 3D, Zoom, Fenstergröße, Neuladen, gleichzeitiges Verschieben)
+- [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Eigenes Koordinatensystem für die leere Planfläche; alte Szenarien und Debriefings müssen ladbar bleiben
+- [ ] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand
+- [ ] Gemeinsame Darstellung von Zeichen und Zeichnungen für Hauptkarte, 3D und die Karten im Einsatzdialog
+- [ ] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) liegt rund 260 km neben dem Einsatzort
+
+### 1b. Nutzen für die Ausbildung
+
+- [ ] Schlauchleitungen mit Länge und Anzahl der Schläuche, dazu ein Messwerkzeug
+- [ ] Maßstäblicher Fahrzeugumriss beim Heranzoomen (Länge und Breite je Fahrzeugtyp)
+- [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
+
+### 1c. Bedienung
+
+- [ ] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Radius)
+- [ ] Rückgängig auch für Zeichen (setzen, verschieben, löschen)
+- [ ] Ebenen ein- und ausblenden, Beschriftungen ohne Überdeckung
+
+## 2. Schrittweise Modernisierung (Option B)
+
+- [ ] Laufende Übungen dauerhaft speichern (z. B. SQLite), damit sie einen Server-Neustart überstehen
+- [ ] `public/index.html` in Module aufteilen, TypeScript einführen
+- [ ] Langfristig: MapLibre als einzige Kartenbibliothek für 2D und 3D
+
+## 3. Weitere offene Punkte
+
+- [ ] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C, bekannte Befunde N-22/N-23 in `npm run test:rechte`)
+- [ ] `Quick-Start.html` aktualisieren oder entfernen (veraltete Einzeldatei-Kopie)
+
+## Bewusst nicht geplant
+
+- Offline-Karten: Kartendaten kommen weiterhin von Onlinediensten.

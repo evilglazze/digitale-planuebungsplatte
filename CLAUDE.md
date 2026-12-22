@@ -20,6 +20,7 @@ Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (No
 - `data/` – Persistierte JSON-Daten (`vehicle-types.json`, `tactical-symbol-types.json`, `organization.json`, `scenarios.json`), Bilder (`images/`) und Debriefings (`debriefings/`). Lokale Test-/Sessiondaten nicht unabsichtlich verändern.
 - `Support/Technische Dokumentation Digitale Planübungsplatte.html` & `public/Hilfe *.html` – Referenz für Architektur, Datenformate und Anwenderfunktionen.
 - `docs/funktionsbeschreibung.md` – Fachliche Referenz (Ausbildungszweck, Rollen nach DV 100, Übungsablauf, Kernfunktionen). Bei fachlichen Fragen zuerst hier nachlesen.
+- `docs/todo.md` – Priorisierte To-do-Liste der Weiterentwicklung. Vor neuen Vorhaben lesen, nach Abschluss Punkte abhaken.
 - `docs/ordnerstruktur.md` – Aufbau des Projekt- und Release-Verzeichnisses.
 - `docs/handbuch/` – Quelle des Benutzerhandbuchs (`Benutzerhandbuch.html` + `bilder/`). Das PDF `public/Benutzerhandbuch Digitale Planübungsplatte.pdf` (in der App über „Handbuch“ verlinkt) wird mit `node docs/handbuch/pdf-erzeugen.js` neu erzeugt; Änderungen nur an der HTML-Quelle vornehmen.
 
