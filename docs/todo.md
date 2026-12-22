@@ -21,6 +21,7 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Etappe 1 manuell nachgetestet: 8 von 9 Prüfungen bestanden, KP-09 (Taktik-Brett) durch Entfernen erledigt
 - [x] Taktik-Brett entfernt; bei Kartenausfall bleiben Zeichen sichtbar
 - [x] Entfernung des Taktik-Bretts manuell nachgetestet: keine Auffälligkeiten
+- [x] Stand vor Etappe 2 festgehalten: Release 0.6 (`v0.6`)
 - [x] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen: `npm run test:karte`. Fenstergröße und gleichzeitiges Verschieben folgen mit Etappe 2 und 3
 - [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Alte Szenarien und Debriefings müssen ladbar bleiben
 - [ ] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand
