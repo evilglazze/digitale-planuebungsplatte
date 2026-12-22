@@ -253,7 +253,7 @@ async function hauptprogramm() {
     console.log('\n── Observer (AT-09.01)');
     await negativ({ id: 'N-14', bezug: 'AT-09.01', titel: 'Observer-Fenster setzt ein Zeichen', absender: obs, typ: 'TOKEN_ADDED', payload: { token: { uid: 'p_tok_obs', symbolId: 'trupp', lat: 50, lng: 8 } } });
     await negativ({ id: 'N-15', bezug: 'AT-09.01', titel: 'Als Observer zugewiesener Teilnehmer setzt ein Zeichen', absender: tn.tnobs, typ: 'TOKEN_ADDED', payload: { token: { uid: 'p_tok_tnobs', symbolId: 'trupp', lat: 50, lng: 8 } } });
-    await negativ({ id: 'N-16', bezug: 'AT-09.01', titel: 'Observer-Fenster löscht alle Zeichnungen', absender: obs, typ: 'DRAWINGS_SYNC', payload: { drawings: [] } });
+    await negativ({ id: 'N-16', bezug: 'AT-09.01', titel: 'Observer-Fenster löscht alle Zeichnungen', absender: obs, typ: 'DRAWINGS_SYNC', payload: { changed: [], removed: ['p_draw_ul'] } });
 
     console.log('\n── Befehlskette & Funk (AT-07.08, AT-07.09)');
     await negativ({ id: 'N-17', bezug: 'AT-07.09', titel: 'Fahrzeugführer gibt Lagemeldung an Leitstelle ab (EL ist besetzt)', absender: tn.fza, typ: 'STATUS_REPORT_ADDED', payload: { incidentLog: [{ type: 'status', time: '12:00:00', text: 'Gefälschte Lagemeldung' }] } });
@@ -279,23 +279,25 @@ async function hauptprogramm() {
 
     console.log('\n── Zeichnungen (AT-06.05)');
     const eigeneZeichnung = { id: 'p_draw_fza', type: 'cline', points: [[50.01, 8.01], [50.011, 8.012]], ownerRole: 'student', ownerName: 'Prüf-FzFü-A' };
+    const zeichnungAn = (ab, pred) => tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC' && pred(m.packet.payload), WARTEZEIT_POSITIV_MS, ab);
+    const zeichnungKorrektur = ab => tn.fza.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC' && m.packet.payload?.correction === true, WARTEZEIT_POSITIV_MS, ab);
     let abEl = tn.el.nachrichten.length;
-    tn.fza.paket('DRAWINGS_SYNC', { drawings: [eigeneZeichnung] });
-    const z1 = await tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC', WARTEZEIT_POSITIV_MS, abEl);
-    const z1Ids = (z1?.packet?.payload?.drawings || []).map(d => d.id);
-    pruefung('P-07', 'AT-06.05', 'Teilnehmer legt eigene Zeichnung an', 'Wird verteilt', z1Ids.includes('p_draw_fza') ? 'OK' : 'FEHLER', z1 ? `Empfangene Zeichnungen: ${z1Ids.join(', ') || 'keine'}` : 'Keine Zeichnungen empfangen.');
-    pruefung('N-21', 'AT-06.05', 'Teilnehmer löscht Zeichnung der Übungsleitung (fehlt in seiner Liste)', 'Fremde Zeichnung bleibt erhalten', !z1 ? 'FEHLER' : z1Ids.includes('p_draw_ul') ? 'OK' : 'BEFUND', !z1 ? '' : z1Ids.includes('p_draw_ul') ? 'Zeichnung der Übungsleitung bleibt erhalten.' : 'Die Zeichnung der Übungsleitung wurde bei allen entfernt.');
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [{ ...eigeneZeichnung, ownerRole: 'trainer', ownerName: 'Übungsleitung' }], removed: [] });
+    const z1 = (await zeichnungAn(abEl, p => p.changed?.some(d => d.id === 'p_draw_fza')))?.packet.payload.changed[0];
+    pruefung('P-07', 'AT-06.05', 'Teilnehmer legt eigene Zeichnung an', 'Wird verteilt, Urheber setzt der Server', z1?.ownerRole === 'student' && z1.ownerName === 'Prüf-FzFü-A' ? 'OK' : 'FEHLER', z1 ? `Urheber: ${z1.ownerRole} / ${z1.ownerName}` : 'Keine Zeichnung empfangen.');
+    abEl = tn.el.nachrichten.length; let abFzaZ = tn.fza.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [], removed: ['p_draw_ul'] });
+    const k1 = await zeichnungKorrektur(abFzaZ), verteilt1 = tn.el.nachrichten.slice(abEl).some(m => m.packet?.type === 'DRAWINGS_SYNC');
+    pruefung('N-21', 'AT-06.05', 'Teilnehmer löscht Zeichnung der Übungsleitung', 'Fremde Zeichnung bleibt erhalten', verteilt1 ? 'BEFUND' : k1?.packet.payload.changed.some(d => d.id === 'p_draw_ul') ? 'OK' : 'FEHLER', verteilt1 ? 'Die Löschung wurde verteilt.' : k1 ? 'Abgelehnt, der gültige Stand ging an den Absender.' : 'Keine Rückmeldung erhalten.');
+    abEl = tn.el.nachrichten.length; abFzaZ = tn.fza.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [{ ...lageZeichnungen[0], points: [[0, 0], [1, 1]] }], removed: [] });
+    const k2 = await zeichnungKorrektur(abFzaZ), verteilt2 = tn.el.nachrichten.slice(abEl).some(m => m.packet?.type === 'DRAWINGS_SYNC');
+    const unveraendert = JSON.stringify(k2?.packet.payload.changed.find(d => d.id === 'p_draw_ul')?.points) === JSON.stringify(lageZeichnungen[0].points);
+    pruefung('N-21b', 'AT-06.05', 'Teilnehmer verändert Zeichnung der Übungsleitung', 'Fremde Zeichnung bleibt unverändert', verteilt2 ? 'BEFUND' : unveraendert ? 'OK' : 'FEHLER', verteilt2 ? 'Die Änderung wurde verteilt.' : k2 ? '' : 'Keine Rückmeldung erhalten.');
     abEl = tn.el.nachrichten.length;
-    tn.fza.paket('DRAWINGS_SYNC', { drawings: [{ ...lageZeichnungen[0], points: [[0, 0], [1, 1]] }, eigeneZeichnung] });
-    const z2 = await tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC', WARTEZEIT_POSITIV_MS, abEl);
-    const ulZeichnung = (z2?.packet?.payload?.drawings || []).find(d => d.id === 'p_draw_ul');
-    const veraendert = !!ulZeichnung && JSON.stringify(ulZeichnung.points) !== JSON.stringify(lageZeichnungen[0].points);
-    pruefung('N-21b', 'AT-06.05', 'Teilnehmer verändert Zeichnung der Übungsleitung', 'Fremde Zeichnung bleibt unverändert', !z2 ? 'FEHLER' : veraendert || !ulZeichnung ? 'BEFUND' : 'OK', !z2 ? 'Keine Zeichnungen empfangen.' : veraendert ? 'Die Zeichnung der Übungsleitung wurde verändert.' : !ulZeichnung ? 'Die Zeichnung der Übungsleitung fehlt.' : '');
-    abEl = tn.el.nachrichten.length;
-    tn.fza.paket('DRAWINGS_SYNC', { drawings: [] });
-    const z3 = await tn.el.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC', WARTEZEIT_POSITIV_MS, abEl);
-    const z3Ids = (z3?.packet?.payload?.drawings || []).map(d => d.id);
-    pruefung('P-08', 'AT-06.05', 'Teilnehmer löscht eigene Zeichnung', 'Eigene entfernt, fremde erhalten', z3 && !z3Ids.includes('p_draw_fza') && z3Ids.includes('p_draw_ul') ? 'OK' : 'FEHLER', z3 ? `Empfangene Zeichnungen: ${z3Ids.join(', ') || 'keine'}` : 'Keine Zeichnungen empfangen.');
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [], removed: ['p_draw_fza', 'p_draw_ul'] });
+    const z3 = (await zeichnungAn(abEl, p => p.removed?.length))?.packet.payload.removed;
+    pruefung('P-08', 'AT-06.05', 'Teilnehmer löscht eigene Zeichnung', 'Eigene entfernt, fremde erhalten', JSON.stringify(z3) === '["p_draw_fza"]' ? 'OK' : 'FEHLER', z3 ? `Gelöscht: ${z3.join(', ')}` : 'Keine Löschung empfangen.');
 
     console.log('\n── Verdeckte Lage (AT-08.01)');
     const verdecktImFullSync = !!fullSyncAnFza?.packet?.payload?.tokens?.some(t => t.uid === 'p_haz_verdeckt');

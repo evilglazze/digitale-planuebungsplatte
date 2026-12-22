@@ -5691,10 +5691,32 @@
             return true;
         }
 
-        // Eigene Zeichenänderungen, die der Server noch nicht bestätigt hat (Nachrichten-ID → Paket).
+        // Verteilt neue und gelöschte Zeichnungen einzeln, nie die ganze Liste. So geht nichts verloren,
+        // wenn mehrere Personen gleichzeitig zeichnen.
+        function broadcastDrawingChange(drawings) {
+            if (drawings.length) broadcastLiveSync('DRAWINGS_SYNC', { changed: drawings, removed: [] });
+        }
+        function broadcastDrawingRemoval(ids) {
+            if (ids.length) broadcastLiveSync('DRAWINGS_SYNC', { changed: [], removed: ids });
+        }
+        function applyDrawingChanges(payload) {
+            const removed = new Set(Array.isArray(payload.removed) ? payload.removed : []);
+            state.drawings = state.drawings.filter(item => !removed.has(item.id));
+            (Array.isArray(payload.changed) ? payload.changed : []).forEach(raw => {
+                if (!raw?.id) return;
+                const drawing = JSON.parse(JSON.stringify(raw)), index = state.drawings.findIndex(item => item.id === raw.id);
+                if (index < 0) state.drawings.push(drawing); else state.drawings[index] = drawing;
+            });
+            if (removed.has(state.selectedDrawingId)) state.selectedDrawingId = null;
+            if (state.selected3dKind === 'drawing' && removed.has(state.selected3dId)) select3dItem(null, null);
+            redrawCanvas();
+            refresh3dDrawings();
+        }
+
+        // Eigene Änderungen an Zeichen und Zeichnungen, die der Server noch nicht bestätigt hat (Nachrichten-ID → Paket).
         // Bis zur Bestätigung haben sie Vorrang vor eintreffenden älteren Werten; nach einem
         // Verbindungsabbruch werden sie erneut gesendet.
-        const TOKEN_PACKET_TYPES = new Set(['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC']);
+        const TOKEN_PACKET_TYPES = new Set(['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC', 'DRAWINGS_SYNC']);
         const unconfirmedTokenPackets = new Map();
         let lastTokenReplacementId = null;
         function trackOwnTokenPacket(packet) {
@@ -6083,7 +6105,7 @@
         function updateDrawingSelectionToolbar(){const t=document.getElementById('drawing-selection-toolbar'),i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!t||!i){if(t){t.classList.add('hidden');t.classList.remove('flex');}return;}document.getElementById('drawing-selection-label').textContent=drawingTypeLabel(i.type);const deleteBtn=document.getElementById('btn-delete-selected-drawing');if(deleteBtn)deleteBtn.classList.toggle('hidden',!canDeleteDrawing(i));const b=document.getElementById('board-container'),a=drawingAnchor(i);t.style.left=`${Math.max(8,Math.min((b.clientWidth||500)-190,a.x+12))}px`;t.style.top=`${Math.max(60,Math.min((b.clientHeight||400)-62,a.y-22))}px`;t.classList.remove('hidden');t.classList.add('flex');if(typeof lucide!=='undefined')lucide.createIcons();}
         function selectDrawing(id){state.selectedDrawingId=id||null;if(id){state.selectedTokenId=null;renderAllTokens();updateInspectorPanel();}redrawCanvas();updateDrawingSelectionToolbar();}
         function selectDrawingAt(x,y){const h=drawingsAtPosition(x,y);if(!h.length){selectDrawing(null);return false;}const ids=h.map(i=>i.id),same=state.drawingHitCycle.x!==null&&Math.hypot(x-state.drawingHitCycle.x,y-state.drawingHitCycle.y)<=14&&ids.join('|')===state.drawingHitCycle.ids.join('|'),index=same?(state.drawingHitCycle.index+1)%h.length:0;state.drawingHitCycle={x,y,ids,index};selectDrawing(h[index].id);if(h.length>1)showToast(`${drawingTypeLabel(h[index].type)} ausgewählt (${index+1}/${h.length}). Erneut klicken zum Wechseln.`,'info');return true;}
-        function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastLiveSync('DRAWINGS_SYNC',{drawings:state.drawings});showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
+        function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastDrawingRemoval([i.id]);showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
 
         function confirmInlineNote() {
             const box = document.getElementById('inline-note-box');
@@ -6098,11 +6120,10 @@
                     text: text,
                     color: state.activeColor,
                     ownerRole: state.isStudentWindow ? 'student' : 'trainer',
-                    ownerName: currentActorName(),
                     ownerName: currentActorName()
                 });
                 redrawCanvas();
-                broadcastLiveSync('DRAWINGS_SYNC', { drawings: state.drawings });
+                if (geo) broadcastDrawingChange([state.drawings.at(-1)]);
             }
             state.pendingNotePos = null;
             box.classList.add('hidden');
@@ -6172,7 +6193,6 @@
                     }
                 }
                 redrawCanvas();
-                drawSingleItem(canvas.getContext('2d'), state.currentPath);
             };
 
             const endDraw = () => {
@@ -6180,7 +6200,7 @@
                 state.isDrawing = false;
                 if (state.currentPath.points.length >= 2) {
                     state.drawings.push(state.currentPath);
-                    broadcastLiveSync('DRAWINGS_SYNC', { drawings: state.drawings });
+                    broadcastDrawingChange([state.currentPath]);
                 }
                 state.currentPath = null;
                 redrawCanvas();
@@ -6204,6 +6224,7 @@
             state.drawings.forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19);ctx.restore()}});
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
             if (selected) drawDrawingSelection(ctx, selected);
+            if (state.isDrawing && state.currentPath) drawSingleItem(ctx, state.currentPath);
             updateDrawingSelectionToolbar();
         }
 
@@ -8993,11 +9014,12 @@
                                 if (firstJoinOfPage && envelope.restore?.payload) restoreTrainerSessionState(envelope.restore);
                                 else {
                                     sendCurrentState = true;
-                                    // Während der Unterbrechung haben Teilnehmende weitergearbeitet: Der Serverstand der Zeichen
+                                    // Während der Unterbrechung haben Teilnehmende weitergearbeitet: Der Serverstand der Zeichen und Zeichnungen
                                     // gilt, außer die Übungsleitung hat inzwischen selbst die ganze Lage ersetzt.
                                     keepTokens = Array.isArray(envelope.restore?.payload?.tokens) && (!lastTokenReplacementId || envelope.tokenBaseId === lastTokenReplacementId);
                                     if (keepTokens) {
                                         state.tokens = envelope.restore.payload.tokens;
+                                        if (Array.isArray(envelope.restore.payload.drawings)) { state.drawings = envelope.restore.payload.drawings; redrawCanvas(); refresh3dDrawings(); }
                                         updateGeoAnchoredOverlays();
                                         renderAllTokens();
                                         updateInspectorPanel();
@@ -9261,7 +9283,7 @@
             if (type === 'TOKEN_ADDED') return { uid: payload.token?.uid || null, symbolId: payload.token?.symbolId || null, vehicleId: payload.token?.vehicleId || null, ownerRole: payload.token?.ownerRole || null, ownerName: payload.token?.ownerName || null };
             if (type === 'TOKEN_MOVED') return { uid: payload.uid || null, lat: payload.lat ?? null, lng: payload.lng ?? null, final: payload.final === true };
             if (type === 'TOKENS_SYNC') return { changedIds: (payload.changed || []).map(item => item?.uid).filter(Boolean), removedIds: payload.removed || [], correction: payload.correction === true };
-            if (type === 'DRAWINGS_SYNC') return { drawingCount: drawings.length, drawingIds: drawings.map(item => item?.id).filter(Boolean), drawingTypes: drawings.map(item => item?.type).filter(Boolean) };
+            if (type === 'DRAWINGS_SYNC') return { changedIds: (payload.changed || []).map(item => item?.id).filter(Boolean), removedIds: payload.removed || [], correction: payload.correction === true };
             if (type === 'STATUS_REPORT_ADDED') return { incidentLogCount: incidentLog.length, incidentTypes: incidentLog.map(item => item?.type).filter(Boolean), incidentIds: incidentLog.map(item => item?.id).filter(Boolean) };
             if (type === 'FULL_SYNC') return { tokenCount: tokens.length, vehicleIds: tokens.map(item => item?.vehicleId).filter(Boolean), drawingCount: drawings.length, incidentLogCount: incidentLog.length, vehicleStatusCount: Object.keys(statuses).length, vehicleStrengthCount: Object.keys(payload.vehicleStrengths || {}).length, statusByCallSign: { '5-44-1': syncDiagnosticVehicleStatus(statuses, '5-44-1'), '5-23-1': syncDiagnosticVehicleStatus(statuses, '5-23-1'), '5-34-1': syncDiagnosticVehicleStatus(statuses, '5-34-1') } };
             if (type === 'INCIDENT_LOG_SYNC') return { incidentLogCount: incidentLog.length, incidentTypes: incidentLog.map(item => item?.type).filter(Boolean), vehicleTransitions: incidentLog.filter(item => item?.type === 'vehicle_status').map(item => ({ callSign: item.callSign || null, from: item.from ?? null, to: item.to ?? null, time: item.time || null })) };
@@ -9754,6 +9776,7 @@
         }
 
         function buildLiveSyncSnapshot(includeCamera = false) {
+            ensureDrawingIds(); // ältere Szenarien: alle Fenster brauchen dieselben Kennungen
             advanceScenarioTimer();
             const center = (state.mapAvailable && state.map)
                 ? state.map.getCenter()
@@ -9863,7 +9886,7 @@
                 syncDiagnostic('CLIENT_APPLIED', msg, { localStateBefore: syncDiagnosticBefore, localStateAfter: getSyncDiagnosticState() });
                 return;
             }
-            // Eigene Zeichenänderungen kommen als Bestätigung zurück und werden in der Reihenfolge des Servers übernommen.
+            // Eigene Änderungen an Zeichen und Zeichnungen kommen als Bestätigung zurück und werden in der Reihenfolge des Servers übernommen.
             const ownPacket = msg.senderId === WINDOW_INSTANCE_ID;
             if (ownPacket && !unconfirmedTokenPackets.delete(msg.messageId)) return;
             if (msg.payload?.correction === true) unconfirmedTokenPackets.delete(msg.payload.rejectedMessageId);
@@ -10048,11 +10071,8 @@
                     const entry = state.incidentLog.find(item => item.type === 'controlcenter' && item.id === msg.payload?.id);
                     if (entry) { entry.acknowledged = true; renderIncidentLog(); }
                     showToast('Leitstellenmeldung wurde bestätigt.', 'success');
-                } else if (msg.type === 'DRAWINGS_SYNC' && Array.isArray(msg.payload?.drawings)) {
-                    state.drawings = JSON.parse(JSON.stringify(msg.payload.drawings)).map(d=>({...d,ownerRole:d.ownerRole||msg.senderRole||'trainer'}));
-                    ensureDrawingIds();
-                    if (!state.drawings.some(item => item.id === state.selectedDrawingId)) state.selectedDrawingId = null;
-                    redrawCanvas();
+                } else if (msg.type === 'DRAWINGS_SYNC' && msg.payload) {
+                    applyDrawingChanges(msg.payload);
                 } else if (msg.type === 'ALARM_RECEIVED' && msg.payload?.dispatch && state.isStudentWindow) {
                     state.dispatch = canonicalDispatch(msg.payload.dispatch);
                     if (msg.payload.camera) {
@@ -10560,17 +10580,18 @@
             });
             document.getElementById('btn-undo-draw').addEventListener('click', () => {
                 let removed=null;
-                if(state.isStudentWindow){const idx=state.drawings.map(d=>d.ownerRole).lastIndexOf('student');if(idx>=0)removed=state.drawings.splice(idx,1)[0];else{showToast('Keine eigene Zeichnung zum Rückgängigmachen.','info');return;}}
+                if(state.isStudentWindow){const idx=state.drawings.findLastIndex(d=>canDeleteDrawing(d));if(idx>=0)removed=state.drawings.splice(idx,1)[0];else{showToast('Keine eigene Zeichnung zum Rückgängigmachen.','info');return;}}
                 else removed=state.drawings.pop();
                 if (removed?.id === state.selectedDrawingId) state.selectedDrawingId = null;
                 redrawCanvas();
-                broadcastLiveSync('DRAWINGS_SYNC', { drawings: state.drawings });
+                if (removed) broadcastDrawingRemoval([removed.id]);
             });
             document.getElementById('btn-clear-draw').addEventListener('click', () => {
-                if(state.isStudentWindow)state.drawings=state.drawings.filter(d=>!canDeleteDrawing(d));else state.drawings = [];
+                const removedIds=state.drawings.filter(canDeleteDrawing).map(d=>d.id);
+                state.drawings=state.drawings.filter(d=>!canDeleteDrawing(d));
                 state.selectedDrawingId = null;
                 redrawCanvas();
-                broadcastLiveSync('DRAWINGS_SYNC', { drawings: state.drawings });
+                broadcastDrawingRemoval(removedIds);
                 showToast('Alle Zeichnungen gelöscht.', 'info');
             });
 

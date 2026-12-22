@@ -310,18 +310,45 @@ async function hauptprogramm() {
     ab = tn.el.nachrichten.length;
     ul.paket('TOKEN_ADDED', { token: { uid: 's_tok_xy', symbolId: 'vu', x: 7, y: 8, lat: 50.2, lng: 8.2, ownerRole: 'trainer' } });
     ul.paket('TOKENS_SYNC', { changed: [{ uid: 's_tok_xy', x: 9, y: 9, label: 'nur Koordinaten' }], removed: [] });
-    ul.paket('DRAWINGS_SYNC', { drawings: [{ id: 's_dz', type: 'pen', ownerRole: 'trainer', points: [{ x: 1, y: 2, lat: 50.1, lng: 8.1 }, { x: 3, y: 4, lat: 50.2, lng: 8.2 }] }] });
+    ul.paket('DRAWINGS_SYNC', { removed: [], changed: [{ id: 's_dz', type: 'pen', ownerRole: 'trainer', points: [{ x: 1, y: 2, lat: 50.1, lng: 8.1 }, { x: 3, y: 4, lat: 50.2, lng: 8.2 }] }] });
     ul.paket('TOKEN_MOVED', { uid: 's_tok_xy', x: 5, y: 6, lat: 50.3, lng: 8.3, final: true });
     await tn.el.sync('TOKEN_MOVED', ab);
     const spaetXy = await neu('spaetXy'), abXy = spaetXy.nachrichten.length;
     await spaetXy.beitreten(sessionCode, 'student', 'Sync-Spät-XY');
     const standXy = (await spaetXy.sync('FULL_SYNC', abXy))?.packet?.payload || {}, xy = JSON.stringify([tn.el.nachrichten.slice(ab), standXy]).match(/"(x|y)":/g) || [];
-    pruefung('S-32', 'AT-10.04', 'Server speichert und verteilt keine Bildschirmpunkte', xy.length === 0 && standXy.drawings?.[0]?.points?.[1]?.lat === 50.2 && standXy.tokens?.find(t => t.uid === 's_tok_xy')?.lat === 50.3, `${xy.length} gefunden`);
+    pruefung('S-32', 'AT-10.04', 'Server speichert und verteilt keine Bildschirmpunkte', xy.length === 0 && standXy.drawings?.find(d => d.id === 's_dz')?.points?.[1]?.lat === 50.2 && standXy.tokens?.find(t => t.uid === 's_tok_xy')?.lat === 50.3, `${xy.length} gefunden`);
     ab = ul.nachrichten.length;
     ul.paket('TOKEN_MOVED', { uid: 's_tok_xy', x: 5, y: 6, final: true });
     const ohneOrt = await ul.sync('TOKENS_SYNC', ab, p => p.payload?.correction === true);
     pruefung('S-33', 'AT-10.04', 'Verschiebung ohne Koordinaten wird abgelehnt, die Position bleibt', ohneOrt?.packet?.payload?.changed?.[0]?.lat === 50.3);
     spaetXy.schliessen();
+
+    // S-34 bis S-37 Zeichnungen einzeln
+    const zeichnungsstand = async name => { const c = await neu(name), von = c.nachrichten.length; await c.beitreten(sessionCode, 'student', name); const p = (await c.sync('FULL_SYNC', von))?.packet?.payload; c.schliessen(); return (p?.drawings || []).map(d => d.id); };
+    const strich = id => ({ id, type: 'pen', points: [{ lat: 50.1, lng: 8.1 }, { lat: 50.2, lng: 8.2 }] });
+    ab = ul.nachrichten.length; const abZ = tn.fza.nachrichten.length;
+    ul.paket('DRAWINGS_SYNC', { changed: [{ ...strich('s_z_ul'), ownerRole: 'trainer' }], removed: [] });
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [strich('s_z_tn')], removed: [] });
+    await ul.sync('DRAWINGS_SYNC', ab, p => p.payload?.changed?.[0]?.id === 's_z_tn');
+    const zBestaetigt = await tn.fza.sync('DRAWINGS_SYNC', abZ, p => p.senderId === tn.fza.senderId);
+    let zStand = await zeichnungsstand('Sync-Zeichnung-1');
+    pruefung('S-34', 'AT-06.05', 'Gleichzeitig gesendete Zeichnungen bleiben beide erhalten, der Absender erhält die Bestätigung', zStand.includes('s_z_ul') && zStand.includes('s_z_tn') && !!zBestaetigt, zStand.join(', '));
+    // Timer-Abgleich mit veralteter Zeichnungsliste
+    ab = tn.el.nachrichten.length;
+    ul.paket('FULL_SYNC', { ...r2, keepTokens: true, drawings: [] });
+    const zTimer = await tn.el.sync('FULL_SYNC', ab); zStand = await zeichnungsstand('Sync-Zeichnung-2');
+    pruefung('S-35', 'AT-06.05', 'Timer- und Beitrittsabgleich löscht keine Zeichnungen', zStand.includes('s_z_tn') && !!zTimer?.packet?.payload?.drawings?.some(d => d.id === 's_z_tn'), zStand.join(', '));
+    // Gelöschte Zeichnung kehrt durch erneutes Senden nicht zurück
+    ab = tn.fza.nachrichten.length;
+    ul.paket('DRAWINGS_SYNC', { changed: [], removed: ['s_z_tn'] }); await tn.fza.sync('DRAWINGS_SYNC', ab);
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [strich('s_z_tn')], removed: [] });
+    const zWeg = await tn.fza.sync('DRAWINGS_SYNC', ab, p => p.payload?.correction === true); zStand = await zeichnungsstand('Sync-Zeichnung-3');
+    pruefung('S-36', 'AT-06.05', 'Gelöschte Zeichnung kehrt durch erneutes Senden nicht zurück', !zStand.includes('s_z_tn') && !!zWeg?.packet?.payload?.removed?.includes('s_z_tn'), zStand.join(', '));
+    // Fenster mit altem Programmstand senden die ganze Liste
+    ab = ul.nachrichten.length;
+    ul.paket('DRAWINGS_SYNC', { drawings: [] });
+    const zAlt = await ul.sync('DRAWINGS_SYNC', ab, p => p.payload?.correction === true); zStand = await zeichnungsstand('Sync-Zeichnung-4');
+    pruefung('S-37', 'AT-06.05', 'Vollständige Zeichnungsliste wird nicht mehr angenommen, der Stand bleibt', zStand.includes('s_z_ul') && !!zAlt?.packet?.payload?.changed?.some(d => d.id === 's_z_ul'), zStand.join(', '));
 
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
     ab = tn.el.nachrichten.length;

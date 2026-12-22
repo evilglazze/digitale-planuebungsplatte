@@ -302,11 +302,45 @@ async function hauptprogramm() {
     pruefung('K-28', 'Alle eigenen Änderungen sind vom Server bestätigt', (await Promise.all([ul, tn].map(s => s.evaluate(() => typeof unconfirmedTokenPackets === 'undefined' ? -1 : unconfirmedTokenPackets.size)))).every(n => n === 0), '');
     await spaet.close();
 
+    console.log('── Gleichzeitig zeichnen');
+    const linie = (id, rolle, y) => ({ id, type: 'hose_c', color: '#EF4444', ownerRole: rolle, ownerName: rolle === 'student' ? 'Karte' : 'Übungsleitung', y });
+    const einzeichnen = (seite, d) => seite.evaluate(d => { const m = state.map.getCenter(), { y, ...rest } = d, z = { ...rest, points: [{ lat: m.lat + y, lng: m.lng - 0.0004 }, { lat: m.lat + y, lng: m.lng + 0.0004 }] }; state.drawings.push(z); redrawCanvas(); broadcastDrawingChange([z]); }, d);
+    const zeichnungen = seite => seite.evaluate(() => state.drawings.map(d => d.id).sort().join());
+    const alleGleich = async soll => { for (let i = 0; i < 20; i++) { const a = [await zeichnungen(ul), await zeichnungen(tn)]; if (a.every(x => x === soll)) return a; await pause(100); } return [await zeichnungen(ul), await zeichnungen(tn)]; };
+    await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); await ruhe();
+    await Promise.all([...[1, 2, 3].map(n => einzeichnen(ul, linie(`u${n}`, 'trainer', n * 0.0001))), ...[1, 2, 3].map(n => einzeichnen(tn, linie(`t${n}`, 'student', -n * 0.0001)))]);
+    let stand = await alleGleich('t1,t2,t3,u1,u2,u3');
+    pruefung('K-42', 'Gleichzeitig gezeichnet: alle Zeichnungen bleiben in beiden Fenstern', stand.every(x => x === 't1,t2,t3,u1,u2,u3'), stand);
+    // Echte Bedienung: Teilnehmer zeichnet mit der Maus, während die Übungsleitung eine Linie löscht; danach Rückgängig
+    await tn.evaluate(() => document.getElementById('student-alarm-modal').classList.add('hidden'));
+    const flaecheTn = await tn.locator('#drawing-canvas').boundingBox(), start = [flaecheTn.x + flaecheTn.width / 2, flaecheTn.y + flaecheTn.height / 2];
+    await tn.evaluate(() => setActiveTool('arrow')); await tn.mouse.move(...start); await tn.mouse.down(); await tn.mouse.move(start[0] + 40, start[1] + 30, { steps: 3 });
+    await ul.evaluate(() => { selectDrawing('u2'); deleteSelectedDrawing(); }); await ruhe();
+    await tn.mouse.move(start[0] + 80, start[1] + 50, { steps: 3 }); await tn.mouse.up(); await tn.evaluate(() => setActiveTool('select')); await ruhe();
+    const pfeil = await ul.evaluate(() => state.drawings.find(d => d.type === 'arrow')), ohneU2 = await Promise.all([ul, tn].map(s => s.evaluate(() => !state.drawings.some(d => d.id === 'u2'))));
+    await tn.evaluate(() => document.getElementById('btn-undo-draw').click());
+    stand = await alleGleich('t1,t2,t3,u1,u3');
+    pruefung('K-43', 'Löschen während andere zeichnen und eigenes Rückgängig wirken nur auf die gemeinte Zeichnung', pfeil?.points.length === 2 && pfeil.ownerName === 'Karte' && ohneU2.every(Boolean) && stand.every(x => x === 't1,t2,t3,u1,u3'), { pfeil: pfeil?.ownerName, ohneU2, stand });
+    // Verbindungsabbruch der Übungsleitung: beide zeichnen weiter, nichts geht verloren
+    await ul.evaluate(() => networkSocket.close()); await ul.waitForFunction(() => !networkJoined);
+    await einzeichnen(ul, linie('u4', 'trainer', 0.0004)); await ul.evaluate(() => { selectDrawing('u1'); deleteSelectedDrawing(); }); await einzeichnen(tn, linie('t4', 'student', -0.0004)); await tn.evaluate(() => { selectDrawing('t1'); deleteSelectedDrawing(); });
+    await ul.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await ruhe();
+    stand = await alleGleich('t2,t3,t4,u3,u4');
+    pruefung('K-44', 'Verbindungsabbruch beim Zeichnen: neue und gelöschte Zeichnungen beider Seiten stimmen danach', stand.every(x => x === 't2,t3,t4,u3,u4') && await ul.evaluate(() => unconfirmedTokenPackets.size) === 0, stand);
+    // Teilnehmer löscht „alle“: nur die eigenen; Übungsleitung löscht danach alle
+    await tn.evaluate(() => document.getElementById('btn-clear-draw').click()); const nurUl = await alleGleich('u3,u4');
+    await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); const leer = await alleGleich('');
+    pruefung('K-45', '„Alle löschen“ entfernt bei Teilnehmenden nur eigene, bei der Übungsleitung alle Zeichnungen', nurUl.every(x => x === 'u3,u4') && leer.every(x => x === ''), { nurUl, leer });
+
+    // t4 entstand, während die Übungsleitung getrennt war: steht in der Lage, aber nicht als eigener Eintrag im Verlauf (siehe docs/todo.md).
+    const zVerlauf = await ul.evaluate(() => state.debrief.events.filter(e => e.type === 'DRAWINGS_SYNC').map(e => `${e.actor}: ${e.title || ''} ${e.text || e.description || e.label || ''}`.trim()));
+    pruefung('K-46', 'Debriefing: Zeichnungen stehen einzeln mit richtigem Urheber und Text im Verlauf', zVerlauf.filter(x => /^Karte: .*C-Schlauchleitung eingezeichnet/.test(x)).length === 3 && zVerlauf.some(x => /^Karte: .*Pfeil eingezeichnet/.test(x)) && zVerlauf.some(x => /^Übungsleitung: .*C-Schlauchleitung gelöscht/.test(x)) && zVerlauf.some(x => /^Karte: .*Taktische Eintragungen gelöscht/.test(x)), zVerlauf);
+
     console.log('── Nur Koordinaten: Fenstergröße, Speicherung, Altdaten');
     await ul.evaluate(() => {
       const c = state.map.getCenter(), z = (id, type, extra) => ({ id, type, color: '#ef4444', ownerRole: 'trainer', ownerName: 'Übungsleitung', ...extra });
       state.drawings = [z('n1', 'note', { text: 'Notiz', lat: c.lat + 0.0002, lng: c.lng }), z('l1', 'hose_b', { points: [{ lat: c.lat, lng: c.lng }, { lat: c.lat - 0.0003, lng: c.lng + 0.0004 }] })];
-      redrawCanvas(); broadcastLiveSync('DRAWINGS_SYNC', { drawings: state.drawings });
+      redrawCanvas(); broadcastLiveSync('DRAWINGS_SYNC', { changed: state.drawings, removed: [] });
     });
     await zeichen('f1', -120, 80); await ruhe();
     const vorGroesse = await lage(ul, 'f1');
