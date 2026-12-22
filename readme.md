@@ -31,7 +31,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 
 ### Karte und taktische Lage
 - 2D-Kartenansicht und 3D-Gebäudedarstellung
-- Gebäudekarte, Straßenkarte, topografische Karte, Luftbild und neutrales Taktikbrett
+- Gebäudekarte, Straßenkarte, topografische Karte und Luftbild
 - Ortssuche und definierbarer Startpunkt / Gerätehaus
 - fixierbarer Kartenausschnitt
 - Planquadrate A1–H8
@@ -89,7 +89,7 @@ Der ausführliche Funktionsumfang ist im beiliegenden **Benutzerhandbuch** (`pub
 - npm
 - ein aktueller Webbrowser
 
-Für Online-Karten und bestimmte Kartenansichten ist eine erreichbare Kartenquelle bzw. Internetverbindung erforderlich. Das neutrale Taktikbrett kann komplett offline ohne Online-Kartenbasis eingesetzt werden.
+Alle Geräte benötigen eine Internetverbindung: Kartendaten, Kartentechnik und Gestaltung der Oberfläche werden online geladen. Fällt während einer Übung nur der Kartenserver aus, bleiben Zeichen, Zeichnungen und Positionen erhalten.
 
 ---
 

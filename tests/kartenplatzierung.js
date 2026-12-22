@@ -88,6 +88,8 @@ async function hauptprogramm() {
     const nah = (a, b, tol = 2) => !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
     // Mittelpunkt ohne Beschriftung/Hinweis: linke obere Ecke per style, daher eigenes Maß
     const istPunkt = (seite, uid) => seite.evaluate(u => { const e = document.querySelector(`#tokens-layer .tactical-token[data-uid="${u}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, uid);
+    // Position allein genügt nicht: Das Zeichen muss an dieser Stelle auch zuoberst zu sehen sein
+    const sichtbar = async (seite, uid) => { const p = await istPunkt(seite, uid); return !!p && seite.evaluate(([x, y, u]) => document.elementFromPoint(x, y)?.closest('.tactical-token')?.dataset.uid === u, [...p, uid]); };
     const zeichen = (uid, dx, dy, extra = {}) => ul.evaluate(([uid, dx, dy, extra]) => {
       const s = state.map.getSize(), g = state.map.containerPointToLatLng([s.x / 2 + dx, s.y / 2 + dy]);
       const token = { uid, symbolId: 'vu', x: 0, y: 0, lat: g.lat, lng: g.lng, label: uid, note: '', rotation: 0, scale: 1, hidden: false, revealMode: 'auto', ownerRole: 'trainer', ...extra };
@@ -109,7 +111,7 @@ async function hauptprogramm() {
       return [x + dx, y + dy];
     };
     let ziel = await ziehen(ul, 'k1', 160, 40, listeVomTeilnehmer);
-    pruefung('K-01', 'Zeichenliste trifft beim Ziehen ein: Zeichen folgt weiter dem Zeiger', nah(await istPunkt(ul, 'k1'), ziel), { ist: await istPunkt(ul, 'k1'), ziel });
+    pruefung('K-01', 'Zeichenliste trifft beim Ziehen ein: Zeichen folgt weiter dem Zeiger', nah(await istPunkt(ul, 'k1'), ziel) && await sichtbar(ul, 'k1'), { ist: await istPunkt(ul, 'k1'), ziel });
     pruefung('K-02', 'Danach stimmen beide Fenster überein, das Ziehen ist beendet', await einig('k1') && await ul.evaluate(() => state.activeDraggingUid) === null, { ul: await lage(ul, 'k1'), tn: await lage(tn, 'k1'), aktiv: await ul.evaluate(() => state.activeDraggingUid) });
 
     ziel = await ziehen(ul, 'k1', -80, 30, () => ul.evaluate(() => state.map.panBy([70, 40], { animate: false })));
@@ -134,17 +136,49 @@ async function hauptprogramm() {
     const nachLoeschen = [await lage(ul, 'k3'), await lage(tn, 'k3'), await tn.evaluate(() => state.activeDraggingUid)];
     pruefung('K-05', 'Löschen während des Ziehens: Zeichen bleibt gelöscht, das Ziehen wird beendet', nachLoeschen.every(x => x === null), nachLoeschen);
 
-    console.log('── Leere Planfläche und Duplizieren');
+    console.log('── Duplizieren und Platzieren');
     await ul.evaluate(() => { state.map.panBy([200, 120], { animate: false }); selectToken('k2'); document.getElementById('btn-duplicate-token').click(); }); await ruhe();
     const dupl = await ul.evaluate(() => { const o = state.tokens.find(t => t.uid === 'k2'), d = state.tokens.at(-1), a = state.map.latLngToContainerPoint([o.lat, o.lng]), b = state.map.latLngToContainerPoint([d.lat, d.lng]); return [b.x - a.x, b.y - a.y]; });
     pruefung('K-06', 'Duplikat erscheint direkt neben dem Original, auch nach dem Verschieben der Karte', nah(dupl, [28, 28]), dupl);
-    await ul.selectOption('#map-layer-select', 'blank'); await ruhe();
-    const r = await ul.evaluate(() => { const b = state.map.getContainer().getBoundingClientRect(); beginSymbolPlacement('vu', { label: 'leer' }); return [b.left, b.top]; });
-    const klick = [Math.round(r[0] + 420), Math.round(r[1] + 330)];
-    await ul.mouse.click(...klick); await ruhe();
-    const leer = await ul.evaluate(() => state.tokens.at(-1).uid);
-    pruefung('K-07', 'Leere Planfläche: neues Zeichen erscheint an der angeklickten Stelle', nah(await istPunkt(ul, leer), klick), { ist: await istPunkt(ul, leer), klick });
-    await ul.selectOption('#map-layer-select', 'buildings'); await ruhe();
+    const platzieren = async label => {
+      const r = await ul.evaluate(l => { const b = state.map.getContainer().getBoundingClientRect(); beginSymbolPlacement('vu', { label: l }); return [b.left, b.top]; }, label);
+      const klick = [Math.round(r[0] + 420), Math.round(r[1] + 330)];
+      await ul.mouse.click(...klick); await ruhe();
+      return { klick, uid: await ul.evaluate(() => state.tokens.at(-1).uid) };
+    };
+    const neu = await platzieren('neu');
+    pruefung('K-07', 'Neues Zeichen erscheint sichtbar an der angeklickten Stelle, in beiden Fenstern', nah(await istPunkt(ul, neu.uid), neu.klick) && await sichtbar(ul, neu.uid) && await einig(neu.uid), { ist: await istPunkt(ul, neu.uid), klick: neu.klick });
+
+    console.log('── Kartenausfall');
+    const hinweis = () => ul.waitForFunction(() => document.body.innerText.includes('Kartenhintergrund nicht erreichbar'), null, { timeout: 8000 }).then(() => true, () => false);
+    await ul.route(u => ['server.arcgisonline.com', 'tiles.openfreemap.org'].includes(u.hostname), r => r.abort());
+    for (const [id, ebene] of [['K-17', 'topo'], ['K-18', 'buildings']]) {
+      await ul.evaluate(() => { lastMapOutageNotice = 0; document.querySelectorAll('#toast-container > *').forEach(e => e.remove()); });
+      await ul.selectOption('#map-layer-select', ebene);
+      await ul.evaluate(() => { state.map.panBy([900, 700], { animate: false }); state.map.panBy([-900, -700], { animate: false }); });
+      const gemeldet = await hinweis(), aus = await platzieren('aus' + ebene);
+      const bild = { gemeldet, ebene: await ul.inputValue('#map-layer-select'), alt: await sichtbar(ul, 'k1'), neu: await sichtbar(ul, aus.uid), ort: nah(await istPunkt(ul, aus.uid), aus.klick), einig: await einig(aus.uid) };
+      pruefung(id, `Kartenserver fällt aus (${ebene}): Hinweis erscheint, Zeichen bleiben sichtbar und platzierbar`, bild.gemeldet && bild.ebene === ebene && bild.alt && bild.neu && bild.ort && bild.einig, bild);
+      if (process.env.PLAN_BILDER) await ul.screenshot({ path: path.join(process.env.PLAN_BILDER, `ausfall-${ebene}.png`) });
+      await ul.evaluate(u => { state.tokens = state.tokens.filter(t => t.uid !== u); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); }, aus.uid); await ruhe();
+    }
+    await ul.unrouteAll(); await ul.selectOption('#map-layer-select', 'osm'); await ul.selectOption('#map-layer-select', 'buildings'); await ruhe();
+
+    console.log('── Szenarien vom früheren Taktik-Brett');
+    const alt = await ul.evaluate(() => {
+      const scen = { id: 'alt', title: 'B2 – Altbestand', mapState: { lat: 52.38, lng: 9.74, zoom: 18, baseLayer: 'blank' }, dispatch: { keyword: 'B2 – Altbestand', address: '', units: {} },
+        boardObjects: [{ uid: 'a1', symbolId: 'vu', x: 200, y: 100, lat: null, lng: null, label: 'a1' }, { uid: 'a2', symbolId: 'vollbrand', x: 400, y: 300, lat: null, lng: null, label: 'a2' }],
+        drawings: [{ id: 'z1', type: 'hose_b', color: '#ef4444', points: [{ x: 200, y: 100 }, { x: 400, y: 300 }] }] };
+      openScenarioInMissionModal(scen, 'edit');
+      const d = state.missionDraft, p = o => { const q = state.map.project([o.lat, o.lng], 18); return [q.x, q.y]; }, [a, b] = d.boardObjects.map(p), z = d.drawings[0].points.map(p);
+      const werte = { ebene: d.baseLayer, auswahl: document.getElementById('nm-map-layer').value, abstand: [b[0] - a[0], b[1] - a[1]], linie: [z[0][0] - a[0], z[0][1] - a[1]], mitte: metersBetweenGeo(52.38, 9.74, (d.boardObjects[0].lat + d.boardObjects[1].lat) / 2, (d.boardObjects[0].lng + d.boardObjects[1].lng) / 2), original: scen.boardObjects[0].lat, optionen: document.querySelectorAll('option[value="blank"]').length };
+      closeNewMissionModal(); return werte;
+    });
+    pruefung('K-19', 'Altes Szenario ohne Koordinaten liegt mit gleicher Anordnung am Einsatzort auf der Gebäudekarte', alt.ebene === 'buildings' && alt.auswahl === 'buildings' && nah(alt.abstand, [200, 200], 3) && nah(alt.linie, [0, 0], 1) && alt.mitte < 1 && alt.original === null && alt.optionen === 0, alt);
+
+    // Fremde JSON-Dateien enthalten nicht immer Größe und Drehung
+    await zeichen('k7', 60, -120, { scale: undefined, rotation: undefined }); await ruhe();
+    pruefung('K-20', 'Zeichen ohne Größenangabe steht trotzdem genau an seiner Koordinate', nah(await istPunkt(ul, 'k7'), await sollPunkt(ul, 'k7')) && nah(await istPunkt(tn, 'k7'), await sollPunkt(tn, 'k7')), { ist: await istPunkt(ul, 'k7'), soll: await sollPunkt(ul, 'k7') });
 
     console.log('── Ziehen in 3D');
     await ul.evaluate(() => { state.tokens = state.tokens.filter(t => ['k1', 'k2'].includes(t.uid)); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); });
@@ -160,10 +194,10 @@ async function hauptprogramm() {
       return [x + dx, y + dy];
     };
     await listeVomTeilnehmer(); await ruhe();
-    let alt = await lage(ul, 'k5'); ziel = await ziehen3d('k5', -60, 50);
-    pruefung('K-08', '3D: Zeichen bleibt nach eingetroffener Zeichenliste am neuen Ort, in beiden Fenstern', nah(await m3('k5'), ziel, 3) && !gleich(alt, await lage(ul, 'k5')) && await einig('k5'), { ist: await m3('k5'), ziel, ul: await lage(ul, 'k5'), tn: await lage(tn, 'k5') });
-    alt = await lage(ul, 'k5'); ziel = await ziehen3d('k5', 40, -40, listeVomTeilnehmer);
-    pruefung('K-09', '3D: Zeichenliste trifft beim Ziehen ein, Zeichen bleibt am Zeiger', nah(await m3('k5'), ziel, 3) && !gleich(alt, await lage(ul, 'k5')) && await einig('k5') && await ul.evaluate(() => state.activeDraggingUid) === null, { ist: await m3('k5'), ziel });
+    let vorher = await lage(ul, 'k5'); ziel = await ziehen3d('k5', -60, 50);
+    pruefung('K-08', '3D: Zeichen bleibt nach eingetroffener Zeichenliste am neuen Ort, in beiden Fenstern', nah(await m3('k5'), ziel, 3) && !gleich(vorher, await lage(ul, 'k5')) && await einig('k5'), { ist: await m3('k5'), ziel, ul: await lage(ul, 'k5'), tn: await lage(tn, 'k5') });
+    vorher = await lage(ul, 'k5'); ziel = await ziehen3d('k5', 40, -40, listeVomTeilnehmer);
+    pruefung('K-09', '3D: Zeichenliste trifft beim Ziehen ein, Zeichen bleibt am Zeiger', nah(await m3('k5'), ziel, 3) && !gleich(vorher, await lage(ul, 'k5')) && await einig('k5') && await ul.evaluate(() => state.activeDraggingUid) === null, { ist: await m3('k5'), ziel });
     // Bewegung aus einem anderen Fenster muss im 3D-Bild ankommen
     await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; });
     await ul.evaluate(() => { const t = state.tokens.find(x => x.uid === 'k5'); t.ownerRole = 'student'; t.ownerName = 'Karte'; broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); }); await ruhe();
@@ -177,8 +211,9 @@ async function hauptprogramm() {
     await ziehen3d('k5', (bx - ax) * 0.8, (by - ay) * 0.8);
     const aufgedeckt = [vorAufdecken, await ul.evaluate(() => state.tokens.find(t => t.uid === 'k6').hidden), await tn.evaluate(() => state.tokens.find(t => t.uid === 'k6')?.hidden)];
     pruefung('K-11', '3D: Annäherung deckt verdeckte Gefahr auch bei Teilnehmenden auf', aufgedeckt[0] === true && aufgedeckt[1] === false && aufgedeckt[2] === false, aufgedeckt);
-    await ul.evaluate(() => leavePrototype3d()); await ruhe();
-    pruefung('K-12', 'Zurück in 2D: Zeichen steht an seiner Koordinate', nah(await istPunkt(ul, 'k5'), await sollPunkt(ul, 'k5')), { ist: await istPunkt(ul, 'k5'), soll: await sollPunkt(ul, 'k5') });
+    // k6 liegt direkt daneben und würde k5 überdecken
+    await ul.evaluate(() => { state.tokens = state.tokens.filter(t => t.uid !== 'k6'); renderAllTokens(); broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens }); leavePrototype3d(); }); await ruhe();
+    pruefung('K-12', 'Zurück in 2D: Zeichen steht an seiner Koordinate', nah(await istPunkt(ul, 'k5'), await sollPunkt(ul, 'k5')) && await sichtbar(ul, 'k5'), { ist: await istPunkt(ul, 'k5'), soll: await sollPunkt(ul, 'k5'), obenauf: await ul.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 3).map(e => e.dataset?.uid || e.id || e.tagName), await istPunkt(ul, 'k5')) });
 
     const endstand = await lage(ul, 'k5');
     await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.tokens.length > 0, null, { timeout: 20000 });

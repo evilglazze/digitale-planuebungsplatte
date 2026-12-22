@@ -1204,7 +1204,6 @@
                         <option value="osm">Straßenkarte (Esri Street)</option>
                         <option value="topo">Topografisch / Gelände</option>
                         <option value="satellite">Luftbild + Straßennamen</option>
-                        <option value="blank">Taktik-Brett (Offline)</option>
                     </select>
                 </div>
 
@@ -1272,11 +1271,6 @@
                         <button id="btn-map-3d-delete" type="button" class="bg-red-700 hover:bg-red-600 text-white px-2 py-1.5 rounded text-[10px] font-bold">Löschen</button>
                     </div>
                 </div>
-            </div>
-
-            <!-- Neutrales Taktik-Brett (Fallback / Wahlweise) -->
-            <div id="blank-board-bg" class="hidden absolute inset-0 z-[5] bg-slate-900"
-                 style="background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px); background-size: 24px 24px;">
             </div>
 
             <!-- Taktisches Planquadrat-Overlay -->
@@ -1787,7 +1781,6 @@
                             <option value="osm">Straßenkarte (Esri Street Map)</option>
                             <option value="topo">Topografisch / Geländekarte</option>
                             <option value="satellite">Luftbild + Straßennamen (Hybrid)</option>
-                            <option value="blank">Neutrales Taktik-Brett (Offline)</option>
                             </select>
                         </div>
                     </div>
@@ -1795,9 +1788,6 @@
                     <!-- Vorschau-Kartenbereich -->
                     <div class="relative h-56 sm:h-64 w-full rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
                         <div id="nm-preview-map" class="w-full h-full"></div>
-                        <div id="nm-blank-preview" class="hidden w-full h-full relative cursor-crosshair" style="background-image: radial-gradient(rgba(148, 163, 184, 0.25) 1px, transparent 1px); background-size: 20px 20px;">
-                            <div id="nm-blank-markers" class="absolute inset-0"></div>
-                        </div>
                     </div>
 
                     <!-- Gefahrensymbol-Auswahl -->
@@ -4144,7 +4134,7 @@
         function refreshTacticalSymbolCatalogDependentUi() {
             try { if (document.getElementById('symbols-grid')) renderSymbolPalette(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Palette konnte nicht aktualisiert werden.', error); }
             try { if (typeof renderNewMissionHazardSelector === 'function') renderNewMissionHazardSelector(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Gefahrenauswahl konnte nicht aktualisiert werden.', error); }
-            try { if (typeof updateNewMissionBlankPreview === 'function') updateNewMissionBlankPreview(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Einsatzvorschau konnte nicht aktualisiert werden.', error); }
+            try { if (typeof renderNewMissionHazardPreviews === 'function') renderNewMissionHazardPreviews(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Einsatzvorschau konnte nicht aktualisiert werden.', error); }
             try { if (typeof renderAllTokens === 'function') renderAllTokens(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] Tokenanzeige konnte nicht aktualisiert werden.', error); }
             try { if (typeof refresh3dTacticalContent === 'function' && state?.view3dActive) refresh3dTacticalContent(); } catch (error) { console.warn('[TACTICAL-SYMBOL-TYPES-UI] 3D-Anzeige konnte nicht aktualisiert werden.', error); }
             try { window.dispatchEvent(new CustomEvent('plan-tactical-symbol-types-loaded', { detail: { ids: TACTICAL_SYMBOLS.filter(symbol => symbol.category !== 'vehicles').map(symbol => symbol.id) } })); } catch (_) {}
@@ -4449,8 +4439,6 @@
                 lng: getSavedHomeStation().lng,
                 zoom: getSavedHomeStation().zoom || 18,
                 baseLayer: 'buildings',
-                blankRelX: 0.5,
-                blankRelY: 0.5,
                 previewMap: null,
                 previewBuildings: null,
                 previewOsm: null,
@@ -4477,8 +4465,7 @@
         // 3. INITIALISIERUNG KARTE (LEAFLET) & PLANQUADRAT-RASTER
         // =========================================================================
         function isGeoAnchoredMode() {
-            const layerEl = document.getElementById('map-layer-select');
-            return Boolean(state.mapAvailable && state.map && (!layerEl || layerEl.value !== 'blank'));
+            return Boolean(state.mapAvailable && state.map);
         }
 
         function screenToGeo(x, y) {
@@ -4497,7 +4484,7 @@
 
         // #tokens-layer liegt in einer Leaflet-Ebene, die sich beim Verschieben der Karte mitbewegt.
         // Plattenpunkte (ab linker oberer Ecke der sichtbaren Karte) und Zeichenpunkte unterscheiden
-        // sich deshalb um diese Verschiebung – auch auf der leeren Planfläche.
+        // sich deshalb um diese Verschiebung.
         function boardToTokenPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.containerPointToLayerPoint([x,y]);return{x:pt.x,y:pt.y}}
         function tokenToBoardPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.layerPointToContainerPoint([x,y]);return{x:pt.x,y:pt.y}}
 
@@ -5084,6 +5071,34 @@
             state.map3d.easeTo({ bearing: 0, pitch: 0, duration: 500 });
         }
 
+        // Fällt der Kartenserver aus, fehlt nur der Hintergrund: Leaflet rechnet Koordinaten weiter um,
+        // Zeichen, Zeichnungen und Positionen bleiben sichtbar und bedienbar.
+        let lastMapOutageNotice = 0;
+        function notifyMapOutage() {
+            if (Date.now() - lastMapOutageNotice < 60000) return;
+            lastMapOutageNotice = Date.now();
+            showToast('Kartenhintergrund nicht erreichbar. Zeichen und Positionen bleiben erhalten. Internetverbindung prüfen oder andere Kartenebene wählen.', 'error');
+        }
+        function watchMapOutage(layer) {
+            let errors = 0;
+            const failed = () => { if (++errors >= 3) notifyMapOutage(); };
+            if (typeof layer?.getMaplibreMap === 'function') {
+                const watched = new WeakSet();
+                const watch = () => {
+                    const gl = layer.getMaplibreMap();
+                    if (!gl || watched.has(gl)) return;
+                    watched.add(gl);
+                    gl.on('error', () => { if (!gl.isStyleLoaded()) notifyMapOutage(); else failed(); });
+                    gl.on('idle', () => { errors = 0; });
+                };
+                layer.on('add', watch);
+                watch();
+                return;
+            }
+            layer?.on('tileload', () => { errors = 0; });
+            layer?.on('tileerror', failed);
+        }
+
         function initMap() {
             const startCoords = [state.homeStation.lat, state.homeStation.lng];
             try {
@@ -5129,15 +5144,8 @@
                     }
                 });
 
-                let topoErrCount = 0;
-                state.topoLayer.on('tileerror', () => {
-                    topoErrCount++;
-                    if (topoErrCount >= 3) {
-                        document.getElementById('map-layer-select').value = 'blank';
-                        switchMapLayer('blank');
-                        showToast('Kartenserver nicht erreichbar – Neutrales Taktik-Brett aktiviert.', 'info');
-                    }
-                });
+                [state.topoLayer, state.satLayer].forEach(watchMapOutage);
+                watchMapOutage(state.buildingsLayer);
 
                 state.map.on('zoomend moveend', updateScaleBadge);
                 state.map.on('resize',()=>{const l=document.getElementById('tokens-layer'),c=state.map.getContainer();if(l){l.style.width=`${c.clientWidth}px`;l.style.height=`${c.clientHeight}px`}updateGeoAnchoredOverlays()});
@@ -5154,11 +5162,9 @@
                 }, 250);
             } catch (err) {
                 state.mapAvailable = false;
-                document.getElementById('map-layer-select').value = 'blank';
-                document.getElementById('blank-board-bg').classList.remove('hidden');
-                document.getElementById('scale-badge').textContent = 'Taktik-Brett (Offline-Modus)';
+                document.getElementById('scale-badge').textContent = 'Karte nicht verfügbar';
                 renderHomeStationMarker();
-                showToast('Kartenkacheln nicht erreichbar – Neutrales Taktik-Brett aktiviert.', 'info');
+                showToast('Die Karte konnte nicht geladen werden. Internetverbindung prüfen und die Seite neu laden.', 'error');
             }
         }
 
@@ -5339,7 +5345,7 @@
 
         function centerOnLocationOrDefault() {
             if (!state.mapAvailable || !state.map) {
-                showToast('Zentrieren im Taktik-Brett nicht verfügbar.', 'info');
+                showToast('Zentrieren nicht möglich: Die Karte ist nicht geladen.', 'info');
                 return;
             }
             if (state.mapLocked) toggleMapLock();
@@ -5434,7 +5440,7 @@
             const query = document.getElementById('location-search-input').value.trim();
             if (!query) return;
             if (!state.mapAvailable || !state.map) {
-                showToast('Ortssuche im Offline-Taktikbrett nicht verfügbar.', 'error');
+                showToast('Ortssuche nicht möglich: Die Karte ist nicht geladen.', 'error');
                 return;
             }
 
@@ -5591,12 +5597,12 @@
         async function openTacticalSymbolManagement(){if(!tacticalSymbolManagementAllowed()){showToast('Diese Verwaltung ist nur für die Übungsleitung verfügbar.','error');return}const modal=document.getElementById('tactical-symbol-types-modal');modal.classList.remove('hidden');modal.classList.add('flex');clearTacticalSymbolMessages();resetTacticalSymbolEditor();await loadTacticalSymbolManagementList();try{lucide.createIcons()}catch{}}
         function closeTacticalSymbolManagement(){const modal=document.getElementById('tactical-symbol-types-modal');modal?.classList.add('hidden');modal?.classList.remove('flex');resetTacticalSymbolEditor()}
         function validateTacticalSymbolForm(){const mode=tacticalSymbolManagementState.mode,id=mode==='edit'?tacticalSymbolManagementState.original.id:document.getElementById('tactical-symbol-id').value.trim(),category=mode==='edit'?tacticalSymbolManagementState.original.category:document.getElementById('tactical-symbol-category').value,name=document.getElementById('tactical-symbol-name').value.trim(),defaultLabel=document.getElementById('tactical-symbol-default-label').value.trim();if(!id||!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id))return{error:'Die technische ID ist ungültig.'};if(!TACTICAL_SYMBOL_CATEGORIES.has(category))return{error:'Die Kategorie ist ungültig.'};if(!name||name.length>120)return{error:'Der Name ist erforderlich und darf maximal 120 Zeichen lang sein.'};if(!defaultLabel||defaultLabel.length>80)return{error:'Die Standardbeschriftung ist erforderlich und darf maximal 80 Zeichen lang sein.'};let svg=tacticalSymbolManagementState.removeSvg?null:(tacticalSymbolManagementState.pendingSvg??tacticalSymbolManagementState.original?.svg??null);if(svg!==null&&!/^\s*<svg(?:\s|>)/i.test(svg))return{error:'Die SVG-Daten sind ungültig.'};return{symbol:{id,category,name,defaultLabel,svg}}}
-        async function saveTacticalSymbol(event){event?.preventDefault();if(!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;const checked=validateTacticalSymbolForm();if(checked.error){setTacticalSymbolMessage('tactical-symbol-form-error',checked.error);return}setTacticalSymbolBusy(true);setTacticalSymbolMessage('tactical-symbol-form-error');try{const mode=tacticalSymbolManagementState.mode,url=mode==='edit'?`/api/tactical-symbol-types/${encodeURIComponent(tacticalSymbolManagementState.original.id)}`:'/api/tactical-symbol-types',method=mode==='edit'?'PUT':'POST';const result=await parseTacticalSymbolResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({symbol:checked.symbol})}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList(result.symbol?.id||checked.symbol.id);broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(checked.symbol.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();updateNewMissionBlankPreview()}}catch{}showToast(`${checked.symbol.name} wurde gespeichert.`,'success')}catch(e){setTacticalSymbolMessage('tactical-symbol-form-error',e.message);showToast(e.message,'error')}finally{setTacticalSymbolBusy(false)}}
+        async function saveTacticalSymbol(event){event?.preventDefault();if(!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;const checked=validateTacticalSymbolForm();if(checked.error){setTacticalSymbolMessage('tactical-symbol-form-error',checked.error);return}setTacticalSymbolBusy(true);setTacticalSymbolMessage('tactical-symbol-form-error');try{const mode=tacticalSymbolManagementState.mode,url=mode==='edit'?`/api/tactical-symbol-types/${encodeURIComponent(tacticalSymbolManagementState.original.id)}`:'/api/tactical-symbol-types',method=mode==='edit'?'PUT':'POST';const result=await parseTacticalSymbolResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({symbol:checked.symbol})}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList(result.symbol?.id||checked.symbol.id);broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(checked.symbol.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();renderNewMissionHazardPreviews()}}catch{}showToast(`${checked.symbol.name} wurde gespeichert.`,'success')}catch(e){setTacticalSymbolMessage('tactical-symbol-form-error',e.message);showToast(e.message,'error')}finally{setTacticalSymbolBusy(false)}}
         async function handleTacticalSymbolSvgFile(event){const file=event.target.files?.[0];if(!file)return;try{const text=await file.text(),error=validateLocalVehicleSvg(text,file);if(error)throw new Error(error);tacticalSymbolManagementState.pendingSvg=text;tacticalSymbolManagementState.removeSvg=false;renderTacticalSymbolPreview();setTacticalSymbolMessage('tactical-symbol-form-error')}catch(e){event.target.value='';setTacticalSymbolMessage('tactical-symbol-form-error',e.message)}}
         function removeTacticalSymbolSvg(){tacticalSymbolManagementState.pendingSvg=null;tacticalSymbolManagementState.removeSvg=true;const f=document.getElementById('tactical-symbol-svg-file');if(f)f.value='';renderTacticalSymbolPreview()}
         function startTacticalSymbolDelete(){const item=tacticalSymbolManagementState.original;if(!item||tacticalSymbolManagementState.busy)return;tacticalSymbolManagementState.pendingDelete={...item};document.getElementById('tactical-symbol-form').classList.add('hidden');document.getElementById('tactical-symbol-delete-confirm').classList.remove('hidden');document.getElementById('tactical-symbol-delete-text').textContent=`„${item.name}“ (${item.id}, Kategorie ${item.category}) endgültig löschen?`;setTacticalSymbolMessage('tactical-symbol-delete-error')}
         function cancelTacticalSymbolDelete(){if(tacticalSymbolManagementState.original)populateTacticalSymbolEditor('edit',tacticalSymbolManagementState.original);else resetTacticalSymbolEditor()}
-        async function confirmTacticalSymbolDelete(){const item=tacticalSymbolManagementState.pendingDelete;if(!item||!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;setTacticalSymbolBusy(true);try{await parseTacticalSymbolResponse(await fetch(`/api/tactical-symbol-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList();resetTacticalSymbolEditor();broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(item.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();updateNewMissionBlankPreview()}}catch{}showToast(`${item.name} wurde gelöscht.`,'success')}catch(e){let message=e.message;if(e.status===409&&e.payload?.references?.scenarioIds)message+=` Szenarien: ${e.payload.references.scenarioIds.slice(0,8).join(', ')||'–'}`;setTacticalSymbolMessage('tactical-symbol-delete-error',message);showToast(message,'error')}finally{setTacticalSymbolBusy(false)}}
+        async function confirmTacticalSymbolDelete(){const item=tacticalSymbolManagementState.pendingDelete;if(!item||!tacticalSymbolManagementAllowed()||tacticalSymbolManagementState.busy)return;setTacticalSymbolBusy(true);try{await parseTacticalSymbolResponse(await fetch(`/api/tactical-symbol-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadTacticalSymbolRuntimeCatalog();await loadTacticalSymbolManagementList();resetTacticalSymbolEditor();broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens,catalogRefresh:true});try{if(item.category==='hazards'){renderNewMissionHazardSelector();updateNewMissionMarkerIcon();renderNewMissionHazardPreviews()}}catch{}showToast(`${item.name} wurde gelöscht.`,'success')}catch(e){let message=e.message;if(e.status===409&&e.payload?.references?.scenarioIds)message+=` Szenarien: ${e.payload.references.scenarioIds.slice(0,8).join(', ')||'–'}`;setTacticalSymbolMessage('tactical-symbol-delete-error',message);showToast(message,'error')}finally{setTacticalSymbolBusy(false)}}
 
         // =========================================================================
         // 5. TAKTISCHE ZEICHEN PALETTE & PLATZIERUNG AUF DER PLATTE
@@ -5842,14 +5848,14 @@
 
                 el.style.left = `${token.x}px`;
                 el.style.top = `${token.y}px`;
-                el.style.transform = `translate(-50%, -50%) scale(${token.scale})`;
+                el.style.transform = `translate(-50%, -50%) scale(${Number(token.scale) || 1})`;
 
                 const labelHtml = token.label ? `<div class="token-label">${escapeHtml(token.label)}${token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : ''}</div>` : '';
                 const noteBadge = token.note ? `<div class="text-[9px] bg-amber-500/90 text-slate-950 font-bold px-1.5 rounded mt-0.5 max-w-[160px] truncate">${escapeHtml(token.note)}</div>` : '';
 
                 const vehicleRenderScale = symDef.category === 'vehicles' ? 0.36 : 1;
                 el.innerHTML = `
-                    <div class="token-box p-1" style="transform: rotate(${token.rotation}deg) scale(${vehicleRenderScale});">
+                    <div class="token-box p-1" style="transform: rotate(${Number(token.rotation) || 0}deg) scale(${vehicleRenderScale});">
                         ${symbolGraphicMarkup(symDef, { style: 'width:100%;height:100%;object-fit:contain;display:block;' })}
                     </div>
                     ${labelHtml}
@@ -6650,7 +6656,7 @@
 
         async function grabCurrentMapCenterAsAddress() {
             if (!state.mapAvailable || !state.map) {
-                showToast('Im Offline-Taktikbrett keine Kartenkoordinaten verfügbar.', 'error');
+                showToast('Keine Kartenkoordinaten verfügbar: Die Karte ist nicht geladen.', 'error');
                 return;
             }
             const center = state.map.getCenter();
@@ -7109,7 +7115,7 @@
                         return `<span class="bg-slate-900 border border-slate-700 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded">${cnt}x ${escapeHtml(lbl)}</span>`;
                     }).join('');
 
-                const layerNames = { buildings: 'Gebäudekarte', osm: 'Esri Street Map', topo: 'Esri Topo Map', satellite: 'Luftbild / Satellit', blank: 'Taktik-Brett' };
+                const layerNames = { buildings: 'Gebäudekarte', osm: 'Esri Street Map', topo: 'Esri Topo Map', satellite: 'Luftbild / Satellit' };
                 const layerLabel = layerNames[scen.mapState?.baseLayer] || 'Karte';
 
                 const card = document.createElement('div');
@@ -7280,15 +7286,14 @@
         }
 
         function applyScenarioToBoard(scen) {
+            scen = withGeoCoordinates(scen);
             if (scen.mapState) {
                 if (state.mapLocked) toggleMapLock();
                 if (state.mapAvailable && state.map) {
                     state.map.setView([scen.mapState.lat, scen.mapState.lng], scen.mapState.zoom || 18);
                 }
 
-                const baseLayer = scen.mapState.baseLayer || 'buildings';
-                document.getElementById('map-layer-select').value = baseLayer;
-                switchMapLayer(baseLayer);
+                switchMapLayer(scen.mapState.baseLayer);
 
                 if (scen.mapState.gridEnabled !== undefined) {
                     document.getElementById('toggle-grid').checked = scen.mapState.gridEnabled;
@@ -7418,8 +7423,8 @@
             return {
                 uid: `draft_hazard_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                 symbolId: symbol.id,
-                x: Number.isFinite(Number(draft.blankRelX)) ? Number(draft.blankRelX) * 600 : 300,
-                y: Number.isFinite(Number(draft.blankRelY)) ? Number(draft.blankRelY) * 450 : 225,
+                x: 300,
+                y: 225,
                 lat: Number.isFinite(Number(draft.lat)) ? Number(draft.lat) : null,
                 lng: Number.isFinite(Number(draft.lng)) ? Number(draft.lng) : null,
                 label: draft.keyword ? `${symbol.defaultLabel} (${draft.keyword.split('–')[0].trim()})` : symbol.defaultLabel,
@@ -7518,7 +7523,7 @@
         function nm52EditorIcon(object,selected=false){const symbol=resolveSymbolDefinition(object?.symbolId);if(!symbol||typeof L==='undefined')return null;const border=selected?'#38BDF8':'#64748B';return L.divIcon({className:'nm-editor-token',html:`<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.85))"><div style="background:rgba(15,23,42,.9);border:3px solid ${border};border-radius:8px;padding:2px">${symbol.svg||''}</div><span style="margin-top:2px;background:#0F172A;color:#E2E8F0;border:1px solid ${border};font-size:10px;font-weight:800;padding:0 5px;border-radius:4px;white-space:nowrap">${escapeHtml(object.label||symbol.defaultLabel||symbol.name||symbol.id)}</span></div>`,iconSize:[0,0],iconAnchor:[0,0]});}
         function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=nm52EditorIcon(object,object.uid===d.selectedBoardObjectUid);if(!icon)return;const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();object.lat=pos.lat;object.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
         function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,x:300,y:225,relX:null,relY:null,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
-        function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(d.baseLayer==='blank'){el.innerHTML='<div class="w-full h-full flex items-center justify-center text-xs text-slate-500">Der erweiterte Lageeditor benötigt eine Kartenebene. Bitte auf Seite 1 eine Kartenebene wählen.</div>';return}if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorBuildings=createBuildingsLayer(state.mapApiKey);d.editorOsm=L.tileLayer(TILE_PROVIDERS.esriStreet.url,TILE_PROVIDERS.esriStreet.options);d.editorTopo=L.tileLayer(TILE_PROVIDERS.esriTopo.url,TILE_PROVIDERS.esriTopo.options);d.editorSat=L.tileLayer(TILE_PROVIDERS.esriSatellite.url,TILE_PROVIDERS.esriSatellite.options);d.editorSatLabels=createHybridLabelsLayer(state.mapApiKey);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} [d.editorBuildings,d.editorOsm,d.editorTopo,d.editorSat,d.editorSatLabels].forEach(layer=>{if(layer&&d.editorMap.hasLayer(layer))d.editorMap.removeLayer(layer)});if(d.baseLayer==='buildings')d.editorBuildings.addTo(d.editorMap);else if(d.baseLayer==='satellite'){d.editorSat.addTo(d.editorMap);if(d.editorSatLabels)d.editorSatLabels.addTo(d.editorMap)}else if(d.baseLayer==='topo')d.editorTopo.addTo(d.editorMap);else d.editorOsm.addTo(d.editorMap);d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
+        function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorBuildings=createBuildingsLayer(state.mapApiKey);d.editorOsm=L.tileLayer(TILE_PROVIDERS.esriStreet.url,TILE_PROVIDERS.esriStreet.options);d.editorTopo=L.tileLayer(TILE_PROVIDERS.esriTopo.url,TILE_PROVIDERS.esriTopo.options);d.editorSat=L.tileLayer(TILE_PROVIDERS.esriSatellite.url,TILE_PROVIDERS.esriSatellite.options);d.editorSatLabels=createHybridLabelsLayer(state.mapApiKey);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} [d.editorBuildings,d.editorOsm,d.editorTopo,d.editorSat,d.editorSatLabels].forEach(layer=>{if(layer&&d.editorMap.hasLayer(layer))d.editorMap.removeLayer(layer)});if(d.baseLayer==='buildings')d.editorBuildings.addTo(d.editorMap);else if(d.baseLayer==='satellite'){d.editorSat.addTo(d.editorMap);if(d.editorSatLabels)d.editorSatLabels.addTo(d.editorMap)}else if(d.baseLayer==='topo')d.editorTopo.addTo(d.editorMap);else d.editorOsm.addTo(d.editorMap);d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
 
         // Zeichnungen des Entwurfs schreibgeschützt darstellen. interactive=false lässt Klicks zur Karte durch (Zeichen setzen).
         function drawMissionDraftDrawings(layer, interactive = true) {
@@ -7558,9 +7563,9 @@
             const layerSelect = document.getElementById('nm-map-layer');
             const layerText = layerSelect?.options[layerSelect.selectedIndex]?.text || d.baseLayer;
             if (info) info.textContent = `${layerText} · Zoom ${d.zoom || 18} · ${objects.length} Lageelement${objects.length === 1 ? '' : 'e'}${hiddenCount ? ` (davon ${hiddenCount} verdeckt, halbtransparent)` : ''} · ${drawings.length} Zeichnung${drawings.length === 1 ? '' : 'en'}`;
-            if (d.baseLayer === 'blank' || typeof L === 'undefined') {
+            if (typeof L === 'undefined') {
                 if (d.reviewMap) { try { d.reviewMap.remove(); } catch {} d.reviewMap = null; d.reviewLayer = null; }
-                el.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-slate-500 p-4 text-center">Leere Planfläche ohne Kartenebene – keine Kartenvorschau.</div>';
+                el.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-slate-500 p-4 text-center">Die Karte konnte nicht geladen werden – keine Kartenvorschau.</div>';
                 return;
             }
             try {
@@ -7690,7 +7695,7 @@
                 ['btn-nm-next', 'btn-nm-save', 'btn-nm-load', 'nm-elements-summary'].forEach(id => document.getElementById(id)?.classList.remove('hidden'));
                 updateNewMissionSteps(1);
                 initOrUpdateNewMissionPreviewMap();
-                updateNewMissionBlankPreview();
+                renderNewMissionHazardPreviews();
                 if (!request && d.address.trim()) {
                     await searchAddressInNewMissionModal(true);
                 }
@@ -7898,8 +7903,6 @@
             d.hazardImage = object.linkedImage ? JSON.parse(JSON.stringify(object.linkedImage)) : null;
             if (Number.isFinite(Number(object.lat))) d.lat = Number(object.lat);
             if (Number.isFinite(Number(object.lng))) d.lng = Number(object.lng);
-            if (Number.isFinite(Number(object.relX))) d.blankRelX = Number(object.relX);
-            if (Number.isFinite(Number(object.relY))) d.blankRelY = Number(object.relY);
             const hidden = document.getElementById('nm-hazard-hidden');
             if (hidden) hidden.checked = d.hazardHidden;
             const reveal = document.getElementById('nm-hazard-reveal-mode');
@@ -7918,7 +7921,7 @@
             renderNewMissionHazardPreviews();
         }
 
-        function createDraftHazardAt({ lat = null, lng = null, relX = null, relY = null } = {}) {
+        function createDraftHazardAt({ lat = null, lng = null } = {}) {
             const d = state.missionDraft;
             const symbol = resolveSymbolDefinition(d.hazardId) || TACTICAL_SYMBOLS.find(item => item.category === 'hazards');
             if (!symbol) return null;
@@ -7926,10 +7929,8 @@
             const object = {
                 uid: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 symbolId: symbol.id,
-                x: Number.isFinite(Number(relX)) ? Number(relX) * 600 : 300,
-                y: Number.isFinite(Number(relY)) ? Number(relY) * 450 : 225,
-                relX: Number.isFinite(Number(relX)) ? Number(relX) : null,
-                relY: Number.isFinite(Number(relY)) ? Number(relY) : null,
+                x: 300,
+                y: 225,
                 lat: Number.isFinite(Number(lat)) ? Number(lat) : null,
                 lng: Number.isFinite(Number(lng)) ? Number(lng) : null,
                 label: symbol.defaultLabel,
@@ -7975,7 +7976,7 @@
             d.previewMarkers.clear();
             refreshMissionDraftDrawings('previewMap');
             const hazards = draftHazardObjects();
-            if (d.previewMap && d.baseLayer !== 'blank' && typeof L !== 'undefined') {
+            if (d.previewMap && typeof L !== 'undefined') {
                 hazards.forEach(object => {
                     if (!Number.isFinite(Number(object.lat)) || !Number.isFinite(Number(object.lng))) return;
                     const marker = L.marker([Number(object.lat), Number(object.lng)], { draggable:true, icon:buildHazardLeafletIconForObject(object, object.uid === d.selectedBoardObjectUid) }).addTo(d.previewMap);
@@ -7986,25 +7987,6 @@
                         d.boardObjectsTouched = true; syncLegacyDraftFromSelectedHazard(object); updateNewMissionCoordsBadge(); renderNewMissionHazardPreviews();
                     });
                     d.previewMarkers.set(object.uid, marker);
-                });
-            }
-            const container = document.getElementById('nm-blank-markers');
-            if (container) {
-                container.innerHTML = '';
-                hazards.forEach(object => {
-                    const relX = Number.isFinite(Number(object.relX)) ? Number(object.relX) : Math.min(.95,Math.max(.05,(Number(object.x)||300)/600));
-                    const relY = Number.isFinite(Number(object.relY)) ? Number(object.relY) : Math.min(.95,Math.max(.05,(Number(object.y)||225)/450));
-                    const symbol = resolveSymbolDefinition(object.symbolId);
-                    const el = document.createElement('button'); el.type='button';
-                    el.style.cssText=`position:absolute;left:${relX*100}%;top:${relY*100}%;transform:translate(-50%,-50%);z-index:5;touch-action:none`;
-                    el.className=`flex flex-col items-center ${object.uid===d.selectedBoardObjectUid?'ring-4 ring-sky-400/40 rounded-lg':''}`;
-                    el.innerHTML=`${symbol.svg}<span class="text-[10px] font-bold bg-slate-950 text-amber-300 border border-amber-500 px-1.5 rounded mt-0.5">${escapeHtml(object.label||symbol.defaultLabel)}</span>`;
-                    el.addEventListener('click',event=>{event.stopPropagation();selectDraftHazard(object.uid)});
-                    let dragging=false;
-                    el.addEventListener('pointerdown',event=>{event.stopPropagation();dragging=true;el.setPointerCapture(event.pointerId);selectDraftHazard(object.uid)});
-                    el.addEventListener('pointermove',event=>{if(!dragging)return;const rect=container.getBoundingClientRect();object.relX=Math.min(.95,Math.max(.05,(event.clientX-rect.left)/rect.width));object.relY=Math.min(.95,Math.max(.05,(event.clientY-rect.top)/rect.height));object.x=object.relX*600;object.y=object.relY*450;el.style.left=`${object.relX*100}%`;el.style.top=`${object.relY*100}%`});
-                    el.addEventListener('pointerup',()=>{dragging=false;d.boardObjectsTouched=true;syncLegacyDraftFromSelectedHazard(object)});
-                    container.appendChild(el);
                 });
             }
             const count = document.getElementById('nm-hazard-count'); if (count) count.textContent=`${hazards.length} Lageelement${hazards.length===1?'':'e'} gesetzt`; renderNm52ElementList();
@@ -8024,7 +8006,7 @@
 
         function renderNewMissionLocationMarker() {
             const d = state.missionDraft;
-            if (!d.previewMap || d.baseLayer === 'blank' || typeof L === 'undefined') return;
+            if (!d.previewMap || typeof L === 'undefined') return;
             if (!d.previewLocationMarker) {
                 d.previewLocationMarker = L.circleMarker([d.lat, d.lng], {
                     radius: 8, color: '#38bdf8', weight: 3, fillColor: '#0f172a', fillOpacity: 0.9,
@@ -8033,10 +8015,13 @@
             } else d.previewLocationMarker.setLatLng([d.lat, d.lng]);
         }
 
+        function showNewMissionMapError() {
+            document.getElementById('nm-preview-map').innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-slate-400 p-4 text-center">Die Karte konnte nicht geladen werden. Internetverbindung prüfen und die Seite neu laden.</div>';
+        }
+
         function initOrUpdateNewMissionPreviewMap() {
-            const d = state.missionDraft, blankEl=document.getElementById('nm-blank-preview'), mapEl=document.getElementById('nm-preview-map');
-            if (d.baseLayer === 'blank' || typeof L === 'undefined') { mapEl.classList.add('hidden'); blankEl.classList.remove('hidden'); renderNewMissionHazardPreviews(); return; }
-            blankEl.classList.add('hidden'); mapEl.classList.remove('hidden');
+            const d = state.missionDraft;
+            if (typeof L === 'undefined') { showNewMissionMapError(); renderNewMissionHazardPreviews(); return; }
             try {
                 if (!d.previewMap) {
                     d.previewMap=L.map('nm-preview-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});
@@ -8054,17 +8039,7 @@
                             if (d.baseLayer === 'osm') d.previewTopo.addTo(d.previewMap);
                         }
                     });
-                    let previewTopoErrs = 0;
-                    d.previewTopo.on('tileerror', () => {
-                        previewTopoErrs++;
-                        if (previewTopoErrs >= 3) {
-                            d.baseLayer = 'blank';
-                            document.getElementById('nm-map-layer').value = 'blank';
-                            mapEl.classList.add('hidden');
-                            blankEl.classList.remove('hidden');
-                            renderNewMissionHazardPreviews();
-                        }
-                    });
+                    [d.previewTopo, d.previewSat, d.previewBuildings].forEach(watchMapOutage);
                     d.previewMap.on('click', e => {
                         if (d.locationPickerActive) {
                             d.locationPickerActive = false;
@@ -8082,12 +8057,12 @@
                 [d.previewBuildings,d.previewOsm,d.previewTopo,d.previewSat,d.previewSatLabels].forEach(layer=>{if(layer&&d.previewMap.hasLayer(layer))d.previewMap.removeLayer(layer)});
                 if(d.baseLayer==='buildings')d.previewBuildings.addTo(d.previewMap);else if(d.baseLayer==='satellite'){d.previewSat.addTo(d.previewMap);if(d.previewSatLabels)d.previewSatLabels.addTo(d.previewMap)}else if(d.baseLayer==='topo')d.previewTopo.addTo(d.previewMap);else d.previewOsm.addTo(d.previewMap);
                 d.previewMap.invalidateSize();d.previewMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});renderNewMissionHazardPreviews();renderNewMissionLocationMarker();updateNewMissionLocationPickerUI();updateNewMissionCoordsBadge();
-            } catch (error) { console.error('[NM-5.2.3] Fehler beim Initialisieren der Einsatzvorschau:',error);mapEl.classList.add('hidden');blankEl.classList.remove('hidden');try{renderNewMissionHazardPreviews();}catch(renderError){console.error('[NM-5.2.3] Fehler beim Rendern der Einsatzvorschau:',renderError);} }
+            } catch (error) { console.error('[NM-5.2.3] Fehler beim Initialisieren der Einsatzvorschau:',error);if(!d.previewMap)showNewMissionMapError();try{renderNewMissionHazardPreviews();}catch(renderError){console.error('[NM-5.2.3] Fehler beim Rendern der Einsatzvorschau:',renderError);} }
         }
 
         function buildHazardLeafletIcon() { return buildHazardLeafletIconForObject(selectedDraftHazard() || { symbolId:state.missionDraft.hazardId, label:resolveSymbolDefinition(state.missionDraft.hazardId)?.defaultLabel }, true); }
         function updateNewMissionMarkerIcon() { renderNewMissionHazardPreviews(); }
-        function updateNewMissionBlankPreview() { renderNewMissionHazardPreviews(); }
+
 
         async function setNewMissionLocation(lat, lng, doReverseGeocode = false) {
             const d = state.missionDraft;
@@ -8169,10 +8144,7 @@
             let px = (boardRect.width || 600) / 2;
             let py = (boardRect.height || 450) / 2;
 
-            if (hazardLoc.baseLayer === 'blank') {
-                px = (hazardLoc.blankRelX ?? 0.5) * (boardRect.width || 600);
-                py = (hazardLoc.blankRelY ?? 0.5) * (boardRect.height || 450);
-            } else if (state.mapAvailable && state.map && typeof hazardLoc.lat === 'number' && typeof hazardLoc.lng === 'number') {
+            if (state.mapAvailable && state.map && typeof hazardLoc.lat === 'number' && typeof hazardLoc.lng === 'number') {
                 const pt = state.map.latLngToContainerPoint([hazardLoc.lat, hazardLoc.lng]);
                 if (pt && !isNaN(pt.x) && !isNaN(pt.y)) {
                     px = pt.x;
@@ -8236,7 +8208,7 @@
             syncSelectedDraftHazardFromLegacy();
             normalizeMissionDraft(d);
 
-            if (d.address && d.address !== d.lastGeocodedAddress && d.baseLayer !== 'blank') {
+            if (d.address && d.address !== d.lastGeocodedAddress) {
                 await searchAddressInNewMissionModal(true);
             }
 
@@ -8345,7 +8317,7 @@
             syncSelectedDraftHazardFromLegacy();
             normalizeMissionDraft(d);
 
-            if (d.address && d.address !== d.lastGeocodedAddress && d.baseLayer !== 'blank') {
+            if (d.address && d.address !== d.lastGeocodedAddress) {
                 await searchAddressInNewMissionModal(true);
             }
 
@@ -8405,7 +8377,36 @@
             openLoadScenarioModal();
         }
 
+        // Ältere Szenarien vom früheren „Taktik-Brett“ enthalten nur Bildschirmpunkte. Sie werden mit
+        // unveränderter Anordnung um den Einsatzort (ersatzweise das Gerätehaus) auf die Karte gelegt.
+        // Das gespeicherte Szenario selbst bleibt unberührt; ohne solche Elemente ist es ein Durchreichen.
+        function withGeoCoordinates(scen) {
+            if (!scen) return scen;
+            const hasGeo = item => Number.isFinite(item?.lat) && Number.isFinite(item?.lng);
+            const objectKey = Array.isArray(scen.boardObjects) ? 'boardObjects' : 'tokens';
+            const pointsOf = drawing => [...(Array.isArray(drawing?.points) ? drawing.points : []), ...(drawing?.type === 'note' ? [drawing] : [])];
+            const missing = list => list.filter(item => item && !hasGeo(item));
+            const hazardMissing = !!scen.hazardLocation && !hasGeo(scen.hazardLocation);
+            if (!hazardMissing && !missing(scen[objectKey] || []).length && !missing((scen.drawings || []).flatMap(pointsOf)).length) return scen;
+            const copy = JSON.parse(JSON.stringify(scen));
+            const center = [copy.mapState, copy.hazardLocation, state.homeStation].find(hasGeo);
+            if (!center) return scen;
+            const open = [...missing(copy[objectKey] || []), ...missing((copy.drawings || []).flatMap(pointsOf))];
+            const xs = open.map(item => Number(item.x) || 0), ys = open.map(item => Number(item.y) || 0);
+            const range = values => values.reduce(([lo, hi], v) => [Math.min(lo, v), Math.max(hi, v)], [Infinity, -Infinity]);
+            const [x0, x1] = range(xs), [y0, y1] = range(ys);
+            const cosLat = Math.cos(center.lat * Math.PI / 180);
+            const metersPerPixel = 156543.03392 * cosLat / Math.pow(2, Number(copy.mapState?.zoom) || 18);
+            open.forEach((item, index) => {
+                item.lat = center.lat - (ys[index] - (y0 + y1) / 2) * metersPerPixel / 111320;
+                item.lng = center.lng + (xs[index] - (x0 + x1) / 2) * metersPerPixel / (111320 * cosLat);
+            });
+            if (hazardMissing) { copy.hazardLocation.lat = center.lat; copy.hazardLocation.lng = center.lng; }
+            return copy;
+        }
+
         function loadScenarioIntoNewMissionModal(scen) {
+            scen = withGeoCoordinates(scen);
             const d = state.missionDraft;
             d.sourceScenarioId = scen?.id || null;
             d.sourceScenarioTitle = scen?.title || '';
@@ -8436,7 +8437,7 @@
                 d.lat = scen.mapState.lat ?? state.homeStation.lat;
                 d.lng = scen.mapState.lng ?? state.homeStation.lng;
                 d.zoom = scen.mapState.zoom ?? 18;
-                d.baseLayer = scen.mapState.baseLayer || 'buildings';
+                d.baseLayer = normalizeMapLayer(scen.mapState.baseLayer);
             }
             const positionedHazards = d.boardObjects.filter(object => {
                 const symbol = resolveSymbolDefinition(object?.symbolId);
@@ -8470,8 +8471,6 @@
                 d.hazardImage = scen.hazardLocation.linkedImage ? JSON.parse(JSON.stringify(scen.hazardLocation.linkedImage)) : null;
                 d.lat = scen.hazardLocation.lat ?? d.lat;
                 d.lng = scen.hazardLocation.lng ?? d.lng;
-                d.blankRelX = scen.hazardLocation.blankRelX ?? 0.5;
-                d.blankRelY = scen.hazardLocation.blankRelY ?? 0.5;
                 const legacy = legacyHazardDraftObject(d);
                 d.boardObjects = legacy ? [legacy] : [];
             }
@@ -8494,7 +8493,7 @@
             const hiddenToggleLoaded = document.getElementById('nm-hazard-hidden');
             if (hiddenToggleLoaded) hiddenToggleLoaded.checked = !!d.hazardHidden;
             initOrUpdateNewMissionPreviewMap();
-            updateNewMissionBlankPreview();
+            renderNewMissionHazardPreviews();
 
             document.getElementById('scenarios-modal').classList.add('hidden');
             state.scenarioLoadTarget = 'board';
@@ -8652,7 +8651,7 @@
         state.participantVisiblePopup = state.participantVisiblePopup || null;
         let participantViewLastSentAt = 0;
         let participantViewThrottleTimer = null;
-        const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'osm', 'topo', 'satellite', 'blank']);
+        const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'osm', 'topo', 'satellite']);
 
         function sendViewEnvelope(value) {
             if (SYNC_MODE !== 'network' || !networkJoined || !networkSocket || networkSocket.readyState !== WebSocket.OPEN) return false;
@@ -10387,37 +10386,33 @@
             }
         }
 
-        function switchMapLayer(val) {
+        // Unbekannte Ebenen kommen aus älteren Szenarien und Debriefings (früheres „Taktik-Brett“).
+        function normalizeMapLayer(val) { return PARTICIPANT_VIEW_LAYERS.has(val) ? val : 'buildings'; }
+
+        function switchMapLayer(requestedLayer) {
+            const val = normalizeMapLayer(requestedLayer);
+            const layerSelect = document.getElementById('map-layer-select');
+            if (layerSelect && layerSelect.value !== val) layerSelect.value = val;
             if (state.view3dActive && val !== 'buildings') leavePrototype3d();
             document.getElementById('map-3d-controls')?.classList.toggle('hidden', val !== 'buildings');
-            const blankBg = document.getElementById('blank-board-bg');
-            if (!state.mapAvailable || !state.map) {
-                blankBg.classList.remove('hidden');
-                return;
-            }
+            if (!state.mapAvailable || !state.map) return;
             [state.buildingsLayer, state.osmLayer, state.topoLayer, state.satLayer, state.satLabelsLayer].forEach(lyr => {
                 if (lyr && state.map.hasLayer(lyr)) state.map.removeLayer(lyr);
             });
 
             if (val === 'buildings') {
-                blankBg.classList.add('hidden');
                 state.buildingsLayer.addTo(state.map);
             } else if (val === 'osm') {
-                blankBg.classList.add('hidden');
                 if (state.usingStreetFallback) {
                     state.topoLayer.addTo(state.map);
                 } else {
                     state.osmLayer.addTo(state.map);
                 }
             } else if (val === 'topo') {
-                blankBg.classList.add('hidden');
                 state.topoLayer.addTo(state.map);
-            } else if (val === 'satellite') {
-                blankBg.classList.add('hidden');
+            } else {
                 state.satLayer.addTo(state.map);
                 if (state.satLabelsLayer) state.satLabelsLayer.addTo(state.map);
-            } else {
-                blankBg.classList.remove('hidden');
             }
             updateGeoAnchoredOverlays();
         }
@@ -10434,6 +10429,7 @@
                     state.map.removeLayer(state.satLabelsLayer);
                 }
                 state.buildingsLayer = createBuildingsLayer(state.mapApiKey);
+                watchMapOutage(state.buildingsLayer);
                 state.satLabelsLayer = createHybridLabelsLayer(state.mapApiKey);
                 switchMapLayer(document.getElementById('map-layer-select').value);
             }
@@ -10447,6 +10443,7 @@
                     d.previewMap.removeLayer(d.previewSatLabels);
                 }
                 d.previewBuildings = createBuildingsLayer(state.mapApiKey);
+                watchMapOutage(d.previewBuildings);
                 d.previewSatLabels = createHybridLabelsLayer(state.mapApiKey);
                 initOrUpdateNewMissionPreviewMap();
             }
@@ -11172,7 +11169,6 @@
             document.getElementById('nm-hazard-hidden').addEventListener('change', (e) => { state.missionDraft.hazardHidden = e.target.checked; const selected=selectedDraftHazard(); if(selected){selected.hidden=e.target.checked;state.missionDraft.boardObjectsTouched=true;} renderNewMissionHazardPreviews(); });
             document.getElementById('btn-nm-pick-location').addEventListener('click', () => {
                 const d = state.missionDraft;
-                if (d.baseLayer === 'blank') { showToast('Der Einsatzort-Picker steht nur auf Kartenebenen zur Verfügung.', 'info'); return; }
                 d.locationPickerActive = !d.locationPickerActive;
                 if (d.locationPickerActive) { d.placementMode = false; d.selectedBoardObjectUid = null; renderNewMissionHazardPreviews(); }
                 updateNewMissionLocationPickerUI();
@@ -11180,15 +11176,6 @@
             document.getElementById('nm-map-layer').addEventListener('change', (e) => {
                 state.missionDraft.baseLayer = e.target.value;
                 initOrUpdateNewMissionPreviewMap();
-                updateNewMissionBlankPreview();
-            });
-            document.getElementById('nm-blank-preview').addEventListener('click', (e) => {
-                if (!state.missionDraft.placementMode || e.target.closest('#nm-blank-markers button')) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const relX = Math.min(0.95, Math.max(0.05, (e.clientX - rect.left) / rect.width));
-                const relY = Math.min(0.95, Math.max(0.05, (e.clientY - rect.top) / rect.height));
-                state.missionDraft.blankRelX=relX;state.missionDraft.blankRelY=relY;
-                createDraftHazardAt({relX,relY});
             });
             document.getElementById('btn-nm-delete-hazard').addEventListener('click', deleteSelectedDraftHazard);
             document.querySelectorAll('.nm-kw-chip').forEach(chip => {
@@ -11202,7 +11189,7 @@
                         state.missionDraft.hazardId = chip.dataset.hazard;
                         renderNewMissionHazardSelector();
                         updateNewMissionMarkerIcon();
-                        updateNewMissionBlankPreview();
+                        renderNewMissionHazardPreviews();
                     }
                 });
             });

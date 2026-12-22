@@ -107,7 +107,7 @@
   <li><b>Stammdaten, Fahrzeugtypen, taktische Zeichen &amp; Führungsorganisation:</b> Fahrzeugtypen, taktische Nicht-Fahrzeugzeichen (inkl. eigener SVG-Grafiken), eigene Fahrzeuginstanzen (inkl. Funkrufnamen und Standard-Ausrückstärken), taktische Einheiten/Züge und eine Einsatzleitung dauerhaft anlegen und Teilnehmenden zuweisen.</li>
   <li><b>Einsätze vorbereiten &amp; alarmieren:</b> Einsatzdaten erfassen, Lage auf einer Vorschaukarte vorbereiten, Kräfte gezielt alarmieren und Einsatzmeldungen direkt an die betroffenen Führungskräfte übermitteln.</li>
   <li><b>Szenarien speichern &amp; laden:</b> Vollständige Übungslagen dauerhaft auf dem Server speichern, verwalten und inkl. automatischer OpenStreetMap-Hydrantenabfrage erneut laden.</li>
-  <li><b>Kartenlage in 2D und 3D:</b> Gebäudekarte mit Hausnummern (inkl. dreh- und neigbarer 3D-Ansicht), Straßenkarte, topografische Karte, Luftbild oder Offline-Taktikbrett nutzen.</li>
+  <li><b>Kartenlage in 2D und 3D:</b> Gebäudekarte mit Hausnummern (inkl. dreh- und neigbarer 3D-Ansicht), Straßenkarte, topografische Karte oder Luftbild nutzen.</li>
   <li><b>Taktische Arbeit &amp; Erkundung:</b> Fahrzeuge, Einheiten, Material und Zeichnungen (B-/C-Leitungen, Pfeile, Arbeits-/Absperrbereiche, Notizen) setzen; verdeckte Gefahren und POI mit Erkundungsbildern schrittweise aufdecken.</li>
   <li><b>Funk &amp; Befehlskette:</b> Hierarchische Aufträge (Einsatzleiter → Einheitsführer → Fahrzeugführer), Dienstwegmeldungen nach oben, Lagemeldungen an die Leitstelle, 60-Sekunden-Nachalarme, Digitalfunk-Status (0–6) mit Ausrückstärke sowie Leitstellenmeldungen mit Bildversand.</li>
   <li><b>Beobachtung &amp; Debriefing:</b> Teilnehmende live im separaten Observer-Fenster beobachten und den gesamten Übungsverlauf anschließend in 2D/3D auswerten und exportieren.</li>
@@ -191,7 +191,7 @@
   <tr><td><span class="nr">2</span>Karten- &amp; Übungsleiste</td><td>Ortssuche, GPS/Startpunkt-Zentrierung, Platte fixieren, Einsatz-Timer (Start/Pause, 1x/5x/15x, Reset), Windrichtung und Wetterlage.</td></tr>
   <tr><td><span class="nr">3</span>Linke Seitenleiste</td><td>Taktische Zeichen nach Kategorien (Fahrzeuge, Einheiten, Führung, Wasser, Material, Gefahren) mit Suchfilter sowie Kartenebene, Startpunkt/Gerätehaus, optionaler MapTiler-Key und Planquadrate.</td></tr>
   <tr><td><span class="nr">4</span>Einsatz-HUD</td><td>Stichwort, Adresse und Alarmzeit, Schnellzugriff-Chips der alarmierten Fahrzeuge zum Aufstellen sowie – je nach Rolle – Nachalarm, Neue Lagemeldung, Auftrag erteilen, Meldung abgeben und Status setzen.</td></tr>
-  <tr><td><span class="nr">5</span>Zentrale Platte</td><td>2D-/3D-Karte bzw. Taktik-Brett mit platzierten Zeichen und Zeichnungen; darüber bei Bedarf das HUD „Aktueller Auftrag“.</td></tr>
+  <tr><td><span class="nr">5</span>Zentrale Platte</td><td>2D-/3D-Karte mit platzierten Zeichen und Zeichnungen; darüber bei Bedarf das HUD „Aktueller Auftrag“.</td></tr>
   <tr><td><span class="nr">6</span>Untere Werkzeugleiste</td><td>Auswahl, B-Leitung, C-Leitung, Pfeil, Arbeitsbereich, Absperrbereich, Äußerer Bereich, Stift, Notiz, Farbauswahl sowie Rückgängig/Löschen (nur in 2D aktiv).</td></tr>
   <tr><td><span class="nr">7</span>Rechte Seitenleiste</td><td>Einsatzdaten, Alarmierte Kräfte / Nachalarm, Einsatzmeldung / Lage (inkl. Großansicht), Einsatzprotokoll (Meldung der Leitstelle, Lagemeldung erfassen), Alarmierte Fahrzeuge (inkl. Funkstatus &amp; Stärke) sowie Objekt-Eigenschaften (Inspektor).</td></tr>
   <tr><td><span class="nr">8</span>2D/3D-Umschalter</td><td>Wechsel zwischen 2D-Karte und 3D-Ansicht; „Draufsicht“ setzt Drehung und Neigung zurück.</td></tr>
@@ -283,7 +283,6 @@
   <tr><td>Straßenkarte</td><td>Straßenorientierte Übersicht (Esri Street Map).</td></tr>
   <tr><td>Topografisch / Gelände</td><td>Höhenlinien und Geländestrukturen für Flächen- und Waldbrandlagen.</td></tr>
   <tr><td>Luftbild + Straßennamen</td><td>Satelliten-/Luftbild mit eingeblendeten Straßen- und Ortsnamen.</td></tr>
-  <tr><td>Taktik-Brett (Offline)</td><td>Neutrale Arbeitsfläche ohne Internetverbindung.</td></tr>
 </table>
 <ul>
   <li><b>Startpunkt / Gerätehaus:</b> Unten links in der Seitenleiste ist das Heimat-Gerätehaus hinterlegt. Ein Klick auf das Panel zentriert die Karte jederzeit dorthin; über Adresse oder Kartenmitte lässt sich ein neuer Startpunkt dauerhaft speichern.</li>
@@ -419,7 +418,7 @@
   <tr><td>Hinweis „Übung nicht mehr vorhanden“</td><td>Der Server wurde neu gestartet. Laufende Übungen werden nur im Arbeitsspeicher gehalten; über die Startseite eine neue Netzwerkübung anlegen und erneut beitreten. Gespeicherte Stammdaten, Szenarien, Bilder und Debriefings bleiben erhalten.</td></tr>
   <tr><td>Hinweis „Beitritt nicht möglich“</td><td>Übungscode prüfen bzw. einen anderen Benutzernamen wählen – jeder Name darf in einer Übung nur einmal verbunden sein, auch nicht in einem zweiten Tab desselben Browsers.</td></tr>
   <tr><td>Hinweis „Verbindung übernommen“</td><td>Der Tab der Übungsleitung wurde dupliziert, oder die Verbindung eines Teilnehmers war unterbrochen und wurde in einem anderen Tab neu aufgebaut. Nur mit dem neueren Tab weiterarbeiten.</td></tr>
-  <tr><td>Karte oder Hydranten werden nicht geladen</td><td>Kartenebenen und die OSM-Hydrantenabfrage benötigen Internetzugang. Ohne Internet das „Taktik-Brett (Offline)“ verwenden.</td></tr>
+  <tr><td>Karte oder Hydranten werden nicht geladen</td><td>Kartenebenen und die OSM-Hydrantenabfrage benötigen Internetzugang. Fällt nur der Kartenserver aus, erscheint ein Hinweis; Zeichen und Positionen bleiben erhalten. Internetverbindung prüfen oder eine andere Kartenebene wählen.</td></tr>
 </table>
 
 <h2 class="seitenumbruch">Anhang A. Rollenmatrix</h2>

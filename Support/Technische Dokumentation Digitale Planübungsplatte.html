@@ -247,7 +247,6 @@ index.html  ──────────────── Hauptanwendung, Fah
   <h3>4.1 Visuelle Ebenen und Pointer-Routing</h3>
   <p>Auf der Planübungsplatte liegen mehrere Ebenen exakt deckungsgleich übereinander. Die Interaktionspriorität wird über CSS-Z-Indizes und <code>pointer-events</code> gesteuert:</p>
   <pre>#map                   (z-index: 1)    → Leaflet-2D-Basiskarte
-#blank-board-bg        (z-index: 5)    → Neutrales Taktik-Brett (Offline-Modus)
 #tactical-grid-overlay (z-index: 10)   → Planquadrat-Raster (A1–H8), pointer-events: none
 #map-3d                (z-index: 11)   → MapLibre-3D-Container (bei aktiver 3D-Ansicht)
 #home-station-overlay  (z-index: 18)   → Fest verankertes Gerätehaus-Symbol
@@ -278,7 +277,8 @@ index.html  ──────────────── Hauptanwendung, Fah
   <ul>
     <li><code>buildings</code>: Gebäudekarte mit Hausnummern via MapLibre-GL-Leaflet-Layer auf Basis von OpenFreeMap (<code>https://tiles.openfreemap.org/styles/liberty</code>) oder optional mit hinterlegtem MapTiler-API-Key.</li>
     <li><code>osm</code> / <code>topo</code> / <code>satellite</code>: Esri-ArcGIS-Tile-Layer (inkl. automatischem Fallback auf Esri Topo bei Tile-Fehlern und Hybrid-Beschriftungslayer für Luftbilder).</li>
-    <li><code>blank</code>: Neutrales Taktik-Brett für den vollständigen Offline-Betrieb ohne Geokoordinaten.</li>
+    <li><b>Kartenausfall:</b> Sind Kacheln nicht erreichbar, fehlt nur der Hintergrund. <code>watchMapOutage()</code> zeigt einen Hinweis; Zeichen, Zeichnungen und Koordinaten bleiben nutzbar.</li>
+    <li><b>Altbestand <code>blank</code>:</b> Das frühere Taktik-Brett ist entfallen. <code>normalizeMapLayer()</code> ersetzt die Ebene durch <code>buildings</code>, <code>withGeoCoordinates()</code> legt Elemente ohne Koordinaten beim Laden eines Szenarios um den Einsatzort. Ältere Debriefings werden ohne Kartenhintergrund wiedergegeben.</li>
   </ul>
 
   <h3>5.2 Duales Koordinatensystem (Pixel &amp; WGS84)</h3>

@@ -1,6 +1,6 @@
 # Umsetzungsplan Karte und Platzierung – Teil 1a „Stabilität“
 
-Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt, manueller Test offen; Etappen 2 bis 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
+Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; Etappen 2 bis 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
 
 **Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
 
@@ -39,6 +39,14 @@ Beim Umsetzen zusätzlich gefunden und behoben:
 - 3D: Verschiebungen durch andere waren erst nach der nächsten Neuzeichnung sichtbar
 - 3D: Aufdeckung durch Annäherung kam bei Teilnehmenden nicht an
 
+### Taktik-Brett entfernt (Entscheidung vom 22.12.2026)
+
+Im manuellen Test (KP-09) zeigte sich, dass der Hintergrund des Taktik-Bretts alle Zeichen verdeckte, bereits seit Release 0.4. Ohne Internet war die Oberfläche ohnehin nicht nutzbar, und bei Kartenausfall schaltete die App selbst auf das Brett um. Deshalb ist es entfallen:
+
+- Bei Kartenausfall bleibt die gewählte Ebene aktiv, es erscheint ein Hinweis
+- Alte Szenarien: Elemente ohne Koordinaten werden beim Laden mit gleicher Anordnung um den Einsatzort gelegt
+- Alte Debriefings: Wiedergabe weiterhin ohne Kartenhintergrund
+
 ### Etappe 2 – Nur Änderungen übertragen (V3)
 
 - `TOKENS_SYNC` erhält zusätzliche Felder für geänderte und gelöschte Zeichen; kein neuer Pakettyp
@@ -52,8 +60,6 @@ Risiko: mittel, betrifft alle Rollen und das Debriefing.
 ### Etappe 3 – Nur noch echte Koordinaten
 
 - `lat`/`lng` als einzige gespeicherte Position; Bildschirmpunkte nur noch für die Anzeige
-- Bis dahin bekannt: Auf der leeren Planfläche stimmen die Positionen zwischen verschieden großen oder verschobenen Fenstern nicht überein. Wird dort ein Karten-Zeichen verschoben, steht es nach der Rückkehr zur Karte wieder an der alten Stelle
-- Leere Planfläche: relative Position auf der Fläche statt Bildschirmpunkte
 - Alte Szenarien und Debriefings werden beim Laden umgerechnet und bleiben nutzbar; Formatversionen anheben
 
 Risiko: mittel, wegen der Altdaten. Vorher `data/` sichern.

@@ -479,7 +479,7 @@ function participantList(session) {
 function connectedStudent(session, senderId) {
   return [...session.clients].find(c => c.meta?.role === 'student' && c.meta.senderId === senderId) || null;
 }
-const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'osm', 'topo', 'satellite', 'blank']);
+const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'osm', 'topo', 'satellite']);
 function cleanParticipantViewState(value) {
   if (!value || !['2d', '3d'].includes(value.mode) || !PARTICIPANT_VIEW_LAYERS.has(value.baseLayer)) return null;
   const lat=Number(value.center?.lat),lng=Number(value.center?.lng),zoom=Number(value.zoom),pitch=Number(value.pitch??0),bearing=Number(value.bearing??0),revision=Number(value.revision),timestamp=Number(value.timestamp)||Date.now();

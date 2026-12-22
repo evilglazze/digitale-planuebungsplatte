@@ -18,9 +18,11 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Umsetzungsplan ausarbeiten: `docs/plan-karte-platzierung.md`
 - [x] Umsetzungsplan freigegeben (Etappe 1)
 - [x] Etappe 1: Ziehen in 2D/3D, Platzieren auf der leeren Planfläche und Duplizieren korrigiert
-- [ ] Etappe 1 manuell nachgetestet
+- [x] Etappe 1 manuell nachgetestet: 8 von 9 Prüfungen bestanden, KP-09 (Taktik-Brett) durch Entfernen erledigt
+- [x] Taktik-Brett entfernt; bei Kartenausfall bleiben Zeichen sichtbar
+- [ ] Entfernung des Taktik-Bretts manuell nachgetestet
 - [x] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen: `npm run test:karte`. Fenstergröße und gleichzeitiges Verschieben folgen mit Etappe 2 und 3
-- [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Eigenes Koordinatensystem für die leere Planfläche; alte Szenarien und Debriefings müssen ladbar bleiben
+- [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Alte Szenarien und Debriefings müssen ladbar bleiben
 - [ ] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand
 - [ ] Gemeinsame Darstellung von Zeichen und Zeichnungen für Hauptkarte, 3D und die Karten im Einsatzdialog
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort

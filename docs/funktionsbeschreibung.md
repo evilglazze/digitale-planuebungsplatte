@@ -22,8 +22,10 @@ Sie überträgt das klassische analoge Planübungskonzept (Lagekarte, Modellfahr
    - Teilnehmende treten über ihren Browser mit eindeutigem **Benutzernamen** und **Übungscode** bei.
 2. **Ein-PC- / Beamer-Betrieb:**
    - Übungsleitung und zusätzliche Teilnehmer- oder Observer-Fenster laufen parallel auf demselben Rechner (über `http://localhost:8080` bzw. die Schaltfläche **Teilnehmer beobachten**).
-3. **Offline-Modus (Taktik-Brett & Quick-Start):**
-   - Ohne Internetverbindung steht innerhalb der Anwendung das neutrale **Taktik-Brett** zur Verfügung; zusätzlich existiert mit `Quick-Start.html` eine eigenständige Einzeldatei-Variante.
+3. **Einzeldatei-Variante (Quick-Start):**
+   - Mit `Quick-Start.html` existiert eine eigenständige Einzeldatei-Variante auf älterem Stand.
+
+**Internetverbindung:** Karten, Kartentechnik und Gestaltung werden online geladen. Fällt während einer Übung nur der Kartenserver aus, bleiben Zeichen, Zeichnungen und Positionen erhalten.
 
 ---
 
@@ -90,7 +92,7 @@ Die Übungsleitung erfasst:
 ## 6. Taktische Lagearbeit in 2D und 3D
 
 1. **Kartenebenen & Umgebung:**
-   - **2D-Karten:** Gebäudekarte mit Hausnummern (OpenFreeMap / optional MapTiler-Key), Straßenkarte, Topografische Karte, Luftbild mit Straßennamen sowie das offline nutzbare Taktik-Brett.
+   - **2D-Karten:** Gebäudekarte mit Hausnummern (OpenFreeMap / optional MapTiler-Key), Straßenkarte, Topografische Karte sowie Luftbild mit Straßennamen.
    - **3D-Gebäudeansicht:** Bei aktiver Gebäudekarte umschaltbar auf dreh- und neigbare 3D-Gebäudekörper; alle taktischen Zeichen und 2D-Zeichnungen werden georeferenziert in 3D projiziert.
    - **Orientierung & Rahmenbedingungen:** Definierbares Heimat-Gerätehaus (Startpunkt), Planquadrat-Raster (`A1–H8` in drei Größen), Kartenausschnitt fixieren (*Platte fixieren*), synchronisierte **Windrichtung** (45°-Schritte) und **Wetterlage**.
 2. **Taktische Zeichen:**
