@@ -345,6 +345,27 @@ async function hauptprogramm() {
     }, altesDebriefing);
     pruefung('K-36', 'Altes Debriefing ohne Koordinaten: Anordnung und Bewegung bleiben über den Verlauf erhalten', !!alteAnsicht && alteAnsicht.version === 21 && nah(alteAnsicht.abstand, [200, 200], 3) && nah(alteAnsicht.ruhend, [0, 0], 0.1) && nah(alteAnsicht.bewegt, [100, 0], 3) && nah(alteAnsicht.linie, [0, 0], 0.1) && alteAnsicht.mitte && alteAnsicht.reste === 0, alteAnsicht);
 
+    // Lagebild: genau ein Download, mit Karte, Zeichnung und echtem Zeichensymbol an der richtigen Stelle
+    const downloads = []; ul.on('download', d => downloads.push(d));
+    await zeichen('p1', -100, -120, { symbolId: 'hlf20', label: 'HLF 20 · Probe', note: 'Riegelstellung' });
+    await zeichen('p2', 130, -120, { symbolId: 'vollbrand', label: 'Vollbrand', scale: 1.4 }); await zeichen('p3', 20, 60, { symbolId: 'trupp', label: 'Angriffstrupp', rotation: 30 }); await ruhe();
+    await ul.evaluate(() => { const c = state.map.getContainer(), g = (x, y) => screenToGeo(c.clientWidth / 2 + x, c.clientHeight / 2 + y); state.drawings = [{ id: 'pl', type: 'hose_b', color: '#ff00ff', points: [g(-200, 0), g(200, 0)] }]; redrawCanvas(); });
+    await ul.locator('#btn-export-png-header').click();
+    for (let i = 0; i < 40 && !downloads.length; i++) await pause(250);
+    await pause(1500);
+    if (process.env.PLAN_BILDER && downloads[0]) await downloads[0].saveAs(path.join(process.env.PLAN_BILDER, 'lagebild.png'));
+    const lagebild = async () => ul.evaluate(async () => {
+      const aufnahme = async () => { const c = await window.Debriefing.renderBoardImage({ scale: 1 }); return c.getContext('2d'); }, rect = document.getElementById('board-container').getBoundingClientRect(), k = state.map.getContainer();
+      const mit = await aufnahme(), t = state.tokens.find(x => x.uid === 'p1'), e = document.querySelector('#tokens-layer .tactical-token[data-uid="p1"] .token-box').getBoundingClientRect(), feld = [e.left - rect.left, e.top - rect.top, e.width, e.height].map(Math.round);
+      const a = mit.getImageData(...feld).data; document.querySelector('#tokens-layer .tactical-token[data-uid="p1"]').style.opacity = '0'; const b = (await aufnahme()).getImageData(...feld).data; renderAllTokens();
+      let anders = 0, rot = 0; for (let i = 0; i < a.length; i += 4) { if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) anders++; if (a[i] > 170 && a[i + 1] < 70 && a[i + 2] < 70) rot++; }
+      const alles = mit.getImageData(0, 0, mit.canvas.width, mit.canvas.height).data; let hell = 0; for (let i = 0; i < alles.length; i += 4) if (alles[i] > 180 && alles[i + 1] > 180 && alles[i + 2] > 170) hell++;
+      const linie = mit.getImageData(Math.round(k.clientWidth / 2) - 160, Math.round(k.clientHeight / 2) - 3, 60, 6).data; let magenta = 0; for (let i = 0; i < linie.length; i += 4) if (linie[i] > 200 && linie[i + 1] < 90 && linie[i + 2] > 200) magenta++;
+      return { zeichenflaeche: anders / (a.length / 4), rot: rot / (a.length / 4), karte: hell / (alles.length / 4), linie: magenta };
+    });
+    const bild = await lagebild();
+    pruefung('K-37', 'Lagebild (PNG): ein Download mit Karte, Zeichnung und Zeichensymbol an der richtigen Stelle', downloads.length === 1 && bild.zeichenflaeche > 0.2 && bild.rot > 0.02 && bild.karte > 0.3 && bild.linie > 50, { downloads: downloads.length, ...bild });
+
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
     pruefung('K-14', 'Mitgeliefertes Szenario „Verkehrsunfall“: alle Zeichen liegen am Einsatzort', vu.every(m => m < 200), vu);

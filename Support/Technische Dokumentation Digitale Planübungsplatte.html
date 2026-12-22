@@ -493,7 +493,7 @@ index.html  ──────────────── Hauptanwendung, Fah
 <section id="export">
   <h2>18. PNG-, HTML-, JSON- und PDF-Exporte</h2>
   <ul>
-    <li><b>Lagebild-PNG (<code>renderBoardImage()</code>):</b> Kombiniert einen serverseitig über <code>GET /api/map-export</code> (ArcGIS MapServer Export) erzeugten Kartenhintergrund mit einem per <code>html2canvas</code> gerenderten Overlay aller taktischen Zeichen und Zeichnungen.</li>
+    <li><b>Lagebild-PNG (<code>renderBoardImage()</code>):</b> Überträgt die sichtbare Kartenansicht (Kacheln, Gebäudekarte oder 3D-Karte) und legt darüber ein per <code>html2canvas</code> gerendertes Bild von Planquadraten, Zeichnungen und taktischen Zeichen, dazu Stichwort, Adresse und Kartenquelle. Nur wenn sich von der sichtbaren 2D-Karte nichts übernehmen lässt, dient <code>GET /api/map-export</code> (ArcGIS MapServer Export) als Ersatz. Dieselbe Funktion erzeugt das Abschlussbild des Debriefings.</li>
     <li><b>Debriefing-Archiv &amp; JSON:</b> Beim Start des Debriefings werden alle verknüpften Erkundungs- und Leitstellenbilder als komprimierte JPEG-Data-URLs (<code>createEmbeddedThumbnail()</code>) eingebettet und per <code>POST /api/debriefings</code> dauerhaft unter <code>data/debriefings/debrief_&lt;titel&gt;_&lt;datum&gt;_&lt;session&gt;.json</code> abgelegt.</li>
     <li><b>Eigenständiger HTML- &amp; PDF-Export:</b> <code>buildReportHtml()</code> generiert eine eigenständige HTML-Datei mit eingebetteter Leaflet/MapLibre-Karte, Abschlussbild und kompletter Timeline; <code>printDebrief()</code> erstellt zusätzlich ein hochauflösendes Druckbild der aktuellen Replay-Karte für den Browser-PDF-Druck (A4 Querformat).</li>
   </ul>

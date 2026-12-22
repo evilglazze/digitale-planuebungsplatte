@@ -10510,78 +10510,6 @@
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
-        function exportBoardPNG() {
-            try {
-                const board = document.getElementById('board-container');
-                const rect = board.getBoundingClientRect();
-                const outCanvas = document.createElement('canvas');
-                outCanvas.width = Math.max(800, Math.round(rect.width));
-                outCanvas.height = Math.max(600, Math.round(rect.height));
-                const ctx = outCanvas.getContext('2d');
-
-                ctx.fillStyle = '#0F172A';
-                ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-
-                const gridCanvas = document.getElementById('tactical-grid-overlay');
-                if (gridCanvas) ctx.drawImage(gridCanvas, 0, 0, outCanvas.width, outCanvas.height);
-
-                const drawCanvas = document.getElementById('drawing-canvas');
-                if (drawCanvas) ctx.drawImage(drawCanvas, 0, 0, outCanvas.width, outCanvas.height);
-
-                const kw = state.dispatch.keyword || 'Planübungsplatte Feuerwehr';
-                const addr = state.dispatch.address || '';
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-                ctx.fillRect(16, 16, Math.min(outCanvas.width - 32, 620), 46);
-                ctx.strokeStyle = '#EF4444';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(16, 16, Math.min(outCanvas.width - 32, 620), 46);
-                ctx.fillStyle = '#FFFFFF';
-                ctx.font = 'bold 14px Inter, sans-serif';
-                ctx.fillText(kw, 28, 36);
-                if (addr) {
-                    ctx.fillStyle = '#CBD5E1';
-                    ctx.font = '12px Inter, sans-serif';
-                    ctx.fillText(addr, 28, 53);
-                }
-
-                state.tokens.forEach(tok => {
-                    if (tok.hidden && (state.fogStudentView || state.isStudentWindow)) return;
-                    const at = geoToScreen(tok.lat, tok.lng);
-                    if (!at) return;
-                    ctx.save();
-                    // Raster und Zeichnungen werden auf die Bildgröße gestreckt, die Zeichen müssen mitwandern.
-                    ctx.translate(at.x * outCanvas.width / rect.width, at.y * outCanvas.height / rect.height);
-                    ctx.scale(tok.scale || 1, tok.scale || 1);
-                    ctx.fillStyle = '#DC2626';
-                    ctx.strokeStyle = '#FFFFFF';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.arc(0, 0, 14, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
-
-                    if (tok.label) {
-                        ctx.font = 'bold 11px Inter, sans-serif';
-                        const w = ctx.measureText(tok.label).width + 10;
-                        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-                        ctx.fillRect(-w / 2, 18, w, 18);
-                        ctx.fillStyle = '#F8FAFC';
-                        ctx.textAlign = 'center';
-                        ctx.fillText(tok.label, 0, 31);
-                    }
-                    ctx.restore();
-                });
-
-                const link = document.createElement('a');
-                link.download = `Lagekarte_${new Date().toISOString().slice(0, 10)}.png`;
-                link.href = outCanvas.toDataURL('image/png');
-                link.click();
-                showToast('Lagekarte als PNG-Bild exportiert.', 'success');
-            } catch (e) {
-                showToast('PNG-Export konnte nicht erstellt werden.', 'error');
-            }
-        }
-
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             if (!container) return;
@@ -11082,8 +11010,6 @@
                 }, 100);
             });
 
-            document.getElementById('btn-export-png-header').addEventListener('click', exportBoardPNG);
-            document.getElementById('btn-export-png-quick').addEventListener('click', exportBoardPNG);
 
             // Szenario Speichern & Laden Modals
             document.getElementById('btn-open-save-modal').addEventListener('click', openSaveScenarioModal);
