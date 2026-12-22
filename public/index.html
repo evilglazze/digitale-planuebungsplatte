@@ -4394,6 +4394,7 @@
             studentWindowRef: null,
             suppressSyncBroadcast: false,
             activeDraggingUid: null,
+            activeDragPosition: null, // Position des gerade gezogenen Zeichens { x, y, lat, lng }
             windAngle: 225,         // Windrichtung in Grad
             windSpeed: 10,          // Windstärke in km/h
             weatherId: 'sunny',     // Aktuelle Wetterlage für die Übung
@@ -4493,6 +4494,12 @@
         }
         function geoToTokenScreen(lat,lng){if(!isGeoAnchoredMode()||typeof lat!=='number'||typeof lng!=='number')return null;const pt=state.map.latLngToLayerPoint([lat,lng]);return{x:pt.x,y:pt.y}}
         function tokenPointToGeo(x,y){if(!isGeoAnchoredMode())return null;const ll=state.map.layerPointToLatLng([x,y]);return{lat:ll.lat,lng:ll.lng}}
+
+        // #tokens-layer liegt in einer Leaflet-Ebene, die sich beim Verschieben der Karte mitbewegt.
+        // Plattenpunkte (ab linker oberer Ecke der sichtbaren Karte) und Zeichenpunkte unterscheiden
+        // sich deshalb um diese Verschiebung – auch auf der leeren Planfläche.
+        function boardToTokenPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.containerPointToLayerPoint([x,y]);return{x:pt.x,y:pt.y}}
+        function tokenToBoardPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.layerPointToContainerPoint([x,y]);return{x:pt.x,y:pt.y}}
 
         function metersBetweenGeo(lat1, lng1, lat2, lng2) {
             if (state.map && typeof state.map.distance === 'function') {
@@ -4718,7 +4725,7 @@
                     const lngLat=e.lngLat;
                     const symDef=resolveSymbolDefinition(pending.symbolId);
                     if(!symDef)return;
-                    const p2=geoToScreen(lngLat.lat,lngLat.lng)||{x:0,y:0};
+                    const p2=geoToTokenScreen(lngLat.lat,lngLat.lng)||{x:0,y:0};
                     const token={uid:'tok_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),symbolId:symDef.id,x:p2.x,y:p2.y,lat:lngLat.lat,lng:lngLat.lng,label:pending.customProps.label!==undefined?pending.customProps.label:symDef.defaultLabel,note:pending.customProps.note||'',rotation:pending.customProps.rotation||0,scale:pending.customProps.scale||1,hidden:!!pending.customProps.hidden,revealMode:pending.customProps.revealMode||'auto',linkedImage:pending.customProps.linkedImage?JSON.parse(JSON.stringify(pending.customProps.linkedImage)):null,ownerRole:pending.customProps.ownerRole||(state.isStudentWindow?'student':'trainer'),ownerName:pending.customProps.ownerName||currentActorName(),source:pending.customProps.source||null,osmId:pending.customProps.osmId||null,vehicleId:pending.customProps.vehicleId||null};
                     state.tokens.push(token);renderAllTokens();updateDispatchHudBanner();broadcastLiveSync('TOKEN_ADDED',{token});refresh3dTacticalContent();state.map3d.triggerRepaint();select3dItem('token',token.uid);
                     showToast(`${sym?.name||'Taktisches Zeichen'} in der 3D-Karte platziert.`,'success');
@@ -4841,32 +4848,51 @@
                 if (!marker) {
                     marker = new maplibregl.Marker({ element: create3dTokenElement(token), draggable: !(state.isStudentWindow && !canOperateToken(token)), anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 1 })
                         .setLngLat([geo.lng, geo.lat]).addTo(state.map3d);
-                    marker.on('click', () => select3dItem('token', token.uid));
+                    // Zeichenobjekte werden bei jeder eintreffenden Zeichenliste ersetzt – deshalb immer über die ID nachschlagen.
+                    const uid = token.uid, currentToken = () => state.tokens.find(t => t.uid === uid);
+                    let orig = null;
+                    const followMarker = current => {
+                        const pos = marker.getLngLat(), pt = geoToTokenScreen(pos.lat, pos.lng);
+                        state.activeDragPosition = { x: pt ? pt.x : current.x, y: pt ? pt.y : current.y, lat: pos.lat, lng: pos.lng };
+                        Object.assign(current, state.activeDragPosition);
+                    };
+                    marker.on('click', () => select3dItem('token', uid));
                     marker.on('dragstart', () => {
-                        if (!canEdit3dToken(token)) return;
-                        select3dItem('token', token.uid);
+                        const current = currentToken();
+                        orig = null;
+                        if (!canEdit3dToken(current)) return;
+                        orig = { lat: current.lat, lng: current.lng };
+                        state.activeDraggingUid = uid;
+                        followMarker(current);
+                        select3dItem('token', uid);
+                    });
+                    marker.on('drag', () => {
+                        const current = currentToken();
+                        if (orig && current && state.activeDraggingUid === uid) followMarker(current);
                     });
                     marker.on('dragend', () => {
-                        if (!canEdit3dToken(token)) {
-                            marker.setLngLat([token.lng, token.lat]);
+                        const current = currentToken();
+                        if (!orig || !current) {
+                            if (state.activeDraggingUid === uid) endActiveDrag();
+                            if (current) marker.setLngLat([current.lng, current.lat]);
                             state.map3d.triggerRepaint();
                             return;
                         }
-                        const pos = marker.getLngLat(), oldLat=token.lat, oldLng=token.lng;
-                        token.lat=pos.lat; token.lng=pos.lng;
-                        const pt=geoToScreen(pos.lat,pos.lng); if(pt){token.x=pt.x;token.y=pt.y;}
+                        followMarker(current);
+                        endActiveDrag();
                         renderAllTokens();
-                        broadcastLiveSync('TOKEN_MOVED',{uid:token.uid,lat:token.lat,lng:token.lng,x:token.x,y:token.y,fromLat:oldLat,fromLng:oldLng,final:true});
-                        broadcastLiveSync('TOKENS_SYNC',{tokens:state.tokens});
-                        checkProximityReveal(token); refresh3dTacticalContent();
+                        finishTokenMove(current, true, { fromLat: orig.lat, fromLng: orig.lng });
+                        orig = null;
+                        refresh3dTacticalContent();
                     });
                     state.map3dMarkers.set(token.uid, marker);
                 } else {
-                    marker.setLngLat([geo.lng,geo.lat]);
+                    // Den gerade gezogenen Marker nicht unter dem Zeiger wegsetzen
+                    if (token.uid !== state.activeDraggingUid) marker.setLngLat([geo.lng,geo.lat]);
                     update3dTokenElement(marker.getElement(), token);
                 }
             });
-            for (const [uid,marker] of state.map3dMarkers) if(!keep.has(uid)){marker.remove();state.map3dMarkers.delete(uid);}
+            for (const [uid,marker] of state.map3dMarkers) if(!keep.has(uid)){if(state.activeDraggingUid===uid)endActiveDrag();marker.remove();state.map3dMarkers.delete(uid);}
             state.map3d.triggerRepaint();
         }
 
@@ -5690,12 +5716,13 @@
             const geo = (typeof customProps.lat === 'number' && typeof customProps.lng === 'number')
                 ? { lat: customProps.lat, lng: customProps.lng }
                 : screenToGeo(x, y);
+            const tokenPoint = boardToTokenPoint(x, y);
 
             const token = {
                 uid: 'tok_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
                 symbolId: symDef.id,
-                x: x,
-                y: y,
+                x: tokenPoint.x,
+                y: tokenPoint.y,
                 lat: geo ? geo.lat : null,
                 lng: geo ? geo.lng : null,
                 label: customProps.label !== undefined ? customProps.label : symDef.defaultLabel,
@@ -5782,9 +5809,13 @@
         }
 
         function renderAllTokens() {
+            applyActiveDragPosition();
             if(isGeoAnchoredMode())state.tokens.forEach(tok=>{if(typeof tok.lat==='number'&&typeof tok.lng==='number'){const pt=geoToTokenScreen(tok.lat,tok.lng);if(pt){tok.x=pt.x;tok.y=pt.y}}});
             const layer = document.getElementById('tokens-layer');
-            layer.innerHTML = '';
+            // Das gerade gezogene Element muss im DOM bleiben, sonst bricht der Browser das Ziehen ab.
+            const draggedEl = state.activeDraggingUid ? [...layer.children].find(node => node.dataset.uid === state.activeDraggingUid && node.classList.contains('is-dragging')) : null;
+            [...layer.children].forEach(node => { if (node !== draggedEl) node.remove(); });
+            let draggedPlaced = false;
             const visibleCount = state.tokens.filter(t => !(t.hidden && (state.fogStudentView || state.isStudentWindow))).length;
             document.getElementById('token-count-badge').textContent = `${visibleCount} Zeichen`;
 
@@ -5794,8 +5825,9 @@
                 // Im Teilnehmer-Fenster verdeckte Objekte gar nicht erst ins DOM rendern
                 if (token.hidden && state.isStudentWindow) return;
 
-                const el = document.createElement('div');
-                el.className = 'tactical-token';
+                const isDraggedEl = !!draggedEl && token.uid === state.activeDraggingUid;
+                const el = isDraggedEl ? draggedEl : document.createElement('div');
+                el.className = isDraggedEl ? 'tactical-token is-dragging' : 'tactical-token';
                 el.dataset.uid = token.uid;
                 const creatorName = token.ownerName || (token.ownerRole === 'student' ? 'Teilnehmer' : 'Übungsleitung');
                 el.title = `Gesetzt von: ${creatorName}`;
@@ -5824,21 +5856,57 @@
                     ${noteBadge}
                 `;
 
-                setupTokenDrag(el, token);
-                layer.appendChild(el);
+                if (isDraggedEl) { draggedPlaced = true; return; }
+                setupTokenDrag(el, token.uid);
+                if (draggedEl && !draggedPlaced) layer.insertBefore(el, draggedEl); else layer.appendChild(el);
             });
+            if (draggedEl && !draggedPlaced) draggedEl.remove();
             if (state.view3dActive) refresh3dTokens();
         }
 
-        function setupTokenDrag(el, token) {
-            let isDragging = false;
+        // Während des Ziehens gilt die Position unter dem Zeiger, auch wenn inzwischen eine
+        // Zeichenliste mit der alten Position eingetroffen ist und alle Objekte ersetzt hat.
+        function applyActiveDragPosition() {
+            if (!state.activeDraggingUid) return;
+            const token = state.tokens.find(t => t.uid === state.activeDraggingUid);
+            if (!token || (token.hidden && state.isStudentWindow)) { endActiveDrag(); return; }
+            if (state.activeDragPosition) Object.assign(token, state.activeDragPosition);
+        }
+
+        function endActiveDrag() {
+            state.activeDraggingUid = null;
+            state.activeDragPosition = null;
+        }
+
+        // Gemeinsamer Abschluss einer Verschiebung in 2D und 3D. Verteilt wird nur die Bewegung;
+        // die ganze Zeichenliste geht nur mit, wenn dabei etwas aufgedeckt wurde.
+        function finishTokenMove(token, moved, from = {}) {
+            const revealed = checkProximityReveal(token);
+            if (revealed) {
+                renderAllTokens();
+                updateInspectorPanel();
+                broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens, autoReveal: true, revealed: token._lastAutoRevealed || [], explorer: { uid: token.uid, label: token.label || 'Einheit' } });
+                token._lastAutoRevealed = [];
+            }
+            if (moved) {
+                broadcastLiveSync('TOKEN_MOVED', { uid: token.uid, x: token.x, y: token.y, lat: token.lat, lng: token.lng, tokens: revealed ? state.tokens : null, ...from, final: true });
+            }
+        }
+
+        function setupTokenDrag(el, uid) {
+            // Zeichenobjekte werden bei jeder eintreffenden Zeichenliste ersetzt – deshalb immer über die ID nachschlagen.
+            const currentToken = () => state.tokens.find(t => t.uid === uid);
             let activePointerId = null;
             let startX = 0;
             let startY = 0;
-            let origX = 0;
-            let origY = 0;
+            let grabX = 0;
+            let grabY = 0;
+            let orig = null;
+            let leftClickRange = false;
 
             el.addEventListener('pointerdown', (e) => {
+                const token = currentToken();
+                if (!token || activePointerId !== null) return;
                 // Teilnehmer dürfen eigene Einsatzmittel bewegen, aber keine Lagevorgaben des Übungsleiters.
                 if (state.isStudentWindow && !canOperateToken(token)) return;
                 if (state.activeTool !== 'select') return;
@@ -5847,90 +5915,65 @@
                 e.preventDefault();
                 e.stopPropagation();
 
-                isDragging = true;
                 activePointerId = e.pointerId;
-                state.activeDraggingUid = token.uid;
                 startX = e.clientX;
                 startY = e.clientY;
-                origX = token.x;
-                origY = token.y;
+                orig = { x: token.x, y: token.y, lat: token.lat, lng: token.lng };
+                leftClickRange = false;
+                // Abstand zwischen Zeiger und Zeichenmitte auf der sichtbaren Platte
+                const boardPoint = tokenToBoardPoint(token.x, token.y);
+                grabX = boardPoint.x - e.clientX;
+                grabY = boardPoint.y - e.clientY;
+                state.activeDraggingUid = uid;
+                state.activeDragPosition = { ...orig };
 
                 el.classList.add('is-dragging');
                 if (el.setPointerCapture) {
                     try { el.setPointerCapture(e.pointerId); } catch (_) {}
                 }
 
-                selectToken(token.uid, true);
+                selectToken(uid, true);
             });
 
-            el.addEventListener('pointermove', (e) => {
-                if (!isDragging || e.pointerId !== activePointerId) return;
-                e.preventDefault();
-
-                token.x = origX + (e.clientX - startX);
-                token.y = origY + (e.clientY - startY);
-                const geo = tokenPointToGeo(token.x, token.y);
-                if (geo) {
-                    token.lat = geo.lat;
-                    token.lng = geo.lng;
-                }
+            const moveTo = (token, position) => {
+                Object.assign(token, position);
+                if (state.activeDraggingUid === uid) state.activeDragPosition = { ...position };
                 el.style.left = `${token.x}px`;
                 el.style.top = `${token.y}px`;
+            };
+
+            el.addEventListener('pointermove', (e) => {
+                if (e.pointerId !== activePointerId) return;
+                const token = currentToken();
+                if (!token) return;
+                e.preventDefault();
+
+                // Kleine Pointer-Jitter bis 3 Pixel gelten als Klick und werden weder angezeigt noch verteilt.
+                if (!leftClickRange && Math.hypot(e.clientX - startX, e.clientY - startY) <= 3) return;
+                leftClickRange = true;
+
+                const point = boardToTokenPoint(e.clientX + grabX, e.clientY + grabY);
+                const geo = tokenPointToGeo(point.x, point.y);
+                moveTo(token, { x: point.x, y: point.y, lat: geo ? geo.lat : token.lat, lng: geo ? geo.lng : token.lng });
                 throttledBroadcastTokenMove(token);
             });
 
             const finishDrag = (e) => {
-                if (!isDragging || (e && e.pointerId !== activePointerId)) return;
-                isDragging = false;
+                if (activePointerId === null || e.pointerId !== activePointerId) return;
                 activePointerId = null;
-                state.activeDraggingUid = null;
+                const token = currentToken();
+                if (state.activeDraggingUid === uid) endActiveDrag();
                 el.classList.remove('is-dragging');
-                if (e && el.releasePointerCapture) {
+                if (el.releasePointerCapture) {
                     try { el.releasePointerCapture(e.pointerId); } catch (_) {}
                 }
-
-                // Ein reiner Klick auf ein Zeichen darf nicht als Verschiebung protokolliert werden.
-                // Kleine Pointer-Jitter bis 3 Pixel werden deshalb wie ein Klick behandelt und
-                // das Zeichen auf seine Ausgangsposition zurueckgesetzt.
-                const dragDistance = Math.hypot(token.x - origX, token.y - origY);
-                const actuallyMoved = dragDistance > 3;
-                if (!actuallyMoved) {
-                    token.x = origX;
-                    token.y = origY;
-                    const geo = tokenPointToGeo(token.x, token.y);
-                    if (geo) {
-                        token.lat = geo.lat;
-                        token.lng = geo.lng;
-                    }
-                    el.style.left = `${token.x}px`;
-                    el.style.top = `${token.y}px`;
-                }
-
-                const revealed = checkProximityReveal(token);
-                if (revealed) {
-                    renderAllTokens();
-                    updateInspectorPanel();
-                    broadcastLiveSync('TOKENS_SYNC', { tokens: state.tokens, autoReveal: true, revealed: token._lastAutoRevealed || [], explorer: { uid: token.uid, label: token.label || 'Einheit' } });
-                    token._lastAutoRevealed = [];
-                }
-
-                if (actuallyMoved) {
-                    broadcastLiveSync('TOKEN_MOVED', {
-                        uid: token.uid,
-                        x: token.x,
-                        y: token.y,
-                        lat: token.lat,
-                        lng: token.lng,
-                        tokens: revealed ? state.tokens : null,
-                        fromX: origX,
-                        fromY: origY,
-                        final: true
-                    });
-                }
+                if (!token) return;
+                finishTokenMove(token, leftClickRange, { fromX: orig.x, fromY: orig.y });
             };
 
             el.addEventListener('pointerup', finishDrag);
             el.addEventListener('pointercancel', finishDrag);
+            el.addEventListener('lostpointercapture', finishDrag);
         }
 
         function selectToken(uid, skipRender = false) {
@@ -6697,7 +6740,7 @@
                     boardObjects: [
                         { uid: 'demo_vu_1', symbolId: 'vu', x: 520, y: 325, lat: 52.374980, lng: 9.730920, label: 'VU – zwei Pkw', note: 'Eine Person eingeklemmt', rotation: 20, scale: 1.0, hidden: false, ownerRole: 'trainer' },
                         { uid: 'demo_vu_2', symbolId: 'verletzt', x: 550, y: 300, lat: 52.375020, lng: 9.730970, label: 'Fahrer eingeklemmt', note: '', rotation: 0, scale: 1.0, hidden: false, ownerRole: 'trainer' },
-                        { uid: 'rod_vu_3', symbolId: 'oelspur', x: 485, y: 350, lat: 50.460520, lng: 7.457170, label: 'Betriebsstoffe', note: '', rotation: 0, scale: 0.9, hidden: false, ownerRole: 'trainer' },
+                        { uid: 'rod_vu_3', symbolId: 'oelspur', x: 485, y: 350, lat: 52.374940, lng: 9.730860, label: 'Betriebsstoffe', note: '', rotation: 0, scale: 0.9, hidden: false, ownerRole: 'trainer' },
                     ],
                     drawings: []
                 },
@@ -10166,6 +10209,7 @@
                             node.style.left = `${tok.x}px`;
                             node.style.top = `${tok.y}px`;
                         }
+                        if (state.view3dActive) refresh3dTokens();
                     }
                     rememberAutoReveals(p);
                     if (Array.isArray(p.tokens)) {
@@ -10930,7 +10974,8 @@
             document.getElementById('btn-duplicate-token').addEventListener('click', () => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (tok) {
-                    addTokenToBoard(tok.symbolId, tok.x + 28, tok.y + 28, {
+                    const boardPoint = tokenToBoardPoint(tok.x + 28, tok.y + 28);
+                    addTokenToBoard(tok.symbolId, boardPoint.x, boardPoint.y, {
                         label: tok.label,
                         note: tok.note,
                         rotation: tok.rotation,

@@ -1,6 +1,6 @@
 # Umsetzungsplan Karte und Platzierung – Teil 1a „Stabilität“
 
-Stand: 22.12.2026 · Status: **Entwurf, wartet auf Freigabe** · Gehört zu `docs/todo.md`, Abschnitt 1a
+Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt, manueller Test offen; Etappen 2 bis 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
 
 **Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
 
@@ -21,7 +21,7 @@ Nur aus dem Code abgeleitet, noch nicht nachgestellt: Lehnt der Server eine Vers
 
 Jede Etappe wird einzeln getestet, committet und kann für sich genutzt werden.
 
-### Etappe 1 – Springende Zeichen beheben (V1, V2, V4)
+### Etappe 1 – Springende Zeichen beheben (V1, V2, V4) – umgesetzt
 
 - Ziehen in 2D und 3D arbeitet mit der Zeichen-ID statt mit einem festgehaltenen Objekt
 - Während des Ziehens bleibt das gezogene Element erhalten; Abbruch räumt `activeDraggingUid` sicher auf
@@ -30,6 +30,14 @@ Jede Etappe wird einzeln getestet, committet und kann für sich genutzt werden.
 - Neuer Browsertest für alle Fälle; Playwright bleibt außerhalb der `package.json`
 
 Keine Änderung an Datenformat oder Paketen. Risiko: gering.
+
+Beim Umsetzen zusätzlich gefunden und behoben:
+
+- Leichtes Zittern beim Anklicken verschob das Zeichen in den anderen Fenstern um wenige Pixel
+- „Duplizieren“ setzte die Kopie nach dem Verschieben der Karte weit neben das Original
+- Verschieben oder Zoomen der Karte während des Ziehens versetzte das Zeichen
+- 3D: Verschiebungen durch andere waren erst nach der nächsten Neuzeichnung sichtbar
+- 3D: Aufdeckung durch Annäherung kam bei Teilnehmenden nicht an
 
 ### Etappe 2 – Nur Änderungen übertragen (V3)
 
@@ -44,6 +52,7 @@ Risiko: mittel, betrifft alle Rollen und das Debriefing.
 ### Etappe 3 – Nur noch echte Koordinaten
 
 - `lat`/`lng` als einzige gespeicherte Position; Bildschirmpunkte nur noch für die Anzeige
+- Bis dahin bekannt: Auf der leeren Planfläche stimmen die Positionen zwischen verschieden großen oder verschobenen Fenstern nicht überein. Wird dort ein Karten-Zeichen verschoben, steht es nach der Rückkehr zur Karte wieder an der alten Stelle
 - Leere Planfläche: relative Position auf der Fläche statt Bildschirmpunkte
 - Alte Szenarien und Debriefings werden beim Laden umgerechnet und bleiben nutzbar; Formatversionen anheben
 

@@ -229,7 +229,7 @@ digitale-planuebungsplatte/
 
 Wenn ein Fork oder eine angepasste Installation veröffentlicht wird, sollte geprüft werden, ob `data/` lokale Übungsszenarien, Debriefings oder Bilder enthält, die nicht für eine Veröffentlichung bestimmt sind.
 
-Für Änderungen an Rechten, Rollen oder Uploads steht mit `npm run test:rechte` eine automatische Rechte- und Upload-Prüfung bereit (startet den Server in einer temporären Kopie; `data/` bleibt unberührt). `npm run test:sync` prüft auf dieselbe Weise Neuladen, Wiederverbindung, Einsatzprotokoll, Timer und das Debriefing-Archiv.
+Für Änderungen an Rechten, Rollen oder Uploads steht mit `npm run test:rechte` eine automatische Rechte- und Upload-Prüfung bereit (startet den Server in einer temporären Kopie; `data/` bleibt unberührt). `npm run test:sync` prüft auf dieselbe Weise Neuladen, Wiederverbindung, Einsatzprotokoll, Timer und das Debriefing-Archiv. `npm run test:karte` prüft Platzieren und Verschieben von Zeichen in echten Browserfenstern und benötigt dafür ein separat installiertes Playwright sowie Internetzugang.
 
 `node_modules/` sollte nicht in das Repository aufgenommen werden; die Node-Abhängigkeiten werden über `package.json` beziehungsweise `package-lock.json` installiert.
 

@@ -48,6 +48,7 @@ Digitale Planübungsplatte/
 │   └── Technische Dokumentation Digitale Planübungsplatte.html
 ├── tests/                              # Automatisierte Prüfungen
 │   ├── rechtepruefung.js               # Rechte-, Upload- und Pfadprüfung (npm run test:rechte)
+│   ├── kartenplatzierung.js            # Platzieren und Ziehen in 2D/3D im echten Browser (npm run test:karte)
 │   └── synchronisation.js              # Neuladen, Wiederverbindung, Protokoll, Timer, Debriefing-Archiv (npm run test:sync)
 ├── CLAUDE.md                           # Arbeitsanweisungen & Leitplanken für Claude Code
 ├── LICENSE                             # Lizenzbedingungen (CC BY-NC-SA 4.0)
