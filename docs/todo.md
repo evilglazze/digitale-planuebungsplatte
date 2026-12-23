@@ -54,6 +54,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Schlauchleitungen mit Länge und Anzahl der Schläuche (K-68, Plan: `docs/plan-schlauchlaengen.md`); manuell an Notebook und iPad getestet und bestätigt
 - [x] Leitungsenden rasten an Zeichen ein, angeschlossene Fahrzeuge und Hydranten sind gesperrt (K-69 bis K-71, S-45 bis S-47, N-25, N-26); manuell an Notebook und iPad getestet und bestätigt
 - [x] Messwerkzeug (K-72, K-73); manuell an Notebook und iPad getestet und bestätigt
+- [x] Schlauchleitungen, Messwerkzeug und Rückkehr von der Ersatzkarte als Release 0.10 vorbereitet (`v0.10`)
 - [ ] Maßstäblicher Fahrzeugumriss beim Heranzoomen (Länge und Breite je Fahrzeugtyp)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 
