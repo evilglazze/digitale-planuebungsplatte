@@ -102,6 +102,6 @@ Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
 * **Hinweis:** `debriefings/`, `logs/` und `sessions/` sind nicht im Repository enthalten, sondern werden vom Server beim Start bzw. bei Bedarf angelegt.
 
 ### 5. `Support/`, `legacy/` & `node_modules/`
-* **`Support/`:** Enthält die technische Dokumentation (`Technische Dokumentation Digitale Planübungsplatte.html`), die Installationsanleitung (`Installationsanleitung Digitale Planübungsplatte.pdf`) sowie unter `feuerwehr_fahrzeuge_svg/` alle einzelnen Fahrzeug-SVGs als Vorlagen. Die Draufsichten in `draufsicht/` sind nach der Fahrzeugtyp-ID der App benannt (z. B. `tlf.svg` = TLF 3000/4000, `tlf1625.svg` = TLF 16/25) und werden derzeit nicht von der App geladen.
+* **`Support/`:** Enthält die technische Dokumentation (`Technische Dokumentation Digitale Planübungsplatte.html`), die Installationsanleitung (`Installationsanleitung Digitale Planübungsplatte.pdf`) sowie unter `feuerwehr_fahrzeuge_svg/` alle einzelnen Fahrzeug-SVGs als Vorlagen. Alle Dateien sind nach der Fahrzeugtyp-ID der App benannt (z. B. `tlf.svg` = TLF 3000/4000, `tlf1625.svg` = TLF 16/25). Die Draufsichten in `draufsicht/` werden derzeit nicht von der App verwendet.
 * **`legacy/`:** Bewahrt ältere Referenzstände (`V20-original.html`) zur Nachvollziehbarkeit auf.
 * **`node_modules/`:** Enthält die installierten Node.js-Pakete (insbesondere `ws` für WebSockets), sodass das Release-Archiv direkt ohne erneuten Download gestartet werden kann.
