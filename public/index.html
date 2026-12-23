@@ -115,6 +115,9 @@
             color: #cbd5e1 !important;
         }
 
+        /* 100vh ist in Safari auf dem iPad höher als der sichtbare Bereich, der untere Rand wäre abgeschnitten. */
+        body.h-screen { height: 100dvh; }
+
         /* Taktisches Planquadrat-Raster */
         #tactical-grid-overlay {
             pointer-events: none;
@@ -162,8 +165,9 @@
             -webkit-user-select: none;
             user-select: none;
             -webkit-touch-callout: none;
-            will-change: left, top;
-            transition: filter 0.15s ease;
+            /* Jedes Zeichen dauerhaft auf eigener Grafikebene und beim Ziehen ohne Filter:
+               Safari lässt sonst beim Verschieben ein Abbild an der alten Stelle stehen. */
+            will-change: transform;
         }
         .tactical-token * {
             pointer-events: none;
@@ -193,7 +197,6 @@
         .tactical-token.is-dragging {
             cursor: grabbing;
             z-index: 50;
-            filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
         }
         .tactical-token:active {
             cursor: grabbing;
@@ -4443,14 +4446,15 @@
                 if (token.hidden && state.isStudentWindow) return;
 
                 const isDraggedEl = !!draggedEl && token.uid === state.activeDraggingUid;
-                const el = isDraggedEl ? draggedEl : document.createElement('div');
+                // Das gezogene Element nur versetzen: Ein neuer Inhalt würde das berührte Kindelement entfernen.
+                if (isDraggedEl) { positionTokenNode(draggedEl, token); draggedPlaced = true; return; }
+                const el = document.createElement('div');
                 fillTokenElement(el, token, { selected: token.uid === state.selectedTokenId, fogStudent: state.fogStudentView });
                 const creatorName = token.ownerName || (token.ownerRole === 'student' ? 'Teilnehmer' : 'Übungsleitung');
                 el.title = `Gesetzt von: ${creatorName}`;
                 if (state.isStudentWindow && !canOperateToken(token)) el.style.cursor = 'not-allowed';
                 positionTokenNode(el, token);
 
-                if (isDraggedEl) { draggedPlaced = true; return; }
                 setupTokenDrag(el, token.uid);
                 if (draggedEl && !draggedPlaced) layer.insertBefore(el, draggedEl); else layer.appendChild(el);
             });
@@ -4560,8 +4564,13 @@
             };
 
             // Leaflet verschiebt die Karte per Finger über touchstart, nicht über pointerdown. Ohne dies wandert
-            // die Karte mit dem Zeichen mit und das Zeichen bleibt geografisch, wo es war.
-            el.addEventListener('touchstart', (e) => { if (activePointerId !== null) e.stopPropagation(); }, { passive: true });
+            // die Karte mit dem Zeichen mit und das Zeichen bleibt geografisch, wo es war. preventDefault() hält
+            // Safari davon ab, das Ziehen zugunsten eigener Gesten (Scrollen, langes Drücken) abzubrechen.
+            el.addEventListener('touchstart', (e) => {
+                if (activePointerId === null) return;
+                e.stopPropagation();
+                if (e.cancelable) e.preventDefault();
+            }, { passive: false });
             el.addEventListener('pointerup', finishDrag);
             el.addEventListener('pointercancel', finishDrag);
             el.addEventListener('lostpointercapture', finishDrag);

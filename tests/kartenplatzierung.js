@@ -166,11 +166,31 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
     return Math.hypot(x2 - x - 120, y2 - y - 60) <= 4 && Math.abs(nachher[0] - vorher[0]) > 1e-6 && Math.abs(nachher[1] - vorher[1]) > 1e-6 ? 'ok' : `${Math.round(x2 - x)}/${Math.round(y2 - y)} statt 120/60`;
   };
   const mitteVon = sel => async () => { const b = await tn.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const gezogen = { symbol2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-box'), 'tab1'), text2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-texts > *'), 'tab1') };
-  await tn.evaluate(() => { const m = state.map.getCenter(), t = state.tokens.find(t => t.uid === 'tab1'), orig = { fromLat: t.lat, fromLng: t.lng }; t.lat = m.lat; t.lng = m.lng - 0.0004; renderAllTokens(); finishTokenMove(t, true, orig); });
+  // Safari hinterlässt beim Ziehen Abbilder, wenn das Zeichen dabei einen Filter oder eine Filteranimation bekommt.
+  const ebene = await tn.evaluate(() => { const n = document.querySelector('#tokens-layer [data-uid="tab1"]'); n.classList.add('is-dragging'); const s = getComputedStyle(n), r = `${s.willChange} ${s.filter} ${s.transitionDuration}`; n.classList.remove('is-dragging'); return r; });
+  const gezogen = { ebene: ebene === 'transform none 0s' ? 'ok' : ebene, symbol2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-box'), 'tab1'), text2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-texts > *'), 'tab1') };
+  // Abstand zum gesetzten Fahrzeug, damit der Finger das richtige Zeichen trifft
+  const versetzen = lng => tn.evaluate(lng => { const m = state.map.getCenter(), t = state.tokens.find(t => t.uid === 'tab1'), orig = { fromLat: t.lat, fromLng: t.lng }; t.lat = m.lat; t.lng = m.lng + lng; renderAllTokens(); finishTokenMove(t, true, orig); }, lng);
+  await versetzen(-0.0004);
   await tn.locator('#btn-map-view-3d').tap(); await tn.waitForFunction(() => state.view3dActive && state.map3dMarkers.get('tab1'), null, { timeout: 8000 }); await pause(800);
   gezogen.symbol3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-box'), 'tab1');
+  const langes = async sel => {
+    await tn.evaluate(() => { window.__enden = 0; if (!window.__ftm) { window.__ftm = finishTokenMove; finishTokenMove = (...a) => { window.__enden++; return window.__ftm(...a); }; } });
+    const [x, y] = await mitteVon(sel)();
+    for (let i = 0; i <= 40; i++) {
+      await finger.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x: x - i * 3, y: y + 40 * Math.sin(i / 5) }] });
+      if (i % 5 === 2) await ul.evaluate(() => broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true)));
+      await pause(40);
+    }
+    const vorher = await tn.evaluate(() => window.__enden);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pause(400);
+    const [x2] = await mitteVon(sel)(), nachher = await tn.evaluate(() => window.__enden);
+    return vorher === 0 && nachher === 1 && Math.abs(x2 - x + 120) <= 4 ? 'ok' : `vor dem Loslassen ${vorher}, insgesamt ${nachher} Abschlüsse, Weg ${Math.round(x2 - x)} statt -120`;
+  };
   gezogen.text3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-texts > *'), 'tab1');
+  gezogen.lang3d = await langes('.map3d-token[data-uid="tab1"] .token-texts > *');
+  await tn.locator('#btn-map-view-2d').tap(); await tn.waitForFunction(() => !state.view3dActive); await versetzen(0.001); await pause(500);
+  gezogen.lang2d = await langes('#tokens-layer [data-uid="tab1"] .token-texts > *');
   return { gezogen, dialog, fahrzeug, abgeschnitten, werkzeug, gezeichnet, aenderungenVorKlick };
 }
 
