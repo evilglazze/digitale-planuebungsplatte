@@ -38,6 +38,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] iPad: Beim Verschieben in 2D blieb in Safari ein Abbild des Fahrzeugs stehen, der untere Seitenrand war abgeschnitten. Ursachen im Stylesheet behoben und am echten iPad bestätigt
 - [x] Stand vor der neuen Kartenauswahl festgehalten: Release 0.7 (`v0.7`)
 - [x] Neue Kartenauswahl als Release 0.8 vorbereitet (`v0.8`)
+- [x] Vollständiges Debriefing beim Neuladen, einheitliche Darstellung und Ebenenfolge als Release 0.9 vorbereitet (`v0.9`)
 - [x] Debriefing: Lädt die Übungsleitung ihre Seite neu, werden Ereignisse der Teilnehmenden aus diesem Zeitraum im Verlauf nachgetragen (S-44, K-59 bis K-61); manuell getestet und bestätigt
 - [x] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umgestellt (K-62 bis K-65); manuell getestet und bestätigt
 - [x] Hauptkarte in 2D: Zeichnungen lagen über den Beschriftungen der Zeichen und strichen sie durch. Jetzt liegen die Zeichen oben, wie in 3D, Wiedergabe und Export (K-66); manuell getestet und bestätigt
@@ -52,6 +53,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [ ] Schlauchleitungen mit Länge und Anzahl der Schläuche, dazu ein Messwerkzeug
 - [ ] Maßstäblicher Fahrzeugumriss beim Heranzoomen (Länge und Breite je Fahrzeugtyp)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
+- [ ] Ersatzkarte: Scheitert der Abruf von basemap.de beim Start nur einmal kurz, bleibt die Ersatzkarte an diesem Ort stehen, bis die Karte verschoben wird. Von selbst erneut versuchen
 
 ### 1c. Bedienung
 
