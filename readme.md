@@ -42,6 +42,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - Zeichen platzieren, verschieben, drehen und skalieren
 - Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
 - B- und C-Schlauchleitungen mit Länge und Anzahl der Schläuche; die Enden rasten an Fahrzeugen, Hydranten und Verteilern ein, angeschlossene Fahrzeuge bleiben stehen
+- Messwerkzeug für Entfernungen und Schlauchbedarf, nur im eigenen Fenster sichtbar
 - Pfeile
 - Arbeits-, Absperr- und äußere Bereiche
 - Freihandzeichnung und Textnotizen

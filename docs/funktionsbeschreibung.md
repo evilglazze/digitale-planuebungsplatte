@@ -102,6 +102,7 @@ Die Übungsleitung erfasst:
    - *B-Leitung* (blau gestrichelt), *C-Leitung* (rot gestrichelt), *Angriffs-/Vornahmepfeil*, *Arbeitsbereich* (rot), *Absperrbereich* (gelb), *Äußerer Bereich* (grün), *Freihand-Stift* und *Textnotiz*.
    - **Schlauchlängen:** An jeder B- und C-Leitung stehen Länge und Anzahl der Schläuche, z. B. „B · 87 m · 5 Schläuche“ (B 20 m, C 15 m, aufgerundet). Gemessen wird in der Ebene, ohne Reserve, Höhenunterschiede und Stockwerke. Sehr kurze Leitungen zeigen die Angabe erst beim Antippen.
    - **Anschließen:** Leitungsenden rasten an Fahrzeugen, Wasserentnahmestellen, Verteilern, Tragkraftspritzen, Strahl- und Schaumrohren sowie Trupps ein, nicht an verdeckten Zeichen. Angeschlossene Fahrzeuge und Wasserentnahmestellen lassen sich erst wieder bewegen, wenn die Leitung entfernt ist, auch durch die Übungsleitung. Bei den übrigen Zeichen wandert das Leitungsende mit.
+   - **Messen:** Punkte nacheinander antippen, angezeigt werden die Gesamtstrecke und der Schlauchbedarf („87 m · 5 B oder 6 C“). Die Messung sieht nur die messende Person, sie wird nicht übertragen, gespeichert oder im Debriefing festgehalten.
    - **Abkuppeln:** Wer ein Fahrzeug bewegen darf, darf auch fremde Leitungen an diesem Fahrzeug entfernen.
 
 ---

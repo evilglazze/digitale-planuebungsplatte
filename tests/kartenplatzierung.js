@@ -446,6 +446,62 @@ async function schlaeuche(browser, basis, fehlerImBrowser, bild) {
   return { rechnung, markiert, markierungWeg, angedockt, maus, frei, finger, hinweis, gesperrt2d, hydrantFest, gesperrtServer, mitwandern, debrief, imDebrief, texte3d, gesperrt3d, wiederFrei };
 }
 
+// Messwerkzeug mit Maus und Finger: richtige Strecke, Karte bleibt verschiebbar, nichts wird übertragen oder gespeichert.
+async function messen(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Messen: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Messen', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
+  const rechnung = await ul.evaluate(() => [87.4, 90, 15.4, 3].map(measureText));
+  await ul.evaluate(() => {
+    const m = state.map.getCenter(), linie = { id: 'm_l', type: 'arrow', color: '#EF4444', ownerRole: 'trainer', points: [{ lat: m.lat + 0.0004, lng: m.lng }, { lat: m.lat + 0.0004, lng: m.lng + 0.0005 }] };
+    state.homeStation = { ...state.homeStation, lat: m.lat + 0.01 }; updateHomeStationOverlayPosition();
+    state.tokens = [{ uid: 'm_t', symbolId: 'trupp', label: 'Trupp', lat: m.lat, lng: m.lng, note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }]; state.drawings = [linie];
+    renderAllTokens(); broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true)); broadcastLiveSync('ALARM_RECEIVED', { dispatch: { ...canonicalDispatch(state.dispatch), keyword: 'Messen' } });
+  });
+  await tn.waitForFunction(() => state.tokens.length === 1, null, { timeout: 5000 }); await pause(800);
+  const sicht = await ul.evaluate(() => ({ m: state.map.getCenter(), z: state.map.getZoom() }));
+  await tn.evaluate(s => { document.querySelectorAll('[id$="-modal"]').forEach(e => e.classList.add('hidden')); state.map.setView(s.m, s.z, { animate: false }); }, sicht); await pause(300);
+  // Ab hier darf kein Lagepaket mehr hinausgehen (Kartenausschnitt und Lebenszeichen zählen nicht)
+  for (const s of [ul, tn]) await s.evaluate(() => { window.__gesendet = []; const f = networkSocket.send.bind(networkSocket); networkSocket.send = d => { const m = JSON.parse(d); if (m.packet?.type) window.__gesendet.push(m.packet.type); return f(d); }; });
+  const mitte = s => s.evaluate(() => { const r = state.map.getContainer().getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const stand = s => s.evaluate(() => ({ punkte: measurePoints.length, text: document.getElementById('measure-label').textContent, linie: [...document.querySelectorAll('#measure-overlay text')].map(t => t.textContent).join(), soll: measurePoints.length > 1 ? measureText(measureMeters(measurePoints)) : '', mitte: state.map.getCenter().lng, zoom: state.map.getZoom() }));
+  // Maus: Punkt auf dem Zeichen, zwei weitere, dabei die Karte ziehen und zoomen
+  const c = await mitte(ul); await ul.locator('[data-tool="measure"]').click();
+  await ul.mouse.click(c.x, c.y); await ul.mouse.click(c.x + 120, c.y); await ul.mouse.click(c.x + 120, c.y + 90); await pause(100);
+  const drei = await stand(ul), meter = await ul.evaluate(() => { const z = state.map.getContainer(), a = screenToGeo(z.clientWidth / 2, z.clientHeight / 2), b = screenToGeo(z.clientWidth / 2 + 210, z.clientHeight / 2); return Math.round(metersBetweenGeo(a.lat, a.lng, b.lat, b.lng)); });
+  await ul.mouse.move(c.x + 60, c.y + 150); await pause(80); const vorschau = await stand(ul);
+  if (bild) await ul.screenshot({ path: bild });
+  await ul.mouse.down(); await ul.mouse.move(c.x - 20, c.y + 120, { steps: 6 }); await ul.mouse.up(); await pause(300); const gezogen = await stand(ul);
+  await ul.mouse.wheel(0, 300); await pause(900); const gezoomt = await stand(ul);
+  // Der erste Messpunkt liegt nach Ziehen und Zoomen weiter auf dem Trupp
+  const haftet = await ul.evaluate(() => { const k = document.querySelector('#measure-overlay circle').getBoundingClientRect(), t = document.querySelector('#tokens-layer .token-box').getBoundingClientRect(); return Math.hypot(k.x + k.width / 2 - t.x - t.width / 2, k.y + k.height / 2 - t.y - t.height / 2); });
+  // Rückgängig in der Leiste nimmt beim Messen einen Messpunkt zurück und löscht keine Zeichnung
+  await ul.evaluate(() => document.getElementById('btn-undo-draw').click()); const zurueck1 = await stand(ul); await ul.keyboard.press('Backspace'); const zurueck2 = await stand(ul);
+  await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); const neu = await stand(ul);
+  await ul.mouse.click(c.x, c.y + 60); await ul.keyboard.press('Escape');
+  const beendet = await ul.evaluate(() => state.activeTool === 'select' && !measurePoints.length && document.getElementById('measure-overlay').classList.contains('hidden') && document.getElementById('measure-toolbar').offsetParent === null);
+  // Finger: antippen, schieben, zwei Finger
+  const t = await mitte(tn), cdp = await tn.context().newCDPSession(tn), finger = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
+  await tn.locator('[data-tool="measure"]').tap();
+  await tn.touchscreen.tap(t.x, t.y); await tn.touchscreen.tap(t.x + 130, t.y + 20); await pause(400); const getippt = await stand(tn);
+  const leisten = await tn.evaluate(() => { const [m, z, k] = ['measure-toolbar', 'drawing-toolbar', 'board-container'].map(i => document.getElementById(i).getBoundingClientRect()); return m.bottom <= z.top && m.left >= k.left && m.right <= k.right && m.top > k.top; });
+  if (bild) await tn.screenshot({ path: bild.replace('.png', '_tn.png') });
+  await finger('touchStart', [t.x, t.y + 80]); for (let i = 1; i <= 8; i++) await finger('touchMove', [t.x - i * 10, t.y + 80]); await finger('touchEnd'); await pause(500); const geschoben = await stand(tn);
+  await finger('touchStart', [t.x - 60, t.y], [t.x + 60, t.y]); for (let i = 1; i <= 8; i++) await finger('touchMove', [t.x - 60 - i * 8, t.y], [t.x + 60 + i * 8, t.y]); await finger('touchEnd'); await pause(700); const gespreizt = await stand(tn);
+  await tn.locator('#btn-measure-undo').tap(); await pause(150); const tnZurueck = await stand(tn);
+  await tn.locator('#btn-measure-close').tap(); await pause(150);
+  const still = await Promise.all([ul, tn].map(s => s.evaluate(() => ({ gesendet: window.__gesendet, zeichnungen: state.drawings.map(d => d.id).join(), werkzeug: state.activeTool, verlauf: state.debrief?.events.filter(e => e.type === 'DRAWINGS_SYNC').length || 0 }))));
+  await ul.context().close(); await tn.context().close();
+  return { rechnung, meter, drei, vorschau, gezogen, gezoomt, haftet, zurueck1, zurueck2, neu, beendet, getippt, leisten, geschoben, gespreizt, tnZurueck, still };
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -455,14 +511,15 @@ async function hauptprogramm() {
     browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const { sessionCode, trainerToken } = await (await fetch(srv.basis + '/api/sessions', { method: 'POST' })).json();
     const fehlerImBrowser = [];
-    const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    const quellenPruefung = kartenquellen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    const wiedergabePruefung = wiedergabe(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    const ebenenPruefung = ebenen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    // Drei Reihen neben dem Hauptablauf: Alles gleichzeitig überlastet den Rechner und verfälscht Zeitmessungen wie K-47.
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    // Erst nach dem Netzausfall, weil K-47 eine Zeitspanne misst und zusätzliche Fenster den Rechner auslasten.
     const schlauchPruefung = ausfallPruefung.then(() => schlaeuche(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message, rechnung: [], texte3d: [] }));
+    const messPruefung = schlauchPruefung.then(() => messen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const wiedergabePruefung = tabletPruefung.then(() => wiedergabe(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const ebenenPruefung = neuladenPruefung.then(() => ebenen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const quellenPruefung = ebenenPruefung.then(() => kartenquellen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const seite = await kontext.newPage();
@@ -914,6 +971,9 @@ async function hauptprogramm() {
     pruefung('K-69', 'Schlauchenden rasten mit Maus und Finger an Zeichen ein, nicht an verdeckten', schlauch.markiert === 'h_hlf' && schlauch.markierungWeg && schlauch.angedockt && schlauch.finger?.start === 'h_hlf' && schlauch.finger.ende === 'h_vt' && !schlauch.finger.extra && !schlauch.frei?.start && !schlauch.frei?.ende, schlauch);
     pruefung('K-70', 'Angeschlossene Fahrzeuge und Hydranten bleiben in 2D, 3D und auf dem Server stehen, bis die Leitung entfernt ist', schlauch.hinweis && schlauch.gesperrt2d && schlauch.hydrantFest && schlauch.gesperrtServer && schlauch.gesperrt3d && schlauch.wiederFrei, schlauch);
     pruefung('K-71', 'Ein verschobener Verteiler nimmt das Leitungsende mit, Debriefing nennt Zeichen, Länge und Anzahl', schlauch.mitwandern && schlauch.imDebrief && schlauch.debrief.texte.some(t => /^B-Schlauchleitung eingezeichnet, von Hydrant zu HLF 20 \(\d+ m, \d+ (Schlauch|Schläuche)\)\.$/.test(t)), schlauch);
+    const m = await messPruefung;
+    pruefung('K-72', 'Messen mit der Maus: Strecke und Schlauchzahl stimmen, Karte ziehen und zoomen setzt keinen Punkt, Rückgängig löscht keine Zeichnung', !m.abbruch && JSON.stringify(m.rechnung) === JSON.stringify(['87 m · 5 B oder 6 C', '90 m · 5 B oder 6 C', '15 m · 1 B oder 1 C', '3 m · 1 B oder 1 C']) && m.drei.punkte === 3 && m.drei.text === m.drei.soll && m.drei.linie === m.drei.soll && Math.abs(parseInt(m.drei.text) - m.meter) <= 1 && parseInt(m.vorschau.linie) > parseInt(m.drei.linie) && m.gezogen.punkte === 3 && m.gezogen.mitte > m.drei.mitte && m.gezoomt.zoom < m.drei.zoom && m.gezoomt.text === m.drei.text && m.haftet <= 1.5 && m.zurueck1.punkte === 2 && m.zurueck2.punkte === 1 && m.neu.punkte === 0 && m.beendet, m);
+    pruefung('K-73', 'Messen mit dem Finger: Antippen setzt Punkte, Schieben und Zoomen nicht; nichts wird übertragen, gespeichert oder protokolliert', !m.abbruch && m.getippt.punkte === 2 && m.getippt.linie === m.getippt.soll && m.leisten && m.geschoben.punkte === 2 && m.geschoben.mitte > m.getippt.mitte && m.gespreizt.punkte === 2 && m.gespreizt.zoom > m.getippt.zoom && m.tnZurueck.punkte === 1 && m.still.every(s => !s.gesendet.length && s.zeichnungen === 'm_l' && s.werkzeug === 'select' && !s.verlauf), m);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

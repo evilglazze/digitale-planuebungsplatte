@@ -147,6 +147,26 @@ function hoseMeasure(item) {
     return result;
 }
 
+// Text des Messwerkzeugs: Strecke und wie viele B- oder C-Schläuche sie braucht.
+function measureText(meters) {
+    const whole = Math.round(meters), count = type => Math.max(1, Math.ceil(whole / HOSE_TYPES[type].length));
+    return `${whole} m · ${count('hose_b')} B oder ${count('hose_c')} C`;
+}
+
+// Formen der Messstrecke; points sind Bildpunkte, preview (Zeigerposition) ist noch nicht gesetzt.
+function measureShapes(points, preview, meters) {
+    const all = preview ? [...points, preview] : points, shapes = [];
+    if (all.length > 1) {
+        shapes.push({ kind: 'path', points: all, stroke: '#0F172A', width: 6 }, { kind: 'path', points: all, stroke: '#F8FAFC', width: 2.5, dash: [8, 6] });
+    }
+    points.forEach(p => shapes.push({ kind: 'dot', x: p.x, y: p.y, radius: 6, fill: '#0F172A' }, { kind: 'dot', x: p.x, y: p.y, radius: 4, fill: '#F8FAFC' }));
+    if (all.length > 1) {
+        const last = all[all.length - 1], text = measureText(meters), width = drawingTextWidth(text, 12) + 14;
+        shapes.push({ kind: 'badge', x: last.x + 14, y: last.y - 32, width, height: 22, radius: 6, text, size: 12, stroke: '#F8FAFC', strokeWidth: 1.5, color: '#F8FAFC', fill: 'rgba(15,23,42,0.94)' });
+    }
+    return shapes;
+}
+
 // Mitte eines Linienzugs in Bildpunkten, entlang der Linie gemessen.
 function pathMiddle(points) {
     const lengths = points.map((p, i) => i ? Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0), total = lengths.reduce((a, b) => a + b, 0);

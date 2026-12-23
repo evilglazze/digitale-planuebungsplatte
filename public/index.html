@@ -1402,11 +1402,23 @@
                 <button id="btn-close-drawing-selection" type="button" title="Auswahl aufheben" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-1.5 rounded-lg"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
             </div>
 
+            <!-- Messwerkzeug: nur im eigenen Fenster, nicht Teil von Lagebild, Übertragung und Debriefing -->
+            <svg id="measure-overlay" data-html2canvas-ignore class="hidden absolute inset-0 w-full h-full z-20 pointer-events-none"></svg>
+            <div id="measure-toolbar" data-html2canvas-ignore class="hidden absolute left-1/2 -translate-x-1/2 z-[75] bg-slate-950/95 border border-slate-300/80 rounded-xl px-2.5 py-2 shadow-2xl items-center justify-center flex-wrap gap-2 w-max max-w-[96%] pointer-events-auto">
+                <span id="measure-label" class="text-xs font-extrabold text-slate-100 whitespace-nowrap"></span>
+                <button id="btn-measure-undo" type="button" title="Letzten Messpunkt zurücknehmen" class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ui-btn disabled:opacity-40"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i><span>Punkt zurück</span></button>
+                <button id="btn-measure-reset" type="button" title="Neue Messung beginnen" class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ui-btn disabled:opacity-40"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>Neu</span></button>
+                <button id="btn-measure-close" type="button" title="Messen beenden (Esc)" class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ui-btn disabled:opacity-40"><i data-lucide="x" class="w-3.5 h-3.5"></i><span>Beenden</span></button>
+            </div>
+
             <!-- UNTERE ZEICHEN-WERKZEUGLEISTE -->
             <div id="drawing-toolbar" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 backdrop-blur border border-slate-700/90 rounded-2xl px-2 py-1.5 shadow-2xl flex items-center gap-1 max-w-[96%] overflow-x-auto">
                 <span id="drawing-toolbar-3d-badge" class="hidden shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-cyan-200 bg-cyan-950/90 border border-cyan-600/60 px-2 py-1 rounded-lg whitespace-nowrap" title="Zeichnen ist nur in der 2D-Ansicht möglich">3D · Nur Auswahl</span>
                 <button type="button" data-tool="select" title="Auswählen & Verschieben" class="tool-btn active bg-red-600 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
                     <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Auswahl</span>
+                </button>
+                <button type="button" data-tool="measure" title="Entfernung messen (nur für Sie sichtbar)" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
+                    <i data-lucide="ruler" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Messen</span>
                 </button>
                 <span class="drawing-toolbar-separator" aria-hidden="true"></span>
                 <button type="button" data-tool="hose_b" title="B-Schlauchleitung zeichnen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
@@ -3005,7 +3017,7 @@
             drawingHitCycle: { x: null, y: null, ids: [], index: -1 },
             pendingSymbolPlacement: null, // { symbolId, customProps } bis zum Klick auf die Karte
             drawings: [],           // Gezeichnete Linien, Pfeile, Absperrungen, Textnotizen
-            activeTool: 'select',   // select | hose_b | hose_c | arrow | work_zone | cordon | pen | note
+            activeTool: 'select',   // select | measure | hose_b | hose_c | arrow | work_zone | cordon | pen | note
             activeColor: '#EF4444',
             isDrawing: false,
             currentPath: null,
@@ -4539,6 +4551,7 @@
                 showToast('Zeichnen ist nur in der 2D-Ansicht möglich.', 'info');
                 toolName = 'select';
             }
+            if (toolName !== 'measure') resetMeasure();
             state.activeTool = toolName;
             if (toolName !== 'select') {
                 cancelSymbolPlacement(false);
@@ -4560,9 +4573,11 @@
                 } else {
                     canvas.classList.remove('pointer-events-none');
                     canvas.style.cursor = toolName === 'note' ? 'text' : 'crosshair';
-                    if (state.mapAvailable && state.map) state.map.dragging.disable();
+                    // Beim Messen bleibt die Karte verschiebbar, damit auch lange Strecken messbar sind.
+                    if (state.mapAvailable && state.map) state.map.dragging[toolName === 'measure' && !state.mapLocked ? 'enable' : 'disable']();
                 }
             }
+            renderMeasure();
             document.querySelectorAll('.tool-btn').forEach(btn => {
                 if (btn.dataset.tool === toolName) {
                     btn.classList.add('active', 'bg-red-600', 'text-white');
@@ -4571,6 +4586,66 @@
                     btn.classList.remove('active', 'bg-red-600', 'text-white');
                     btn.classList.add('text-slate-300', 'hover:bg-slate-800');
                 }
+            });
+        }
+
+        // Messwerkzeug: Die Punkte bleiben allein in diesem Fenster, ohne Übertragung, Speicherung und Debriefing.
+        let measurePoints = [], measurePreview = null;
+        function resetMeasure() { measurePoints = []; measurePreview = null; }
+        function undoMeasurePoint() { measurePoints.pop(); measurePreview = null; renderMeasure(); }
+        function measureMeters(points) { return points.reduce((sum, p, i) => i ? sum + metersBetweenGeo(points[i - 1].lat, points[i - 1].lng, p.lat, p.lng) : 0, 0); }
+        function renderMeasure() {
+            const svg = document.getElementById('measure-overlay'), bar = document.getElementById('measure-toolbar'), active = state.activeTool === 'measure';
+            if (!svg || !bar) return;
+            svg.classList.toggle('hidden', !active);
+            bar.classList.toggle('hidden', !active);
+            bar.classList.toggle('flex', active);
+            if (!active) { svg.replaceChildren(); return; }
+            const preview = measurePoints.length ? measurePreview : null, meters = measureMeters(preview ? [...measurePoints, preview] : measurePoints);
+            svg.replaceChildren(drawingShapesSvg(measureShapes(measurePoints.map(projectDrawingPoint), preview && projectDrawingPoint(preview), meters)));
+            document.getElementById('measure-label').textContent = measurePoints.length > 1 ? measureText(measureMeters(measurePoints)) : measurePoints.length ? 'Nächsten Punkt setzen' : 'Ersten Punkt setzen';
+            document.getElementById('btn-measure-undo').disabled = document.getElementById('btn-measure-reset').disabled = !measurePoints.length;
+            bar.style.bottom = `${(document.getElementById('drawing-toolbar')?.offsetHeight || 0) + 22}px`;
+        }
+        function setupMeasureEvents() {
+            const canvas = document.getElementById('drawing-canvas'), pressed = new Map();
+            if (!canvas) return;
+            let severalFingers = false;
+            const measuring = () => state.activeTool === 'measure';
+            const geoOf = e => { const rect = (state.map?.getContainer() || canvas).getBoundingClientRect(); return screenToGeo(e.clientX - rect.left, e.clientY - rect.top); };
+            canvas.addEventListener('pointerdown', e => {
+                if (!measuring() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                if (!pressed.size) severalFingers = false;
+                pressed.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                if (pressed.size > 1) severalFingers = true;
+            });
+            // Gesetzt wird beim Loslassen. Ziehen verschiebt die Karte, zwei Finger zoomen: beides setzt keinen Punkt.
+            window.addEventListener('pointerup', e => {
+                const start = pressed.get(e.pointerId);
+                pressed.delete(e.pointerId);
+                if (!start || !measuring() || severalFingers || Math.hypot(e.clientX - start.x, e.clientY - start.y) > (e.pointerType === 'mouse' ? 4 : 10)) return;
+                const geo = geoOf(e);
+                if (!geo) return;
+                measurePoints.push({ lat: geo.lat, lng: geo.lng });
+                measurePreview = null;
+                renderMeasure();
+            });
+            window.addEventListener('pointercancel', e => pressed.delete(e.pointerId));
+            canvas.addEventListener('pointermove', e => {
+                if (!measuring() || e.pointerType !== 'mouse' || pressed.size || !measurePoints.length) return;
+                measurePreview = geoOf(e);
+                renderMeasure();
+            });
+            canvas.addEventListener('pointerleave', () => { if (measuring() && measurePreview) { measurePreview = null; renderMeasure(); } });
+            // Zwei schnelle Punkte sind kein Doppelklick zum Zoomen
+            canvas.addEventListener('dblclick', e => { if (measuring()) e.stopPropagation(); });
+            document.getElementById('btn-measure-undo').addEventListener('click', undoMeasurePoint);
+            document.getElementById('btn-measure-reset').addEventListener('click', () => { resetMeasure(); renderMeasure(); });
+            document.getElementById('btn-measure-close').addEventListener('click', () => setActiveTool('select'));
+            document.addEventListener('keydown', e => {
+                if (!measuring() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+                if (e.key === 'Escape') { e.preventDefault(); setActiveTool('select'); }
+                else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); undoMeasurePoint(); }
             });
         }
 
@@ -4697,6 +4772,7 @@
         function setupDrawingEvents() {
             const canvas = document.getElementById('drawing-canvas');
             if (!canvas) return;
+            setupMeasureEvents();
 
             const getPos = (e) => {
                 const rect = (state.map?.getContainer() || canvas).getBoundingClientRect();
@@ -4708,7 +4784,7 @@
             };
 
             const startDraw = (e) => {
-                if (state.activeTool === 'select') return;
+                if (state.activeTool === 'select' || state.activeTool === 'measure') return;
                 e.preventDefault();
                 e.stopPropagation();
                 const pos = getPos(e);
@@ -4810,6 +4886,7 @@
             if (selected) drawDrawingSelection(ctx, selected);
             if (state.isDrawing && state.currentPath) drawSingleItem(ctx, isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath);
             updateDrawingSelectionToolbar();
+            if (state.activeTool === 'measure') renderMeasure();
         }
 
         const projectDrawingPoint = pt => geoToScreen(pt.lat, pt.lng);
@@ -7860,6 +7937,7 @@
             effectiveObserverModeActive = active;
             console.debug('[O4.1.2-NETWORK]', { stage: 'ROLE_TRANSITION', technicalObserver: IS_OBSERVER_WINDOW, studentWindow: IS_STUDENT_WINDOW, previousRuntimeObserver: previousActive, assignedRole: window.planRoleAssignments?.own?.()?.role || null, assignedObserverRoleKnown, assignedObserverRoleActive, runtimeObserver: active, networkJoined, webSocketReadyState: networkSocket?.readyState ?? null, queueLength: networkOutboundQueue.length, suppressSyncBroadcast: state.suppressSyncBroadcast === true });
             document.body.classList.toggle('observer-mode', active);
+            if (active && state.activeTool === 'measure') setActiveTool('select');
             if (active) document.body.setAttribute('aria-readonly', 'true'); else document.body.removeAttribute('aria-readonly');
             const controls = document.getElementById('observer-controls');
             if (controls) { controls.classList.toggle('hidden', !active); controls.classList.toggle('flex', active); }
@@ -9185,7 +9263,7 @@
                 if (state.view3dActive) return;
                 // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
                 // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
-                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #inline-note-box')) return;
+                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -9223,6 +9301,7 @@
                 sw.addEventListener('click', () => setActiveColor(sw.dataset.color));
             });
             document.getElementById('btn-undo-draw').addEventListener('click', () => {
+                if (state.activeTool === 'measure') { undoMeasurePoint(); return; } // beim Messen keine Zeichnung löschen
                 let removed=null;
                 if(state.isStudentWindow){const idx=state.drawings.findLastIndex(d=>isOwnDrawing(d));if(idx>=0)removed=state.drawings.splice(idx,1)[0];else{showToast('Keine eigene Zeichnung zum Rückgängigmachen.','info');return;}}
                 else removed=state.drawings.pop();
@@ -9231,6 +9310,7 @@
                 if (removed) broadcastDrawingRemoval([removed.id]);
             });
             document.getElementById('btn-clear-draw').addEventListener('click', () => {
+                if (state.activeTool === 'measure') { resetMeasure(); renderMeasure(); return; }
                 const removedIds=state.drawings.filter(isOwnDrawing).map(d=>d.id);
                 state.drawings=state.drawings.filter(d=>!isOwnDrawing(d));
                 state.selectedDrawingId = null;
