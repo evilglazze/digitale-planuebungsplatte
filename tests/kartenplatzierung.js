@@ -129,7 +129,8 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   await pause(300);
   await ul.evaluate(id => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId: id, role: 'incident_commander', targetId: null })), id);
   await tn.evaluate(() => { const m = state.map.getCenter(), t = { uid: 'tab1', symbolId: 'trupp', lat: m.lat, lng: m.lng, label: 'Trupp', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Tablet' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); renderAllTokens(); });
-  await ul.evaluate(() => { state.dispatch = canonicalDispatch({ ...state.dispatch, keyword: 'B3', address: 'Testweg', vehicleIds: ['t_v1'], unitIds: ['t_u1'] }); broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true }); broadcastLiveSync('ALARM_RECEIVED', { dispatch: state.dispatch }); }); await pause(500);
+  await ul.evaluate(() => { state.dispatch = canonicalDispatch({ ...state.dispatch, keyword: 'B3', address: 'Testweg', vehicleIds: ['t_v1'], unitIds: ['t_u1'] }); broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true }); broadcastLiveSync('ALARM_RECEIVED', { dispatch: state.dispatch }); });
+  await tn.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 10000 });
   await tn.evaluate(() => document.getElementById('student-alarm-modal').classList.add('hidden'));
   await tn.waitForFunction(() => document.getElementById('btn-student-status-report').offsetParent, null, { timeout: 5000 });
   await tn.evaluate(() => {
@@ -153,7 +154,24 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   const aenderungenVorKlick = await tn.evaluate(() => window.__vor);
   await tn.touchscreen.tap(p[0] - 60, p[1] + 60); await pause(300);
   const fahrzeug = await ul.evaluate(() => state.tokens.some(t => t.vehicleId === 't_v0'));
-  return { dialog, fahrzeug, abgeschnitten, werkzeug, gezeichnet, aenderungenVorKlick };
+  // Zeichen mit dem Finger ziehen: am Symbol und an der Beschriftung, in 2D und 3D. Gemessen wird bei der Übungsleitung.
+  const ziehen = async (punkt, uid) => {
+    const mitte = () => tn.evaluate(() => { const m = state.view3dActive ? state.map3d.getCenter() : state.map.getCenter(); return [m.lat, m.lng]; }), karte = await mitte();
+    const [x, y] = await punkt(), vorher = await tn.evaluate(uid => { const t = state.tokens.find(t => t.uid === uid); return [t.lat, t.lng]; }, uid);
+    for (let i = 0; i <= 10; i++) { await finger.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x: x + i * 12, y: y + i * 6 }] }); await pause(30); }
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pause(400);
+    const [x2, y2] = await punkt(), nachher = await ul.evaluate(uid => { const t = state.tokens.find(t => t.uid === uid); return [t.lat, t.lng]; }, uid);
+    const karte2 = await mitte();
+    if (Math.hypot(karte2[0] - karte[0], karte2[1] - karte[1]) > 1e-7) return 'Karte hat sich mitbewegt';
+    return Math.hypot(x2 - x - 120, y2 - y - 60) <= 4 && Math.abs(nachher[0] - vorher[0]) > 1e-6 && Math.abs(nachher[1] - vorher[1]) > 1e-6 ? 'ok' : `${Math.round(x2 - x)}/${Math.round(y2 - y)} statt 120/60`;
+  };
+  const mitteVon = sel => async () => { const b = await tn.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const gezogen = { symbol2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-box'), 'tab1'), text2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-texts > *'), 'tab1') };
+  await tn.evaluate(() => { const m = state.map.getCenter(), t = state.tokens.find(t => t.uid === 'tab1'), orig = { fromLat: t.lat, fromLng: t.lng }; t.lat = m.lat; t.lng = m.lng - 0.0004; renderAllTokens(); finishTokenMove(t, true, orig); });
+  await tn.locator('#btn-map-view-3d').tap(); await tn.waitForFunction(() => state.view3dActive && state.map3dMarkers.get('tab1'), null, { timeout: 8000 }); await pause(800);
+  gezogen.symbol3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-box'), 'tab1');
+  gezogen.text3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-texts > *'), 'tab1');
+  return { gezogen, dialog, fahrzeug, abgeschnitten, werkzeug, gezeichnet, aenderungenVorKlick };
 }
 
 async function hauptprogramm() {
@@ -585,6 +603,7 @@ async function hauptprogramm() {
     const tablet = await tabletPruefung;
     pruefung('K-51', 'Lagemeldung und Fahrzeug per Antippen; dabei ändert sich vor dem Klick nichts an der Seite (sonst verwirft Safari den Klick)', tablet.aenderungenVorKlick?.length === 0 && tablet.dialog && tablet.fahrzeug, tablet);
     pruefung('K-52', 'Alle Zeichenwerkzeuge sind sichtbar, Zeichnen mit dem Finger kommt bei der Übungsleitung an', tablet.abgeschnitten?.length === 0 && tablet.werkzeug === 'hose_b' && tablet.gezeichnet === 'hose_b Tablet', tablet);
+    pruefung('K-53', 'Zeichen folgen beim Ziehen dem Finger, in 2D und 3D, am Symbol und an der Beschriftung', !!tablet.gezogen && Object.values(tablet.gezogen).every(x => x === 'ok'), tablet.gezogen || tablet);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

@@ -159,6 +159,9 @@
             cursor: grab;
             pointer-events: auto;
             touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
             will-change: left, top;
             transition: filter 0.15s ease;
         }
@@ -3404,7 +3407,13 @@
             // Am Wurzelelement kein transform setzen: Dort schreibt MapLibre die Kartenposition hinein.
             el.dataset.uid = token.uid;
             Object.assign(el.style, { width: '0', height: '0', overflow: 'visible', zIndex: '40' });
-            const look = tokenElement(token, { selected: state.selected3dKind === 'token' && state.selected3dId === token.uid, imageBadge: true });
+            const selected = state.selected3dKind === 'token' && state.selected3dId === token.uid;
+            // Während des Ziehens muss das berührte Element im DOM bleiben, sonst bricht das Ziehen per Finger ab.
+            if (token.uid === state.activeDraggingUid && el.firstElementChild) {
+                el.firstElementChild.classList.toggle('selected', selected);
+                return;
+            }
+            const look = tokenElement(token, { selected, imageBadge: true });
             if (state.isStudentWindow && !canOperateToken(token)) look.style.cursor = 'not-allowed';
             el.replaceChildren(look);
         }
@@ -4550,6 +4559,9 @@
                 finishTokenMove(token, leftClickRange, { fromLat: orig.lat, fromLng: orig.lng });
             };
 
+            // Leaflet verschiebt die Karte per Finger über touchstart, nicht über pointerdown. Ohne dies wandert
+            // die Karte mit dem Zeichen mit und das Zeichen bleibt geografisch, wo es war.
+            el.addEventListener('touchstart', (e) => { if (activePointerId !== null) e.stopPropagation(); }, { passive: true });
             el.addEventListener('pointerup', finishDrag);
             el.addEventListener('pointercancel', finishDrag);
             el.addEventListener('lostpointercapture', finishDrag);
