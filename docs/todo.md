@@ -57,6 +57,8 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Schlauchleitungen, Messwerkzeug und Rückkehr von der Ersatzkarte als Release 0.10 vorbereitet (`v0.10`)
 - [x] Maßstäblicher Fahrzeugumriss beim Heranzoomen, dazu Straßen in Metern (K-74 bis K-77, S-48, U-13, Plan: `docs/plan-fahrzeugumriss.md`); manuell getestet und bestätigt
 - [x] Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte (K-78); manueller Test steht noch aus
+- [x] Größenregler bei Fahrzeugen entfernt (K-79); manueller Test steht noch aus
+- [ ] Ersatzkarte im Ausland: Bricht der Abruf von OpenFreeMap einmal ab, bleibt die Karte leer, bis sie bewegt wird. Es fehlt ein erneuter Versuch in `attachFallbackMap()` (K-55 schlägt dadurch bei gestörter Verbindung fehl)
 - [ ] Drehgriff am Fahrzeug und Abstützbreite der Drehleiter (Etappe B im selben Plan)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 

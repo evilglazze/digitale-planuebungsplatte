@@ -38,6 +38,9 @@ function tokenSymbolSize(symbol) {
  *   symbol     – Symbol vorgeben (Debriefing: damaliges Aussehen)
  *   vehicleStatuses – Fahrzeugstatus vorgeben (Debriefing: damaliger Stand)
  */
+// Fahrzeuge haben eine einheitliche Größe; ein früher am Zeichen gespeicherter Wert gilt nur noch für die übrigen Zeichen.
+function tokenScale(token, symbol) { return symbol?.category === 'vehicles' ? 1 : Number(token.scale) || 1; }
+
 function fillTokenElement(el, token, options = {}) {
     const symbol = options.symbol || tokenSymbolDefinition(token), size = tokenSymbolSize(symbol);
     const outline = symbol?.category === 'vehicles' ? validDimensions(symbol.dimensions) : null;
@@ -52,11 +55,11 @@ function fillTokenElement(el, token, options = {}) {
     el.classList.toggle('hidden-fog-student', !!token.hidden && !!options.fogStudent);
     el.classList.toggle('hidden-fog-trainer', !!token.hidden && !options.fogStudent);
     el.dataset.uid = token.uid || '';
-    if (symbol?.category === 'vehicles') Object.assign(el.dataset, { rotation, scale: Number(token.scale) || 1 });
+    if (symbol?.category === 'vehicles') el.dataset.rotation = rotation;
     if (outline) Object.assign(el.dataset, { length: outline.length, width: outline.width });
     el.style.width = `${width}px`;
     el.style.height = `${height}px`;
-    el.style.transform = `translate(-50%, -50%) scale(${Number(token.scale) || 1})`;
+    el.style.transform = `translate(-50%, -50%) scale(${tokenScale(token, symbol)})`;
     el.innerHTML = `
         <div class="token-box" style="transform: rotate(${rotation}deg);">
             ${symbolGraphicMarkup(symbol, { style: 'width:100%;height:100%;object-fit:contain;display:block;' })}
@@ -94,7 +97,7 @@ const OUTLINE_ZOOM = 19.5;
  */
 function updateTokenOutline(el, point, project, zoom) {
     if (!el?.dataset.rotation) return;
-    const { length, width, rotation, scale } = Object.fromEntries(Object.entries(el.dataset).map(([key, value]) => [key, Number(value)]));
+    const { length, width, rotation } = Object.fromEntries(Object.entries(el.dataset).map(([key, value]) => [key, Number(value)]));
     const active = !!length && zoom >= OUTLINE_ZOOM;
     el.classList.toggle('as-outline', active);
     const degree = 6371000 * Math.PI / 180, turn = rotation * Math.PI / 180, center = project(point);
@@ -114,7 +117,7 @@ function updateTokenOutline(el, point, project, zoom) {
         const ahead = -back * length / 2, side = -left * width / 2;
         const east = -ahead * Math.cos(turn) + side * Math.sin(turn), north = ahead * Math.sin(turn) + side * Math.cos(turn);
         const p = project({ lat: point.lat + north / degree, lng: point.lng + east / degree / Math.cos(point.lat * Math.PI / 180) });
-        return { x: (p.x - center.x) / scale, y: (p.y - center.y) / scale };
+        return { x: p.x - center.x, y: p.y - center.y };
     };
     const corners = [corner(1, 1), corner(-1, -1), corner(1, -1), corner(-1, 1)];
     // Perspektive entlang einer Diagonalen: Die nähere Ecke liegt weiter von der Mitte entfernt. In 2D ist der Wert 0.

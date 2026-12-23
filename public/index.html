@@ -1649,7 +1649,7 @@
                             <button id="btn-rot-right" type="button" class="bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded text-slate-200 font-bold">+45°</button>
                         </div>
                     </div>
-                    <div>
+                    <div id="token-scale-field">
                         <div class="flex justify-between text-[10px] text-slate-400 mb-1">
                             <span>Größe</span>
                             <span id="val-token-scale" class="font-mono text-amber-300">100%</span>
@@ -4544,6 +4544,7 @@
             document.getElementById('inp-token-note').value = token.note;
             document.getElementById('inp-token-rotation').value = token.rotation;
             document.getElementById('val-token-rotation').textContent = `${token.rotation}°`;
+            document.getElementById('token-scale-field').classList.toggle('hidden', symDef?.category === 'vehicles');
             document.getElementById('inp-token-scale').value = token.scale;
             document.getElementById('val-token-scale').textContent = `${Math.round(token.scale * 100)}%`;
             document.getElementById('inp-token-hidden').checked = token.hidden;
@@ -4746,7 +4747,7 @@
             if (!at) return null;
             const symbol = tokenSymbolDefinition(token), outline = state.map.getZoom() >= OUTLINE_ZOOM && symbol.category === 'vehicles' ? validDimensions(symbol.dimensions) : null;
             const pixels = outline && geoToScreen(token.lat + 100 / 111195, token.lng), meter = pixels && Math.abs(pixels.y - at.y) / 100;
-            const size = outline ? { width: outline.length * meter, height: outline.width * meter } : tokenSymbolSize(symbol), scale = outline ? 1 : Number(token.scale) || 1, angle = -(Number(token.rotation) || 0) * Math.PI / 180;
+            const size = outline ? { width: outline.length * meter, height: outline.width * meter } : tokenSymbolSize(symbol), scale = tokenScale(token, symbol), angle = -(Number(token.rotation) || 0) * Math.PI / 180;
             const dx = pos.x - at.x, dy = pos.y - at.y, distance = Math.hypot(dx, dy), margin = touch ? 16 : 8;
             const x = Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)), y = Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle));
             return distance <= (touch ? 40 : 28) || (x <= size.width * scale / 2 + margin && y <= size.height * scale / 2 + margin) ? distance : null;

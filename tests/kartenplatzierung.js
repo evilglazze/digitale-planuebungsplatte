@@ -517,7 +517,7 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
     await seite.evaluate(() => { window.__mass = (uid, wurzel = '#tokens-layer', karte = state.map) => {
       const el = document.querySelector(`${wurzel} .tactical-token[data-uid=${uid}]`), form = el?.querySelector('.token-outline'); if (!el?.classList.contains('as-outline')) return null;
       // Ecken aus der Umformung des Elements, gegengeprüft mit dem Rechteck, das der Browser wirklich zeichnet
-      const r = karte.getContainer().getBoundingClientRect(), dreiD = !karte.containerPointToLatLng, t0 = state.tokens.find(x => x.uid === uid), am = dreiD ? karte.project([t0.lng, t0.lat]) : karte.latLngToContainerPoint([t0.lat, t0.lng]), s = t0.scale;
+      const r = karte.getContainer().getBoundingClientRect(), dreiD = !karte.containerPointToLatLng, t0 = state.tokens.find(x => x.uid === uid), am = dreiD ? karte.project([t0.lng, t0.lat]) : karte.latLngToContainerPoint([t0.lat, t0.lng]), s = 1;
       const umformung = new DOMMatrix(form.style.transform.replace('translate(-50%, -50%)', '')), bw = parseFloat(form.style.width) / 2, bh = parseFloat(form.style.height) / 2;
       const xy = [[-bw, -bh], [-bw, bh], [0, 0], [bw, bh], [bw, -bh]].map(([x, y]) => { const q = umformung.transformPoint(new DOMPoint(x, y)); return [am.x + q.x / q.w * s, am.y + q.y / q.w * s]; }), rahmen = form.getBoundingClientRect();
       const abweichung = Math.max(Math.abs(rahmen.left - r.x - Math.min(...xy.map(p => p[0]))), Math.abs(rahmen.bottom - r.y - Math.max(...xy.map(p => p[1])))); if (abweichung > 1.6) return { abweichung };
@@ -562,6 +562,13 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
   erg.seitlich = []; for (const [bearing, pitch] of [[0, 0], [130, 0], [250, 55]]) { await ul.evaluate(([bearing, pitch]) => state.map3d.jumpTo({ zoom: 17.5, bearing, pitch }), [bearing, pitch]); await pause(500); erg.seitlich.push(await seitlich()); }
   await ul.evaluate(() => document.getElementById('btn-map-view-2d').click()); await pause(300);
   erg.seitlich2d = await ul.evaluate(() => { state.map.setZoom(18, { animate: false }); return state.tokens.every(t => { const m = new DOMMatrix(getComputedStyle(document.querySelector(`#tokens-layer [data-uid=${t.uid}] .token-box`)).transform), ab = Math.atan2(m.b, m.a) - t.rotation * Math.PI / 180; return Math.abs(Math.sin(ab)) < 0.003 && Math.cos(ab) > 0; }); });
+  // Ohne Größenregler: gespeicherte 180 % der DLK wirken nicht mehr, andere Zeichen lassen sich weiter vergrößern
+  erg.groesse = await ul.evaluate(() => {
+    const trupp = { uid: 'm_trupp', symbolId: 'trupp', label: 'T', note: '', lat: 50.9257, lng: 6.9455, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }; state.tokens.push(trupp); renderAllTokens();
+    const regler = uid => { selectToken(uid); return document.getElementById('inp-token-scale').offsetParent !== null; }, faktor = uid => new DOMMatrix(getComputedStyle(document.querySelector(`#tokens-layer [data-uid=${uid}]`)).transform).a;
+    const e = { dlk: regler('m_dlk'), boot: regler('m_boot'), trupp: regler('m_trupp') }, schieber = document.getElementById('inp-token-scale'); schieber.value = 1.5; schieber.dispatchEvent(new Event('input', { bubbles: true }));
+    Object.assign(e, { dlkFaktor: faktor('m_dlk'), truppFaktor: faktor('m_trupp'), gespeichert: state.tokens.find(t => t.uid === 'm_dlk').scale }); selectToken('m_trupp'); state.tokens = state.tokens.filter(t => t.uid !== 'm_trupp'); state.selectedTokenId = null; renderAllTokens(); return e;
+  });
   // Wiedergabe und Export zeigen die damaligen Maße, auch wenn der Fahrzeugtyp später geändert wird; ohne Maße bleibt die Seitenansicht
   erg.wiedergabe = await ul.evaluate(async () => {
     state.map.setView([50.9255, 6.9455], 20, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
@@ -1076,6 +1083,7 @@ async function hauptprogramm() {
     const breit = [...(u.strassen?.[18] || []), ...(u.strassen?.[21] || [])], mitAngabe = breit.filter(b => Number(b.soll) >= 2.5), ohne = breit.filter(b => !(Number(b.soll) >= 2.5) && b.art === 'Gemeindestraße');
     pruefung('K-77', 'Straßen haben ab Zoomstufe 18 ihre Breite aus den Kartendaten oder den Richtwert, Stufe 17 ist unverändert, Stufe 24 nicht leer', mitAngabe.length > 3 && ohne.length > 0 && mitAngabe.every(b => Math.abs(b.m - b.soll) < 0.05) && ohne.every(b => Math.abs(b.m - 5.5) < 0.05) && u.strassen[17].length > 3 && u.strassen[17].every(b => b.vorher === undefined || Math.abs(b.px - b.vorher) < 0.05) && u.strassen.hoechste.inhalte > 0 && u.strassen.hoechste.amtlich, u.abbruch || { mit: mitAngabe.slice(0, 5), ohne: ohne.slice(0, 5), stufe17: u.strassen?.[17].slice(0, 3), hoechste: u.strassen?.hoechste });
     pruefung('K-78', 'Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte und stehen in 2D unverändert', !u.abbruch && u.seitlich.flat().every(x => x !== null && x < 2) && u.seitlich2d, u.abbruch || { seitlich: u.seitlich, zweiD: u.seitlich2d });
+    pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

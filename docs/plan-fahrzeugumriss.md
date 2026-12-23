@@ -37,7 +37,7 @@ Darstellung:
 - Ab Zoomstufe 20 ersetzt der Umriss bei allen Fahrzeugen zugleich die Seitenansicht. Verwendet werden die vorhandenen Draufsichten der 28 Fahrzeugtypen, eigene Typen erhalten eine einfache Form
 - Darunter bleibt alles wie bisher
 - Richtung: Der Umriss folgt der Drehung. Bei 0° zeigt die Front nach links, wie bei den Seitenansichten
-- Der Größenregler wirkt nur auf die Seitenansicht, der Umriss bleibt maßstäblich
+- Fahrzeuge haben keinen Größenregler mehr, früher gespeicherte Größen werden nicht mehr angewendet
 - Gleich in 2D, 3D (liegt auf dem Boden), Einsatzdialog, Lagebild, Debriefing-Wiedergabe, PDF und HTML-Export
 - Antippen und Ziehen bleiben auch bei kleinem Umriss mit dem Finger gut möglich
 
