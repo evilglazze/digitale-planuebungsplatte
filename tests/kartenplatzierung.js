@@ -249,7 +249,7 @@ async function kartenquellen(browser, basis, fehlerImBrowser) {
     const gl = state[ebene].getMaplibreMap?.(); if (!gl?.style?._loaded || !gl.loaded()) return false;
     const quelle = document.querySelector('#map .leaflet-control-attribution').textContent, amtlich = !!gl.getSource('smarttiles_de');
     return amtlich === !ersatz && quelle.includes(ersatz ? 'OpenFreeMap' : 'GeoBasis-DE / BKG') && !quelle.includes(ersatz ? 'GeoBasis' : 'OpenFreeMap') && gl.queryRenderedFeatures().length > 0;
-  }, [ersatz, ebene], { timeout: 30000 }).then(() => true, () => false);
+  }, [ersatz, ebene], { timeout: 90000 }).then(() => true, () => false); // so lange, weil die App nach einem Verbindungsabbruch selbst erneut versucht
   const nach = (lat, lng) => seite.evaluate(p => state.map.setView(p, 18, { animate: false }), [lat, lng]);
   const bild = name => process.env.PLAN_BILDER && seite.screenshot({ path: path.join(process.env.PLAN_BILDER, name + '.png') });
   const erg = {};
@@ -272,7 +272,12 @@ async function kartenquellen(browser, basis, fehlerImBrowser) {
   await seite.route(u => u.hostname === 'sgx.geodatenzentrum.de', q => q.abort());
   await seite.evaluate(() => { switchMapLayer('topo'); switchMapLayer('buildings'); }); erg.ausfall = await zeigt(true);
   erg.keinHinweis = !(await seite.evaluate(() => document.body.innerText.includes('Kartenhintergrund nicht erreichbar')));
+  // Ohne die Karte zu bewegen: kehrt nach der Störung von selbst zurück; im Ausland wird nicht wiederholt gefragt
+  await seite.unrouteAll(); erg.vonSelbst = await zeigt(false);
+  await seite.route(u => u.hostname === 'sgx.geodatenzentrum.de', q => q.abort()); await seite.evaluate(() => { switchMapLayer('topo'); switchMapLayer('buildings'); }); await zeigt(true);
   await seite.unrouteAll(); await nach(52.38, 9.74); erg.wiederDa = await zeigt(false);
+  await seite.route(u => u.pathname.includes('/bm_web_de_3857/'), q => q.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await nach(47.80, 13.045); await zeigt(true); await pause(7000); /* eine Nachfrage nach einem echten Abbruch ist erlaubt */ let anfragen = 0; const zaehler = q => { if (q.url().includes('geodatenzentrum')) anfragen++; }; seite.on('request', zaehler); await pause(12000); seite.off('request', zaehler); erg.auslandAnfragen = anfragen;
   erg.fremd = [...hosts].filter(h => /arcgis|esri/i.test(h));
   await seite.context().close();
   return erg;
@@ -800,6 +805,7 @@ async function hauptprogramm() {
     pruefung('K-54', 'Straßenkarte und topografische Karte kommen von basemap.de mit Quellenangabe, kein Aufruf von Esri', q.start && q.topo && q.fremd?.length === 0, q);
     pruefung('K-55', 'Außerhalb Deutschlands springt OpenFreeMap ein, zurück in Deutschland wieder basemap.de', q.ausland && q.zurueck, q);
     pruefung('K-56', 'Fällt nur basemap.de aus, springt OpenFreeMap ohne Fehlermeldung ein und gibt danach wieder ab', q.ausfall && q.keinHinweis && q.wiederDa, q);
+    pruefung('K-67', 'Nach einer Störung kehrt basemap.de von selbst zurück, ohne die Karte zu verschieben; im Ausland keine wiederholten Anfragen', q.vonSelbst && q.auslandAnfragen === 0, q);
     pruefung('K-57', '3D startet im gleichen Maßstab wie 2D und zeigt Gebäudekörper, auch der Rückweg passt', q.gebaeude3d && q.massstab && q.zurueck2d, q);
     pruefung('K-58', 'Ebenen aus Altbeständen (Esri-Straßenkarte, Luftbild, Taktik-Brett) werden zur Straßenkarte', q.altbestand, q);
 

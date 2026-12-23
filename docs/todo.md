@@ -44,6 +44,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Hauptkarte in 2D: Zeichnungen lagen über den Beschriftungen der Zeichen und strichen sie durch. Jetzt liegen die Zeichen oben, wie in 3D, Wiedergabe und Export (K-66); manuell getestet und bestätigt
 - [x] Kartenauswahl entschieden (23.12.2026): nur noch Straßenkarte mit Gebäuden und topografische Karte, beide kostenlos von basemap.de; kein Esri, vorerst kein Luftbild. Einzelheiten in `docs/plan-karte-platzierung.md`
 - [x] Neue Kartenauswahl umgesetzt: basemap.de eingebunden, Esri entfernt, alte Szenarien und Debriefings mit Luftbild öffnen mit der Straßenkarte (K-54 bis K-56, K-58); auf Notebook und iPad getestet, Ersatzkarte im Ausland nur automatisch geprüft
+- [x] Ersatzkarte: Nach einer kurzen Störung blieb sie stehen, bis die Karte verschoben wurde. Jetzt versucht die App es nach 5, dann 10, 20 und höchstens 30 Sekunden erneut und kehrt von selbst zu basemap.de zurück (K-67); manueller Test steht noch aus
 - [x] Feld für den MapTiler-Schlüssel entfernt
 - [x] 3D-Ansicht startet im gleichen Maßstab wie 2D (K-57)
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort
@@ -53,7 +54,6 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [ ] Schlauchleitungen mit Länge und Anzahl der Schläuche, dazu ein Messwerkzeug
 - [ ] Maßstäblicher Fahrzeugumriss beim Heranzoomen (Länge und Breite je Fahrzeugtyp)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
-- [ ] Ersatzkarte: Scheitert der Abruf von basemap.de beim Start nur einmal kurz, bleibt die Ersatzkarte an diesem Ort stehen, bis die Karte verschoben wird. Von selbst erneut versuchen
 
 ### 1c. Bedienung
 
