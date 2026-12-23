@@ -1,6 +1,6 @@
 # Plan: Schlauchlängen, Andocken und Messwerkzeug
 
-Stand: 23.12.2026. Status: Etappen A bis C umgesetzt. A und B am Notebook bestätigt; iPad-Test und Test des Messwerkzeugs stehen aus.
+Stand: 23.12.2026. Status: Etappen A bis C umgesetzt, manuell an Notebook und iPad getestet und bestätigt.
 
 ## Ziel
 
