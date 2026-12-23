@@ -39,7 +39,7 @@ Digitale Planübungsplatte/
 │   ├── index.html                      # Hauptanwendung (Karte, 3D, Zeichen, HUD, Verwaltung)
 │   ├── organization.js                 # Stammdaten-UI, Rollenzuweisung & Rechteprüfung
 │   ├── map_layers.js                   # Kartenhintergründe (basemap.de, Ersatzkarte OpenFreeMap)
-│   ├── map_rendering.js                # Gemeinsame Darstellung von Zeichen & Zeichnungen (2D, 3D, Einsatzdialog)
+│   ├── map_rendering.js                # Gemeinsame Darstellung von Zeichen & Zeichnungen (2D, 3D, Einsatzdialog, Debriefing)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
 ├── server/                             # Node.js-Backend
@@ -83,7 +83,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`organization.js`:** Verwaltung von Fahrzeuginstanzen, taktischen Einheiten und der Einsatzleitung sowie die Rollenvergabe im laufenden Betrieb.
 * **`communication.js`:** Abbildung der Befehlskette (Aufträge von oben nach unten, Meldungen auf dem Dienstweg nach oben).
 * **`map_layers.js`:** Kartenquellen, Ersatzkarte und Quellenangaben an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog und Debriefing.
-* **`map_rendering.js`:** Aussehen von taktischen Zeichen und Zeichnungen an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht und Einsatzdialog.
+* **`map_rendering.js`:** Aussehen von taktischen Zeichen und Zeichnungen an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog, Debriefing-Wiedergabe und HTML-Export.
 * **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
 * **`debriefing.js`:** Chronologische Aufzeichnung aller Übungsereignisse, 2D/3D-Replay, Live-Übertragung an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Exporte.
 * **`Benutzerhandbuch Digitale Planübungsplatte.pdf` & `Hilfe *.html`:** Direkt aus der Anwendung heraus aufrufbare Hilfeseiten und das vollständige Handbuch.

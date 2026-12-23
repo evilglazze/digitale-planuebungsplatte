@@ -278,6 +278,55 @@ async function kartenquellen(browser, basis, fehlerImBrowser) {
   return erg;
 }
 
+// Wiedergabe, Kartenbild und HTML-Export des Debriefings zeigen Zeichen und Zeichnungen wie die Hauptkarte, aber mit damaligem Stand.
+async function wiedergabe(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const kontext = await browser.newContext({ acceptDownloads: true }), ul = await kontext.newPage(), tn = await (await browser.newContext()).newPage();
+  for (const s of [ul, tn]) s.on('pageerror', e => fehlerImBrowser.push(`Wiedergabe: ${e.message}`));
+  await ul.addInitScript(([c, t]) => { try { localStorage.setItem('ffw_trainer_token_v1_' + c, t); } catch (_) {} }, [sessionCode, trainerToken]);
+  for (const [s, rolle] of [[ul, 'trainer'], [tn, 'student&username=Wieder']]) { await s.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}`, { waitUntil: 'domcontentloaded' }); await s.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); }
+  // Die Freihandlinie beginnt genau auf dem Fahrzeug: So ist in jeder Ansicht messbar, ob das Symbol auf seiner Koordinate sitzt.
+  const soll = await ul.evaluate(() => {
+    const m = state.map.getCenter(), q = (x, y) => ({ lat: m.lat + y * 1e-5, lng: m.lng + x * 1.6e-5 }), fahrzeug = TACTICAL_SYMBOLS.find(s => s.category === 'vehicles').id;
+    const zeichen = (uid, symbolId, ort, zusatz) => ({ uid, symbolId, label: '', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', ...ort, ...zusatz });
+    state.homeStation = { ...state.homeStation, ...q(-20, 45) };
+    state.tokens = [zeichen('w_f', fahrzeug, q(-40, 20), { label: 'Florian', vehicleId: 'w_v', note: 'Innenangriff im ersten Obergeschoss über den Treppenraum', rotation: 30 }), zeichen('w_t', 'trupp', q(35, 25), { label: 'Trupp', scale: 1.5 }), zeichen('w_h', 'trupp', q(40, -30), { label: 'Versteckt', hidden: true }), zeichen('w_u', 'gibt-es-nicht', q(-40, -30), { label: 'Fremd' })];
+    const linie = (id, type, points, zusatz) => ({ id, type, color: '#3B82F6', points, ...zusatz });
+    state.drawings = [linie('1', 'pen', [q(-40, 20), q(-10, 30)]), linie('2', 'cordon', [q(0, 0), q(15, 0)]), linie('3', 'hose_b', [q(-30, -10), q(20, -15)]), linie('4', 'arrow', [q(0, -20), q(10, -25), q(30, -10)]), { id: '5', type: 'note', text: 'Sammelplatz', color: '#F59E0B', ...q(20, 5) }];
+    state.vehicleStatuses = { w_v: 4 }; renderAllTokens(); redrawCanvas();
+    window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Probe', address: '' } }, 'Übungsleitung');
+    // Messung für alle Ansichten: Aussehen je Zeichen, Formen der Zeichnungen, Abstand zwischen Symbolmitte und Koordinate
+    window.__formen = gruppen => [...gruppen].flatMap(g => [...g.children]).map(e => [e.tagName, ...['stroke', 'stroke-width', 'stroke-dasharray', 'fill'].map(a => e.getAttribute(a) || ''), e.textContent].join('|'));
+    window.__zeichen = wurzel => Object.fromEntries([...document.querySelectorAll(`${wurzel} .tactical-token`)].map(e => [e.dataset.uid, [e.offsetWidth, e.offsetHeight, e.style.transform, e.querySelector('.token-box').style.transform.replace(/\s/g, ''), e.querySelector('.token-box > *').clientWidth, e.querySelector('.token-label').textContent, getComputedStyle(e.querySelector('.token-label')).backgroundColor, getComputedStyle(e).opacity].join('|')]));
+    window.__ansicht = wurzel => {
+      const f = document.querySelector(`${wurzel} [data-uid=w_f]`)?.getBoundingClientRect(), svg = document.querySelector(`${wurzel} .map-drawings-layer, ${wurzel} #debrief-replay-3d-overlay`), strich = svg?.querySelector('path'); if (!f || !strich) return null;
+      const p = strich.getPointAtLength(0).matrixTransform(strich.getScreenCTM());
+      return { zeichen: window.__zeichen(wurzel), formen: window.__formen(svg.children), versatz: Math.round(Math.hypot(f.x + f.width / 2 - p.x, f.y + f.height / 2 - p.y) * 10) / 10, notiz: (e => e.scrollWidth <= e.clientWidth)(document.querySelector(`${wurzel} .token-note`)), haus: document.querySelectorAll(`${wurzel} .map3d-home-station`).length, alt: !!document.querySelector(`${wurzel} [data-uid=w_t] [data-damals]`) };
+    };
+    return { zeichen: window.__zeichen('#tokens-layer'), formen: window.__formen(state.drawings.map(d => drawingShapesSvg(drawingShapes(d, p => geoToScreen(p.lat, p.lng))))) };
+  });
+  // Danach ändern sich Status und Symbolkatalog; die Wiedergabe muss den damaligen Stand zeigen.
+  await ul.evaluate(() => { state.vehicleStatuses = { w_v: 1 }; const s = state.debrief.symbolCatalogSnapshot.symbols.find(s => s.id === 'trupp'); s.svg = s.svg.replace('<svg ', '<svg data-damals="1" '); window.open = () => ({ document: { write(h) { window.__bericht = h; }, close() {} }, print() {} }); window.Debriefing.openDebriefing(); document.getElementById('debrief-share').click(); });
+  const messung = await ul.evaluate(() => [String(window.__formen), String(window.__zeichen), String(window.__ansicht)]);
+  const ansicht = async (seite, wurzel) => {
+    await seite.evaluate(m => ['__formen', '__zeichen', '__ansicht'].forEach((n, i) => { window[n] = (0, eval)(`(${m[i]})`); }), messung);
+    await seite.waitForFunction(w => window.__ansicht(w), wurzel, { timeout: 15000 }); await pause(1000); return seite.evaluate(w => window.__ansicht(w), wurzel);
+  };
+  const zweiD = await ansicht(ul, '#debrief-replay-map'), beimTn = await ansicht(tn, '#debrief-replay-map');
+  const [datei] = await Promise.all([ul.waitForEvent('download', { timeout: 15000 }), ul.evaluate(() => document.getElementById('debrief-html').click())]);
+  const export_ = await kontext.newPage(), ablage = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-export-')); export_.on('pageerror', e => fehlerImBrowser.push(`HTML-Export: ${e.message}`));
+  await datei.saveAs(path.join(ablage, 'export.html')); await export_.goto(`file://${ablage}/export.html`); const html = await ansicht(export_, '#map'); fs.rmSync(ablage, { recursive: true, force: true });
+  await ul.evaluate(() => document.getElementById('debrief-print').click()); await ul.waitForFunction(() => window.__bericht, null, { timeout: 15000 });
+  const bild = await ul.evaluate(async () => {
+    const im = new Image(); im.src = /id="print-map"[^>]*src="([^"]+)"/.exec(window.__bericht)[1]; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const p = x.getImageData(0, 0, c.width, c.height).data; let blau = 0, gelb = 0; for (let i = 0; i < p.length; i += 4) { if (Math.abs(p[i] - 59) < 15 && Math.abs(p[i + 1] - 130) < 15 && p[i + 2] > 225) blau++; if (p[i] > 235 && Math.abs(p[i + 1] - 204) < 15 && p[i + 2] < 60) gelb++; } return { blau, gelb };
+  });
+  await ul.evaluate(() => document.getElementById('debrief-view-3d').click()); const dreiD = await ansicht(ul, '#debrief-replay-map-3d');
+  const obenauf = await ul.evaluate(() => Number(getComputedStyle(document.querySelector('#debrief-replay-map-3d [data-uid=w_f]').closest('.maplibregl-marker')).zIndex) > Number(getComputedStyle(document.getElementById('debrief-replay-3d-overlay')).zIndex));
+  for (const s of [ul, tn]) await s.context().close();
+  return { soll, zweiD, dreiD, beimTn, html, bild, obenauf };
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -290,6 +339,7 @@ async function hauptprogramm() {
     const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const quellenPruefung = kartenquellen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const wiedergabePruefung = wiedergabe(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -687,7 +737,7 @@ async function hauptprogramm() {
         const quelle = /id="print-map"[^>]*src="([^"]+)"/.exec(window.__bericht || '')?.[1]; if (!quelle) return null;
         const im = new Image(); im.src = quelle; if (!await im.decode().then(() => true, () => false)) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
         const p = x.getImageData(0, 0, c.width, c.height).data; let dunkel = 0, notiz = 0;
-        for (let y = 0; y < c.height; y += 2) { let d = 0; for (let q = 0; q < c.width; q += 4) { const i = (y * c.width + q) * 4; if (p[i] < 60 && p[i + 1] < 60 && p[i + 2] < 70) d++; if (p[i] > 95 && p[i] < 145 && p[i + 1] > 35 && p[i + 1] < 75 && p[i + 2] < 45) notiz++; } if (d > c.width / 4 * 0.9) dunkel++; }
+        for (let y = 0; y < c.height; y += 2) { let d = 0; for (let q = 0; q < c.width; q += 4) { const i = (y * c.width + q) * 4; if (p[i] < 60 && p[i + 1] < 60 && p[i + 2] < 70) d++; if (p[i] > 220 && p[i + 1] > 135 && p[i + 1] < 185 && p[i + 2] < 70) notiz++; } if (d > c.width / 4 * 0.9) dunkel++; }
         return { breite: c.width, dunkleZeilen: dunkel, notiz };
       });
     };
@@ -724,6 +774,13 @@ async function hauptprogramm() {
     pruefung('K-56', 'Fällt nur basemap.de aus, springt OpenFreeMap ohne Fehlermeldung ein und gibt danach wieder ab', q.ausfall && q.keinHinweis && q.wiederDa, q);
     pruefung('K-57', '3D startet im gleichen Maßstab wie 2D und zeigt Gebäudekörper, auch der Rückweg passt', q.gebaeude3d && q.massstab && q.zurueck2d, q);
     pruefung('K-58', 'Ebenen aus Altbeständen (Esri-Straßenkarte, Luftbild, Taktik-Brett) werden zur Straßenkarte', q.altbestand, q);
+
+    console.log('── Wiedergabe und HTML-Export');
+    const w = await wiedergabePruefung, wie = JSON.stringify, sichten = [w.zweiD, w.dreiD, w.beimTn, w.html];
+    pruefung('K-62', 'Zeichen sehen in Wiedergabe (2D, 3D, Teilnehmer) und HTML-Export aus wie auf der Hauptkarte und sitzen auf ihrer Koordinate', !w.abbruch && Object.keys(w.soll.zeichen).length === 4 && sichten.every(s => s && wie(s.zeichen) === wie(w.soll.zeichen) && s.versatz <= 1.5 && s.haus === 1), w);
+    pruefung('K-63', 'Zeichnungen haben dort dieselben Formen, Farben und Beschriftungen, Zeichen liegen in 3D darüber', !w.abbruch && w.soll.formen.length >= 9 && sichten.every(s => s && wie(s.formen) === wie(w.soll.formen)) && w.obenauf, w);
+    pruefung('K-64', 'Wiedergabe zeigt damaligen Fahrzeugstatus und damaliges Symbol, Notizen ungekürzt', !w.abbruch && sichten.every(s => s && / · S4\|/.test(s.zeichen.w_f) && s.alt && s.notiz), w);
+    pruefung('K-65', 'Kartenbild für PDF und PNG enthält die Zeichnungen', w.bild?.blau > 500 && w.bild?.gelb > 500, w.bild || w);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

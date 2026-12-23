@@ -155,7 +155,7 @@
             overflow: hidden;
         }
 
-        /* Einzelnes taktisches Zeichen (Hauptkarte, 3D, Einsatzdialog) – siehe map_rendering.js */
+        /* Einzelnes taktisches Zeichen (Hauptkarte, 3D, Einsatzdialog, Debriefing) – siehe map_rendering.js */
         .tactical-token {
             position: absolute;
             transform-origin: center center;
@@ -3422,13 +3422,8 @@
         }
         function refresh3dHomeStationMarker() {
             if (!state.map3d || !state.view3dActive || !state.homeStation) return;
-            const ghSym = resolveSymbolDefinition('geraetehaus');
             if (!state.homeStation3dMarker) {
-                const el = document.createElement('div');
-                el.className = 'map3d-home-station';
-                el.style.cssText = 'width:58px;height:48px;display:block;pointer-events:none;overflow:visible;filter:drop-shadow(0 4px 8px rgba(0,0,0,.85));';
-                el.innerHTML = `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center"><div style="width:54px;height:42px;background:rgba(15,23,42,.96);border:2px solid #ef4444;border-radius:10px;padding:4px;box-sizing:border-box">${ghSym?.svg||''}</div><div style="margin-top:4px;background:rgba(153,27,27,.96);color:white;border:1px solid rgba(252,165,165,.8);border-radius:5px;padding:2px 7px;font:bold 10px Arial;white-space:nowrap">Feuerwehrgerätehaus</div></div>`;
-                state.homeStation3dMarker = new maplibregl.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 1 })
+                state.homeStation3dMarker = new maplibregl.Marker({ element: homeStationElement(), anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 1 })
                     .setLngLat([state.homeStation.lng, state.homeStation.lat]).addTo(state.map3d);
             } else {
                 state.homeStation3dMarker.setLngLat([state.homeStation.lng, state.homeStation.lat]);

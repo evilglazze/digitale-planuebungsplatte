@@ -1,8 +1,8 @@
 /*
  * Gemeinsame Darstellung von taktischen Zeichen und Zeichnungen.
  *
- * Hauptkarte (2D), 3D-Ansicht und die Karten im Einsatzdialog beziehen das Aussehen
- * ausschließlich von hier. Änderungen an Größe, Farben oder Beschriftung wirken damit überall.
+ * Hauptkarte (2D), 3D-Ansicht, die Karten im Einsatzdialog sowie Wiedergabe, Kartenbilder und
+ * HTML-Export des Debriefings beziehen das Aussehen ausschließlich von hier. Änderungen an Größe, Farben oder Beschriftung wirken damit überall.
  *
  * Zeichen:      tokenElement() / fillTokenElement() – das Symbol sitzt mittig auf der Koordinate,
  *               Beschriftung und Notiz hängen darunter und verschieben es nicht.
@@ -34,14 +34,16 @@ function tokenSymbolSize(symbol) {
  *   selected   – Auswahlrahmen anzeigen
  *   fogStudent – verdecktes Zeichen ganz ausblenden (simulierte Teilnehmersicht)
  *   imageBadge – Hinweis auf ein Erkundungsbild anzeigen (3D)
+ *   symbol     – Symbol vorgeben (Debriefing: damaliges Aussehen)
+ *   vehicleStatuses – Fahrzeugstatus vorgeben (Debriefing: damaliger Stand)
  */
 function fillTokenElement(el, token, options = {}) {
-    const symbol = tokenSymbolDefinition(token), size = tokenSymbolSize(symbol);
+    const symbol = options.symbol || tokenSymbolDefinition(token), size = tokenSymbolSize(symbol);
     const width = size.width + 2 * TOKEN_PADDING, height = size.height + 2 * TOKEN_PADDING;
     const rotation = Number(token.rotation) || 0, angle = rotation * Math.PI / 180;
     // Die Beschriftung beginnt unter dem gedrehten Symbol.
     const halfHeight = (Math.abs(height * Math.cos(angle)) + Math.abs(width * Math.sin(angle))) / 2;
-    const status = token.vehicleId ? ` · S${vehicleStatusDefinition(state.vehicleStatuses[token.vehicleId] ?? 2).code}` : '';
+    const status = token.vehicleId ? ` · S${vehicleStatusDefinition((options.vehicleStatuses || state.vehicleStatuses)[token.vehicleId] ?? 2).code}` : '';
 
     el.classList.add('tactical-token');
     el.classList.toggle('selected', !!options.selected);
@@ -67,12 +69,28 @@ function tokenElement(token, options) {
     return fillTokenElement(document.createElement('div'), token, options);
 }
 
-// Zeichen als Leaflet-Symbol für die Karten im Einsatzdialog.
+// Zeichen als Leaflet-Symbol für die Karten im Einsatzdialog und im Debriefing.
 function tokenLeafletIcon(token, options) {
     return L.divIcon({ className: 'token-map-icon', html: tokenElement(token, options), iconSize: [0, 0], iconAnchor: [0, 0] });
 }
 
+// Feuerwehrgerätehaus (3D-Ansicht und Debriefing). Das Symbol sitzt mittig, die Beschriftung hängt darunter.
+function homeStationElement() {
+    const el = document.createElement('div');
+    el.className = 'map3d-home-station';
+    el.style.cssText = 'width:58px;height:48px;display:block;pointer-events:none;overflow:visible;filter:drop-shadow(0 4px 8px rgba(0,0,0,.85));';
+    el.innerHTML = `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center"><div style="width:54px;height:42px;background:rgba(15,23,42,.96);border:2px solid #ef4444;border-radius:10px;padding:4px;box-sizing:border-box">${resolveSymbolDefinition('geraetehaus')?.svg || ''}</div><div style="margin-top:4px;background:rgba(153,27,27,.96);color:white;border:1px solid rgba(252,165,165,.8);border-radius:5px;padding:2px 7px;font:bold 10px Arial;white-space:nowrap">Feuerwehrgerätehaus</div></div>`;
+    return el;
+}
+
+// Die Gestaltungsregeln der Zeichen aus der Seite, für den eigenständigen HTML-Export.
+function tokenStyleRules() {
+    return [...document.styleSheets].flatMap(sheet => { try { return [...sheet.cssRules]; } catch (_) { return []; } })
+        .filter(rule => /^\.(tactical-token|token-)/.test(rule.selectorText || '')).map(rule => rule.cssText).join('\n');
+}
+
 // ---------------------------------------------------------------- Zeichnungen
+// Der HTML-Export des Debriefings übernimmt die Funktionen dieses Abschnitts als Quelltext (drawingExportSource()).
 
 const DRAWING_ZONES = {
     work_zone:  { color: '#EF4444', label: 'ARBEITSBEREICH',   dash: [10, 6] },
@@ -89,14 +107,11 @@ const DRAWING_LINES = {
 const DRAWING_SELECTION = { color: '#F59E0B', width: 7, dash: [7, 5] };
 const DRAWING_FONT = '"Inter", sans-serif';
 
-const drawingTextWidth = (() => {
-    let ctx = null;
-    return (text, size) => {
-        ctx = ctx || document.createElement('canvas').getContext('2d');
-        ctx.font = `bold ${size}px ${DRAWING_FONT}`;
-        return ctx.measureText(text).width;
-    };
-})();
+function drawingTextWidth(text, size) {
+    const ctx = drawingTextWidth.ctx ||= document.createElement('canvas').getContext('2d');
+    ctx.font = `bold ${size}px ${DRAWING_FONT}`;
+    return ctx.measureText(text).width;
+}
 
 function drawingGeoPoints(item) {
     return (item?.type === 'note' ? [item] : (item?.points || []))
@@ -223,7 +238,7 @@ function drawingShapesSvg(shapes) {
     return group;
 }
 
-// Zeichnungen als schreibgeschützte Leaflet-Ebene für die Karten im Einsatzdialog.
+// Zeichnungen als schreibgeschützte Leaflet-Ebene für die Karten im Einsatzdialog und im Debriefing.
 function drawingsLeafletLayer(drawings) {
     const Layer = L.Layer.extend({
         onAdd(map) {
@@ -242,4 +257,11 @@ function drawingsLeafletLayer(drawings) {
         }
     });
     return new Layer();
+}
+
+// Quelltext für Seiten ohne diese Datei: stellt dort drawingsLeafletLayer() bereit.
+function drawingExportSource() {
+    const values = { DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT };
+    return 'const state={};' + Object.entries(values).map(([name, value]) => `const ${name}=${JSON.stringify(value)};`).join('')
+        + [metersBetweenGeo, drawingTextWidth, drawingGeoPoints, drawingZoneRing, drawingShapes, drawingShapesSvg, drawingsLeafletLayer].map(String).join('\n');
 }
