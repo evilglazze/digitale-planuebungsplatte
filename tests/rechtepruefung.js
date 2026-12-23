@@ -299,6 +299,24 @@ async function hauptprogramm() {
     const z3 = (await zeichnungAn(abEl, p => p.removed?.length))?.packet.payload.removed;
     pruefung('P-08', 'AT-06.05', 'Teilnehmer löscht eigene Zeichnung', 'Eigene entfernt, fremde erhalten', JSON.stringify(z3) === '["p_draw_fza"]' ? 'OK' : 'FEHLER', z3 ? `Gelöscht: ${z3.join(', ')}` : 'Keine Löschung empfangen.');
 
+    console.log('\n── Angeschlossene Schlauchleitungen');
+    // Leitung der Übungsleitung vom Fahrzeug A (p_v1) zum Fahrzeug B (p_v2); C steht an keinem der beiden.
+    const leitung = id => ({ id, type: 'hose_b', ownerRole: 'trainer', points: [{ lat: 50.5, lng: 8.5 }, { lat: 50.6, lng: 8.6 }], startUid: 'p_tok_v1', endUid: 'p_tok_v2' });
+    let abH = tn.el.nachrichten.length;
+    ul.paket('DRAWINGS_SYNC', { changed: [leitung('p_hose_1')], removed: [] });
+    await zeichnungAn(abH, p => p.changed?.some(d => d.id === 'p_hose_1'));
+    abH = tn.el.nachrichten.length; let abC = tn.fzc.nachrichten.length;
+    tn.fzc.paket('DRAWINGS_SYNC', { changed: [], removed: ['p_hose_1'] });
+    const kC = await tn.fzc.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'DRAWINGS_SYNC' && m.packet.payload?.correction === true, WARTEZEIT_POSITIV_MS, abC), verteiltC = tn.el.nachrichten.slice(abH).some(m => m.packet?.type === 'DRAWINGS_SYNC');
+    pruefung('N-25', 'AT-06.05', 'Teilnehmer entfernt Leitung an fremdem Fahrzeug', 'Leitung bleibt erhalten', verteiltC ? 'BEFUND' : kC ? 'OK' : 'FEHLER', verteiltC ? 'Die Löschung wurde verteilt.' : kC ? '' : 'Keine Rückmeldung erhalten.');
+    const abA = tn.fza.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [{ ...leitung('p_hose_1'), points: [{ lat: 1, lng: 1 }, { lat: 2, lng: 2 }], startUid: null, endUid: null }], removed: [] });
+    const kA = await tn.fza.warteAuf(m => m.packet?.type === 'DRAWINGS_SYNC' && m.packet.payload?.correction === true, WARTEZEIT_POSITIV_MS, abA);
+    pruefung('N-26', 'AT-06.05', 'Fahrzeugführer verändert fremde Leitung am eigenen Fahrzeug', 'Nur Entfernen ist erlaubt', kA && kA.packet.payload.changed[0]?.endUid === 'p_tok_v2' ? 'OK' : 'BEFUND');
+    abH = tn.el.nachrichten.length;
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [], removed: ['p_hose_1'] });
+    pruefung('P-16', 'AT-06.05', 'Fahrzeugführer entfernt fremde Leitung am eigenen Fahrzeug', 'Wird entfernt', (await zeichnungAn(abH, p => p.removed?.includes('p_hose_1'))) ? 'OK' : 'FEHLER');
+
     console.log('\n── Verdeckte Lage (AT-08.01)');
     const verdecktImFullSync = !!fullSyncAnFza?.packet?.payload?.tokens?.some(t => t.uid === 'p_haz_verdeckt');
     pruefung('N-22', 'AT-08.01', 'Verdecktes Zeichen wird nicht an Teilnehmer übertragen', 'Teilnehmer erhalten verdeckte Zeichen nicht', fullSyncAnFza ? (verdecktImFullSync ? 'BEFUND' : 'OK') : 'FEHLER',

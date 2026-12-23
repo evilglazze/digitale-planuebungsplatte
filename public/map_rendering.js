@@ -113,6 +113,68 @@ function drawingTextWidth(text, size) {
     return ctx.measureText(text).width;
 }
 
+// Schlauchlängen in Metern. Die Länge einer Leitung wird immer aus ihrem Verlauf berechnet und nie gespeichert.
+const HOSE_TYPES = { hose_b: { name: 'B', length: 20 }, hose_c: { name: 'C', length: 15 }, hose: {} };
+
+/*
+ * Länge (ganze Meter) und Anzahl der Schläuche einer Leitung, gemessen in der Ebene und ohne Reserve.
+ * Abweichungen unter einem Meter zählen nicht, sonst würde das Zittern beim Zeichnen die Leitung verlängern.
+ */
+function hoseMeasure(item) {
+    const type = HOSE_TYPES[item?.type], points = type ? drawingGeoPoints(item) : [];
+    if (points.length < 2) return null;
+    const cache = hoseMeasure.cache ||= new WeakMap(), first = points[0], last = points[points.length - 1];
+    const key = [item.type, points.length, first.lat, first.lng, last.lat, last.lng].join();
+    if (cache.get(item)?.key === key) return cache.get(item).result;
+    const degree = 6371000 * Math.PI / 180, shrink = Math.cos(first.lat * Math.PI / 180);
+    const path = points.map(p => ({ x: (p.lng - first.lng) * degree * shrink, y: (p.lat - first.lat) * degree }));
+    const keep = new Set([0, path.length - 1]), open = [[0, path.length - 1]];
+    while (open.length) {
+        const [from, to] = open.pop(), a = path[from], dx = path[to].x - a.x, dy = path[to].y - a.y, square = dx * dx + dy * dy;
+        let farthest = 0, at = -1;
+        for (let i = from + 1; i < to; i++) {
+            const p = path[i], t = square ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / square)) : 0;
+            const distance = Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+            if (distance > farthest) { farthest = distance; at = i; }
+        }
+        if (farthest >= 1) { keep.add(at); open.push([from, at], [at, to]); }
+    }
+    const corners = [...keep].sort((a, b) => a - b).map(i => path[i]);
+    const meters = Math.round(corners.reduce((sum, p, i) => i ? sum + Math.hypot(p.x - corners[i - 1].x, p.y - corners[i - 1].y) : 0, 0));
+    const count = type.length ? Math.max(1, Math.ceil(meters / type.length)) : 0;
+    const result = { meters, count, text: `${meters} m${count ? ` · ${count} ${count === 1 ? 'Schlauch' : 'Schläuche'}` : ''}` };
+    cache.set(item, { key, result });
+    return result;
+}
+
+// Mitte eines Linienzugs in Bildpunkten, entlang der Linie gemessen.
+function pathMiddle(points) {
+    const lengths = points.map((p, i) => i ? Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0), total = lengths.reduce((a, b) => a + b, 0);
+    let rest = total / 2;
+    for (let i = 1; i < points.length; i++) {
+        if (rest <= lengths[i] && lengths[i] > 0) {
+            const t = rest / lengths[i], a = points[i - 1], b = points[i];
+            return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, total };
+        }
+        rest -= lengths[i];
+    }
+    return { x: points[0].x, y: points[0].y, total };
+}
+
+/*
+ * Setzt angeschlossene Leitungsenden (startUid/endUid) auf die aktuelle Position ihrer Zeichen. Der Server führt
+ * die Enden nach derselben Regel nach (alignHoseEnds() in server.js), deshalb wird dafür nichts übertragen.
+ */
+function alignHoseEnds(drawings, tokens) {
+    for (const item of drawings || []) {
+        if (!HOSE_TYPES[item?.type] || !(item.points?.length >= 2)) continue;
+        for (const [uid, index] of [[item.startUid, 0], [item.endUid, item.points.length - 1]]) {
+            const token = uid && (tokens || []).find(t => t.uid === uid);
+            if (token && !token.hidden && Number.isFinite(token.lat) && Number.isFinite(token.lng)) item.points[index] = { lat: token.lat, lng: token.lng };
+        }
+    }
+}
+
 function drawingGeoPoints(item) {
     return (item?.type === 'note' ? [item] : (item?.points || []))
         .filter(pt => pt && pt.lat != null && pt.lng != null)
@@ -167,6 +229,12 @@ function drawingShapes(item, project) {
     if (points.length < 2) return [];
     const line = DRAWING_LINES[item.type] || DRAWING_LINES.pen;
     const shapes = [{ kind: 'path', points, stroke: color, width: line.width, dash: line.dash }];
+    const hose = hoseMeasure(item);
+    if (hose) {
+        // Beschriftung in der Mitte der Leitung, sofern diese auf dem Bildschirm lang genug ist
+        const text = `${HOSE_TYPES[item.type].name ? `${HOSE_TYPES[item.type].name} · ` : ''}${hose.text}`, width = drawingTextWidth(text, 11) + 12, middle = pathMiddle(points);
+        if (middle.total >= width + 24) shapes.push({ kind: 'badge', x: middle.x - width / 2, y: middle.y - 9, width, height: 18, radius: 5, text, size: 11, stroke: color, strokeWidth: 1.5, color: '#F8FAFC', fill: 'rgba(15,23,42,0.92)' });
+    }
     if (item.type === 'arrow') {
         const from = points[points.length - 2], to = points[points.length - 1];
         const angle = Math.atan2(to.y - from.y, to.x - from.x), length = 15;
@@ -261,7 +329,7 @@ function drawingsLeafletLayer(drawings) {
 
 // Quelltext für Seiten ohne diese Datei: stellt dort drawingsLeafletLayer() bereit.
 function drawingExportSource() {
-    const values = { DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT };
+    const values = { DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT, HOSE_TYPES };
     return 'const state={};' + Object.entries(values).map(([name, value]) => `const ${name}=${JSON.stringify(value)};`).join('')
-        + [metersBetweenGeo, drawingTextWidth, drawingGeoPoints, drawingZoneRing, drawingShapes, drawingShapesSvg, drawingsLeafletLayer].map(String).join('\n');
+        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, drawingShapes, drawingShapesSvg, drawingsLeafletLayer].map(String).join('\n');
 }

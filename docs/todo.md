@@ -51,7 +51,9 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ### 1b. Nutzen für die Ausbildung
 
-- [ ] Schlauchleitungen mit Länge und Anzahl der Schläuche, Andocken der Enden an Zeichen mit Fahrzeugsperre, dazu ein Messwerkzeug (Plan: `docs/plan-schlauchlaengen.md`)
+- [x] Schlauchleitungen mit Länge und Anzahl der Schläuche (K-68, Plan: `docs/plan-schlauchlaengen.md`); manueller Test steht noch aus
+- [x] Leitungsenden rasten an Zeichen ein, angeschlossene Fahrzeuge und Hydranten sind gesperrt (K-69 bis K-71, S-45 bis S-47, N-25, N-26); manueller Test steht noch aus
+- [ ] Messwerkzeug (Etappe C in `docs/plan-schlauchlaengen.md`)
 - [ ] Maßstäblicher Fahrzeugumriss beim Heranzoomen (Länge und Breite je Fahrzeugtyp)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 

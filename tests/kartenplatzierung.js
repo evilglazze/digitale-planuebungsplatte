@@ -297,7 +297,7 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
     state.homeStation = { ...state.homeStation, ...q(-20, 45) };
     state.tokens = [zeichen('w_f', fahrzeug, q(-40, 20), { label: 'Florian', vehicleId: 'w_v', note: 'Innenangriff im ersten Obergeschoss über den Treppenraum', rotation: 30 }), zeichen('w_t', 'trupp', q(35, 25), { label: 'Trupp', scale: 1.5 }), zeichen('w_h', 'trupp', q(40, -30), { label: 'Versteckt', hidden: true }), zeichen('w_u', 'gibt-es-nicht', q(-40, -30), { label: 'Fremd' })];
     const linie = (id, type, points, zusatz) => ({ id, type, color: '#3B82F6', points, ...zusatz });
-    state.drawings = [linie('1', 'pen', [q(-40, 20), q(-10, 30)]), linie('2', 'cordon', [q(0, 0), q(15, 0)]), linie('3', 'hose_b', [q(-30, -10), q(20, -15)]), linie('4', 'arrow', [q(0, -20), q(10, -25), q(30, -10)]), { id: '5', type: 'note', text: 'Sammelplatz', color: '#F59E0B', ...q(20, 5) }];
+    state.drawings = [linie('1', 'pen', [q(-40, 20), q(-10, 30)]), linie('2', 'cordon', [q(0, 0), q(15, 0)]), linie('3', 'hose_b', [q(-45, -10), q(35, -15)]), linie('4', 'arrow', [q(0, -20), q(10, -25), q(30, -10)]), { id: '5', type: 'note', text: 'Sammelplatz', color: '#F59E0B', ...q(20, 5) }];
     state.vehicleStatuses = { w_v: 4 }; renderAllTokens(); redrawCanvas();
     window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Probe', address: '' } }, 'Übungsleitung');
     // Messung für alle Ansichten: Aussehen je Zeichen, Formen der Zeichnungen, Abstand zwischen Symbolmitte und Koordinate
@@ -359,6 +359,93 @@ async function ebenen(browser, basis, fehlerImBrowser) {
   return { striche, beimZeichnen, fertig, unterwegs, verschoben, fenster, lagebild };
 }
 
+// Schlauchleitungen: Länge und Anzahl, Einrasten der Enden mit Maus und Finger, Fahrzeugsperre und mitwandernde Enden.
+async function schlaeuche(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Schläuche: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Schlauch', { hasTouch: true });
+  // Rechnung: Anzahl aufgerundet, Zittern unter 1 m zählt nicht, die Karte (Zoomstufe) spielt keine Rolle
+  const rechnung = await ul.evaluate(() => {
+    const grad = 6371000 * Math.PI / 180, linie = (type, ...punkte) => ({ id: 'r', type, points: punkte.map(([ost, nord]) => ({ lat: 50 + nord / grad, lng: 8 + ost / grad / Math.cos(50 * Math.PI / 180) })) });
+    const zitternd = Array.from({ length: 175 }, (_, i) => [i / 2, i % 2 ? 0.4 : -0.4]);
+    return [linie('hose_b', [0, 0], [87, 0]), linie('hose_b', [0, 0], [20, 0]), linie('hose_b', [0, 0], [21, 0]), linie('hose_c', [0, 0], [30, 0], [30, 16]), linie('hose_b', ...zitternd), linie('hose', [0, 0], [50, 0])].map(d => hoseMeasure(d).text);
+  });
+  // Lage: Hydrant links, HLF rechts, Verteiler unten, verdecktes Zeichen oben
+  await ul.evaluate(() => {
+    const m = state.map.getCenter(), z = state.map.latLngToContainerPoint(m), ort = (x, y) => { const g = state.map.containerPointToLatLng([z.x + x, z.y + y]); return { lat: g.lat, lng: g.lng }; };
+    const zeichen = (uid, symbolId, label, x, y, mehr = {}) => ({ uid, symbolId, label, ...ort(x, y), note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', ...mehr });
+    state.homeStation = { ...state.homeStation, lat: m.lat + 0.01 }; updateHomeStationOverlayPosition();
+    state.tokens = [zeichen('h_hyd', 'ohydrant', 'Hydrant', -200, 0), zeichen('h_hlf', 'hlf20', 'HLF 20', 150, 0), zeichen('h_vt', 'verteiler', 'Verteiler', 0, 160, { ownerRole: 'student', ownerName: 'Schlauch' }), zeichen('h_weg', 'uhydrant', 'Verdeckt', 0, -150, { hidden: true })];
+    renderAllTokens(); broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true)); broadcastLiveSync('ALARM_RECEIVED', { dispatch: { ...canonicalDispatch(state.dispatch), keyword: 'Schlauch' } });
+  });
+  await tn.waitForFunction(() => state.tokens.length === 4, null, { timeout: 5000 });
+  // Beide Fenster auf denselben Ausschnitt; Stelle eines Zeichens im Fenster
+  const sicht = await ul.evaluate(() => ({ m: state.map.getCenter(), z: state.map.getZoom() }));
+  await tn.evaluate(s => { document.querySelectorAll('[id$="-modal"]').forEach(e => e.classList.add('hidden')); state.map.setView(s.m, s.z, { animate: false }); }, sicht); await pause(400);
+  const ort = (s, uid, dx = 0, dy = 0) => s.evaluate(([uid, dx, dy]) => { const t = state.tokens.find(t => t.uid === uid), p = geoToScreen(t.lat, t.lng), r = document.getElementById('board-container').getBoundingClientRect(); return { x: r.left + p.x + dx, y: r.top + p.y + dy }; }, [uid, dx, dy]);
+  const ziehen = async (s, von, nach) => { await s.mouse.move(von.x, von.y); await s.mouse.down(); await s.mouse.move(nach.x, nach.y, { steps: 12 }); await pause(80); };
+  const letzte = s => s.evaluate(() => { const d = state.drawings.at(-1); return d && { id: d.id, start: d.startUid || null, ende: d.endUid || null, text: hoseMeasure(d)?.text, anfang: d.points[0], schluss: d.points.at(-1), punkte: d.points.length, extra: 'touch' in d }; });
+  const lage = (s, uid) => s.evaluate(uid => { const t = state.tokens.find(t => t.uid === uid); return { lat: t.lat, lng: t.lng }; }, uid);
+  const gleich = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-9 && Math.abs(a.lng - b.lng) < 1e-9;
+  // 1. Maus: neben der Mitte ansetzen und loslassen, beide Enden rasten ein
+  await ul.evaluate(() => setActiveTool('hose_b'));
+  await ziehen(ul, await ort(ul, 'h_hyd', 12, 8), await ort(ul, 'h_hlf', -14, 6));
+  const markiert = await ul.evaluate(() => [...document.querySelectorAll('.hose-dock-target')].map(e => e.dataset.uid).join());
+  await ul.mouse.up(); await pause(400);
+  const maus = await letzte(ul), markierungWeg = await ul.evaluate(() => !document.querySelector('.hose-dock-target'));
+  const angedockt = maus?.start === 'h_hyd' && maus.ende === 'h_hlf' && gleich(maus.anfang, await lage(ul, 'h_hyd')) && gleich(maus.schluss, await lage(ul, 'h_hlf')) && !maus.extra;
+  // 2. Verdecktes Zeichen und freie Stelle: kein Einrasten
+  await ziehen(ul, await ort(ul, 'h_weg'), await ort(ul, 'h_weg', 170, 0)); await ul.mouse.up(); await pause(300);
+  const frei = await letzte(ul);
+  await ul.evaluate(id => { state.drawings = state.drawings.filter(d => d.id !== id); broadcastDrawingRemoval([id]); setActiveTool('select'); }, frei.id);
+  // 3. Finger im Teilnehmerfenster: HLF -> Verteiler, weiter neben der Mitte als mit der Maus
+  await tn.evaluate(() => setActiveTool('hose_c'));
+  const cdp = await tn.context().newCDPSession(tn), tippen = async (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+  const a = await ort(tn, 'h_hlf', 10, 10), b = await ort(tn, 'h_vt', 30, -22);
+  await tippen('touchStart', a); for (let i = 1; i <= 10; i++) await tippen('touchMove', { x: a.x + (b.x - a.x) * i / 10, y: a.y + (b.y - a.y) * i / 10 }); await tippen('touchEnd'); await pause(400);
+  const finger = await letzte(tn); await tn.evaluate(() => setActiveTool('select'));
+  if (bild) await ul.screenshot({ path: bild });
+  await ul.evaluate(() => { window.__hinweis = false; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (/angeschlossen/.test(n.textContent)) window.__hinweis = true; }))).observe(document.getElementById('toast-container'), { childList: true }); });
+  // 4. Sperre in 2D und 3D, auch für die Übungsleitung, und der Server selbst
+  const vorher = await lage(ul, 'h_hlf'), hydrant = await lage(ul, 'h_hyd');
+  await ziehen(ul, await ort(ul, 'h_hlf'), await ort(ul, 'h_hlf', 60, 40)); await ul.mouse.up(); await pause(300);
+  const hinweis = await ul.evaluate(() => window.__hinweis), gesperrt2d = gleich(await lage(ul, 'h_hlf'), vorher);
+  await ziehen(ul, await ort(ul, 'h_hyd'), await ort(ul, 'h_hyd', -40, 40)); await ul.mouse.up(); await pause(300);
+  const hydrantFest = gleich(await lage(ul, 'h_hyd'), hydrant);
+  await ul.evaluate(() => broadcastLiveSync('TOKEN_MOVED', { uid: 'h_hlf', lat: 50, lng: 8, final: true })); await pause(400);
+  const gesperrtServer = gleich(await lage(tn, 'h_hlf'), vorher);
+  // 5. Der Verteiler bleibt beweglich, das Leitungsende wandert in beiden Fenstern mit
+  const cVorher = (await letzte(tn))?.text;
+  await ziehen(tn, await ort(tn, 'h_vt'), await ort(tn, 'h_vt', -120, 60));
+  const unterwegs = gleich((await letzte(tn)).schluss, await lage(tn, 'h_vt')); await tn.mouse.up(); await pause(500);
+  const mitwandern = unterwegs && (await letzte(tn)).text !== cVorher && gleich((await letzte(ul)).schluss, await lage(ul, 'h_vt')) && gleich(await lage(ul, 'h_vt'), await lage(tn, 'h_vt'));
+  const debrief = await ul.evaluate(() => { const d = state.debrief; return { texte: d.events.filter(e => e.type === 'DRAWINGS_SYNC').map(e => e.label), ende: d.snapshots.at(-1).state.drawings.find(x => x.type === 'hose_c')?.points.at(-1) }; });
+  const imDebrief = gleich(debrief.ende, await lage(ul, 'h_vt'));
+  // 6. 3D: gleiche Beschriftung, Fahrzeug bleibt stehen
+  await ul.evaluate(() => document.getElementById('btn-map-view-3d').click());
+  await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size >= 3 && document.querySelector('#map3d-drawings-overlay text'), null, { timeout: 60000 }).catch(() => {});
+  await pause(1500);
+  const texte3d = await ul.evaluate(() => [...document.querySelectorAll('#map3d-drawings-overlay text')].map(t => t.textContent));
+  const mitte = await ul.evaluate(() => { const r = state.map3dMarkers.get('h_hlf')?.getElement().getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (mitte) { await ziehen(ul, mitte, { x: mitte.x + 70, y: mitte.y + 30 }); await ul.mouse.up(); await pause(400); }
+  const gesperrt3d = !!mitte && gleich(await lage(ul, 'h_hlf'), vorher) && await ul.evaluate(() => { const p = state.map3dMarkers.get('h_hlf').getLngLat(), t = state.tokens.find(t => t.uid === 'h_hlf'); return Math.abs(p.lat - t.lat) < 1e-9; });
+  if (bild) await ul.screenshot({ path: bild.replace('.png', '_3d.png') });
+  await ul.evaluate(() => document.getElementById('btn-map-view-2d').click()); await pause(500);
+  // 7. Leitungen entfernt: Fahrzeug wieder beweglich
+  await ul.evaluate(() => { const ids = state.drawings.map(d => d.id); state.drawings = []; redrawCanvas(); broadcastDrawingRemoval(ids); }); await pause(300);
+  await ziehen(ul, await ort(ul, 'h_hlf'), await ort(ul, 'h_hlf', 60, 40)); await ul.mouse.up(); await pause(400);
+  const wiederFrei = !gleich(await lage(ul, 'h_hlf'), vorher) && gleich(await lage(ul, 'h_hlf'), await lage(tn, 'h_hlf'));
+  await ul.context().close(); await tn.context().close();
+  return { rechnung, markiert, markierungWeg, angedockt, maus, frei, finger, hinweis, gesperrt2d, hydrantFest, gesperrtServer, mitwandern, debrief, imDebrief, texte3d, gesperrt3d, wiederFrei };
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -374,6 +461,8 @@ async function hauptprogramm() {
     const wiedergabePruefung = wiedergabe(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ebenenPruefung = ebenen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    // Erst nach dem Netzausfall, weil K-47 eine Zeitspanne misst und zusätzliche Fenster den Rechner auslasten.
+    const schlauchPruefung = ausfallPruefung.then(() => schlaeuche(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message, rechnung: [], texte3d: [] }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const seite = await kontext.newPage();
@@ -718,7 +807,7 @@ async function hauptprogramm() {
       const z = (uid, x, y, e) => ({ uid, ...g(x, y), note: '', rotation: 0, scale: 1, hidden: false, revealMode: 'auto', ownerRole: 'trainer', ...e });
       state.tokens = [z('g1', -170, -110, { symbolId: 'hlf20', label: 'HLF 20', note: 'Riegelstellung' }), z('g2', 150, -110, { symbolId: 'vollbrand', label: 'Vollbrand', scale: 1.5 }), z('g3', -170, 90, { symbolId: 'trupp', label: 'Angriffstrupp', rotation: 60 }), z('g4', 160, 110, { symbolId: 'vu', label: 'VU', hidden: true })];
       const d = (id, type, ...p) => ({ id, type, color: '#EF4444', ownerRole: 'trainer', ownerName: 'Übungsleitung', points: p.map(q => g(...q)) });
-      state.drawings = [d('z1', 'hose_b', [-220, -20], [-60, -20]), d('z2', 'hose_c', [-220, 0], [-60, 0]), d('z3', 'arrow', [-40, 150], [60, 100]), d('z4', 'work_zone', [20, 0], [70, 0]), d('z5', 'cordon', [20, 0], [110, 0]), d('z6', 'pen', [-60, -150], [-30, -170], [0, -150]), { id: 'z7', type: 'note', text: 'Bereitstellung', color: '#F59E0B', ownerRole: 'trainer', ...g(-40, 190) }];
+      state.drawings = [d('z1', 'hose_b', [-260, -30], [-50, -30]), d('z2', 'hose_c', [-260, 0], [-50, 0]), d('z3', 'arrow', [-40, 150], [60, 100]), d('z4', 'work_zone', [20, 0], [70, 0]), d('z5', 'cordon', [20, 0], [110, 0]), d('z6', 'pen', [-60, -150], [-30, -170], [0, -150]), { id: 'z7', type: 'note', text: 'Bereitstellung', color: '#F59E0B', ownerRole: 'trainer', ...g(-40, 190) }];
       state.drawings.forEach(i => { if (DRAWING_ZONES[i.type]) i.radiusMeters = metersBetweenGeo(i.points[0].lat, i.points[0].lng, i.points[1].lat, i.points[1].lng); });
       state.selectedTokenId = null; state.selectedDrawingId = null; renderAllTokens(); redrawCanvas();
     });
@@ -757,7 +846,9 @@ async function hauptprogramm() {
     await ul.evaluate(() => { document.getElementById('new-mission-modal')?.classList.add('hidden'); });
     const aussehen = Object.values(ansichten).map(a => a.aussehen.join('\n')), abstaende = Object.fromEntries(Object.entries(ansichten).map(([k, a]) => [k, [a.zeichen, a.zeichnungen].map(v => v == null ? null : Math.round(v * 10) / 10)]));
     pruefung('K-38', 'Zeichen sehen in Hauptkarte, 3D und Einsatzdialog gleich aus, das Symbol sitzt auf der Koordinate', aussehen.every(a => a === aussehen[0]) && ansichten.haupt.aussehen.every(a => a && a.split('|').at(-3) === 'true') && Object.values(ansichten).every(a => a.zeichen <= 1.5) && ansichten.haupt.aussehen[1].includes(vorschau.html), { abstaende, gleich: aussehen.map(a => a === aussehen[0]) });
-    pruefung('K-39', 'Zeichnungen sehen in 3D und Einsatzdialog gleich aus und liegen an ihrer Koordinate', ['3d', 'editor', 'pruefen'].every(k => ansichten[k].anzahl === 7 && ansichten[k].zeichnungen <= 1.5 && ansichten[k].formen === ansichten['3d'].formen) && vorschau.zeichnungen === 7 && auswahl3d === 1, { abstaende, anzahl: Object.values(ansichten).map(a => a.anzahl), vorschau: vorschau.zeichnungen, auswahl3d });
+    // Die Übersicht „Prüfen“ zoomt weiter heraus: Kurze Leitungen haben dort keine Längenangabe.
+    const ohneLaenge = formen => String(formen).replace(/;rect,[^;|]*;text,,,,[BC] · [^;|]*/g, '');
+    pruefung('K-39', 'Zeichnungen sehen in 3D und Einsatzdialog gleich aus und liegen an ihrer Koordinate', ['3d', 'editor', 'pruefen'].every(k => ansichten[k].anzahl === 7 && ansichten[k].zeichnungen <= 1.5 && ohneLaenge(ansichten[k].formen) === ohneLaenge(ansichten['3d'].formen)) && ansichten.editor.formen === ansichten['3d'].formen && ['B', 'C'].every(t => new RegExp(`${t} · \\d+ m · \\d+ Schl`).test(ansichten['3d'].formen)) && vorschau.zeichnungen === 7 && auswahl3d === 1, { abstaende, anzahl: Object.values(ansichten).map(a => a.anzahl), vorschau: vorschau.zeichnungen, auswahl3d, formen: Object.values(ansichten).map(a => a.formen) });
     pruefung('K-40', 'Einsatzdialog: Gezogenes Zeichen bleibt am Zeiger', nah(abgelegt, [griff[0] + 30, griff[1] + 25], 3), { abgelegt, griff });
 
     // Kartenbild im Debriefing-PDF: zeigt nach dem Verschieben die ganze Fläche, auch in 3D, Notizen sind lesbar
@@ -812,12 +903,17 @@ async function hauptprogramm() {
     console.log('── Wiedergabe und HTML-Export');
     const w = await wiedergabePruefung, wie = JSON.stringify, sichten = [w.zweiD, w.dreiD, w.beimTn, w.html];
     pruefung('K-62', 'Zeichen sehen in Wiedergabe (2D, 3D, Teilnehmer) und HTML-Export aus wie auf der Hauptkarte und sitzen auf ihrer Koordinate', !w.abbruch && Object.keys(w.soll.zeichen).length === 4 && sichten.every(s => s && wie(s.zeichen) === wie(w.soll.zeichen) && s.versatz <= 1.5 && s.haus === 1), w);
-    pruefung('K-63', 'Zeichnungen haben dort dieselben Formen, Farben und Beschriftungen, Zeichen liegen in 3D darüber', !w.abbruch && w.soll.formen.length >= 9 && sichten.every(s => s && wie(s.formen) === wie(w.soll.formen)) && w.obenauf, w);
+    pruefung('K-63', 'Zeichnungen haben dort dieselben Formen, Farben und Beschriftungen, Zeichen liegen in 3D darüber', !w.abbruch && w.soll.formen.length >= 9 && w.soll.formen.some(f => /B · \d+ m · \d+ Schl/.test(f)) && sichten.every(s => s && wie(s.formen) === wie(w.soll.formen)) && w.obenauf, w);
     pruefung('K-64', 'Wiedergabe zeigt damaligen Fahrzeugstatus und damaliges Symbol, Notizen ungekürzt', !w.abbruch && sichten.every(s => s && / · S4\|/.test(s.zeichen.w_f) && s.alt && s.notiz), w);
     pruefung('K-65', 'Kartenbild für PDF und PNG enthält die Zeichnungen', w.bild?.blau > 500 && w.bild?.gelb > 500, w.bild || w);
 
     const ebene = await ebenenPruefung, bilder = ['beimZeichnen', 'fertig', 'unterwegs', 'verschoben', 'fenster', 'lagebild'].map(k => ebene[k]);
     pruefung('K-66', 'Hauptkarte in 2D: Zeichnungen verdecken keine Beschriftung und bleiben beim Zeichnen, Verschieben und im Lagebild an ihrer Stelle', ebene.striche === 1 && bilder.every(b => b && b.auf === 0 && b.alle > 300 && b.versatz <= 2), ebene);
+    const schlauch = await schlauchPruefung;
+    pruefung('K-68', 'Schlauchleitungen: Länge und Anzahl stimmen, Zittern beim Zeichnen zählt nicht, 2D und 3D zeigen dieselbe Beschriftung', JSON.stringify(schlauch.rechnung) === JSON.stringify(['87 m · 5 Schläuche', '20 m · 1 Schlauch', '21 m · 2 Schläuche', '46 m · 4 Schläuche', '87 m · 5 Schläuche', '50 m']) && schlauch.texte3d.includes(`B · ${schlauch.maus?.text}`), schlauch);
+    pruefung('K-69', 'Schlauchenden rasten mit Maus und Finger an Zeichen ein, nicht an verdeckten', schlauch.markiert === 'h_hlf' && schlauch.markierungWeg && schlauch.angedockt && schlauch.finger?.start === 'h_hlf' && schlauch.finger.ende === 'h_vt' && !schlauch.finger.extra && !schlauch.frei?.start && !schlauch.frei?.ende, schlauch);
+    pruefung('K-70', 'Angeschlossene Fahrzeuge und Hydranten bleiben in 2D, 3D und auf dem Server stehen, bis die Leitung entfernt ist', schlauch.hinweis && schlauch.gesperrt2d && schlauch.hydrantFest && schlauch.gesperrtServer && schlauch.gesperrt3d && schlauch.wiederFrei, schlauch);
+    pruefung('K-71', 'Ein verschobener Verteiler nimmt das Leitungsende mit, Debriefing nennt Zeichen, Länge und Anzahl', schlauch.mitwandern && schlauch.imDebrief && schlauch.debrief.texte.some(t => /^B-Schlauchleitung eingezeichnet, von Hydrant zu HLF 20 \(\d+ m, \d+ (Schlauch|Schläuche)\)\.$/.test(t)), schlauch);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

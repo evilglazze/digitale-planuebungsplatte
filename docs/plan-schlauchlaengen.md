@@ -1,6 +1,6 @@
 # Plan: Schlauchlängen, Andocken und Messwerkzeug
 
-Stand: 23.12.2026. Status: Vorschlag, noch nicht umgesetzt.
+Stand: 23.12.2026. Status: Etappen A und B umgesetzt, manueller Test steht aus. Etappe C offen.
 
 ## Ziel
 
@@ -23,15 +23,16 @@ Die Länge wird immer aus den Koordinaten berechnet und nicht gespeichert. Beste
 Andocken:
 
 - Beginnt oder endet eine Leitung nahe an einem passenden Zeichen, rastet das Ende auf dessen Position ein. Das Zeichen wird beim Zeichnen hervorgehoben, beim Loslassen ist die Leitung angeschlossen
-- Passende Zeichen: Fahrzeuge, Hydranten und andere Wasserentnahmestellen, Verteiler, Strahlrohre, Trupps
+- Passende Zeichen: Fahrzeuge, Hydranten und andere Wasserentnahmestellen, Verteiler, Tragkraftspritzen, Strahl- und Schaumrohre, Trupps
 - Verdeckte Zeichen docken nie an, sonst verriete das Einrasten ihre Lage
 - Fangbereich in Bildschirmpunkten, per Finger größer als mit der Maus. Außerhalb davon endet die Leitung frei wie bisher
 - Gerastet wird auf die Mitte des Zeichens. Pumpenausgänge und Fahrzeugseiten folgen frühestens mit dem maßstäblichen Fahrzeugumriss
 
 Verhalten angeschlossener Zeichen:
 
-- Fahrzeuge und Wasserentnahmestellen sind gesperrt, solange eine Leitung angeschlossen ist. Ein Versuch zeigt: „Fahrzeug ist angeschlossen. Zuerst die Schlauchleitung entfernen.“
+- Fahrzeuge und Wasserentnahmestellen sind gesperrt, solange eine Leitung angeschlossen ist. Ein Versuch zeigt: „HLF 20“ ist angeschlossen. Zuerst die Schlauchleitung entfernen.
 - Verteiler, Strahlrohre und Trupps bleiben beweglich. Das Leitungsende wandert mit, Länge und Anzahl passen sich an
+- Im Dialog „Neuer Einsatz“ gilt die Sperre nicht, dort wandern alle Leitungsenden mit
 - Wird ein angeschlossenes Zeichen gelöscht, bleibt die Leitung mit freiem Ende liegen
 - Die Sperre gilt auch für die Übungsleitung und wird vom Server geprüft, damit gleichzeitige Aktionen sie nicht umgehen
 - Neues Recht: Wer ein Fahrzeug bewegen darf, darf auch fremde Leitungen an diesem Fahrzeug entfernen. Bisher dürfen Teilnehmende nur eigene Zeichnungen löschen, ein anderer Trupp könnte sonst das Fahrzeug festsetzen

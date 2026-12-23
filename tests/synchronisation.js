@@ -399,6 +399,24 @@ async function hauptprogramm() {
     const [c44, verbunden44] = await anmelden44('UL-Verbunden', { lastSeq: erneut43.seq + 1, savedSeq: erneut43.seq }); c44.abbrechen(); await pause(200);
     const [d44, geladen44] = await anmelden44('UL-Geladen', { lastSeq: erneut43.seq, savedSeq: erneut43.seq });
     pruefung('S-44', 'AT-10.07a', 'Noch nicht gesicherte Ereignisse liefert der Server nach einem Neuladen nach', verbunden44?.missed?.length === 0 && geladen44?.missed?.length === 1 && geladen44.missed[0].packet.payload.changed[0].id === 's_z_ungesichert', JSON.stringify([verbunden44?.missed?.length, geladen44?.missed?.length]));
+    // S-45 bis S-47 Angeschlossene Schlauchleitungen
+    const zeichnungenJetzt = async name => { const c = await neu(name), von = c.nachrichten.length; await c.beitreten(sessionCode, 'student', name); const p = (await c.sync('FULL_SYNC', von))?.packet?.payload; c.schliessen(); return { drawings: p?.drawings || [], tokens: p?.tokens || [] }; };
+    const zeichenAn = (uid, symbolId, lat, mehr = {}) => ({ uid, symbolId, lat, lng: 8.5, label: uid, hidden: false, ownerRole: 'trainer', ...mehr });
+    d44.paket('TOKEN_ADDED', { token: zeichenAn('s_h_fz', 'hlf20', 50.5) }); d44.paket('TOKEN_ADDED', { token: zeichenAn('s_h_vt', 'verteiler', 50.6) }); d44.paket('TOKEN_ADDED', { token: zeichenAn('s_h_weg', 'ohydrant', 50.7, { hidden: true }) });
+    const leitung = (id, startUid, endUid) => ({ id, type: 'hose_b', ownerRole: 'trainer', points: [{ lat: 1, lng: 1 }, { lat: 50.55, lng: 8.6 }, { lat: 2, lng: 2 }], startUid, endUid });
+    d44.paket('DRAWINGS_SYNC', { changed: [leitung('s_h_1', 's_h_fz', 's_h_vt'), leitung('s_h_2', 's_h_weg', 'gibt_es_nicht')], removed: [] }); await pause(200);
+    let hStand = await zeichnungenJetzt('Sync-Schlauch-1'); const [h1, h2] = ['s_h_1', 's_h_2'].map(id => hStand.drawings.find(d => d.id === id));
+    pruefung('S-45', 'AT-06.05', 'Leitungsenden werden an ihre Zeichen gesetzt, verdeckte und unbekannte Zeichen nicht angeschlossen', h1?.points[0].lat === 50.5 && h1.points[1].lat === 50.55 && h1.points[2].lat === 50.6 && !!h2 && !('startUid' in h2) && !('endUid' in h2) && h2.points[0].lat === 1, JSON.stringify([h1, h2]));
+    ab = d44.nachrichten.length;
+    d44.paket('TOKEN_MOVED', { uid: 's_h_fz', lat: 51, lng: 9, final: true }); const sperre1 = await d44.sync('TOKENS_SYNC', ab, p => p.payload?.correction === true); ab = d44.nachrichten.length;
+    d44.paket('TOKENS_SYNC', { changed: [{ uid: 's_h_fz', lat: 51, lng: 9, label: 'Neu' }], removed: [] }); await d44.sync('TOKENS_SYNC', ab);
+    d44.paket('TOKEN_MOVED', { uid: 's_h_vt', lat: 50.65, lng: 8.5, final: true }); await pause(200);
+    hStand = await zeichnungenJetzt('Sync-Schlauch-2'); const hFz = hStand.tokens.find(t => t.uid === 's_h_fz');
+    pruefung('S-46', 'AT-06.05', 'Angeschlossenes Fahrzeug bleibt auch für die Übungsleitung stehen, der Verteiler nimmt das Leitungsende mit', (sperre1?.packet || sperre1)?.payload.changed[0].lat === 50.5 && hFz.lat === 50.5 && hFz.label === 'Neu' && hStand.drawings.find(d => d.id === 's_h_1').points[2].lat === 50.65, JSON.stringify(hFz));
+    d44.paket('TOKENS_SYNC', { changed: [], removed: ['s_h_vt'] }); d44.paket('DRAWINGS_SYNC', { changed: [], removed: ['s_h_2'] }); await pause(150);
+    const nachLoeschen = (await zeichnungenJetzt('Sync-Schlauch-3')).drawings.find(d => d.id === 's_h_1');
+    d44.paket('DRAWINGS_SYNC', { changed: [], removed: ['s_h_1'] }); d44.paket('TOKEN_MOVED', { uid: 's_h_fz', lat: 51, lng: 9, final: true }); await pause(200);
+    pruefung('S-47', 'AT-06.05', 'Gelöschtes Zeichen lässt die Leitung mit freiem Ende stehen; ohne Leitung fährt das Fahrzeug wieder', nachLoeschen?.points[2].lat === 50.65 && (await zeichnungenJetzt('Sync-Schlauch-4')).tokens.find(t => t.uid === 's_h_fz').lat === 51);
     ul = d44;
 
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht

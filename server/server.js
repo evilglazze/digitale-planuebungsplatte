@@ -361,6 +361,32 @@ function sendDrawingCorrection(session, ws, packet, ids = [...drawingIdList((Arr
   const payload = { changed: unique.filter(id => byId.has(id)).map(id => byId.get(id)), removed: unique.filter(id => !byId.has(id)), correction: true, rejectedMessageId: packet.messageId || null };
   send(ws, { kind: 'SYNC', packet: { senderId: 'server', senderRole: 'server', senderName: 'Server', messageId: `correction_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, type: 'DRAWINGS_SYNC', payload, ts: Date.now() } });
 }
+// Schlauchleitungen können an Zeichen angeschlossen sein (startUid/endUid).
+const HOSE_TYPES = new Set(['hose_b', 'hose_c']);
+function hoseEndsAt(drawing, uid) { return HOSE_TYPES.has(drawing?.type) && !!uid && (drawing.startUid === uid || drawing.endUid === uid); }
+// Führt angeschlossene Leitungsenden ihren Zeichen nach. Die Fenster rechnen genauso (alignHoseEnds() in map_rendering.js).
+function alignHoseEnds(session, drawings = session.drawings) {
+  for (const drawing of drawings) {
+    if (!HOSE_TYPES.has(drawing?.type) || !Array.isArray(drawing.points) || drawing.points.length < 2) continue;
+    for (const [uid, index] of [[drawing.startUid, 0], [drawing.endUid, drawing.points.length - 1]]) {
+      const token = uid && session.tokens.get(uid);
+      if (token && !token.hidden && Number.isFinite(token.lat) && Number.isFinite(token.lng)) drawing.points[index] = { lat: token.lat, lng: token.lng };
+    }
+  }
+}
+// Angeschlossen wird nur an vorhandene, nicht verdeckte Zeichen; andere Angaben entfallen, die Leitung endet dort frei.
+function cleanHoseEnds(session, drawing) {
+  for (const key of ['startUid', 'endUid']) {
+    if (drawing[key] === undefined) continue;
+    const token = HOSE_TYPES.has(drawing.type) && typeof drawing[key] === 'string' ? session.tokens.get(drawing[key]) : null;
+    if (!token || token.hidden) delete drawing[key];
+  }
+  if (drawing.startUid && drawing.startUid === drawing.endUid) delete drawing.endUid;
+}
+// Fahrzeuge und Wasserentnahmestellen bleiben stehen, solange eine Leitung angeschlossen ist.
+function isHoseLocked(session, token) {
+  return session.drawings.some(d => hoseEndsAt(d, token.uid)) && (getVehicleTypeIds().has(token.symbolId) || getTacticalSymbolCategory(token.symbolId) === 'water');
+}
 // Wendet neue, geänderte (changed: vollständige Zeichnungen) und gelöschte (removed: IDs) Zeichnungen einzeln auf den
 // Serverstand an. Teilnehmende dürfen nur eigene anlegen, ändern und löschen. Rückgabe: true = Ergebnis verteilen.
 function applyDrawingPacket(session, ws, packet) {
@@ -371,6 +397,8 @@ function applyDrawingPacket(session, ws, packet) {
     return false;
   }
   const mayEdit = drawing => trainer || isStudentDrawingOf(drawing, ws.meta.username);
+  // Wer ein Fahrzeug bewegen darf, darf es auch abkuppeln: fremde Leitungen an diesem Fahrzeug entfernen.
+  const mayDisconnect = drawing => HOSE_TYPES.has(drawing.type) && [drawing.startUid, drawing.endUid].some(uid => { const token = uid && session.tokens.get(uid); return token && getVehicleTypeIds().has(token.symbolId) && mayEditToken(session, ws, token); });
   const changed = [], removed = [], refused = [];
   for (const raw of Array.isArray(payload.changed) ? payload.changed : []) {
     if (!raw || typeof raw !== 'object' || !drawingIdList([raw.id]).length) continue;
@@ -379,13 +407,14 @@ function applyDrawingPacket(session, ws, packet) {
     if (index < 0 ? session.removedDrawingIds?.has(raw.id) : !mayEdit(session.drawings[index])) { refused.push(raw.id); continue; }
     const drawing = JSON.parse(JSON.stringify(trainer ? raw : { ...raw, ownerRole: 'student', ownerName: ws.meta.username }));
     dropScreenPoints([drawing]);
+    cleanHoseEnds(session, drawing); alignHoseEnds(session, [drawing]);
     if (index < 0) session.drawings.push(drawing); else session.drawings[index] = drawing;
     changed.push(drawing);
   }
   for (const id of new Set(drawingIdList(payload.removed))) {
     const existing = session.drawings.find(d => d.id === id);
     if (!existing) continue;
-    if (!mayEdit(existing)) { refused.push(id); continue; }
+    if (!mayEdit(existing) && !mayDisconnect(existing)) { refused.push(id); continue; }
     session.drawings = session.drawings.filter(d => d !== existing);
     (session.removedDrawingIds ||= new Set()).add(id);
     removed.push(id);
@@ -463,7 +492,9 @@ function applyTokenPacket(session, ws, packet) {
       return reject(message ? syncRejectReasonCode(message) : 'TOKEN_NOT_EDITABLE', message, { tokenId: payload.uid, symbolId: existing.symbolId || null });
     }
     if (!Number.isFinite(payload.lat) || !Number.isFinite(payload.lng)) return reject('INVALID_POSITION', '', { tokenId: payload.uid });
+    if (isHoseLocked(session, existing)) return reject('TOKEN_HOSE_LOCKED', payload.final === true ? 'Hier ist ein Schlauch angeschlossen. Zuerst die Schlauchleitung entfernen.' : '', { tokenId: payload.uid });
     Object.assign(existing, { lat: payload.lat, lng: payload.lng });
+    alignHoseEnds(session);
     const { tokens, x, y, fromX, fromY, ...move } = payload;
     packet.payload = move;
     return true;
@@ -480,6 +511,7 @@ function applyTokenPacket(session, ws, packet) {
       if (['uid', 'x', 'y', '__proto__'].includes(key) || (!trainer && STUDENT_LOCKED_TOKEN_FIELDS.has(key))) continue;
       patch[key] = JSON.parse(JSON.stringify(value));
     }
+    if (['lat', 'lng'].some(key => key in patch && patch[key] !== existing[key]) && isHoseLocked(session, existing)) { delete patch.lat; delete patch.lng; refused.push(raw.uid); if (Object.keys(patch).length < 2) continue; }
     Object.assign(existing, patch);
     changed.push(patch);
   }
@@ -496,6 +528,7 @@ function applyTokenPacket(session, ws, packet) {
   // Aufdeckungen und Kataloghinweise stammen ausschließlich von der Übungsleitung.
   const meta = {};
   if (trainer) for (const key of ['manualReveal', 'autoReveal', 'revealed', 'explorer', 'catalogRefresh']) if (payload[key] !== undefined) meta[key] = payload[key];
+  alignHoseEnds(session);
   packet.payload = { ...meta, changed, removed };
   return true;
 }

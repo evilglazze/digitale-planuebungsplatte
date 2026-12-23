@@ -207,6 +207,12 @@
             background: rgba(245, 158, 11, 0.14);
             border-radius: 6px;
         }
+        /* Zeichen, an das eine Schlauchleitung beim Loslassen angeschlossen wird */
+        .tactical-token.hose-dock-target .token-box {
+            outline: 3px solid #22C55E;
+            outline-offset: 3px;
+            border-radius: 6px;
+        }
         .tactical-token.hidden-fog-trainer {
             opacity: 0.45;
             filter: grayscale(35%);
@@ -3270,7 +3276,7 @@
             if (!kind || !id) { box?.classList.add('hidden'); refresh3dTacticalContent(); return; }
             let label = 'Auswahl', token = null;
             if (kind === 'token') { token = state.tokens.find(x => x.uid === id); label = token?.label || symbolNameFor3d(token?.symbolId); }
-            else { const drawing = state.drawings.find(x => x.id === id); label = drawingTypeLabel(drawing?.type); }
+            else { const drawing = state.drawings.find(x => x.id === id); label = drawingTitle(drawing); }
             document.getElementById('map-3d-selection-label').textContent = label;
             document.getElementById('btn-map-3d-image')?.classList.toggle('hidden', !token?.linkedImage?.url || token.hidden);
             document.getElementById('btn-map-3d-reveal')?.classList.toggle('hidden', !token?.hidden || state.isStudentWindow);
@@ -3349,12 +3355,14 @@
                         const pos = marker.getLngLat();
                         state.activeDragPosition = { lat: pos.lat, lng: pos.lng };
                         Object.assign(current, state.activeDragPosition);
+                        if (hasHose(uid)) refresh3dDrawings();
                     };
                     marker.on('click', () => select3dItem('token', uid));
                     marker.on('dragstart', () => {
                         const current = currentToken();
                         orig = null;
                         if (!canEdit3dToken(current)) return;
+                        if (isHoseLocked(current)) { showHoseLockHint(current); return; }
                         orig = { lat: current.lat, lng: current.lng };
                         state.activeDraggingUid = uid;
                         followMarker(current);
@@ -3363,6 +3371,7 @@
                     marker.on('drag', () => {
                         const current = currentToken();
                         if (orig && current && state.activeDraggingUid === uid) followMarker(current);
+                        else if (!orig && current && isHoseLocked(current)) marker.setLngLat([current.lng, current.lat]);
                     });
                     marker.on('dragend', () => {
                         const current = currentToken();
@@ -3417,6 +3426,7 @@
         function refresh3dDrawings(){
             if(!state.map3d||!state.view3dActive)return;
             ensureDrawingIds();
+            alignHoseEnds(state.drawings,state.tokens);
             if(state.map3d.isStyleLoaded())render3dDrawingOverlay();
             else state.map3d.once('load',render3dDrawingOverlay);
         }
@@ -4346,6 +4356,7 @@
             let grabY = 0;
             let orig = null;
             let leftClickRange = false;
+            let lockHintShown = false;
 
             el.addEventListener('pointerdown', (e) => {
                 const token = currentToken();
@@ -4363,6 +4374,7 @@
                 startY = e.clientY;
                 orig = { lat: token.lat, lng: token.lng };
                 leftClickRange = false;
+                lockHintShown = false;
                 // Abstand zwischen Zeiger und Zeichenmitte auf der sichtbaren Platte
                 const boardPoint = geoToScreen(token.lat, token.lng) || { x: e.clientX, y: e.clientY };
                 grabX = boardPoint.x - e.clientX;
@@ -4386,6 +4398,10 @@
 
                 // Kleine Pointer-Jitter bis 3 Pixel gelten als Klick und werden weder angezeigt noch verteilt.
                 if (!leftClickRange && Math.hypot(e.clientX - startX, e.clientY - startY) <= 3) return;
+                if (isHoseLocked(token)) {
+                    if (!lockHintShown) { lockHintShown = true; showHoseLockHint(token); }
+                    return;
+                }
                 leftClickRange = true;
 
                 const point = boardToTokenPoint(e.clientX + grabX, e.clientY + grabY);
@@ -4395,6 +4411,7 @@
                 if (state.activeDraggingUid === uid) state.activeDragPosition = geo;
                 el.style.left = `${point.x}px`;
                 el.style.top = `${point.y}px`;
+                if (hasHose(uid)) redrawCanvas();
                 throttledBroadcastTokenMove(token);
             });
 
@@ -4528,6 +4545,7 @@
                 if (state.selectedDrawingId) selectDrawing(null);
                 if (state.selectedTokenId) selectToken(null);
             }
+            markHoseDock(null);
             const canvas = document.getElementById('drawing-canvas');
             if (toolName === 'select') {
                 document.body.classList.remove('drawing-mode-active');
@@ -4584,6 +4602,54 @@
         function createDrawingId() { return `drawing_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`; }
         function ensureDrawingIds() { state.drawings.forEach(item => { if (item && !item.id) item.id = createDrawingId(); if(item && !item.ownerRole)item.ownerRole='trainer';if(item&&!item.ownerName)item.ownerName=item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer'; }); }
         function drawingTypeLabel(type) { return ({ hose_b:'B-Schlauchleitung', hose_c:'C-Schlauchleitung', hose:'Schlauchleitung', arrow:'Pfeil', work_zone:'Arbeitsbereich', cordon:'Absperrbereich', outer_zone:'Äußerer Bereich', pen:'Freihandzeichnung', note:'Textnotiz' })[type] || 'Zeichnung'; }
+        function drawingTitle(item) { const hose = hoseMeasure(item); return `${drawingTypeLabel(item?.type)}${hose ? ` · ${hose.text}` : ''}`; }
+
+        // Schlauchleitungen rasten mit ihren Enden an diesen Zeichen ein (dazu alle Fahrzeuge und Wasserentnahmestellen).
+        const HOSE_DOCK_SYMBOL_IDS = new Set(['verteiler', 'ts', 'crohr', 'drohr', 'brohr', 'schaum', 'trupp', 'agt']);
+        function isHoseTool(type) { return type === 'hose_b' || type === 'hose_c'; }
+        function hosesAt(uid) { return state.drawings.filter(d => isHoseTool(d?.type) && !!uid && (d.startUid === uid || d.endUid === uid)); }
+        function hasHose(uid) { return hosesAt(uid).length > 0; }
+        // Fahrzeuge und Wasserentnahmestellen bleiben stehen, solange eine Leitung angeschlossen ist. Der Server prüft das ebenfalls.
+        function isHoseLocked(token) { return !!token && ['vehicles', 'water'].includes(resolveTokenSymbolDefinition(token)?.category) && hasHose(token.uid); }
+        function showHoseLockHint(token) { showToast(`„${token.label || 'Dieses Zeichen'}“ ist angeschlossen. Zuerst die Schlauchleitung entfernen.`, 'info'); }
+        // Liegt der Punkt auf dem Zeichen oder dicht daneben? Liefert den Abstand zur Mitte, sonst null.
+        function hoseDockDistance(token, pos, touch) {
+            const at = geoToScreen(token.lat, token.lng);
+            if (!at) return null;
+            const size = tokenSymbolSize(tokenSymbolDefinition(token)), scale = Number(token.scale) || 1, angle = -(Number(token.rotation) || 0) * Math.PI / 180;
+            const dx = pos.x - at.x, dy = pos.y - at.y, distance = Math.hypot(dx, dy), margin = touch ? 16 : 8;
+            const x = Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)), y = Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle));
+            return distance <= (touch ? 40 : 28) || (x <= size.width * scale / 2 + margin && y <= size.height * scale / 2 + margin) ? distance : null;
+        }
+        // Nächstes passendes Zeichen. Verdeckte Zeichen bleiben außen vor, das Einrasten würde ihre Lage verraten.
+        function hoseDockAt(pos, touch, exceptUid = null) {
+            let best = null, nearest = Infinity;
+            state.tokens.forEach(token => {
+                if (token.hidden || token.uid === exceptUid) return;
+                if (!['vehicles', 'water'].includes(resolveTokenSymbolDefinition(token)?.category) && !HOSE_DOCK_SYMBOL_IDS.has(token.symbolId)) return;
+                const distance = hoseDockDistance(token, pos, touch);
+                if (distance !== null && distance < nearest) { nearest = distance; best = token; }
+            });
+            return best;
+        }
+        function markHoseDock(uid) {
+            document.querySelectorAll('#tokens-layer .tactical-token').forEach(node => node.classList.toggle('hose-dock-target', !!uid && node.dataset.uid === uid));
+        }
+        // Leitung mit eingerasteten Enden. Der Verlauf unter dem Zeichen entfällt, die Leitung führt gerade zu dessen Mitte.
+        function dockedHosePath(path, touch) {
+            const { touch: _, ...item } = path, points = [...path.points], find = uid => uid && state.tokens.find(t => t.uid === uid && !t.hidden);
+            const under = (token, pt) => { const p = geoToScreen(pt.lat, pt.lng); return !!p && hoseDockDistance(token, p, touch) !== null; };
+            const start = find(path.startUid), end = find(path.endUid);
+            if (!start) delete item.startUid;
+            if (!end) delete item.endUid;
+            if (points.length < 2) return { ...item, points };
+            if (start) { while (points.length && under(start, points[0])) points.shift(); }
+            if (end) { while (points.length && under(end, points[points.length - 1])) points.pop(); }
+            if (start) points.unshift({ lat: start.lat, lng: start.lng });
+            if (end) points.push({ lat: end.lat, lng: end.lng });
+            return { ...item, points };
+        }
+
         function drawingScreenPoints(item) {
             if (!item) return [];
             return (item.type === 'note' ? [item] : (item.points||[])).map(pt => geoToScreen(pt?.lat,pt?.lng)).filter(Boolean);
@@ -4597,9 +4663,11 @@
             for(let i=1;i<pts.length;i++)if(pointSegmentDistance(x,y,pts[i-1],pts[i])<=12)return true;return false;
         }
         function drawingsAtPosition(x,y){ensureDrawingIds();return state.drawings.filter(i=>isDrawingHit(i,x,y)).reverse();}
-        function drawingAnchor(item){const p=drawingScreenPoints(item);if(!p.length)return{x:20,y:80};if(item.type==='note')return{x:p[0].x,y:p[0].y+18};if(['work_zone','cordon','outer_zone'].includes(item.type)&&p[1])return{x:p[0].x,y:p[0].y-Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)};return p[Math.floor(p.length/2)];}
-        function canDeleteDrawing(i){return !!i&&(!state.isStudentWindow||(i.ownerRole==='student'&&i.ownerName===currentActorName()));}
-        function updateDrawingSelectionToolbar(){const t=document.getElementById('drawing-selection-toolbar'),i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!t||!i){if(t){t.classList.add('hidden');t.classList.remove('flex');}return;}document.getElementById('drawing-selection-label').textContent=drawingTypeLabel(i.type);const deleteBtn=document.getElementById('btn-delete-selected-drawing');if(deleteBtn)deleteBtn.classList.toggle('hidden',!canDeleteDrawing(i));const b=document.getElementById('board-container'),a=drawingAnchor(i);t.style.left=`${Math.max(8,Math.min((b.clientWidth||500)-190,a.x+12))}px`;t.style.top=`${Math.max(60,Math.min((b.clientHeight||400)-62,a.y-22))}px`;t.classList.remove('hidden');t.classList.add('flex');if(typeof lucide!=='undefined')lucide.createIcons();}
+        function drawingAnchor(item){const p=drawingScreenPoints(item);if(!p.length)return{x:20,y:80};if(item.type==='note')return{x:p[0].x,y:p[0].y+18};if(['work_zone','cordon','outer_zone'].includes(item.type)&&p[1])return{x:p[0].x,y:p[0].y-Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)};if(hoseMeasure(item))return pathMiddle(p);return p[Math.floor(p.length/2)];}
+        function isOwnDrawing(i){return !!i&&(!state.isStudentWindow||(i.ownerRole==='student'&&i.ownerName===currentActorName()));}
+        // Wer ein Fahrzeug bewegen darf, darf auch fremde Leitungen an diesem Fahrzeug entfernen.
+        function canDeleteDrawing(i){return isOwnDrawing(i)||(isHoseTool(i?.type)&&state.tokens.some(t=>t.vehicleId&&(t.uid===i.startUid||t.uid===i.endUid)&&canOperateToken(t)));}
+        function updateDrawingSelectionToolbar(){const t=document.getElementById('drawing-selection-toolbar'),i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!t||!i){if(t){t.classList.add('hidden');t.classList.remove('flex');}return;}document.getElementById('drawing-selection-label').textContent=drawingTitle(i);const deleteBtn=document.getElementById('btn-delete-selected-drawing');if(deleteBtn)deleteBtn.classList.toggle('hidden',!canDeleteDrawing(i));const b=document.getElementById('board-container'),a=drawingAnchor(i);t.style.left=`${Math.max(8,Math.min((b.clientWidth||500)-190,a.x+12))}px`;t.style.top=`${Math.max(60,Math.min((b.clientHeight||400)-62,a.y-22))}px`;t.classList.remove('hidden');t.classList.add('flex');if(typeof lucide!=='undefined')lucide.createIcons();}
         function selectDrawing(id){state.selectedDrawingId=id||null;if(id){state.selectedTokenId=null;renderAllTokens();updateInspectorPanel();}redrawCanvas();updateDrawingSelectionToolbar();}
         function selectDrawingAt(x,y){const h=drawingsAtPosition(x,y);if(!h.length){selectDrawing(null);return false;}const ids=h.map(i=>i.id),same=state.drawingHitCycle.x!==null&&Math.hypot(x-state.drawingHitCycle.x,y-state.drawingHitCycle.y)<=14&&ids.join('|')===state.drawingHitCycle.ids.join('|'),index=same?(state.drawingHitCycle.index+1)%h.length:0;state.drawingHitCycle={x,y,ids,index};selectDrawing(h[index].id);if(h.length>1)showToast(`${drawingTypeLabel(h[index].type)} ausgewählt (${index+1}/${h.length}). Erneut klicken zum Wechseln.`,'info');return true;}
         function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastDrawingRemoval([i.id]);showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
@@ -4667,14 +4735,28 @@
                     ownerName: currentActorName(),
                     points: [pos.geo]
                 };
+                if (isHoseTool(state.activeTool)) {
+                    state.currentPath.touch = !!e.touches;
+                    const dock = hoseDockAt(pos, !!e.touches);
+                    if (dock) state.currentPath.startUid = dock.uid;
+                    markHoseDock(dock?.uid);
+                }
             };
 
             const moveDraw = (e) => {
-                if (!state.isDrawing || !state.currentPath) return;
+                if (!state.isDrawing || !state.currentPath) {
+                    if (isHoseTool(state.activeTool) && !e.touches) markHoseDock(hoseDockAt(getPos(e), false)?.uid);
+                    return;
+                }
                 e.preventDefault();
                 e.stopPropagation();
-                const pos = getPos(e).geo;
+                const at = getPos(e), pos = at.geo;
                 if (!pos) return;
+                if (isHoseTool(state.currentPath.type)) {
+                    const dock = hoseDockAt(at, !!e.touches, state.currentPath.startUid);
+                    if (dock) state.currentPath.endUid = dock.uid; else delete state.currentPath.endUid;
+                    markHoseDock(dock?.uid);
+                }
                 if (state.currentPath.type === 'pen' || state.currentPath.type === 'hose_b' || state.currentPath.type === 'hose_c' || state.currentPath.type === 'hose') {
                     state.currentPath.points.push(pos);
                 } else {
@@ -4695,9 +4777,11 @@
             const endDraw = () => {
                 if (!state.isDrawing || !state.currentPath) return;
                 state.isDrawing = false;
-                if (state.currentPath.points.length >= 2) {
-                    state.drawings.push(state.currentPath);
-                    broadcastDrawingChange([state.currentPath]);
+                markHoseDock(null);
+                const finished = isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath;
+                if (finished.points.length >= 2) {
+                    state.drawings.push(finished);
+                    broadcastDrawingChange([finished]);
                 }
                 state.currentPath = null;
                 redrawCanvas();
@@ -4720,10 +4804,11 @@
             const ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ensureDrawingIds();
-            state.drawings.forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19);ctx.restore()}});
+            alignHoseEnds(state.drawings, state.tokens);
+            state.drawings.forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
             if (selected) drawDrawingSelection(ctx, selected);
-            if (state.isDrawing && state.currentPath) drawSingleItem(ctx, state.currentPath);
+            if (state.isDrawing && state.currentPath) drawSingleItem(ctx, isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath);
             updateDrawingSelectionToolbar();
         }
 
@@ -5831,6 +5916,7 @@
 
         // Zeichnungen des Entwurfs schreibgeschützt darstellen; Klicks gehen zur Karte durch (Zeichen setzen).
         function drawMissionDraftDrawings(layer) {
+            alignHoseEnds(state.missionDraft.drawings, state.missionDraft.boardObjects);
             const drawings = (Array.isArray(state.missionDraft.drawings) ? state.missionDraft.drawings : []).filter(item => drawingGeoPoints(item).length);
             if (drawings.length) drawingsLeafletLayer(drawings).addTo(layer);
         }
@@ -8617,6 +8703,7 @@
                             positionTokenNode(node, tok);
                         }
                         if (state.view3dActive) refresh3dTokens();
+                        if (hasHose(tok.uid)) redrawCanvas();
                     }
                     if (!ownPacket && !state.isStudentWindow && tok && revealAfterRemoteMove(tok)) {
                         renderAllTokens();
@@ -9137,15 +9224,15 @@
             });
             document.getElementById('btn-undo-draw').addEventListener('click', () => {
                 let removed=null;
-                if(state.isStudentWindow){const idx=state.drawings.findLastIndex(d=>canDeleteDrawing(d));if(idx>=0)removed=state.drawings.splice(idx,1)[0];else{showToast('Keine eigene Zeichnung zum Rückgängigmachen.','info');return;}}
+                if(state.isStudentWindow){const idx=state.drawings.findLastIndex(d=>isOwnDrawing(d));if(idx>=0)removed=state.drawings.splice(idx,1)[0];else{showToast('Keine eigene Zeichnung zum Rückgängigmachen.','info');return;}}
                 else removed=state.drawings.pop();
                 if (removed?.id === state.selectedDrawingId) state.selectedDrawingId = null;
                 redrawCanvas();
                 if (removed) broadcastDrawingRemoval([removed.id]);
             });
             document.getElementById('btn-clear-draw').addEventListener('click', () => {
-                const removedIds=state.drawings.filter(canDeleteDrawing).map(d=>d.id);
-                state.drawings=state.drawings.filter(d=>!canDeleteDrawing(d));
+                const removedIds=state.drawings.filter(isOwnDrawing).map(d=>d.id);
+                state.drawings=state.drawings.filter(d=>!isOwnDrawing(d));
                 state.selectedDrawingId = null;
                 redrawCanvas();
                 broadcastDrawingRemoval(removedIds);
