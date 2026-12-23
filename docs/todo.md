@@ -40,7 +40,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Neue Kartenauswahl als Release 0.8 vorbereitet (`v0.8`)
 - [x] Debriefing: Lädt die Übungsleitung ihre Seite neu, werden Ereignisse der Teilnehmenden aus diesem Zeitraum im Verlauf nachgetragen (S-44, K-59 bis K-61); manueller Test steht noch aus
 - [x] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umgestellt (K-62 bis K-65); manueller Test steht noch aus
-- [ ] Hauptkarte in 2D: Zeichnungen liegen über den Beschriftungen der Zeichen und streichen sie durch. In 3D, Wiedergabe und Export liegen die Zeichen oben, so war es auch in 2D vorgesehen
+- [x] Hauptkarte in 2D: Zeichnungen lagen über den Beschriftungen der Zeichen und strichen sie durch. Jetzt liegen die Zeichen oben, wie in 3D, Wiedergabe und Export (K-66); manueller Test steht noch aus
 - [x] Kartenauswahl entschieden (23.12.2026): nur noch Straßenkarte mit Gebäuden und topografische Karte, beide kostenlos von basemap.de; kein Esri, vorerst kein Luftbild. Einzelheiten in `docs/plan-karte-platzierung.md`
 - [x] Neue Kartenauswahl umgesetzt: basemap.de eingebunden, Esri entfernt, alte Szenarien und Debriefings mit Luftbild öffnen mit der Straßenkarte (K-54 bis K-56, K-58); auf Notebook und iPad getestet, Ersatzkarte im Ausland nur automatisch geprüft
 - [x] Feld für den MapTiler-Schlüssel entfernt

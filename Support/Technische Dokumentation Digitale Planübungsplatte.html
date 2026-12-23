@@ -254,9 +254,9 @@ index.html  ──────────────── Hauptanwendung, Fah
 #tactical-grid-overlay (z-index: 10)   → Planquadrat-Raster (A1–H8), pointer-events: none
 #map-3d                (z-index: 11)   → MapLibre-3D-Container (bei aktiver 3D-Ansicht)
 #home-station-overlay  (z-index: 18)   → Fest verankertes Gerätehaus-Symbol
-#drawing-canvas        (z-index: 810)  → 2D-Zeichenfläche (im Zeichenmodus z-index: 850)
+#drawing-canvas        (z-index: 810)  → 2D-Zeichenfläche, in derselben Leaflet-Ebene wie #tokens-layer
 #tokens-layer          (z-index: 820)  → Container der DOM-basierten taktischen Zeichen</pre>
-  <p>Sobald ein Zeichenwerkzeug aktiv ist (<code>body.drawing-mode-active</code>), erhält <code>#drawing-canvas</code> <code>pointer-events: auto</code> und <code>z-index: 850</code>, während <code>.tactical-token</code> auf <code>pointer-events: none</code> geschaltet wird, um Konflikte zwischen Dragging und Zeichnen zu vermeiden.</p>
+  <p>Sobald ein Zeichenwerkzeug aktiv ist (<code>body.drawing-mode-active</code>), erhält <code>#drawing-canvas</code> <code>pointer-events: auto</code>, während <code>.tactical-token</code> auf <code>pointer-events: none</code> geschaltet wird, um Konflikte zwischen Dragging und Zeichnen zu vermeiden.</p>
 
   <h3>4.2 Rollenabhängige UI-Modi</h3>
   <ul>

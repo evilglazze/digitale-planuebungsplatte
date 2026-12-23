@@ -124,7 +124,8 @@
             z-index: 10;
         }
 
-        /* Zeichenfläche (Canvas für Schlauchleitungen, Pfeile, Freihand) */
+        /* Zeichenfläche (Canvas für Schlauchleitungen, Pfeile, Freihand), liegt mit #tokens-layer in derselben
+           Leaflet-Ebene und immer unter den Zeichen. Im Zeichenmodus lassen die Zeichen alle Eingaben durch. */
         #drawing-canvas {
             position: absolute;
             top: 0;
@@ -135,7 +136,6 @@
             touch-action: none;
         }
         body.drawing-mode-active #drawing-canvas {
-            z-index: 850;
             pointer-events: auto !important;
         }
         body.drawing-mode-active #tokens-layer .tactical-token,
@@ -3532,7 +3532,7 @@
                 });
                 const mapContainer=state.map.getContainer(),tokenPane=state.map.getPane('overlayPane');
                 const drawingCanvas=document.getElementById('drawing-canvas'),tokensLayer=document.getElementById('tokens-layer');
-                if(drawingCanvas&&drawingCanvas.parentElement!==mapContainer)mapContainer.appendChild(drawingCanvas);
+                if(drawingCanvas&&tokenPane&&drawingCanvas.parentElement!==tokenPane)tokenPane.appendChild(drawingCanvas);
                 if(tokensLayer&&tokenPane&&tokensLayer.parentElement!==tokenPane)tokenPane.appendChild(tokensLayer);
                 if(tokensLayer){tokensLayer.style.width=`${mapContainer.clientWidth}px`;tokensLayer.style.height=`${mapContainer.clientHeight}px`;tokensLayer.style.overflow='visible';}
 
@@ -4559,9 +4559,10 @@
         function resizeDrawCanvas() {
             const canvas = document.getElementById('drawing-canvas');
             if (!canvas || !canvas.parentElement) return;
-            const rect = canvas.parentElement.getBoundingClientRect();
+            const rect = (state.map?.getContainer() || canvas.parentElement).getBoundingClientRect();
             canvas.width = Math.max(1, rect.width);
             canvas.height = Math.max(1, rect.height);
+            if (state.map) { canvas.style.width = `${canvas.width}px`; canvas.style.height = `${canvas.height}px`; }
             redrawCanvas();
         }
 
@@ -4630,7 +4631,7 @@
             if (!canvas) return;
 
             const getPos = (e) => {
-                const rect = canvas.getBoundingClientRect();
+                const rect = (state.map?.getContainer() || canvas).getBoundingClientRect();
                 const clientX = e.touches ? e.touches[0].clientX : e.clientX;
                 const clientY = e.touches ? e.touches[0].clientY : e.clientY;
                 const x = clientX - rect.left;
@@ -4714,6 +4715,8 @@
         function redrawCanvas() {
             const canvas = document.getElementById('drawing-canvas');
             if (!canvas) return;
+            // Die Leaflet-Ebene wandert beim Verschieben der Karte mit; die Zeichenfläche deckt immer den sichtbaren Ausschnitt ab.
+            if (state.map) L.DomUtil.setPosition(canvas, state.map.containerPointToLayerPoint([0, 0]));
             const ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ensureDrawingIds();

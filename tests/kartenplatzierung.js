@@ -327,6 +327,33 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
   return { soll, zweiD, dreiD, beimTn, html, bild, obenauf };
 }
 
+// Hauptkarte in 2D: Zeichnungen liegen unter den Zeichen, auch im Zeichenmodus, nach dem Verschieben und im Lagebild.
+async function ebenen(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), s = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  s.on('pageerror', e => fehlerImBrowser.push(`Ebenen: ${e.message}`));
+  await s.addInitScript(([c, t]) => { try { localStorage.setItem('ffw_trainer_token_v1_' + c, t); } catch (_) {} }, [sessionCode, trainerToken]);
+  await s.goto(`${basis}/index.html?sync=network&role=trainer&session=${sessionCode}`, { waitUntil: 'domcontentloaded' }); await s.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); await pause(600);
+  await s.evaluate(() => { const m = state.map.getCenter(); state.homeStation = { ...state.homeStation, lat: m.lat + 0.01 }; updateHomeStationOverlayPosition(); state.tokens = [{ uid: 'e_1', symbolId: 'trupp', lat: m.lat, lng: m.lng, label: 'Beschriftung', note: '', rotation: 0, scale: 1.5, hidden: false, ownerRole: 'trainer' }]; renderAllTokens(); state.activeColor = '#FF00FF'; });
+  // Zählt die Farbe der Linie im Bild: auf der Beschriftung und insgesamt; „links“ ist der Abstand des Linienanfangs zu seiner Koordinate.
+  const zaehlen = async (bild, mitKoordinate = true) => s.evaluate(async ([b, mitKoordinate]) => {
+    const im = new Image(); im.src = b; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const p = x.getImageData(0, 0, c.width, c.height).data, r = document.getElementById('board-container').getBoundingClientRect(), t = document.querySelector('#tokens-layer .token-label').getBoundingClientRect(); let auf = 0, alle = 0, links = 1e9;
+    for (let i = 0; i < p.length; i += 4) { if (p[i] < 200 || p[i + 1] > 80 || p[i + 2] < 200) continue; const q = (i / 4) % c.width, z = Math.floor(i / 4 / c.width); alle++; links = Math.min(links, q); if (q > t.left - r.left + 2 && q < t.right - r.left - 2 && z > t.top - r.top + 2 && z < t.bottom - r.top - 2) auf++; }
+    const d = state.drawings[0]?.points[0]; return { auf, alle, versatz: mitKoordinate && d ? Math.round(Math.abs(links + 1.75 - geoToScreen(d.lat, d.lng).x)) : 0 };
+  }, [bild, mitKoordinate]);
+  const schirm = async () => zaehlen('data:image/png;base64,' + (await s.locator('#board-container').screenshot()).toString('base64'));
+  const t = await s.locator('#tokens-layer .token-label').boundingBox(), y = t.y + t.height / 2;
+  await s.locator('[data-tool="pen"]').first().evaluate(e => e.click());
+  await s.mouse.move(t.x - 90, y); await s.mouse.down(); await s.mouse.move(t.x + t.width / 2, y, { steps: 5 }); await s.mouse.move(t.x + t.width + 90, y, { steps: 5 });
+  const beimZeichnen = await schirm(); await s.mouse.up(); const striche = await s.evaluate(() => state.drawings.length);
+  await s.evaluate(() => setActiveTool('select')); const fertig = await schirm();
+  await s.mouse.move(t.x + 60, t.y + 160); await s.mouse.down(); await s.mouse.move(t.x + 140, t.y + 210, { steps: 6 }); await pause(150); const unterwegs = await schirm(); await s.mouse.up(); await pause(500); const verschoben = await schirm();
+  await s.setViewportSize({ width: 1150, height: 720 }); await pause(600); const fenster = await schirm();
+  const lagebild = await zaehlen(await s.evaluate(async () => (await window.Debriefing.renderBoardImage({ scale: 1 })).toDataURL('image/png')), false);
+  await s.context().close();
+  return { striche, beimZeichnen, fertig, unterwegs, verschoben, fenster, lagebild };
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -340,6 +367,7 @@ async function hauptprogramm() {
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const quellenPruefung = kartenquellen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const wiedergabePruefung = wiedergabe(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const ebenenPruefung = ebenen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -781,6 +809,9 @@ async function hauptprogramm() {
     pruefung('K-63', 'Zeichnungen haben dort dieselben Formen, Farben und Beschriftungen, Zeichen liegen in 3D darüber', !w.abbruch && w.soll.formen.length >= 9 && sichten.every(s => s && wie(s.formen) === wie(w.soll.formen)) && w.obenauf, w);
     pruefung('K-64', 'Wiedergabe zeigt damaligen Fahrzeugstatus und damaliges Symbol, Notizen ungekürzt', !w.abbruch && sichten.every(s => s && / · S4\|/.test(s.zeichen.w_f) && s.alt && s.notiz), w);
     pruefung('K-65', 'Kartenbild für PDF und PNG enthält die Zeichnungen', w.bild?.blau > 500 && w.bild?.gelb > 500, w.bild || w);
+
+    const ebene = await ebenenPruefung, bilder = ['beimZeichnen', 'fertig', 'unterwegs', 'verschoben', 'fenster', 'lagebild'].map(k => ebene[k]);
+    pruefung('K-66', 'Hauptkarte in 2D: Zeichnungen verdecken keine Beschriftung und bleiben beim Zeichnen, Verschieben und im Lagebild an ihrer Stelle', ebene.striche === 1 && bilder.every(b => b && b.auf === 0 && b.alle > 300 && b.versatz <= 2), ebene);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
