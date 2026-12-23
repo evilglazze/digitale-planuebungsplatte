@@ -105,6 +105,57 @@ async function netzausfall(browser, basis, fehlerImBrowser) {
   } finally { for (const v of offen) v.zu(); leitung.close(); }
 }
 
+// Tablet als Teilnehmer: Safari (iPadOS) verwirft den Klick, wenn sich zwischen Antippen und Klick Inhalte ändern.
+// Chromium tut das nicht, deshalb wird geprüft, dass die App in dieser Zeit nichts an der Seite ändert.
+async function touchBedienung(browser, fehlerImBrowser) {
+  const eigener = await serverStarten(); // eigene Stammdaten, ohne die übrigen Prüfungen zu beeinflussen
+  try { return await touchAblauf(browser, eigener.basis, fehlerImBrowser); }
+  finally { eigener.proc.kill(); await pause(200); try { fs.rmSync(eigener.tmp, { recursive: true, force: true }); } catch (_) {} }
+}
+async function touchAblauf(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const staerke = { leaders: 1, crew: 1, pa: 0 }, organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 't_v0' }, vehicles: [{ id: 't_v0', symbolId: 'elw1', callSign: '8-11-1', leaderEnabled: false, defaultStrength: staerke }, { id: 't_v1', symbolId: 'hlf20', callSign: '8-44-1', leaderEnabled: true, defaultStrength: staerke }], units: [{ id: 't_u1', name: 'Zug', type: 'zug', vehicleIds: ['t_v1'], leaderEnabled: true }] };
+  await fetch(basis + '/api/organization', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken }, body: JSON.stringify({ organization }) });
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext(optionen)).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Tablet: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Tablet', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
+  const id = await tn.evaluate(() => window.planRoleNetwork.senderId());
+  await pause(300);
+  await ul.evaluate(id => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId: id, role: 'incident_commander', targetId: null })), id);
+  await tn.evaluate(() => { const m = state.map.getCenter(), t = { uid: 'tab1', symbolId: 'trupp', lat: m.lat, lng: m.lng, label: 'Trupp', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Tablet' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); renderAllTokens(); });
+  await ul.evaluate(() => { state.dispatch = canonicalDispatch({ ...state.dispatch, keyword: 'B3', address: 'Testweg', vehicleIds: ['t_v1'], unitIds: ['t_u1'] }); broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true }); broadcastLiveSync('ALARM_RECEIVED', { dispatch: state.dispatch }); }); await pause(500);
+  await tn.evaluate(() => document.getElementById('student-alarm-modal').classList.add('hidden'));
+  await tn.waitForFunction(() => document.getElementById('btn-student-status-report').offsetParent, null, { timeout: 5000 });
+  await tn.evaluate(() => {
+    window.__vor = []; let aktiv = false;
+    new MutationObserver(l => { if (aktiv) window.__vor.push(...l.map(m => m.target.id || m.target.tagName)); }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    addEventListener('pointerdown', () => { aktiv = true; }, true); addEventListener('click', () => { aktiv = false; }, true);
+  });
+  const abgeschnitten = await tn.evaluate(() => { const l = document.getElementById('drawing-toolbar').getBoundingClientRect(), k = document.getElementById('board-container').getBoundingClientRect(); return [...document.querySelectorAll('#drawing-toolbar button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.left < l.left || r.right > l.right || r.right > k.right || r.bottom > k.bottom); }).map(b => b.title); });
+  await tn.locator('[data-tool="hose_b"]').tap();
+  const werkzeug = await tn.evaluate(() => state.activeTool);
+  const finger = await tn.context().newCDPSession(tn), f = await tn.locator('#board-container').boundingBox(), p = [f.x + f.width / 2, f.y + f.height / 2 + 60];
+  for (const [type, dx] of [['touchStart', 0], ['touchMove', 40], ['touchMove', 90], ['touchEnd']]) await finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: p[0] + dx, y: p[1] }] });
+  await pause(300);
+  const gezeichnet = await ul.evaluate(() => state.drawings.map(d => `${d.type} ${d.ownerName}`).join());
+  await tn.locator('[data-tool="select"]').tap();
+  await tn.evaluate(() => { window.__vor = []; });
+  await tn.locator('#btn-student-status-report').tap(); await pause(100);
+  const dialog = await tn.evaluate(() => { const m = document.getElementById('student-status-report-modal'), offen = !m.classList.contains('hidden'); m.classList.add('hidden'); return offen; });
+  // Fahrzeug aus der Leiste der alarmierten Kräfte antippen, dann auf die Karte setzen
+  await tn.locator('#hud-alarmed-units-bar button').first().tap();
+  const aenderungenVorKlick = await tn.evaluate(() => window.__vor);
+  await tn.touchscreen.tap(p[0] - 60, p[1] + 60); await pause(300);
+  const fahrzeug = await ul.evaluate(() => state.tokens.some(t => t.vehicleId === 't_v0'));
+  return { dialog, fahrzeug, abgeschnitten, werkzeug, gezeichnet, aenderungenVorKlick };
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -114,6 +165,7 @@ async function hauptprogramm() {
     browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const { sessionCode, trainerToken } = await (await fetch(srv.basis + '/api/sessions', { method: 'POST' })).json();
     const fehlerImBrowser = [];
+    const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -528,6 +580,11 @@ async function hauptprogramm() {
     const nachgetragen = (ausfall.verlauf || []).filter(e => e.actor === 'Netz'), aufsteigend = (ausfall.verlauf || []).every((e, i, a) => !i || (e.at >= a[i - 1].at && e.sek >= a[i - 1].sek));
     pruefung('K-49', 'Debriefing: Ereignisse der Teilnehmenden während der Störung stehen einzeln mit Urheber und tatsächlicher Zeit im Verlauf', nachgetragen.map(e => e.type).join() === 'DRAWINGS_SYNC,TOKENS_SYNC,STUDENT_ALARM_ACK' && /„Trupp 1“/.test(nachgetragen[1].label) && nachgetragen.every(e => Math.abs(e.at - ausfall.stoerungsZeit) < 2000 || /geschehen um/.test(e.label)) && aufsteigend, ausfall.verlauf);
     pruefung('K-50', 'Alarmquittung aus der Störung steht danach genau einmal im Einsatzprotokoll beider Fenster', ausfall.protokolle?.every(n => n === 1), ausfall.protokolle);
+
+    console.log('── Bedienung per Finger (Tablet als Teilnehmer)');
+    const tablet = await tabletPruefung;
+    pruefung('K-51', 'Lagemeldung und Fahrzeug per Antippen; dabei ändert sich vor dem Klick nichts an der Seite (sonst verwirft Safari den Klick)', tablet.aenderungenVorKlick?.length === 0 && tablet.dialog && tablet.fahrzeug, tablet);
+    pruefung('K-52', 'Alle Zeichenwerkzeuge sind sichtbar, Zeichnen mit dem Finger kommt bei der Übungsleitung an', tablet.abgeschnitten?.length === 0 && tablet.werkzeug === 'hose_b' && tablet.gezeichnet === 'hose_b Tablet', tablet);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

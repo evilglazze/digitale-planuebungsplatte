@@ -309,6 +309,11 @@
         .ui-input:focus { border-color: #64748b !important; outline: none; box-shadow: 0 0 0 1px rgba(148,163,184,.18); }
         #top-navbar .ui-btn { min-height: 2rem; }
         #drawing-toolbar .tool-btn { min-height: 1.875rem; border-radius: .5rem !important; }
+        /* Tablets: alle Werkzeuge sichtbar statt seitlich abgeschnitten */
+        @media (pointer: coarse) and (min-width: 1024px) {
+            #drawing-toolbar { flex-wrap: wrap; justify-content: center; row-gap: .35rem; width: max-content; }
+            #drawing-toolbar .tool-btn { min-height: 2.25rem; }
+        }
         #drawing-toolbar .color-swatch { box-shadow: 0 0 0 1px rgba(148,163,184,.35); }
         #drawing-toolbar .color-swatch.ring-2 { box-shadow: 0 0 0 2px #f8fafc, 0 0 0 3px rgba(15,23,42,.9); }
         /* UI-6: rein visuelle Gruppierung der Zeichenwerkzeugleiste. */
@@ -6031,7 +6036,11 @@
                 toolName = 'select';
             }
             state.activeTool = toolName;
-            if (toolName !== 'select' && state.selectedDrawingId) selectDrawing(null);
+            if (toolName !== 'select') {
+                cancelSymbolPlacement(false);
+                if (state.selectedDrawingId) selectDrawing(null);
+                if (state.selectedTokenId) selectToken(null);
+            }
             const canvas = document.getElementById('drawing-canvas');
             if (toolName === 'select') {
                 document.body.classList.remove('drawing-mode-active');
@@ -10633,13 +10642,16 @@
             // Klick auf leere Plattenfläche hebt Auswahl auf
             board.addEventListener('pointerdown', (e) => {
                 if (state.view3dActive) return;
+                // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
+                // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
+                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #inline-note-box')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
                     placePendingSymbol(e.clientX, e.clientY);
                     return;
                 }
-                if (state.activeTool === 'select' && !e.target.closest('.tactical-token') && !e.target.closest('#inline-note-box') && !e.target.closest('#drawing-selection-toolbar')) {
+                if (state.activeTool === 'select' && !e.target.closest('.tactical-token')) {
                     const rect = board.getBoundingClientRect();
                     if (!selectDrawingAt(e.clientX - rect.left, e.clientY - rect.top)) selectToken(null);
                 }
