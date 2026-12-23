@@ -51,7 +51,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ### 1b. Nutzen für die Ausbildung
 
-- [ ] Schlauchleitungen mit Länge und Anzahl der Schläuche, dazu ein Messwerkzeug
+- [ ] Schlauchleitungen mit Länge und Anzahl der Schläuche, dazu ein Messwerkzeug (Plan: `docs/plan-schlauchlaengen.md`)
 - [ ] Maßstäblicher Fahrzeugumriss beim Heranzoomen (Länge und Breite je Fahrzeugtyp)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 
