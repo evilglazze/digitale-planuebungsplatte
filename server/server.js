@@ -1202,10 +1202,11 @@ wss.on('connection', (ws, req) => {
       // Die Übungsleitung erhält nach einem Neuladen den laufenden Stand zurück, statt ihn mit einem leeren Stand zu überschreiben.
       if (msg.role === 'trainer') { joinAck.restore = currentSessionSnapshot(session); joinAck.tokenBaseId = session.tokenBaseId || null; }
       if (msg.role === 'trainer') {
-        // Ohne lastSeq wurde die Seite neu geladen: Sie beginnt mit dem Gesamtstand.
+        // Ohne lastSeq hat die Seite kein gesichertes Debriefing: Sie beginnt mit dem Gesamtstand.
         if (Number.isFinite(msg.lastSeq)) {
-          confirmTrainerJournal(session, msg.lastSeq);
-          joinAck.missed = (session.trainerJournal || []).map(({ at, ...entry }) => ({ ...entry, ageMs: Math.max(0, Date.now() - at) }));
+          // savedSeq: So weit reicht das gesicherte Debriefing. Späteres bleibt gemerkt, falls die Seite neu geladen wird.
+          confirmTrainerJournal(session, Number.isFinite(msg.savedSeq) ? Math.min(msg.savedSeq, msg.lastSeq) : msg.lastSeq);
+          joinAck.missed = (session.trainerJournal || []).filter(entry => entry.seq > msg.lastSeq).map(({ at, ...entry }) => ({ ...entry, ageMs: Math.max(0, Date.now() - at) }));
         } else session.trainerJournal = [];
         joinAck.seq = session.trainerSeq || 0;
       }

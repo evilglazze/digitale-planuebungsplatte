@@ -207,6 +207,34 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   return { gezogen, dialog, fahrzeug, abgeschnitten, werkzeug, gezeichnet, aenderungenVorKlick };
 }
 
+// Neuladen der Übungsleitung: Kein Ereignis fehlt im Debriefing, keines steht doppelt.
+async function neuladen(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const kontext = await browser.newContext(), adresse = rolle => `${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}`;
+  await kontext.addInitScript(([c, t]) => { try { localStorage.setItem('ffw_trainer_token_v1_' + c, t); } catch (_) {} }, [sessionCode, trainerToken]);
+  const ul = await kontext.newPage(), tn = await (await browser.newContext()).newPage();
+  for (const s of [ul, tn]) s.on('pageerror', e => fehlerImBrowser.push(`Neuladen: ${e.message}`));
+  const oeffnen = async (seite, url) => { await seite.goto(url, { waitUntil: 'domcontentloaded' }); await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); };
+  await oeffnen(ul, adresse('trainer')); await oeffnen(tn, adresse('student') + '&username=Lade');
+  const strich = (seite, id) => seite.evaluate(id => { const m = state.map.getCenter(), z = { id, type: 'arrow', color: '#EF4444', ownerRole: state.isStudentWindow ? 'student' : 'trainer', ownerName: currentActorName(), points: [{ lat: m.lat, lng: m.lng }, { lat: m.lat + 0.0003, lng: m.lng }] }; state.drawings.push(z); broadcastDrawingChange([z]); }, id);
+  const beschriften = (seite, text) => seite.evaluate(text => { const t = state.tokens.find(x => x.uid === 'l_z'); t.label = text; broadcastTokenChange(t, ['label']); }, text);
+  const verlauf = () => ul.evaluate(() => state.debrief.events.map((e, i) => { const s = state.debrief.snapshots.find(s => s.eventIndex === i)?.state; return { actor: e.actor, type: e.type, label: e.label, at: Date.parse(e.timestamp), sek: e.exerciseSeconds, striche: s?.drawings.length, name: s?.tokens.find(t => t.uid === 'l_z')?.label }; }));
+  await ul.evaluate(() => { const d = canonicalDispatch(state.dispatch); startScenarioTimer(true); broadcastLiveSync('ALARM_RECEIVED', { dispatch: { ...d, keyword: 'Laden' } }); const m = state.map.getCenter(), t = { uid: 'l_z', symbolId: 'trupp', lat: m.lat, lng: m.lng, label: 'Trupp', note: '', rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Lade' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); });
+  await tn.waitForFunction(() => state.tokens.some(t => t.uid === 'l_z')); await pause(1500);
+  // unmittelbar vor dem Verlassen: beide Seiten zeichnen, Teilnehmer beschriftet
+  await strich(tn, 'l_1'); await beschriften(tn, 'Vorher'); await ul.waitForFunction(() => state.drawings.some(d => d.id === 'l_1') && state.tokens[0].label === 'Vorher'); await strich(ul, 'l_2');
+  await ul.goto(basis + '/LICENSE');
+  await strich(tn, 'l_3'); await beschriften(tn, 'Waehrend'); await tn.evaluate(() => broadcastLiveSync('STUDENT_ALARM_ACK', { keyword: 'Laden' }));
+  const zeit = Date.now(); await pause(3000);
+  await oeffnen(ul, adresse('trainer')); await pause(500);
+  const erster = await verlauf(), lage = await ul.evaluate(() => ({ striche: state.drawings.map(d => d.id).sort().join(), name: state.tokens.find(t => t.uid === 'l_z')?.label, quittungen: state.incidentLog.filter(e => e.type === 'alarm_ack').length, sek: state.timerSeconds }));
+  await oeffnen(ul, adresse('trainer')); await pause(500); const sofort = (await verlauf()).length;
+  await pause(3500); await oeffnen(ul, adresse('trainer')); await pause(500);
+  const erg = { erster, lage, zeit, laengen: [erster.length, sofort, (await verlauf()).length] };
+  await kontext.close(); await tn.context().close();
+  return erg;
+}
+
 // Kartenquellen: basemap.de mit Ersatzkarte OpenFreeMap, Maßstab der 3D-Ansicht, Ebenen aus Altbeständen.
 async function kartenquellen(browser, basis, fehlerImBrowser) {
   const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), hosts = new Set();
@@ -260,6 +288,7 @@ async function hauptprogramm() {
     const { sessionCode, trainerToken } = await (await fetch(srv.basis + '/api/sessions', { method: 'POST' })).json();
     const fehlerImBrowser = [];
     const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const quellenPruefung = kartenquellen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
@@ -681,6 +710,12 @@ async function hauptprogramm() {
     pruefung('K-51', 'Lagemeldung und Fahrzeug per Antippen; dabei ändert sich vor dem Klick nichts an der Seite (sonst verwirft Safari den Klick)', tablet.aenderungenVorKlick?.length === 0 && tablet.dialog && tablet.fahrzeug, tablet);
     pruefung('K-52', 'Alle Zeichenwerkzeuge sind sichtbar, Zeichnen mit dem Finger kommt bei der Übungsleitung an', tablet.abgeschnitten?.length === 0 && tablet.werkzeug === 'hose_b' && tablet.gezeichnet === 'hose_b Tablet', tablet);
     pruefung('K-53', 'Zeichen folgen beim Ziehen dem Finger, in 2D und 3D, am Symbol und an der Beschriftung', !!tablet.gezogen && Object.values(tablet.gezogen).every(x => x === 'ok'), tablet.gezogen || tablet);
+
+    console.log('── Neuladen der Übungsleitung');
+    const l = await neuladenPruefung, spur = (l.erster || []).slice(2).map(e => `${e.actor}:${e.type}:${e.striche}:${e.name}`).sort().join(' ');
+    pruefung('K-59', 'Ereignisse kurz vor und während des Neuladens stehen einzeln mit Urheber und damaliger Lage im Debriefing', spur === ['Lade:DRAWINGS_SYNC:1:Trupp', 'Übungsleitung:DRAWINGS_SYNC:2:Vorher', 'Lade:TOKENS_SYNC:2:Vorher', 'Lade:DRAWINGS_SYNC:3:Vorher', 'Lade:TOKENS_SYNC:3:Waehrend', 'Lade:STUDENT_ALARM_ACK:3:Waehrend'].sort().join(' '), l.abbruch || l.erster);
+    pruefung('K-60', 'Nachgetragene Ereignisse tragen ihre tatsächliche Zeit, der Verlauf bleibt aufsteigend', !!l.erster && l.erster.slice(-3).every(e => Math.abs(e.at - l.zeit) < 2000) && l.erster.every((e, i, a) => !i || (e.at >= a[i - 1].at && e.sek >= a[i - 1].sek)), l.abbruch || l.erster);
+    pruefung('K-61', 'Lage und Einsatzprotokoll stimmen danach, weiteres Neuladen erzeugt keine doppelten Einträge', l.lage?.striche === 'l_1,l_2,l_3' && l.lage.name === 'Waehrend' && l.lage.quittungen === 1 && new Set(l.laengen).size === 1, l.abbruch || { ...l.lage, laengen: l.laengen });
 
     console.log('── Kartenquellen');
     const q = await quellenPruefung;

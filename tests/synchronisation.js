@@ -391,7 +391,15 @@ async function hauptprogramm() {
     ulWieder.roh({ kind: 'JOIN', sessionCode, role: 'trainer', senderId: ul.senderId, trainerToken, lastSeq: seqVorher });
     const erneut43 = await ulWieder.warteAuf(m => m.kind === 'JOIN_ACK');
     pruefung('S-43', 'AT-10.05', 'Bestätigte Ereignisse werden nicht erneut geliefert', Array.isArray(erneut43?.missed) && erneut43.missed.length === 0, `${erneut43?.missed?.length} Ereignisse`);
-    ul = ulWieder;
+    // S-44 Empfangen, aber noch nicht im Browser gesichert: bleibt für ein Neuladen gemerkt
+    ulWieder.roh({ kind: 'PING', id: 2, seq: erneut43?.seq }); await ulWieder.warteAuf(m => m.kind === 'PONG' && m.id === 2);
+    tn.fza.paket('DRAWINGS_SYNC', { changed: [strich('s_z_ungesichert')], removed: [] }); await pause(200);
+    ulWieder.abbrechen(); await pause(200);
+    const anmelden44 = async (name, zusatz) => { const c = await neu(name, ul.senderId); c.sessionCode = sessionCode; c.rolle = 'trainer'; c.roh({ kind: 'JOIN', sessionCode, role: 'trainer', senderId: ul.senderId, trainerToken, ...zusatz }); return [c, await c.warteAuf(m => m.kind === 'JOIN_ACK')]; };
+    const [c44, verbunden44] = await anmelden44('UL-Verbunden', { lastSeq: erneut43.seq + 1, savedSeq: erneut43.seq }); c44.abbrechen(); await pause(200);
+    const [d44, geladen44] = await anmelden44('UL-Geladen', { lastSeq: erneut43.seq, savedSeq: erneut43.seq });
+    pruefung('S-44', 'AT-10.07a', 'Noch nicht gesicherte Ereignisse liefert der Server nach einem Neuladen nach', verbunden44?.missed?.length === 0 && geladen44?.missed?.length === 1 && geladen44.missed[0].packet.payload.changed[0].id === 's_z_ungesichert', JSON.stringify([verbunden44?.missed?.length, geladen44?.missed?.length]));
+    ul = d44;
 
     // S-24 Abweichende Rechneruhr der Übungsleitung verfälscht den Timer nicht
     ab = tn.el.nachrichten.length;

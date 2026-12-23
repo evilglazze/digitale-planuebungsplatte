@@ -7461,7 +7461,7 @@
         }
         // Übungsleitung nach einer Störung: spielt die verpassten Ereignisse der Teilnehmenden in ihrer Reihenfolge ein,
         // damit Lage, Einsatzprotokoll und Debriefing vollständig sind. Eigene Änderungen gehen erst danach hinaus.
-        function replayMissedPackets(envelope, queued) {
+        function replayMissedPackets(envelope, queued, reloaded = false) {
             const restored = envelope.restore.payload, missed = Array.isArray(envelope.missed) ? envelope.missed : [], log = restored.incidentLog || [];
             const ownDispatch = queued.some(packet => packet.type === 'DISPATCH_UPDATED') ? JSON.parse(JSON.stringify(state.dispatch)) : null;
             const uids = packet => [...(packet.payload?.changed || []).map(token => token?.uid), ...(packet.payload?.removed || [])];
@@ -7487,7 +7487,43 @@
             renderIncidentLog();
             renderVehicleStatusHud();
             renderVehicleStatusOverview();
-            if (missed.length) showToast(missed.length === 1 ? 'Verbindung wieder da: 1 Ereignis der Teilnehmenden nachgetragen.' : `Verbindung wieder da: ${missed.length} Ereignisse der Teilnehmenden nachgetragen.`, 'info');
+            if (missed.length && !reloaded) showToast(missed.length === 1 ? 'Verbindung wieder da: 1 Ereignis der Teilnehmenden nachgetragen.' : `Verbindung wieder da: ${missed.length} Ereignisse der Teilnehmenden nachgetragen.`, 'info');
+        }
+
+        // Bis zu dieser Nummer darf der Server gemerkte Ereignisse vergessen: Das gesicherte Debriefing enthält sie.
+        function confirmedEventSeq() {
+            return (window.planDebriefData ? window.planDebriefData.confirmedEventSeq() : networkLastEventSeq) ?? undefined;
+        }
+        // Übungsleitung nach dem Neuladen: trägt im gesicherten Debriefing nach, was seit dem letzten Eintrag geschah. Ausgangspunkt
+        // ist die zuletzt aufgezeichnete Lage, damit jeder Eintrag den Stand seines Zeitpunkts zeigt. Danach gilt der Serverstand.
+        function replayIntoRestoredDebrief(envelope) {
+            const before = state.debrief?.snapshots?.at(-1)?.state, count = state.debrief?.events?.length;
+            if (!before || !envelope.missed?.length) return;
+            const copy = value => JSON.parse(JSON.stringify(value)), final = copy(envelope.restore.payload);
+            state.tokens = copy(before.tokens || []);
+            state.drawings = copy(before.drawings || []);
+            state.dispatch = canonicalDispatch(copy(before.dispatch || {}));
+            state.vehicleStatuses = copy(before.vehicleStatuses || {});
+            state.vehicleStrengths = copy(before.vehicleStrengths || {});
+            state.incidentLog = copy(before.incidentLog || []);
+            replayMissedPackets(envelope, [], true);
+            state.incidentLog = final.incidentLog || state.incidentLog;
+            if (Array.isArray(final.tokens)) state.tokens = final.tokens;
+            if (Array.isArray(final.drawings)) state.drawings = final.drawings;
+            if (final.dispatch) state.dispatch = canonicalDispatch(final.dispatch);
+            state.vehicleStatuses = final.vehicleStatuses || state.vehicleStatuses;
+            state.vehicleStrengths = final.vehicleStrengths || state.vehicleStrengths;
+            redrawCanvas();
+            updateGeoAnchoredOverlays();
+            renderAllTokens();
+            updateInspectorPanel();
+            renderIncidentLog();
+            renderDispatchUnitSelector();
+            renderVehicleStatusHud();
+            renderVehicleStatusOverview();
+            updateDispatchHudBanner();
+            const added = state.debrief.events.length - count;
+            if (added) showToast(added === 1 ? '1 Ereignis der Teilnehmenden im Debriefing nachgetragen.' : `${added} Ereignisse der Teilnehmenden im Debriefing nachgetragen.`, 'info');
         }
 
         function initNetworkTransport() {
@@ -7506,8 +7542,11 @@
                     return;
                 }
                 const socket = networkSocket;
-                socket.addEventListener('open', () => {
-                    if (socket !== networkSocket) return;
+                socket.addEventListener('open', async () => {
+                    // Nach dem Neuladen zuerst das gesicherte Debriefing holen: Es bestimmt, ab wo der Server Ereignisse nachliefert.
+                    const isTrainer = !IS_OBSERVER_WINDOW && !state.isStudentWindow;
+                    const storedSeq = isTrainer && !networkEverJoined ? await Promise.race([window.planDebriefData?.restoreRunning(), new Promise(ok => setTimeout(ok, 3000))]) : undefined;
+                    if (socket !== networkSocket || socket.readyState !== WebSocket.OPEN) return;
                     networkReconnectDelay = 1000;
                     networkJoined = false;
                     setNetworkStatus(`Verbindung hergestellt – Anmeldung bei ${NETWORK_SESSION_CODE} …`, 'amber');
@@ -7519,7 +7558,8 @@
                         role: IS_OBSERVER_WINDOW ? 'observer' : (state.isStudentWindow ? 'student' : 'trainer'),
                         username: state.isStudentWindow ? NETWORK_USERNAME : '',
                         trainerToken: (!IS_OBSERVER_WINDOW && !state.isStudentWindow) ? (window.planTrainerToken || '') : undefined,
-                        lastSeq: networkLastEventSeq ?? undefined
+                        lastSeq: networkLastEventSeq ?? storedSeq ?? undefined,
+                        savedSeq: isTrainer ? confirmedEventSeq() : undefined
                     }));
                 });
                 socket.addEventListener('message', event => {
@@ -7558,7 +7598,11 @@
                             } else if (!IS_OBSERVER_WINDOW) {
                                 // Nach dem Neuladen übernimmt die Übungsleitung den laufenden Stand vom Server,
                                 // statt ihren leeren Anfangszustand an alle zu verteilen.
-                                if (firstJoinOfPage && envelope.restore?.payload) restoreTrainerSessionState(envelope.restore);
+                                if (firstJoinOfPage && envelope.restore?.payload) {
+                                    const missedBase = JSON.parse(JSON.stringify(envelope.restore));
+                                    restoreTrainerSessionState(envelope.restore);
+                                    replayIntoRestoredDebrief({ ...envelope, restore: missedBase });
+                                }
                                 else {
                                     sendCurrentState = true;
                                     // Während der Unterbrechung haben Teilnehmende weitergearbeitet: Der Serverstand der Zeichen und Zeichnungen
@@ -7709,7 +7753,7 @@
                     try { socket.close(); } catch (_) {}
                 } else if (networkJoined && networkHeartbeat && !networkPingSentAt && socket.readyState === WebSocket.OPEN) {
                     networkPingSentAt = now;
-                    socket.send(JSON.stringify({ kind: 'PING', id: ++networkPingId, seq: networkLastEventSeq ?? undefined }));
+                    socket.send(JSON.stringify({ kind: 'PING', id: ++networkPingId, seq: confirmedEventSeq() }));
                 }
             }, 2000);
             // Netz ist zurück: nicht erst die Wartezeit bis zum nächsten Versuch abwarten.

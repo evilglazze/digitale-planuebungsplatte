@@ -38,7 +38,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] iPad: Beim Verschieben in 2D blieb in Safari ein Abbild des Fahrzeugs stehen, der untere Seitenrand war abgeschnitten. Ursachen im Stylesheet behoben und am echten iPad bestätigt
 - [x] Stand vor der neuen Kartenauswahl festgehalten: Release 0.7 (`v0.7`)
 - [x] Neue Kartenauswahl als Release 0.8 vorbereitet (`v0.8`)
-- [ ] Debriefing: Lädt die Übungsleitung ihre Seite neu, fehlen Ereignisse der Teilnehmenden aus diesem Zeitraum weiterhin als eigene Einträge im Verlauf
+- [x] Debriefing: Lädt die Übungsleitung ihre Seite neu, werden Ereignisse der Teilnehmenden aus diesem Zeitraum im Verlauf nachgetragen (S-44, K-59 bis K-61); manueller Test steht noch aus
 - [ ] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umstellen
 - [x] Kartenauswahl entschieden (23.12.2026): nur noch Straßenkarte mit Gebäuden und topografische Karte, beide kostenlos von basemap.de; kein Esri, vorerst kein Luftbild. Einzelheiten in `docs/plan-karte-platzierung.md`
 - [x] Neue Kartenauswahl umgesetzt: basemap.de eingebunden, Esri entfernt, alte Szenarien und Debriefings mit Luftbild öffnen mit der Straßenkarte (K-54 bis K-56, K-58); auf Notebook und iPad getestet, Ersatzkarte im Ausland nur automatisch geprüft
