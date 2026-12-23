@@ -270,7 +270,7 @@ function initReplayMap(){
 function setReplayBaseLayer(layer){
  const map=initReplayMap();if(!map)return;
  if(replayLayer)map.removeLayer(replayLayer);
- replayLayer=layer==='blank'?L.layerGroup():createMapLayer(layer,state.mapApiKey); // blank: Aufzeichnungen vom früheren Taktik-Brett ohne Kartenhintergrund
+ replayLayer=layer==='blank'?L.layerGroup():createMapLayer(layer); // blank: Aufzeichnungen vom früheren Taktik-Brett ohne Kartenhintergrund
  replayLayer.addTo(map);
 }
 function geoPoint(item){

@@ -1275,14 +1275,6 @@
                     </div>
                 </div>
 
-                <div class="trainer-only flex items-center justify-between gap-1.5">
-                    <input id="inp-map-api-key" type="text" placeholder="Optional: MapTiler API-Key (kostenlos)..." title="Optional: Mit eigenem MapTiler API-Key ersetzt dessen Straßenkarte die Karte von basemap.de (nur 2D)"
-                        class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500">
-                    <button id="btn-save-api-key" type="button" title="API-Key übernehmen & lokal speichern"
-                        class="bg-slate-800 hover:bg-sky-700 border border-slate-600 text-slate-200 px-2 py-1 rounded text-[11px] font-semibold shrink-0 transition">
-                        Key aktivieren
-                    </button>
-                </div>
                 <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
                         <input id="toggle-grid" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-red-600 focus:ring-0">
@@ -2879,7 +2871,8 @@
         // 2. ZUSTANDSVERWALTUNG (STATE) & STORAGE-SCHLÜSSEL
         // =========================================================================
         const STORAGE_KEY_SCENARIOS = 'ffw_planuebungsplatte_scenarios_v1';
-        const STORAGE_KEY_MAP_API = 'ffw_planuebungsplatte_maptiler_key_v1';
+        // Früher gespeicherter MapTiler-Schlüssel: Das Feld ist entfallen, der Schlüssel soll nicht im Browser liegen bleiben.
+        try { localStorage.removeItem('ffw_planuebungsplatte_maptiler_key_v1'); } catch (_) {}
         const STORAGE_KEY_HOME_STATION = 'ffw_planuebungsplatte_home_station_v1';
         const STORAGE_KEY_LIVE_SYNC = 'ffw_planuebungsplatte_live_sync_v1';
         const SYNC_CHANNEL_NAME = 'ffw_planuebungsplatte_dual_window_v1';
@@ -2983,21 +2976,6 @@
             } catch (e) {}
         }
 
-        function getSavedMapApiKey() {
-            try {
-                return (localStorage.getItem(STORAGE_KEY_MAP_API) || '').trim();
-            } catch (e) {
-                return '';
-            }
-        }
-
-        function setSavedMapApiKey(key) {
-            try {
-                if (key) localStorage.setItem(STORAGE_KEY_MAP_API, key.trim());
-                else localStorage.removeItem(STORAGE_KEY_MAP_API);
-            } catch (e) {}
-        }
-
         const state = {
             map: null,
             map3d: null,
@@ -3010,7 +2988,6 @@
             homeStation: getSavedHomeStation(),
             homeStationMarker: null,
             homeStation3dMarker: null,
-            mapApiKey: getSavedMapApiKey(),
             buildingsLayer: null,
             topoLayer: null,
             mapAvailable: false,
@@ -3566,7 +3543,7 @@
 
                 L.control.zoom({ position: 'bottomright' }).addTo(state.map);
 
-                state.buildingsLayer = createMapLayer('buildings', state.mapApiKey).addTo(state.map);
+                state.buildingsLayer = createMapLayer('buildings').addTo(state.map);
                 state.topoLayer = createMapLayer('topo');
 
                 renderHomeStationMarker();
@@ -5846,10 +5823,10 @@
         // Kartenhintergrund des Entwurfs in einer der Dialogkarten (previewMap, editorMap, reviewMap) anzeigen.
         function showMissionDraftMapLayer(mapKey) {
             const d = state.missionDraft, map = d[mapKey], baseKey = `${mapKey}Base`, current = d[baseKey];
-            const id = normalizeMapLayer(d.baseLayer), key = `${id}|${state.mapApiKey}`;
-            if (current?.key === key && map.hasLayer(current.layer)) return;
+            const id = normalizeMapLayer(d.baseLayer);
+            if (current?.id === id && map.hasLayer(current.layer)) return;
             if (current && map.hasLayer(current.layer)) map.removeLayer(current.layer);
-            d[baseKey] = { key, layer: createMapLayer(id, state.mapApiKey).addTo(map) };
+            d[baseKey] = { id, layer: createMapLayer(id).addTo(map) };
         }
 
         function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} showMissionDraftMapLayer('editorMap');d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
@@ -8777,28 +8754,6 @@
             updateGeoAnchoredOverlays();
         }
 
-        function applyCustomMapApiKey(newKey) {
-            state.mapApiKey = (newKey || '').trim();
-            setSavedMapApiKey(state.mapApiKey);
-
-            if (state.mapAvailable && state.map) {
-                if (state.buildingsLayer && state.map.hasLayer(state.buildingsLayer)) {
-                    state.map.removeLayer(state.buildingsLayer);
-                }
-                state.buildingsLayer = createMapLayer('buildings', state.mapApiKey);
-                switchMapLayer(document.getElementById('map-layer-select').value);
-            }
-
-            if (state.missionDraft.previewMap) initOrUpdateNewMissionPreviewMap();
-
-            showToast(
-                state.mapApiKey
-                    ? 'MapTiler API-Key gespeichert und aktiviert.'
-                    : 'API-Key entfernt – Straßenkarte von basemap.de aktiv.',
-                'success'
-            );
-        }
-
         function updateWindUI() {
             const dirs = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
             const idx = Math.round(((state.windAngle % 360) + 360) % 360 / 45) % 8;
@@ -9003,9 +8958,6 @@
             renderVehicleStatusHud();
             initDispatchForcesToggle();
 
-            const apiKeyInp = document.getElementById('inp-map-api-key');
-            if (apiKeyInp && state.mapApiKey) apiKeyInp.value = state.mapApiKey;
-
             const dtInp = document.getElementById('inp-dispatch-datetime');
             if (dtInp && !dtInp.value) {
                 dtInp.value = getCurrentLocalDateTimeValue();
@@ -9041,11 +8993,6 @@
                     DEFAULT_HOME_STATION.label,
                     true
                 );
-            });
-
-            // API-Key speichern
-            document.getElementById('btn-save-api-key').addEventListener('click', () => {
-                applyCustomMapApiKey(document.getElementById('inp-map-api-key').value);
             });
 
             // Kartenhintergrund & Planquadrate

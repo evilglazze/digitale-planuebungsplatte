@@ -135,7 +135,8 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   await tn.waitForFunction(() => document.getElementById('btn-student-status-report').offsetParent, null, { timeout: 5000 });
   await tn.evaluate(() => {
     window.__vor = []; let aktiv = false;
-    new MutationObserver(l => { if (aktiv) window.__vor.push(...l.map(m => m.target.id || m.target.tagName)); }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    // Die Übungsuhr läuft unabhängig vom Antippen sekündlich weiter und zählt nicht mit.
+    new MutationObserver(l => { if (aktiv) window.__vor.push(...l.map(m => m.target.id || m.target.tagName).filter(id => id !== 'scenario-timer')); }).observe(document.body, { subtree: true, childList: true, attributes: true });
     addEventListener('pointerdown', () => { aktiv = true; }, true); addEventListener('click', () => { aktiv = false; }, true);
   });
   const abgeschnitten = await tn.evaluate(() => { const l = document.getElementById('drawing-toolbar').getBoundingClientRect(), k = document.getElementById('board-container').getBoundingClientRect(); return [...document.querySelectorAll('#drawing-toolbar button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.left < l.left || r.right > l.right || r.right > k.right || r.bottom > k.bottom); }).map(b => b.title); });

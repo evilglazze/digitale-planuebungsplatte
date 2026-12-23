@@ -105,7 +105,7 @@ Bei der Umsetzung zu beachten:
 - 3D-Zoom berichtigen: MapLibre zählt eine Stufe niedriger als Leaflet, 3D startet deshalb bisher doppelt so stark vergrößert wie 2D
 - Hilfen, Handbuch und technische Dokumentation nachziehen
 
-Umgesetzt in `public/map_layers.js`. Vorgeschlagen, noch nicht entschieden: Entfall des Feldes für den MapTiler-Schlüssel sowie danach MapLibre als einzige Kartenbibliothek statt Leaflet und MapLibre nebeneinander.
+Umgesetzt in `public/map_layers.js`. Das Feld für den MapTiler-Schlüssel ist entfallen. Vorgeschlagen, noch nicht entschieden: MapLibre als einzige Kartenbibliothek statt Leaflet und MapLibre nebeneinander.
 
 ## Abnahme
 

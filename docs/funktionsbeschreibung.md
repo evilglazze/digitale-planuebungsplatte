@@ -92,7 +92,7 @@ Die Übungsleitung erfasst:
 ## 6. Taktische Lagearbeit in 2D und 3D
 
 1. **Kartenebenen & Umgebung:**
-   - **2D-Karten:** Straßenkarte mit Gebäuden und Hausnummern (optional MapTiler-Key) sowie Topografische Karte mit Höhenlinien, beide von basemap.de. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern).
+   - **2D-Karten:** Straßenkarte mit Gebäuden und Hausnummern sowie Topografische Karte mit Höhenlinien, beide von basemap.de. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern).
    - **3D-Gebäudeansicht:** Bei aktiver Straßenkarte umschaltbar auf dreh- und neigbare 3D-Gebäudekörper; alle taktischen Zeichen und 2D-Zeichnungen werden georeferenziert in 3D projiziert.
    - **Orientierung & Rahmenbedingungen:** Definierbares Heimat-Gerätehaus (Startpunkt), Planquadrat-Raster (`A1–H8` in drei Größen), Kartenausschnitt fixieren (*Platte fixieren*), synchronisierte **Windrichtung** (45°-Schritte) und **Wetterlage**.
 2. **Taktische Zeichen:**

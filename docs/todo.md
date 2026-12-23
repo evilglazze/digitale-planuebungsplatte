@@ -41,7 +41,7 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [ ] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umstellen
 - [x] Kartenauswahl entschieden (23.12.2026): nur noch Straßenkarte mit Gebäuden und topografische Karte, beide kostenlos von basemap.de; kein Esri, vorerst kein Luftbild. Einzelheiten in `docs/plan-karte-platzierung.md`
 - [x] Neue Kartenauswahl umgesetzt: basemap.de eingebunden, Esri entfernt, alte Szenarien und Debriefings mit Luftbild öffnen mit der Straßenkarte (K-54 bis K-56, K-58); manueller Test steht noch aus
-- [ ] Entscheiden, ob das Feld für den MapTiler-Schlüssel entfällt
+- [x] Feld für den MapTiler-Schlüssel entfernt
 - [x] 3D-Ansicht startet im gleichen Maßstab wie 2D (K-57)
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort
 

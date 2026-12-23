@@ -71,26 +71,15 @@ function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
     });
 }
 
-// Leaflet-Ebene für eine Karte. Mit hinterlegtem MapTiler-Schlüssel ersetzt dessen Karte die Straßenkarte.
-function createMapLayer(id, apiKey) {
+// Leaflet-Ebene für eine Karte
+function createMapLayer(id) {
     const layerId = normalizeMapLayer(id);
-    const watchTiles = layer => {
-        let errors = 0;
-        layer.on('tileload', () => { errors = 0; });
-        layer.on('tileerror', () => { if (++errors >= 3) notifyMapOutage(); });
-        return layer;
-    };
-    if (apiKey && layerId === 'buildings') {
-        return watchTiles(L.tileLayer(`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${encodeURIComponent(apiKey)}`, {
-            maxZoom: 24, maxNativeZoom: 20, tileSize: 512, zoomOffset: -1, crossOrigin: true,
-            attribution: '&copy; MapTiler &copy; OpenStreetMap-Mitwirkende'
-        }));
-    }
     if (typeof L.maplibreGL !== 'function') {
         // Ohne MapLibre: dieselbe Karte als fertige Bilder
-        return watchTiles(L.tileLayer('https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png', {
+        let errors = 0;
+        return L.tileLayer('https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png', {
             maxZoom: 24, maxNativeZoom: 19, crossOrigin: true, attribution: MAP_ATTRIBUTION
-        }));
+        }).on('tileload', () => { errors = 0; }).on('tileerror', () => { if (++errors >= 3) notifyMapOutage(); });
     }
     const layer = L.maplibreGL({ style: MAP_STYLES[layerId], preserveDrawingBuffer: true, maxZoom: 24, attribution: MAP_ATTRIBUTION });
     // Leaflet legt die MapLibre-Karte bei jedem Einblenden neu an.

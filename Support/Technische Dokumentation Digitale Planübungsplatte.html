@@ -268,7 +268,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <h3>4.3 Zentraler Laufzeitzustand (<code>state</code>)</h3>
   <p>Die Hauptanwendung führt ihren Zustand im globalen Objekt <code>state</code>. Wesentliche Teilbereiche sind:</p>
   <ul>
-    <li><b>Karten- &amp; Ansichtsstatus:</b> <code>map</code>, <code>map3d</code>, <code>view3dActive</code>, <code>mapLocked</code>, <code>homeStation</code>, <code>mapApiKey</code></li>
+    <li><b>Karten- &amp; Ansichtsstatus:</b> <code>map</code>, <code>map3d</code>, <code>view3dActive</code>, <code>mapLocked</code>, <code>homeStation</code></li>
     <li><b>Lageobjekte:</b> <code>tokens[]</code>, <code>drawings[]</code>, <code>selectedTokenId</code>, <code>selectedDrawingId</code>, <code>pendingSymbolPlacement</code></li>
     <li><b>Einsatz &amp; Kräfte:</b> <code>dispatch</code> (<code>keyword</code>, <code>datetime</code>, <code>address</code>, <code>units</code>, <code>unitIds</code>, <code>vehicleIds</code>), <code>vehicleStatuses</code>, <code>vehicleStrengths</code>, <code>pendingAlarmVehicleIds</code></li>
     <li><b>Umgebung &amp; Protokoll:</b> <code>timerSeconds</code>, <code>timerRunning</code>, <code>timerSpeed</code>, <code>windAngle</code>, <code>weatherId</code>, <code>incidentLog[]</code>, <code>debrief</code></li>
@@ -279,7 +279,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <h2>5. Karten, Projektion und Georeferenzierung</h2>
   <h3>5.1 Unterstützte Kartenebenen</h3>
   <ul>
-    <li><code>buildings</code>: Straßenkarte mit Gebäuden und Hausnummern von basemap.de (<code>bm_web_col.json</code>) als MapLibre-GL-Leaflet-Layer, optional MapTiler mit hinterlegtem API-Key.</li>
+    <li><code>buildings</code>: Straßenkarte mit Gebäuden und Hausnummern von basemap.de (<code>bm_web_col.json</code>) als MapLibre-GL-Leaflet-Layer.</li>
     <li><code>topo</code>: Topografische Karte mit Höhenlinien und Schattierung von basemap.de (<code>bm_web_top.json</code>).</li>
     <li><b>Gemeinsame Quelle:</b> Alle Karten entstehen in <code>map_layers.js</code> (<code>createMapLayer()</code>, <code>create3dMap()</code>). <code>attachFallbackMap()</code> wechselt auf OpenFreeMap, wenn der Kartenstil oder mehrere Kacheln nicht ladbar sind oder basemap.de am Ort nichts liefert (außerhalb Deutschlands), und nach einem Ortswechsel zurück, sobald dort wieder amtliche Kacheln vorliegen. Erst wenn beide Dienste ausfallen, erscheint der Hinweis zum Kartenausfall.</li>
     <li><b>Zoomstufen:</b> MapLibre zählt eine Stufe niedriger als Leaflet. Gespeichert und übertragen wird die Leaflet-Stufe; für 3D rechnen <code>toGlZoom()</code> und <code>fromGlZoom()</code> um. Ausnahme: Zwischen zwei 3D-Ansichten (Beobachtung, Debriefing-Kamera) wird die MapLibre-Stufe unverändert übertragen.</li>
