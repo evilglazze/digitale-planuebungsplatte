@@ -38,6 +38,7 @@ Digitale Planübungsplatte/
 │   ├── debriefing.js                   # Event-Recorder, Snapshots, 2D/3D-Replay & Exporte
 │   ├── index.html                      # Hauptanwendung (Karte, 3D, Zeichen, HUD, Verwaltung)
 │   ├── organization.js                 # Stammdaten-UI, Rollenzuweisung & Rechteprüfung
+│   ├── map_layers.js                   # Kartenhintergründe (basemap.de, Ersatzkarte OpenFreeMap)
 │   ├── map_rendering.js                # Gemeinsame Darstellung von Zeichen & Zeichnungen (2D, 3D, Einsatzdialog)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
@@ -81,6 +82,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`index.html`:** Zentrale Arbeitsfläche mit 2D-Karte (Leaflet), 3D-Gebäudeansicht (MapLibre GL), Zeichenfläche (Canvas), Einsatz-HUD sowie den Verwaltungsdialogen für Fahrzeugtypen und taktische Zeichen.
 * **`organization.js`:** Verwaltung von Fahrzeuginstanzen, taktischen Einheiten und der Einsatzleitung sowie die Rollenvergabe im laufenden Betrieb.
 * **`communication.js`:** Abbildung der Befehlskette (Aufträge von oben nach unten, Meldungen auf dem Dienstweg nach oben).
+* **`map_layers.js`:** Kartenquellen, Ersatzkarte und Quellenangaben an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog und Debriefing.
 * **`map_rendering.js`:** Aussehen von taktischen Zeichen und Zeichnungen an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht und Einsatzdialog.
 * **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
 * **`debriefing.js`:** Chronologische Aufzeichnung aller Übungsereignisse, 2D/3D-Replay, Live-Übertragung an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Exporte.
@@ -88,7 +90,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 
 ### 3. `server/` – Backend & Schnittstellen
 * **`server/server.js`:** Der zentrale Node.js-Server. Er stellt alle statischen Dateien bereit, verwaltet WebSocket-Verbindungen für die Echtzeit-Synchronisierung, prüft Berechtigungen sowie SVG-/Bild-Uploads und speichert Änderungen atomar im Ordner `data/`.
-* **Karten-Proxy:** Die Pfade `/api/map-export` und `/api/map-tile/…` sind Routen in `server/server.js`; ein eigenes Verzeichnis `api/` existiert nicht.
+* **Kartendienste:** Die Browser laden Karten direkt von basemap.de (Ersatz: OpenFreeMap), der Server leitet keine Karten durch. Die Pfade unter `/api/` sind Routen in `server/server.js`; ein eigenes Verzeichnis `api/` existiert nicht.
 
 ### 4. `data/` – Persistente Daten & Übungsstände
 Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:

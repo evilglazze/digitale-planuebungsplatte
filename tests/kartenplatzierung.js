@@ -165,7 +165,8 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
     if (Math.hypot(karte2[0] - karte[0], karte2[1] - karte[1]) > 1e-7) return 'Karte hat sich mitbewegt';
     return Math.hypot(x2 - x - 120, y2 - y - 60) <= 4 && Math.abs(nachher[0] - vorher[0]) > 1e-6 && Math.abs(nachher[1] - vorher[1]) > 1e-6 ? 'ok' : `${Math.round(x2 - x)}/${Math.round(y2 - y)} statt 120/60`;
   };
-  const mitteVon = sel => async () => { const b = await tn.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // In einem Schritt messen: Wird das Zeichen gerade neu gezeichnet, liefert boundingBox() sonst das schon entfernte Element (null).
+  const mitteVon = sel => () => tn.evaluate(sel => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, sel);
   // Safari hinterlässt beim Ziehen Abbilder, wenn das Zeichen dabei einen Filter oder eine Filteranimation bekommt.
   const ebene = await tn.evaluate(() => { const n = document.querySelector('#tokens-layer [data-uid="tab1"]'); n.classList.add('is-dragging'); const s = getComputedStyle(n), r = `${s.willChange} ${s.filter} ${s.transitionDuration}`; n.classList.remove('is-dragging'); return r; });
   const gezogen = { ebene: ebene === 'transform none 0s' ? 'ok' : ebene, symbol2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-box'), 'tab1'), text2d: await ziehen(mitteVon('#tokens-layer [data-uid="tab1"] .token-texts > *'), 'tab1') };
@@ -187,11 +188,65 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
     const [x2] = await mitteVon(sel)(), nachher = await tn.evaluate(() => window.__enden);
     return vorher === 0 && nachher === 1 && Math.abs(x2 - x + 120) <= 4 ? 'ok' : `vor dem Loslassen ${vorher}, insgesamt ${nachher} Abschlüsse, Weg ${Math.round(x2 - x)} statt -120`;
   };
+  // Zwischen Berühren und erster Bewegung zeichnet die Ansicht neu (Karte fertig geladen, Lage aktualisiert)
+  const mitNeuzeichnen = async sel => {
+    const [x, y] = await mitteVon(sel)();
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await tn.evaluate(() => refresh3dTacticalContent());
+    for (let i = 1; i <= 10; i++) { await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i * 4, y }] }); await pause(30); }
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pause(400);
+    const [x2] = await mitteVon(sel)();
+    return Math.abs(x2 - x - 40) <= 4 ? 'ok' : `Weg ${Math.round(x2 - x)} statt 40`;
+  };
+  gezogen.neuzeichnen3d = await mitNeuzeichnen('.map3d-token[data-uid="tab1"] .token-box');
   gezogen.text3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-texts > *'), 'tab1');
   gezogen.lang3d = await langes('.map3d-token[data-uid="tab1"] .token-texts > *');
   await tn.locator('#btn-map-view-2d').tap(); await tn.waitForFunction(() => !state.view3dActive); await versetzen(0.001); await pause(500);
   gezogen.lang2d = await langes('#tokens-layer [data-uid="tab1"] .token-texts > *');
   return { gezogen, dialog, fahrzeug, abgeschnitten, werkzeug, gezeichnet, aenderungenVorKlick };
+}
+
+// Kartenquellen: basemap.de mit Ersatzkarte OpenFreeMap, Maßstab der 3D-Ansicht, Ebenen aus Altbeständen.
+async function kartenquellen(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), hosts = new Set();
+  const seite = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  seite.on('pageerror', e => fehlerImBrowser.push(`Kartenquellen: ${e.message}`));
+  seite.on('request', q => hosts.add(new URL(q.url()).hostname));
+  await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+  await seite.goto(`${basis}/index.html?sync=network&role=trainer&session=${sessionCode}`, { waitUntil: 'domcontentloaded' });
+  await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+  // Welche Karte ist fertig geladen und nennt Leaflet dazu die richtige Quelle?
+  const zeigt = (ersatz, ebene = 'buildingsLayer') => seite.waitForFunction(([ersatz, ebene]) => {
+    const gl = state[ebene].getMaplibreMap?.(); if (!gl?.style?._loaded || !gl.loaded()) return false;
+    const quelle = document.querySelector('#map .leaflet-control-attribution').textContent, amtlich = !!gl.getSource('smarttiles_de');
+    return amtlich === !ersatz && quelle.includes(ersatz ? 'OpenFreeMap' : 'GeoBasis-DE / BKG') && !quelle.includes(ersatz ? 'GeoBasis' : 'OpenFreeMap') && gl.queryRenderedFeatures().length > 0;
+  }, [ersatz, ebene], { timeout: 30000 }).then(() => true, () => false);
+  const nach = (lat, lng) => seite.evaluate(p => state.map.setView(p, 18, { animate: false }), [lat, lng]);
+  const bild = name => process.env.PLAN_BILDER && seite.screenshot({ path: path.join(process.env.PLAN_BILDER, name + '.png') });
+  const erg = {};
+  await nach(52.3764, 9.7331); erg.start = await zeigt(false); await bild('strasse');
+  await nach(47.80, 13.045); erg.ausland = await zeigt(true); await bild('ausland');
+  await nach(47.84, 12.94); erg.zurueck = await zeigt(false);
+  await nach(52.3764, 9.7331); await seite.selectOption('#map-layer-select', 'topo'); erg.topo = await zeigt(false, 'topoLayer'); await bild('topo');
+  await seite.selectOption('#map-layer-select', 'buildings'); await zeigt(false);
+  // 3D: gleicher Abstand zweier Punkte in Kartenmitte wie in 2D (Neigung herausgenommen), amtliche Gebäudehöhen sichtbar
+  const breite = drei => seite.evaluate(drei => { const c = state.map.getCenter(), p = [c.lng - 0.0005, c.lng + 0.0005].map(lng => drei ? state.map3d.project([lng, c.lat]) : state.map.latLngToContainerPoint([c.lat, lng])); return p[1].x - p[0].x; }, drei);
+  const b2 = await breite(false);
+  await seite.click('#btn-map-view-3d');
+  await seite.waitForFunction(() => state.map3d?.loaded() && state.map3d.queryRenderedFeatures().some(f => f.layer.type === 'fill-extrusion'), null, { timeout: 30000 }).then(() => { erg.gebaeude3d = true; }, () => { erg.gebaeude3d = false; });
+  await bild('3d');
+  await seite.evaluate(() => state.map3d.jumpTo({ pitch: 0 })); erg.massstab = Math.abs(await breite(true) / b2 - 1) < 0.02;
+  await seite.click('#btn-map-view-2d'); erg.zurueck2d = Math.abs(await breite(false) / b2 - 1) < 0.02;
+  // Ebenen aus Altbeständen
+  erg.altbestand = await seite.evaluate(() => ['osm', 'satellite', 'blank', undefined, 'constructor'].every(e => { switchMapLayer(e); return document.getElementById('map-layer-select').value === 'buildings' && state.map.hasLayer(state.buildingsLayer) && !state.map.hasLayer(state.topoLayer); }));
+  // Nur basemap.de fällt aus
+  await seite.route(u => u.hostname === 'sgx.geodatenzentrum.de', q => q.abort());
+  await seite.evaluate(() => { switchMapLayer('topo'); switchMapLayer('buildings'); }); erg.ausfall = await zeigt(true);
+  erg.keinHinweis = !(await seite.evaluate(() => document.body.innerText.includes('Kartenhintergrund nicht erreichbar')));
+  await seite.unrouteAll(); await nach(52.38, 9.74); erg.wiederDa = await zeigt(false);
+  erg.fremd = [...hosts].filter(h => /arcgis|esri/i.test(h));
+  await seite.context().close();
+  return erg;
 }
 
 async function hauptprogramm() {
@@ -204,6 +259,7 @@ async function hauptprogramm() {
     const { sessionCode, trainerToken } = await (await fetch(srv.basis + '/api/sessions', { method: 'POST' })).json();
     const fehlerImBrowser = [];
     const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const quellenPruefung = kartenquellen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -296,7 +352,7 @@ async function hauptprogramm() {
 
     console.log('── Kartenausfall');
     const hinweis = () => ul.waitForFunction(() => document.body.innerText.includes('Kartenhintergrund nicht erreichbar'), null, { timeout: 8000 }).then(() => true, () => false);
-    await ul.route(u => ['server.arcgisonline.com', 'tiles.openfreemap.org'].includes(u.hostname), r => r.abort());
+    await ul.route(u => ['sgx.geodatenzentrum.de', 'tiles.openfreemap.org'].includes(u.hostname), r => r.abort());
     for (const [id, ebene] of [['K-17', 'topo'], ['K-18', 'buildings']]) {
       await ul.evaluate(() => { lastMapOutageNotice = 0; document.querySelectorAll('#toast-container > *').forEach(e => e.remove()); });
       await ul.selectOption('#map-layer-select', ebene);
@@ -307,7 +363,7 @@ async function hauptprogramm() {
       if (process.env.PLAN_BILDER) await ul.screenshot({ path: path.join(process.env.PLAN_BILDER, `ausfall-${ebene}.png`) });
       await ul.evaluate(u => { state.tokens = state.tokens.filter(t => t.uid !== u); renderAllTokens(); broadcastTokenRemoval([u]); }, aus.uid); await ruhe();
     }
-    await ul.unrouteAll(); await ul.selectOption('#map-layer-select', 'osm'); await ul.selectOption('#map-layer-select', 'buildings'); await ruhe();
+    await ul.unrouteAll(); await ul.selectOption('#map-layer-select', 'topo'); await ul.selectOption('#map-layer-select', 'buildings'); await ruhe();
 
     console.log('── Szenarien vom früheren Taktik-Brett');
     const alt = await ul.evaluate(() => {
@@ -624,6 +680,14 @@ async function hauptprogramm() {
     pruefung('K-51', 'Lagemeldung und Fahrzeug per Antippen; dabei ändert sich vor dem Klick nichts an der Seite (sonst verwirft Safari den Klick)', tablet.aenderungenVorKlick?.length === 0 && tablet.dialog && tablet.fahrzeug, tablet);
     pruefung('K-52', 'Alle Zeichenwerkzeuge sind sichtbar, Zeichnen mit dem Finger kommt bei der Übungsleitung an', tablet.abgeschnitten?.length === 0 && tablet.werkzeug === 'hose_b' && tablet.gezeichnet === 'hose_b Tablet', tablet);
     pruefung('K-53', 'Zeichen folgen beim Ziehen dem Finger, in 2D und 3D, am Symbol und an der Beschriftung', !!tablet.gezogen && Object.values(tablet.gezogen).every(x => x === 'ok'), tablet.gezogen || tablet);
+
+    console.log('── Kartenquellen');
+    const q = await quellenPruefung;
+    pruefung('K-54', 'Straßenkarte und topografische Karte kommen von basemap.de mit Quellenangabe, kein Aufruf von Esri', q.start && q.topo && q.fremd?.length === 0, q);
+    pruefung('K-55', 'Außerhalb Deutschlands springt OpenFreeMap ein, zurück in Deutschland wieder basemap.de', q.ausland && q.zurueck, q);
+    pruefung('K-56', 'Fällt nur basemap.de aus, springt OpenFreeMap ohne Fehlermeldung ein und gibt danach wieder ab', q.ausfall && q.keinHinweis && q.wiederDa, q);
+    pruefung('K-57', '3D startet im gleichen Maßstab wie 2D und zeigt Gebäudekörper, auch der Rückweg passt', q.gebaeude3d && q.massstab && q.zurueck2d, q);
+    pruefung('K-58', 'Ebenen aus Altbeständen (Esri-Straßenkarte, Luftbild, Taktik-Brett) werden zur Straßenkarte', q.altbestand, q);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

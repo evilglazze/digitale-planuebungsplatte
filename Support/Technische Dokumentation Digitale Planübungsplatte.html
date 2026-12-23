@@ -202,13 +202,14 @@ ul{padding-left:22px}
    │  Session erzeugen (POST /api/sessions) oder mit Benutzername + Übungscode beitreten
    ▼
 index.html  ──────────────── Hauptanwendung, Fahrzeugtypen-/Zeichen-Katalog &amp; Editor, Laufzeitzustand (window.state)
-   │   ├─ Leaflet: 2D-Karten-Engine (Gebäude, Straße, Topo, Luftbild, Offline-Brett)
+   │   ├─ Leaflet: 2D-Karten-Engine (Straßenkarte mit Gebäuden, topografische Karte)
    │   ├─ MapLibre GL: 3D-Gebäudeansicht &amp; Marker-Projektion
    │   ├─ HTML5 Canvas: Planquadrat-Raster &amp; 2D-Zeichenfläche
    │   └─ DOM / SVG: Taktische Zeichen &amp; 3D-Zeichnungs-Overlay
    │
    ├── organization.js ───── Stammdaten (Fahrzeuge/Einheiten), Rollenzuweisung &amp; Rechte
    ├── communication.js ──── Hierarchische Aufträge (Down) &amp; Meldungen (Up)
+   ├── map_layers.js ─────── Kartenhintergründe (basemap.de, Ersatz OpenFreeMap)
    ├── map_rendering.js ──── Gemeinsame Darstellung von Zeichen und Zeichnungen
    ├── poi_features.js ───── POI-Symbol, Erkundungsbilder &amp; Auto-/Manual-Reveal
    ├── debriefing.js ─────── Event-Recorder, Snapshots (v19), 2D/3D-Replay &amp; Exporte
@@ -233,10 +234,11 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="file">index.html</td><td>Kern-UI und Basislogik: Tailwind-Layout, <code>TACTICAL_SYMBOLS</code> sowie Laufzeitkataloge für Fahrzeugtypen (<code>loadVehicleTypeRuntimeCatalog()</code>) und taktische Nicht-Fahrzeugzeichen (<code>loadTacticalSymbolRuntimeCatalog()</code>), Verwaltungsmodale für Fahrzeugtypen und taktische Zeichen, historisch stabile Szenario-Symbolauflösung, globaler <code>state</code>, Leaflet-2D-Karte, MapLibre-3D-Ansicht, Zeichen-Canvas, Einsatz-HUD, Alarmierung, Nachalarm, Digitalfunk-Status, Leitstellenmeldungen und WebSocket-Transport.</td></tr>
     <tr><td class="file">organization.js</td><td>Verwaltung der Organisations-Stammdaten (<code>organization.json</code>), modalbasierte Pflege von Fahrzeuginstanzen (inkl. <code>defaultStrength</code>), Einheiten und Einsatzleitung, Rollenzuweisung (<code>ROLE_ASSIGN</code> / <code>ROLE_UNASSIGN</code>) sowie clientseitige Rechteberechnung (<code>window.planPermissions</code>).</td></tr>
     <tr><td class="file">communication.js</td><td>Hierarchische Befehlsketten-Kommunikation: Auftragserteilung von oben nach unten (<code>ASSIGNMENT_CREATED</code>, <code>ASSIGNMENT_ACK</code>, <code>ASSIGNMENT_COMPLETED</code>, <code>ASSIGNMENT_COMPLETION_ACK</code>), Meldungen auf dem Dienstweg nach oben (<code>COMMUNICATION_REPORT_CREATED</code>) sowie Observer-UI-Spiegelung für Auftrags- und Meldungs-Popups.</td></tr>
+    <tr><td class="file">map_layers.js</td><td>Kartenquellen, Ersatzkarte, Quellenangaben und Umrechnung der Zoomstufen für Hauptkarte, 3D-Ansicht, Einsatzdialog, Debriefing und HTML-Export.</td></tr>
     <tr><td class="file">map_rendering.js</td><td>Gemeinsame Darstellung von Zeichen (<code>tokenElement()</code>, <code>fillTokenElement()</code>, <code>tokenLeafletIcon()</code>) und Zeichnungen (<code>drawingShapes()</code> mit Ausgabe auf Canvas, SVG oder als Leaflet-Ebene) für Hauptkarte, 3D-Ansicht und die Karten im Einsatzdialog. Wird vor dem Hauptskript geladen.</td></tr>
     <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
     <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 21</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
-    <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, ArcGIS-Kartenexport-Proxy, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
+    <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
     <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 2</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code> und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
     <tr><td class="file">tactical-symbol-types.json</td><td>Persistierte Nicht-Fahrzeugzeichen (<code>formatVersion: 1</code>) über die fünf Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code> mit <code>id</code>, <code>category</code>, <code>name</code>, <code>defaultLabel</code> und optionalem <code>svg</code>.</td></tr>
     <tr><td class="file">organization.json</td><td>Persistierte Organisations-Stammdaten (<code>formatVersion: 3</code>) mit Fahrzeugen, Einheiten und <code>incidentCommand</code>.</td></tr>
@@ -277,8 +279,11 @@ index.html  ──────────────── Hauptanwendung, Fah
   <h2>5. Karten, Projektion und Georeferenzierung</h2>
   <h3>5.1 Unterstützte Kartenebenen</h3>
   <ul>
-    <li><code>buildings</code>: Gebäudekarte mit Hausnummern via MapLibre-GL-Leaflet-Layer auf Basis von OpenFreeMap (<code>https://tiles.openfreemap.org/styles/liberty</code>) oder optional mit hinterlegtem MapTiler-API-Key.</li>
-    <li><code>osm</code> / <code>topo</code> / <code>satellite</code>: Esri-ArcGIS-Tile-Layer (inkl. automatischem Fallback auf Esri Topo bei Tile-Fehlern und Hybrid-Beschriftungslayer für Luftbilder).</li>
+    <li><code>buildings</code>: Straßenkarte mit Gebäuden und Hausnummern von basemap.de (<code>bm_web_col.json</code>) als MapLibre-GL-Leaflet-Layer, optional MapTiler mit hinterlegtem API-Key.</li>
+    <li><code>topo</code>: Topografische Karte mit Höhenlinien und Schattierung von basemap.de (<code>bm_web_top.json</code>).</li>
+    <li><b>Gemeinsame Quelle:</b> Alle Karten entstehen in <code>map_layers.js</code> (<code>createMapLayer()</code>, <code>create3dMap()</code>). <code>attachFallbackMap()</code> wechselt auf OpenFreeMap, wenn der Kartenstil oder mehrere Kacheln nicht ladbar sind oder basemap.de am Ort nichts liefert (außerhalb Deutschlands), und nach einem Ortswechsel zurück, sobald dort wieder amtliche Kacheln vorliegen. Erst wenn beide Dienste ausfallen, erscheint der Hinweis zum Kartenausfall.</li>
+    <li><b>Zoomstufen:</b> MapLibre zählt eine Stufe niedriger als Leaflet. Gespeichert und übertragen wird die Leaflet-Stufe; für 3D rechnen <code>toGlZoom()</code> und <code>fromGlZoom()</code> um. Ausnahme: Zwischen zwei 3D-Ansichten (Beobachtung, Debriefing-Kamera) wird die MapLibre-Stufe unverändert übertragen.</li>
+    <li><b>Altbestand <code>osm</code> / <code>satellite</code>:</b> Die früheren Esri-Karten sind entfallen. <code>normalizeMapLayer()</code> und <code>migrateDebrief()</code> ersetzen sie beim Laden durch <code>buildings</code>.</li>
     <li><b>Kartenausfall:</b> Sind Kacheln nicht erreichbar, fehlt nur der Hintergrund. <code>watchMapOutage()</code> zeigt einen Hinweis; Zeichen, Zeichnungen und Koordinaten bleiben nutzbar.</li>
     <li><b>Altbestand <code>blank</code>:</b> Das frühere Taktik-Brett ist entfallen. <code>normalizeMapLayer()</code> ersetzt die Ebene durch <code>buildings</code>, <code>withGeoCoordinates()</code> legt Elemente ohne Koordinaten beim Laden eines Szenarios um den Einsatzort. Ältere Debriefings werden ohne Kartenhintergrund wiedergegeben.</li>
   </ul>
@@ -339,7 +344,7 @@ index.html  ──────────────── Hauptanwendung, Fah
 
 <section id="3d">
   <h2>8. 3D-Ansicht</h2>
-  <p>Die 3D-Ansicht steht immer dann zur Verfügung, wenn der Basislayer <code>buildings</code> aktiv ist. <code>ensurePrototype3dMap()</code> initialisiert eine zweite MapLibre-Instanz (<code>#map-3d</code>) mit <code>pitch: 45</code> und extrudierten 3D-Gebäudekörpern (<code>addPrototype3dBuildings()</code> aus dem OpenFreeMap-Vektorlayer <code>building</code>).</p>
+  <p>Die 3D-Ansicht steht immer dann zur Verfügung, wenn der Basislayer <code>buildings</code> aktiv ist. <code>ensurePrototype3dMap()</code> initialisiert eine zweite MapLibre-Instanz (<code>#map-3d</code>) mit <code>pitch: 45</code> und extrudierten 3D-Gebäudekörpern (amtliche Gebäudehöhen von basemap.de, bei der Ersatzkarte <code>addFallback3dBuildings()</code> aus dem OpenFreeMap-Vektorlayer <code>building</code>).</p>
   <ul>
     <li><b>Taktische Zeichen in 3D:</b> <code>refresh3dTokens()</code> erzeugt DOM-basierte <code>maplibregl.Marker</code> mit Drag-and-Drop-Unterstützung und Proximity-Reveal-Prüfung.</li>
     <li><b>Zeichnungen in 3D:</b> Da extrudierte 3D-Gebäude flache GeoJSON-Linien verdecken können, projiziert <code>render3dDrawingOverlay()</code> sämtliche Zeichnungen (Formen aus <code>drawingShapes()</code> in <code>map_rendering.js</code>) über ein deckungsgleiches SVG-Overlay (<code>#map3d-drawings-overlay</code>) live in Bildschirmkoordinaten.</li>
@@ -499,7 +504,7 @@ index.html  ──────────────── Hauptanwendung, Fah
 <section id="export">
   <h2>18. PNG-, HTML-, JSON- und PDF-Exporte</h2>
   <ul>
-    <li><b>Lagebild-PNG (<code>renderBoardImage()</code>):</b> Überträgt die sichtbare Kartenansicht (Kacheln, Gebäudekarte oder 3D-Karte) und legt darüber ein per <code>html2canvas</code> gerendertes Bild von Planquadraten, Zeichnungen und taktischen Zeichen, dazu Stichwort, Adresse und Kartenquelle. Nur wenn sich von der sichtbaren 2D-Karte nichts übernehmen lässt, dient <code>GET /api/map-export</code> (ArcGIS MapServer Export) als Ersatz. Dieselbe Funktion erzeugt das Abschlussbild des Debriefings. Das Kartenbild für PDF und PNG der Wiedergabe erstellt <code>renderReplayImage()</code> nach demselben Verfahren, in 2D und 3D.</li>
+    <li><b>Lagebild-PNG (<code>renderBoardImage()</code>):</b> Überträgt die sichtbare Kartenansicht (2D oder 3D) und legt darüber ein per <code>html2canvas</code> gerendertes Bild von Planquadraten, Zeichnungen und taktischen Zeichen, dazu Stichwort, Adresse und Kartenquelle. Dieselbe Funktion erzeugt das Abschlussbild des Debriefings. Das Kartenbild für PDF und PNG der Wiedergabe erstellt <code>renderReplayImage()</code> nach demselben Verfahren, in 2D und 3D.</li>
     <li><b>Debriefing-Archiv &amp; JSON:</b> Beim Start des Debriefings werden alle verknüpften Erkundungs- und Leitstellenbilder als komprimierte JPEG-Data-URLs (<code>createEmbeddedThumbnail()</code>) eingebettet und per <code>POST /api/debriefings</code> dauerhaft unter <code>data/debriefings/debrief_&lt;titel&gt;_&lt;datum&gt;_&lt;session&gt;.json</code> abgelegt.</li>
     <li><b>Eigenständiger HTML- &amp; PDF-Export:</b> <code>buildReportHtml()</code> generiert eine eigenständige HTML-Datei mit eingebetteter Leaflet/MapLibre-Karte, Abschlussbild und kompletter Timeline; <code>printDebrief()</code> erstellt zusätzlich ein hochauflösendes Druckbild der aktuellen Replay-Karte für den Browser-PDF-Druck (A4 Querformat).</li>
   </ul>
@@ -523,8 +528,6 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="api">GET /media/...</td><td>Liefert permanente oder sitzungsbezogene Bilddateien mit <code>X-Content-Type-Options: nosniff</code> aus.</td></tr>
     <tr><td class="api">GET / POST /api/debriefings</td><td>Listet gespeicherte Debriefings bzw. speichert ein neues Debriefing exklusiv (<code>flag: 'wx'</code>, &le; 20&nbsp;MB).</td></tr>
     <tr><td class="api">GET / DELETE /api/debriefings/:id</td><td>Lädt oder löscht ein einzelnes Debriefing anhand seiner internen ID.</td></tr>
-    <tr><td class="api">GET /api/map-export</td><td>Serverseitiger Proxy für statische ArcGIS-Kartenbilder (<code>street</code>, <code>topo</code>, <code>satellite</code>).</td></tr>
-    <tr><td class="api">GET /api/map-tile/:provider/:z/:x/:y</td><td>Tile-Proxy für OSM-, Esri-Topo- und Esri-Satellitenkacheln.</td></tr>
     <tr><td class="api">WS /ws</td><td>Bidirektionale Echtzeit-Kommunikation (<code>JOIN</code>, <code>SYNC</code>, <code>ROLE_*</code>, <code>PARTICIPANT_VIEW_*</code>, <code>PARTICIPANT_OBSERVER_STATE_*</code>).</td></tr>
   </table>
   <p><b>Zugriffsschutz (<code>requiresTrainer()</code>):</b> Alle schreibenden Anfragen (<code>POST</code>, <code>PUT</code>, <code>DELETE</code>) unter <code>/api/</code> – außer <code>POST /api/sessions</code> – sowie das Lesen von <code>/api/scenarios</code>, <code>/api/images</code> und <code>/api/debriefings</code> erfordern den Header <code>X-Uebungsleitung-Token</code> mit dem Token einer bestehenden Sitzung oder eine Anfrage vom Server-Rechner selbst. Andernfalls antwortet der Server mit HTTP&nbsp;403 und <code>code: 'TRAINER_REQUIRED'</code>. Frei lesbar bleiben u.&nbsp;a. <code>/api/health</code>, <code>/api/network-info</code>, <code>/api/organization</code>, <code>/api/vehicle-types</code>, <code>/api/tactical-symbol-types</code>, die Karten-Proxys und <code>/media/…</code>.</p>

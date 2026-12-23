@@ -31,7 +31,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 
 ### Karte und taktische Lage
 - 2D-Kartenansicht und 3D-Gebäudedarstellung
-- Gebäudekarte, Straßenkarte, topografische Karte und Luftbild
+- Straßenkarte mit Gebäuden und Hausnummern sowie topografische Karte (basemap.de, © GeoBasis-DE / BKG, CC BY 4.0)
 - Ortssuche und definierbarer Startpunkt / Gerätehaus
 - fixierbarer Kartenausschnitt
 - Planquadrate A1–H8

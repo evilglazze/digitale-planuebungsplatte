@@ -107,7 +107,7 @@
   <li><b>Stammdaten, Fahrzeugtypen, taktische Zeichen &amp; Führungsorganisation:</b> Fahrzeugtypen, taktische Nicht-Fahrzeugzeichen (inkl. eigener SVG-Grafiken), eigene Fahrzeuginstanzen (inkl. Funkrufnamen und Standard-Ausrückstärken), taktische Einheiten/Züge und eine Einsatzleitung dauerhaft anlegen und Teilnehmenden zuweisen.</li>
   <li><b>Einsätze vorbereiten &amp; alarmieren:</b> Einsatzdaten erfassen, Lage auf einer Vorschaukarte vorbereiten, Kräfte gezielt alarmieren und Einsatzmeldungen direkt an die betroffenen Führungskräfte übermitteln.</li>
   <li><b>Szenarien speichern &amp; laden:</b> Vollständige Übungslagen dauerhaft auf dem Server speichern, verwalten und inkl. automatischer OpenStreetMap-Hydrantenabfrage erneut laden.</li>
-  <li><b>Kartenlage in 2D und 3D:</b> Gebäudekarte mit Hausnummern (inkl. dreh- und neigbarer 3D-Ansicht), Straßenkarte, topografische Karte oder Luftbild nutzen.</li>
+  <li><b>Kartenlage in 2D und 3D:</b> Straßenkarte mit Gebäuden und Hausnummern (inkl. dreh- und neigbarer 3D-Ansicht) oder topografische Karte nutzen.</li>
   <li><b>Taktische Arbeit &amp; Erkundung:</b> Fahrzeuge, Einheiten, Material und Zeichnungen (B-/C-Leitungen, Pfeile, Arbeits-/Absperrbereiche, Notizen) setzen; verdeckte Gefahren und POI mit Erkundungsbildern schrittweise aufdecken.</li>
   <li><b>Funk &amp; Befehlskette:</b> Hierarchische Aufträge (Einsatzleiter → Einheitsführer → Fahrzeugführer), Dienstwegmeldungen nach oben, Lagemeldungen an die Leitstelle, 60-Sekunden-Nachalarme, Digitalfunk-Status (0–6) mit Ausrückstärke sowie Leitstellenmeldungen mit Bildversand.</li>
   <li><b>Beobachtung &amp; Debriefing:</b> Teilnehmende live im separaten Observer-Fenster beobachten und den gesamten Übungsverlauf anschließend in 2D/3D auswerten und exportieren.</li>
@@ -279,17 +279,15 @@
 <h2 class="neu">7. Karte, 3D-Ansicht und Orientierung</h2>
 <table>
   <tr><th>Kartenebene</th><th>Einsatzbereich</th></tr>
-  <tr><td>Gebäudekarte + Hausnr.</td><td>Detaillierte Orts- und Gebäudedarstellung (OpenFreeMap / optional MapTiler-Key); Voraussetzung für die 3D-Ansicht.</td></tr>
-  <tr><td>Straßenkarte</td><td>Straßenorientierte Übersicht (Esri Street Map).</td></tr>
-  <tr><td>Topografisch / Gelände</td><td>Höhenlinien und Geländestrukturen für Flächen- und Waldbrandlagen.</td></tr>
-  <tr><td>Luftbild + Straßennamen</td><td>Satelliten-/Luftbild mit eingeblendeten Straßen- und Ortsnamen.</td></tr>
+  <tr><td>Straßenkarte mit Gebäuden</td><td>Straßen, Gebäude und Hausnummern von basemap.de (optional MapTiler-Key); Voraussetzung für die 3D-Ansicht. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern).</td></tr>
+  <tr><td>Topografische Karte</td><td>Höhenlinien und Geländeschattierung von basemap.de für Flächen- und Waldbrandlagen.</td></tr>
 </table>
 <ul>
   <li><b>Startpunkt / Gerätehaus:</b> Unten links in der Seitenleiste ist das Heimat-Gerätehaus hinterlegt. Ein Klick auf das Panel zentriert die Karte jederzeit dorthin; über Adresse oder Kartenmitte lässt sich ein neuer Startpunkt dauerhaft speichern.</li>
   <li><b>Platte fixieren &amp; Planquadrate:</b> <span class="ui">Platte fixieren</span> sperrt das Verschieben und Zoomen der Karte während der Lagearbeit. Das Planquadrat-Raster (A1–H8) lässt sich in den Größen Klein (80 px), Mittel (120 px) und Groß (180 px) einblenden.</li>
-  <li><b>2D / 3D-Umschaltung:</b> Bei aktiver Gebäudekarte wechseln Sie oben rechts auf der Karte zwischen 2D und 3D (mit 3D-Gebäuden). Mit gedrückter rechter Maustaste drehen und neigen Sie die Ansicht; „Draufsicht“ stellt die Nordausrichtung wieder her. Zeichenwerkzeuge sind in 3D auf Auswahl beschränkt.</li>
+  <li><b>2D / 3D-Umschaltung:</b> Bei aktiver Straßenkarte wechseln Sie oben rechts auf der Karte zwischen 2D und 3D (mit 3D-Gebäuden). Mit gedrückter rechter Maustaste drehen und neigen Sie die Ansicht; „Draufsicht“ stellt die Nordausrichtung wieder her. Zeichenwerkzeuge sind in 3D auf Auswahl beschränkt.</li>
 </ul>
-<figure><img src="bilder/ansicht-3d.jpg" alt="3D-Ansicht der Lage mit Gebäuden"><figcaption>3D-Ansicht: Fahrzeuge, Zeichen und Zeichnungen werden georeferenziert auf die Gebäudekarte projiziert.</figcaption></figure>
+<figure><img src="bilder/ansicht-3d.jpg" alt="3D-Ansicht der Lage mit Gebäuden"><figcaption>3D-Ansicht: Fahrzeuge, Zeichen und Zeichnungen werden georeferenziert auf die Straßenkarte projiziert.</figcaption></figure>
 
 <h2 class="neu">8. Taktische Zeichen &amp; Zeichnungen</h2>
 <h3>8.1 Taktische Zeichen platzieren und bearbeiten</h3>

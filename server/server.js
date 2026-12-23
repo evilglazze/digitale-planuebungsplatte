@@ -1,5 +1,4 @@
 const http = require('http');
-const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -631,7 +630,7 @@ function participantList(session) {
 function connectedStudent(session, senderId) {
   return [...session.clients].find(c => c.meta?.role === 'student' && c.meta.senderId === senderId) || null;
 }
-const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'osm', 'topo', 'satellite']);
+const PARTICIPANT_VIEW_LAYERS = new Set(['buildings', 'topo']);
 function cleanParticipantViewState(value) {
   if (!value || !['2d', '3d'].includes(value.mode) || !PARTICIPANT_VIEW_LAYERS.has(value.baseLayer)) return null;
   const lat=Number(value.center?.lat),lng=Number(value.center?.lng),zoom=Number(value.zoom),pitch=Number(value.pitch??0),bearing=Number(value.bearing??0),revision=Number(value.revision),timestamp=Number(value.timestamp)||Date.now();
@@ -997,28 +996,6 @@ const server = http.createServer((req, res) => {
   if (requiresTrainer(req.method, url.pathname) && !isTrainerRequest(req)) {
     req.resume();
     return sendJson(res, 403, { error: 'Diese Aktion ist nur der Übungsleitung erlaubt.', code: 'TRAINER_REQUIRED' });
-  }
-  if(req.method==='GET'&&url.pathname==='/api/map-export'){
-    const provider=String(url.searchParams.get('provider')||'street');
-    const bbox=String(url.searchParams.get('bbox')||'').split(',').map(Number);
-    const width=Math.max(64,Math.min(2048,Number(url.searchParams.get('width'))||1200)),height=Math.max(64,Math.min(2048,Number(url.searchParams.get('height'))||800));
-    if(!['street','topo','satellite'].includes(provider)||bbox.length!==4||bbox.some(v=>!Number.isFinite(v))){res.writeHead(400);return res.end('Bad map export request')}
-    const services={street:'World_Street_Map',topo:'World_Topo_Map',satellite:'World_Imagery'};
-    const upstream=new URL(`https://services.arcgisonline.com/ArcGIS/rest/services/${services[provider]}/MapServer/export`);
-    upstream.searchParams.set('bbox',bbox.join(','));upstream.searchParams.set('bboxSR','4326');upstream.searchParams.set('imageSR','3857');upstream.searchParams.set('size',`${width},${height}`);upstream.searchParams.set('format',provider==='satellite'?'jpg':'png32');upstream.searchParams.set('transparent','false');upstream.searchParams.set('f','image');
-    const request=https.get(upstream,{headers:{'User-Agent':'Planuebungsplatte/1.0','Accept':'image/*'}},up=>{
-      if(up.statusCode!==200){let chunks=[];up.on('data',c=>chunks.push(c));up.on('end',()=>{res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end(`ArcGIS export failed (${up.statusCode}): ${Buffer.concat(chunks).toString('utf8').slice(0,500)}`)});return}
-      const ct=String(up.headers['content-type']||'');if(!ct.startsWith('image/')){let chunks=[];up.on('data',c=>chunks.push(c));up.on('end',()=>{res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end(`ArcGIS returned ${ct}: ${Buffer.concat(chunks).toString('utf8').slice(0,500)}`)});return}
-      res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Map-Provider':provider});up.pipe(res)
-    });
-    request.setTimeout(15000,()=>request.destroy(new Error('timeout')));request.on('error',err=>{if(!res.headersSent)res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});res.end(`Map export unavailable: ${err.message}`)});return;
-  }
-  if(req.method==='GET'&&url.pathname.startsWith('/api/map-tile/')){
-    const m=url.pathname.match(/^\/api\/map-tile\/(street|topo|satellite)\/(\d+)\/(\d+)\/(\d+)$/);
-    if(!m){res.writeHead(400);return res.end('Bad tile request')}
-    const [,provider,z,yx,yy]=m,x=yx,y=yy;
-    const bases={street:`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,topo:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`,satellite:`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`};
-    return https.get(bases[provider],{headers:{'User-Agent':'Planuebungsplatte/1.0','Accept':'image/*'}},up=>{if(up.statusCode!==200){res.writeHead(up.statusCode||502);up.resume();return res.end()}res.writeHead(200,{'Content-Type':up.headers['content-type']||'image/jpeg','Cache-Control':'public, max-age=86400','Access-Control-Allow-Origin':'*'});up.pipe(res)}).on('error',()=>{res.writeHead(502);res.end('Tile unavailable')});
   }
     if(req.method==='GET'&&url.pathname==='/api/tactical-symbol-types'){
       try{return sendJson(res,200,{symbols:readTacticalSymbolTypes().symbols});}

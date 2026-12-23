@@ -85,7 +85,7 @@ Risiko: mittel, wegen der Altdaten. Vorher `data/` sichern.
 
 Risiko: mittel, viel sichtbare Oberfläche. Danach folgt Abschnitt 1b (Schlauchlängen, maßstäbliche Fahrzeuge).
 
-### Kartenauswahl auf zwei Karten reduziert (Entscheidung vom 23.12.2026, noch nicht umgesetzt)
+### Kartenauswahl auf zwei Karten reduziert (Entscheidung vom 23.12.2026, umgesetzt)
 
 Die App soll kostenlos bleiben. Dienste, die Kosten verursachen können (Esri), scheiden deshalb aus. Das Luftbild entfällt vorerst: Es wirkt unruhig, und einen belegten kostenlosen Dienst für ganz Deutschland gibt es nicht.
 
@@ -105,7 +105,7 @@ Bei der Umsetzung zu beachten:
 - 3D-Zoom berichtigen: MapLibre zählt eine Stufe niedriger als Leaflet, 3D startet deshalb bisher doppelt so stark vergrößert wie 2D
 - Hilfen, Handbuch und technische Dokumentation nachziehen
 
-Vorgeschlagen, noch nicht entschieden: Umsetzung als nächster Schritt (die Etappen 1 bis 4 sind abgeschlossen), Entfall des Feldes für den MapTiler-Schlüssel sowie danach MapLibre als einzige Kartenbibliothek statt Leaflet und MapLibre nebeneinander.
+Umgesetzt in `public/map_layers.js`. Vorgeschlagen, noch nicht entschieden: Entfall des Feldes für den MapTiler-Schlüssel sowie danach MapLibre als einzige Kartenbibliothek statt Leaflet und MapLibre nebeneinander.
 
 ## Abnahme
 
