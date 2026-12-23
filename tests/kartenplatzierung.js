@@ -327,6 +327,8 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
     const p = x.getImageData(0, 0, c.width, c.height).data; let blau = 0, gelb = 0; for (let i = 0; i < p.length; i += 4) { if (Math.abs(p[i] - 59) < 15 && Math.abs(p[i + 1] - 130) < 15 && p[i + 2] > 225) blau++; if (p[i] > 235 && Math.abs(p[i + 1] - 204) < 15 && p[i + 2] < 60) gelb++; } return { blau, gelb };
   });
   await ul.evaluate(() => document.getElementById('debrief-view-3d').click()); const dreiD = await ansicht(ul, '#debrief-replay-map-3d');
+  // Auf der um 45° geneigten Karte erscheint das um 30° gedrehte Fahrzeug bei 22,2°; alles andere muss der Hauptkarte gleichen.
+  dreiD.zeichen.w_f = dreiD.zeichen.w_f.replace(/rotate\(([\d.]+)deg\)/, (text, grad) => Math.abs(grad - 22.2) < 0.5 ? 'rotate(30deg)' : text);
   const obenauf = await ul.evaluate(() => Number(getComputedStyle(document.querySelector('#debrief-replay-map-3d [data-uid=w_f]').closest('.maplibregl-marker')).zIndex) > Number(getComputedStyle(document.getElementById('debrief-replay-3d-overlay')).zIndex));
   for (const s of [ul, tn]) await s.context().close();
   return { soll, zweiD, dreiD, beimTn, html, bild, obenauf };
@@ -553,7 +555,13 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
   erg.dreiD = []; for (const [bearing, pitch] of [[0, 45], [130, 60]]) { await ul.evaluate(([bearing, pitch]) => state.map3d.jumpTo({ bearing, pitch }), [bearing, pitch]); await pause(700); erg.dreiD.push(await ul.evaluate(() => ['m_hlf', 'm_dlk', 'm_mtw', 'm_boot'].map(uid => window.__mass(uid, '#map-3d', state.map3d)))); }
   if (bild) await ul.screenshot({ path: `${bild}/u3d.png` });
   await ul.evaluate(() => { state.map3d.jumpTo({ zoom: 18 }); }); await pause(500); erg.dreiDWeit = await ul.evaluate(() => window.__mass('m_hlf', '#map-3d', state.map3d));
-  await ul.evaluate(() => document.getElementById('btn-map-view-2d').click());
+  // Seitenansichten zeigen beim Drehen der 3D-Karte weiter in ihre Richtung auf der Karte, auch Boote ohne Maße
+  const seitlich = () => ul.evaluate(() => { const k = state.map3d; return ['m_hlf', 'm_dlk', 'm_mtw', 'm_boot'].map(uid => {
+    const t = state.tokens.find(x => x.uid === uid), e = document.querySelector(`#map-3d .tactical-token[data-uid=${uid}]`), w = t.rotation * Math.PI / 180, a = k.project([t.lng, t.lat]), b = k.project([t.lng - Math.cos(w) * 0.0001 / Math.cos(t.lat * Math.PI / 180), t.lat + Math.sin(w) * 0.0001]);
+    const lage = new DOMMatrix(getComputedStyle(e.querySelector('.token-box')).transform), ab = Math.atan2(lage.b, lage.a) - Math.atan2(a.y - b.y, a.x - b.x); return e.classList.contains('as-outline') ? null : Math.round(Math.abs(Math.atan2(Math.sin(ab), Math.cos(ab))) * 1800 / Math.PI) / 10; }); });
+  erg.seitlich = []; for (const [bearing, pitch] of [[0, 0], [130, 0], [250, 55]]) { await ul.evaluate(([bearing, pitch]) => state.map3d.jumpTo({ zoom: 17.5, bearing, pitch }), [bearing, pitch]); await pause(500); erg.seitlich.push(await seitlich()); }
+  await ul.evaluate(() => document.getElementById('btn-map-view-2d').click()); await pause(300);
+  erg.seitlich2d = await ul.evaluate(() => { state.map.setZoom(18, { animate: false }); return state.tokens.every(t => { const m = new DOMMatrix(getComputedStyle(document.querySelector(`#tokens-layer [data-uid=${t.uid}] .token-box`)).transform), ab = Math.atan2(m.b, m.a) - t.rotation * Math.PI / 180; return Math.abs(Math.sin(ab)) < 0.003 && Math.cos(ab) > 0; }); });
   // Wiedergabe und Export zeigen die damaligen Maße, auch wenn der Fahrzeugtyp später geändert wird; ohne Maße bleibt die Seitenansicht
   erg.wiedergabe = await ul.evaluate(async () => {
     state.map.setView([50.9255, 6.9455], 20, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
@@ -1067,6 +1075,7 @@ async function hauptprogramm() {
     pruefung('K-76', 'Wiedergabe und HTML-Export zeigen den Umriss mit den damaligen Maßen, Aufzeichnungen ohne Maße die Seitenansicht', !u.abbruch && u.wiedergabe[0]?.an && u.wiedergabe[0].l === '8.5' && Math.abs(u.wiedergabe[0].breit - 90) <= 3 && u.wiedergabe[1] && !u.wiedergabe[1].an && Math.abs(u.export_[0] - 90) <= 3 && Math.abs(u.export_[1] - 181) <= 4 && u.export_[2] === 0, u.abbruch || [u.wiedergabe, u.export_]);
     const breit = [...(u.strassen?.[18] || []), ...(u.strassen?.[21] || [])], mitAngabe = breit.filter(b => Number(b.soll) >= 2.5), ohne = breit.filter(b => !(Number(b.soll) >= 2.5) && b.art === 'Gemeindestraße');
     pruefung('K-77', 'Straßen haben ab Zoomstufe 18 ihre Breite aus den Kartendaten oder den Richtwert, Stufe 17 ist unverändert, Stufe 24 nicht leer', mitAngabe.length > 3 && ohne.length > 0 && mitAngabe.every(b => Math.abs(b.m - b.soll) < 0.05) && ohne.every(b => Math.abs(b.m - 5.5) < 0.05) && u.strassen[17].length > 3 && u.strassen[17].every(b => b.vorher === undefined || Math.abs(b.px - b.vorher) < 0.05) && u.strassen.hoechste.inhalte > 0 && u.strassen.hoechste.amtlich, u.abbruch || { mit: mitAngabe.slice(0, 5), ohne: ohne.slice(0, 5), stufe17: u.strassen?.[17].slice(0, 3), hoechste: u.strassen?.hoechste });
+    pruefung('K-78', 'Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte und stehen in 2D unverändert', !u.abbruch && u.seitlich.flat().every(x => x !== null && x < 2) && u.seitlich2d, u.abbruch || { seitlich: u.seitlich, zweiD: u.seitlich2d });
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

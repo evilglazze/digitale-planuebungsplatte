@@ -52,7 +52,8 @@ function fillTokenElement(el, token, options = {}) {
     el.classList.toggle('hidden-fog-student', !!token.hidden && !!options.fogStudent);
     el.classList.toggle('hidden-fog-trainer', !!token.hidden && !options.fogStudent);
     el.dataset.uid = token.uid || '';
-    if (outline) Object.assign(el.dataset, { length: outline.length, width: outline.width, rotation, scale: Number(token.scale) || 1 });
+    if (symbol?.category === 'vehicles') Object.assign(el.dataset, { rotation, scale: Number(token.scale) || 1 });
+    if (outline) Object.assign(el.dataset, { length: outline.length, width: outline.width });
     el.style.width = `${width}px`;
     el.style.height = `${height}px`;
     el.style.transform = `translate(-50%, -50%) scale(${Number(token.scale) || 1})`;
@@ -89,15 +90,25 @@ const OUTLINE_ZOOM = 19.5;
 /*
  * Schaltet ein Zeichen zwischen Seitenansicht und Umriss um und passt den Umriss an die Karte an.
  * project({lat, lng}) liefert ungerundete Bildpunkte, dadurch liegt der Umriss auch in der geneigten 3D-Ansicht am Boden.
- * Die Drehung zählt wie bei der Seitenansicht: Bei 0° zeigt die Front nach links, auf der Karte also nach Westen.
+ * Bei 0° zeigt die Front nach links, auf der Karte also nach Westen. Auch die Seitenansicht folgt dieser Richtung, wenn die 3D-Karte gedreht wird.
  */
 function updateTokenOutline(el, point, project, zoom) {
-    if (!el?.dataset.length) return;
-    const active = zoom >= OUTLINE_ZOOM;
-    el.classList.toggle('as-outline', active);
-    if (!active) return;
+    if (!el?.dataset.rotation) return;
     const { length, width, rotation, scale } = Object.fromEntries(Object.entries(el.dataset).map(([key, value]) => [key, Number(value)]));
+    const active = !!length && zoom >= OUTLINE_ZOOM;
+    el.classList.toggle('as-outline', active);
     const degree = 6371000 * Math.PI / 180, turn = rotation * Math.PI / 180, center = project(point);
+    if (!active) {
+        const at = meters => project({ lat: point.lat + meters * Math.sin(turn) / degree, lng: point.lng - meters * Math.cos(turn) / degree / Math.cos(point.lat * Math.PI / 180) });
+        const front = at(5), rear = at(-5), angle = Math.atan2(rear.y - front.y, rear.x - front.x);
+        const turned = `rotate(${(angle * 180 / Math.PI).toFixed(1)}deg)`, box = el.querySelector('.token-box');
+        if (box.style.transform === turned) return;
+        box.style.transform = turned;
+        // Die Beschriftung bleibt waagerecht unter dem gedrehten Symbol.
+        const halfHeight = (Math.abs(parseFloat(el.style.height) * Math.cos(angle)) + Math.abs(parseFloat(el.style.width) * Math.sin(angle))) / 2;
+        el.querySelector('.token-texts').style.top = `calc(50% + ${halfHeight.toFixed(1)}px)`;
+        return;
+    }
     // Ecke des Fahrzeugs als Bildpunkt relativ zur Mitte; back und left sind 1 oder -1
     const corner = (back, left) => {
         const ahead = -back * length / 2, side = -left * width / 2;
@@ -124,7 +135,7 @@ function updateTokenOutline(el, point, project, zoom) {
 // Hält die Umrisse aller Zeichen auf einer Leaflet-Karte (Einsatzdialog, Debriefing) passend zur Zoomstufe.
 function attachTokenOutlines(map) {
     const update = layer => {
-        const el = layer.getLatLng && layer.getElement?.()?.querySelector('.tactical-token[data-length]');
+        const el = layer.getLatLng && layer.getElement?.()?.querySelector('.tactical-token[data-rotation]');
         if (el) updateTokenOutline(el, layer.getLatLng(), pt => map.project([pt.lat, pt.lng]), map.getZoom());
     };
     map.on('layeradd', event => update(event.layer));

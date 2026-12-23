@@ -55,7 +55,8 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Leitungsenden rasten an Zeichen ein, angeschlossene Fahrzeuge und Hydranten sind gesperrt (K-69 bis K-71, S-45 bis S-47, N-25, N-26); manuell an Notebook und iPad getestet und bestätigt
 - [x] Messwerkzeug (K-72, K-73); manuell an Notebook und iPad getestet und bestätigt
 - [x] Schlauchleitungen, Messwerkzeug und Rückkehr von der Ersatzkarte als Release 0.10 vorbereitet (`v0.10`)
-- [x] Maßstäblicher Fahrzeugumriss beim Heranzoomen, dazu Straßen in Metern (K-74 bis K-77, S-48, U-13, Plan: `docs/plan-fahrzeugumriss.md`); manueller Test an Notebook und iPad steht noch aus
+- [x] Maßstäblicher Fahrzeugumriss beim Heranzoomen, dazu Straßen in Metern (K-74 bis K-77, S-48, U-13, Plan: `docs/plan-fahrzeugumriss.md`); manuell getestet und bestätigt
+- [x] Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte (K-78); manueller Test steht noch aus
 - [ ] Drehgriff am Fahrzeug und Abstützbreite der Drehleiter (Etappe B im selben Plan)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 

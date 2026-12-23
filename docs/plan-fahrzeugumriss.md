@@ -1,6 +1,6 @@
 # Plan: Maßstäblicher Fahrzeugumriss
 
-Stand: 23.12.2026. Status: Etappe A umgesetzt, manueller Test steht aus. Etappe B offen.
+Stand: 23.12.2026. Status: Etappe A umgesetzt, manuell getestet und bestätigt. Etappe B offen.
 
 ## Ziel
 
