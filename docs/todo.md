@@ -1,6 +1,6 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
 ## 0. Voraussetzung
 
@@ -35,6 +35,9 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Störung der Übungsleitung: Was Teilnehmende währenddessen tun, wird im Debriefing-Verlauf nachgetragen; Einsatzprotokoll und Fahrzeugstatus werden beim Wiederverbinden nicht mehr mit dem alten Stand überschrieben (S-41 bis S-43, K-46, K-49, K-50)
 - [ ] Debriefing: Lädt die Übungsleitung ihre Seite neu, fehlen Ereignisse der Teilnehmenden aus diesem Zeitraum weiterhin als eigene Einträge im Verlauf
 - [ ] Debriefing-Wiedergabe und HTML-Export auf die gemeinsame Darstellung (`map_rendering.js`) umstellen
+- [x] Kartenauswahl entschieden (23.12.2026): nur noch Straßenkarte mit Gebäuden und topografische Karte, beide kostenlos von basemap.de; kein Esri, vorerst kein Luftbild. Einzelheiten in `docs/plan-karte-platzierung.md`
+- [ ] Neue Kartenauswahl umsetzen: basemap.de einbinden, Esri vollständig entfernen, alte Szenarien und Debriefings mit Luftbild auf die Straßenkarte umleiten
+- [ ] 3D-Ansicht im gleichen Maßstab wie 2D starten (bisher doppelt so stark vergrößert)
 - [x] Eingebautes Szenario „Verkehrsunfall mit eingeklemmter Person“ (`getBuiltInPresets()`): Zeichen „Betriebsstoffe“ (`rod_vu_3`) lag rund 260 km neben dem Einsatzort
 
 ### 1b. Nutzen für die Ausbildung
@@ -63,3 +66,5 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 ## Bewusst nicht geplant
 
 - Offline-Karten: Kartendaten kommen weiterhin von Onlinediensten.
+- Kartendienste, die Kosten verursachen können (z. B. Esri): Die App soll kostenlos bleiben.
+- Luftbild: vorerst nicht. Spätere Ergänzung über offene Daten der Bundesländer möglich, falls es in der Ausbildung fehlt.
