@@ -1,6 +1,6 @@
 # Plan: Maßstäblicher Fahrzeugumriss
 
-Stand: 23.12.2026. Status: Vorschlag, noch nicht umgesetzt.
+Stand: 23.12.2026. Status: Etappe A umgesetzt, manueller Test steht aus. Etappe B offen.
 
 ## Ziel
 
@@ -34,7 +34,7 @@ Fahrzeugtypen:
 
 Darstellung:
 
-- Sobald der Umriss auf dem Bildschirm etwa 60 Bildpunkte lang ist, ersetzt er die Seitenansicht: Draufsicht als Rechteck mit erkennbarer Front, Name und Status darunter
+- Ab Zoomstufe 20 ersetzt der Umriss bei allen Fahrzeugen zugleich die Seitenansicht. Verwendet werden die vorhandenen Draufsichten der 28 Fahrzeugtypen, eigene Typen erhalten eine einfache Form
 - Darunter bleibt alles wie bisher
 - Richtung: Der Umriss folgt der Drehung. Bei 0° zeigt die Front nach links, wie bei den Seitenansichten
 - Der Größenregler wirkt nur auf die Seitenansicht, der Umriss bleibt maßstäblich
@@ -57,9 +57,9 @@ Straßen:
 - `data/vehicle-types.json`: Formatversion 3 mit `dimensions` (`length`, `width`, in Etappe B `supportWidth`) oder `null`. Die bisherige Prüfung lässt nur genau vier Felder zu, deshalb ist eine neue Version mit automatischer Übernahme der Version 2 nötig
 - **Kein einfacher Rückweg:** Eine ältere App-Version kann eine Datei der Version 3 nicht lesen. Der Server legt daher vor der Umstellung eine Sicherungskopie an, der Release-Text weist darauf hin
 - `server/server.js`: Prüfung der Maße (Länge 1 bis 30 m, Breite 0,5 bis 10 m), keine neuen Endpunkte oder WebSocket-Pakettypen
-- `public/map_rendering.js`: Umriss als geografische Fläche aus Position, Maßen und Drehung, gezeichnet auf der Zeichnungsebene unter den Zeichen. So stimmt er auch in der geneigten 3D-Ansicht
-- `public/map_layers.js`: Straßenbreiten im Kartenstil ab etwa Stufe 17 fließend auf Meter umstellen, für alle Karten an einer Stelle
-- Szenarien und Debriefings halten die damaligen Maße im Symbol-Snapshot fest, spätere Änderungen verfälschen alte Übungen nicht. Altbestände ohne Maße zeigen die Seitenansicht
+- `public/map_rendering.js`: Draufsicht im Zeichen selbst, über die projizierten Fahrzeugecken auf die Karte gelegt. So stimmt sie auch in der geneigten 3D-Ansicht und lässt sich wie bisher ziehen
+- `public/map_layers.js`: Straßenbreiten im Kartenstil zwischen Stufe 17 und 18 fließend auf Meter umstellen, für alle Karten an einer Stelle
+- Szenarien und Debriefings halten die damaligen Maße im Symbol-Snapshot fest, spätere Änderungen verfälschen alte Übungen nicht. Ältere Debriefings ohne Maße zeigen die Seitenansicht, ältere Szenarien verwenden die heutigen Maße
 - Hilfen, Handbuch, Funktionsbeschreibung und technische Dokumentation
 
 ## Prüfung

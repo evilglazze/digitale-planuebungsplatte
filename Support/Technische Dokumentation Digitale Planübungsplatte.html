@@ -215,7 +215,7 @@ index.html  ──────────────── Hauptanwendung, Fah
    ├── debriefing.js ─────── Event-Recorder, Snapshots (v19), 2D/3D-Replay &amp; Exporte
    │
    └── HTTP + WebSocket ──── server/server.js
-          ├─ data/vehicle-types.json       (Fahrzeugtypen v2 inkl. SVG, atomar + Migration v1&rarr;v2)
+          ├─ data/vehicle-types.json       (Fahrzeugtypen v3 inkl. Maße und SVG, atomar + Migration v1/v2&rarr;v3)
           ├─ data/tactical-symbol-types.json (Nicht-Fahrzeugzeichen v1 inkl. SVG, atomar)
           ├─ data/organization.json        (Stammdaten v3, atomar)
           ├─ data/scenarios.json           (Szenarien v2, atomar)
@@ -239,7 +239,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
     <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 21</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
     <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
-    <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 2</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code> und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
+    <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 3</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code>, <code>dimensions</code> (<code>length</code>/<code>width</code> in Metern oder <code>null</code>) und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
     <tr><td class="file">tactical-symbol-types.json</td><td>Persistierte Nicht-Fahrzeugzeichen (<code>formatVersion: 1</code>) über die fünf Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code> mit <code>id</code>, <code>category</code>, <code>name</code>, <code>defaultLabel</code> und optionalem <code>svg</code>.</td></tr>
     <tr><td class="file">organization.json</td><td>Persistierte Organisations-Stammdaten (<code>formatVersion: 3</code>) mit Fahrzeugen, Einheiten und <code>incidentCommand</code>.</td></tr>
     <tr><td class="file">scenarios.json</td><td>Persistierte Szenarien inklusive <code>mapState</code>, <code>dispatch</code>, <code>boardObjects</code>, <code>drawings</code> und <code>organization</code> (<code>formatVersion: 2</code>).</td></tr>
@@ -342,6 +342,8 @@ index.html  ──────────────── Hauptanwendung, Fah
   <p>Jede Zeichnung besitzt eine eindeutige <code>id</code> sowie <code>ownerRole</code> und <code>ownerName</code>. Im Auswahlmodus (<code>select</code>) ermöglicht <code>selectDrawingAt()</code> auch bei überlappenden Linien oder Kreisen das zyklische Durchschalten der getroffenen Objekte. In der 3D-Ansicht sind Zeichenwerkzeuge bewusst deaktiviert (<code>updateDrawingToolbarForMapMode()</code>); bestehende Zeichnungen können dort jedoch ausgewählt und (bei entsprechender Berechtigung) gelöscht werden.</p>
   <p><b>Schlauchlängen:</b> <code>hoseMeasure()</code> in <code>map_rendering.js</code> berechnet Länge und Anzahl (<code>HOSE_TYPES</code>: B 20&nbsp;m, C 15&nbsp;m) stets aus den Koordinaten; gespeichert wird nichts. Abweichungen unter 1&nbsp;m werden nur für die Messung geglättet. Die Beschriftung ist eine Form aus <code>drawingShapes()</code> und erscheint dadurch in allen Ansichten und Exporten.</p>
   <p><b>Messwerkzeug (<code>measure</code>):</b> Die Punkte liegen allein in <code>measurePoints</code> im Fenster und werden in einer eigenen Ebene (<code>#measure-overlay</code>) gezeichnet, nicht auf <code>#drawing-canvas</code>. Übertragung, Speicherung, Lagebild und Debriefing sind dadurch ausgeschlossen. Punkte setzt <code>pointerup</code> ohne nennenswerte Bewegung; Ziehen und Zweifingerzoom gehen an Leaflet. Darstellung: <code>measureShapes()</code> und <code>measureText()</code> in <code>map_rendering.js</code>.</p>
+  <p><b>Maßstäblicher Umriss:</b> Fahrzeuge mit <code>dimensions</code> enthalten zusätzlich ihre Draufsicht (<code>VEHICLE_TOP_VIEWS</code>, sonst eine einfache Form). Ab <code>OUTLINE_ZOOM</code> (19,5) schaltet <code>updateTokenOutline()</code> sie mit der Klasse <code>as-outline</code> ein und legt sie über die projizierten Fahrzeugecken auf die Karte, in 3D perspektivisch per <code>matrix3d</code>. <code>attachTokenOutlines(map)</code> übernimmt das für die Leaflet-Karten in Einsatzdialog, Wiedergabe und HTML-Export. Der Symbol-Snapshot hält die Maße fest: Aufzeichnungen ohne Maße zeigen die Seitenansicht, ältere Szenarien verwenden die heutigen Maße.</p>
+  <p><b>Straßenbreiten:</b> <code>attachRealRoadWidths()</code> in <code>map_layers.js</code> ersetzt ab MapLibre-Zoom 17 die festen Linienbreiten des basemap.de-Stils durch Meter: Feld <code>breite</code> der Kartendaten ab 2,5&nbsp;m, sonst Richtwerte (Autobahn 11, Bundesstraße 7,5, Landesstraße 6,5, Kreisstraße 6, Gemeindestraße 5,5, übrige 4, Haupt-/Wirtschaftsweg 3,5/3&nbsp;m). Außerdem reicht der Stil damit bis zur höchsten Zoomstufe. Die Ersatzkarte bleibt unverändert.</p>
   <p><b>Angeschlossene Leitungen:</b> <code>hose_b</code> und <code>hose_c</code> tragen optional <code>startUid</code> und <code>endUid</code> (UIDs der Zeichen am ersten und letzten Punkt). <code>alignHoseEnds()</code> setzt diese Punkte im Fenster und nach derselben Regel auf dem Server auf die Position der Zeichen, deshalb braucht das Mitwandern kein eigenes Paket. <code>cleanHoseEnds()</code> verwirft unbekannte und verdeckte Zeichen. Solange eine Leitung angeschlossen ist, lehnt der Server Bewegungen von Fahrzeugen und Zeichen der Kategorie <code>water</code> ab (<code>isHoseLocked()</code>, <code>TOKEN_HOSE_LOCKED</code>), auch von der Übungsleitung. Im Dialog „Neuer Einsatz“ gilt die Sperre nicht, dort wandern die Enden mit.</p>
 </section>
 
@@ -651,14 +653,15 @@ index.html  ──────────────── Hauptanwendung, Fah
   </div>
 
   <h3>20.2 Fahrzeugtypen- &amp; Taktikzeichen-Datenmodelle</h3>
-  <p>Beim Serverstart initialisiert <code>initializeVehicleTypes()</code> die Datei <code>data/vehicle-types.json</code> mit den 28 Legacy-Fahrzeugtypen falls nicht vorhanden und migriert <code>formatVersion: 1</code> automatisch auf <code>formatVersion: 2</code>:</p>
+  <p>Beim Serverstart initialisiert <code>initializeVehicleTypes()</code> die Datei <code>data/vehicle-types.json</code> mit den 28 Legacy-Fahrzeugtypen falls nicht vorhanden und migriert <code>formatVersion: 1</code> und <code>2</code> automatisch auf <code>formatVersion: 3</code>. Bekannte Typen erhalten dabei Richtmaße, die bisherige Datei bleibt als <code>vehicle-types.v2-&lt;Zeit&gt;.bak</code> erhalten, weil ältere App-Versionen das neue Format nicht lesen:</p>
   <pre>{
-  "formatVersion": 2,
+  "formatVersion": 3,
   "vehicleTypes": [
     {
       "id": "hlf20",
       "label": "HLF 20",
       "defaultStrength": { "leaders": 1, "crew": 8, "pa": 4 },
+      "dimensions": { "length": 8.5, "width": 2.5 },
       "svg": null
     }
   ]

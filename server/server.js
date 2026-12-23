@@ -124,6 +124,9 @@ function writeServerLog(entry) {
 }
 const LEGACY_VEHICLE_TYPE_IDS=Object.freeze(['elw1','elw2','kdow','hlf20','hlf10','tlf','tlf1625','tlf818','dlk','rw','gwg','mtw','rtw','nef','polizei','mzf1','mzf2','mzf3','rtb1','rtb2','mzb','rth','vrw','mefg','mlf','tsf','tsfw','wlf']);
 const LEGACY_VEHICLE_TYPE_LABELS=Object.freeze({elw1:'ELW 1',elw2:'ELW 2',kdow:'KdoW',hlf20:'HLF 20',hlf10:'HLF 10',tlf:'TLF',tlf1625:'TLF 16/25',tlf818:'TLF 8/18',dlk:'DLK',rw:'RW',gwg:'GW-G',mtw:'MTW',rtw:'RTW',nef:'NEF',polizei:'Polizei',mzf1:'MZF 1',mzf2:'MZF 2',mzf3:'MZF 3',rtb1:'RTB 1',rtb2:'RTB 2',mzb:'MZB',rth:'RTH',vrw:'VRW',mefg:'MEF-G',mlf:'MLF',tsf:'TSF',tsfw:'TSF-W',wlf:'WLF'});
+// Übliche Richtwerte in Metern [Länge, Breite]. Boote und Hubschrauber haben keinen Umriss.
+const DEFAULT_VEHICLE_DIMENSIONS=Object.freeze({elw1:[6,2],elw2:[10,2.5],kdow:[4.8,1.9],hlf20:[8.5,2.5],hlf10:[7.5,2.5],tlf:[8,2.5],tlf1625:[7.5,2.5],tlf818:[6,2.3],dlk:[10,2.5],rw:[8.5,2.5],gwg:[8.5,2.5],mtw:[5.5,2],rtw:[6.5,2.2],nef:[5,1.9],polizei:[4.8,1.9],mzf1:[6,2],mzf2:[6,2],mzf3:[7.5,2.5],vrw:[5.9,2],mefg:[6,2],mlf:[6.5,2.3],tsf:[5.8,2],tsfw:[6.3,2.2],wlf:[9,2.5]});
+function defaultVehicleDimensions(id){const size=Object.hasOwn(DEFAULT_VEHICLE_DIMENSIONS,id)?DEFAULT_VEHICLE_DIMENSIONS[id]:null;return size?{length:size[0],width:size[1]}:null;}
 let vehicleTypesMutationQueue=Promise.resolve();
 let tacticalSymbolTypesMutationQueue=Promise.resolve();
 const SYNC_DIAGNOSTIC_TYPES = new Set(['FULL_SYNC','TOKEN_ADDED','TOKEN_MOVED','TOKENS_SYNC','DRAWINGS_SYNC','VEHICLE_STATUS_CHANGED','STATUS_REPORT_ADDED','REALARM_REQUESTED','CONTROL_CENTER_MESSAGE','CONTROL_CENTER_ACK','INCIDENT_LOG_SYNC','STUDENT_HELLO','STUDENT_ALARM_ACK']);
@@ -873,7 +876,8 @@ function vehicleTypeError(message,code='INVALID_VEHICLE_TYPES'){const error=new 
 const VEHICLE_TYPE_SVG_MAX_BYTES=256*1024;
 const VT_BAD_KEYS=new Set(['__proto__','prototype','constructor']);
 const VT_ROOT_KEYS=new Set(['formatVersion','vehicleTypes']);
-const VT_ITEM_KEYS=new Set(['id','label','defaultStrength','svg']);
+const VT_ITEM_KEYS=new Set(['id','label','defaultStrength','svg','dimensions']);
+const VT_DIMENSION_KEYS=new Set(['length','width']);
 const VT_STRENGTH_KEYS=new Set(['leaders','crew','pa']);
 function vtKeys(value,allowed,label){
   if(!value||typeof value!=='object'||Array.isArray(value))throw vehicleTypeError(`${label} muss ein Objekt sein.`);
@@ -897,6 +901,13 @@ function validateVehicleTypeStrength(value){
   const out={};
   for(const key of ['leaders','crew','pa']){const n=value[key];if(typeof n!=='number'||!Number.isInteger(n)||n<0||n>99)throw vehicleTypeError('Die Standardstärke ist ungültig.','INVALID_STRENGTH');out[key]=n;}
   return out;
+}
+// Länge und Breite in Metern für den maßstäblichen Umriss; null: Fahrzeugtyp ohne Umriss.
+function validateVehicleTypeDimensions(value){
+  if(value===null)return null;
+  const keys=vtKeys(value,VT_DIMENSION_KEYS,'den Fahrzeugmaßen'),{length,width}=value;
+  if(keys.length!==2||!Number.isFinite(length)||!Number.isFinite(width)||length<1||length>30||width<0.5||width>10)throw vehicleTypeError('Die Fahrzeugmaße sind ungültig (Länge 1 bis 30 m, Breite 0,5 bis 10 m).','INVALID_DIMENSIONS');
+  return{length:Math.round(length*100)/100,width:Math.round(width*100)/100};
 }
 function vtDecode(value){return value.replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_,code)=>{const n=code[0].toLowerCase()==='x'?parseInt(code.slice(1),16):parseInt(code,10);return Number.isFinite(n)?String.fromCodePoint(n):'';}).replace(/&colon;/gi,':');}
 function vtCheckStyle(value){
@@ -938,20 +949,20 @@ function validateVehicleTypeSvg(value){
 function validateVehicleTypeCreate(value){
   vtKeys(value,VT_ITEM_KEYS,'Fahrzeugtyp');
   if(!Object.prototype.hasOwnProperty.call(value,'id')||!Object.prototype.hasOwnProperty.call(value,'label'))throw vehicleTypeError('Fahrzeugtyp benötigt id und label.');
-  return{id:validateVehicleTypeId(value.id),label:validateVehicleTypeLabel(value.label),defaultStrength:Object.prototype.hasOwnProperty.call(value,'defaultStrength')?validateVehicleTypeStrength(value.defaultStrength):{leaders:0,crew:0,pa:0},svg:Object.prototype.hasOwnProperty.call(value,'svg')?validateVehicleTypeSvg(value.svg):null};
+  return{id:validateVehicleTypeId(value.id),label:validateVehicleTypeLabel(value.label),defaultStrength:Object.prototype.hasOwnProperty.call(value,'defaultStrength')?validateVehicleTypeStrength(value.defaultStrength):{leaders:0,crew:0,pa:0},svg:Object.prototype.hasOwnProperty.call(value,'svg')?validateVehicleTypeSvg(value.svg):null,dimensions:Object.prototype.hasOwnProperty.call(value,'dimensions')?validateVehicleTypeDimensions(value.dimensions):null};
 }
 function mergeAndValidateVehicleTypeUpdate(existing,value,pathId){
   vtKeys(value,VT_ITEM_KEYS,'Fahrzeugtyp');
   if(!Object.prototype.hasOwnProperty.call(value,'id')||!Object.prototype.hasOwnProperty.call(value,'label'))throw vehicleTypeError('Fahrzeugtyp benötigt id und label.');
   const id=validateVehicleTypeId(value.id);if(id!==pathId)throw vehicleTypeError('Die Fahrzeugtyp-ID darf nicht geändert werden.','ID_CHANGE');
-  return{id,label:validateVehicleTypeLabel(value.label),defaultStrength:Object.prototype.hasOwnProperty.call(value,'defaultStrength')?validateVehicleTypeStrength(value.defaultStrength):validateVehicleTypeStrength(existing.defaultStrength),svg:Object.prototype.hasOwnProperty.call(value,'svg')?validateVehicleTypeSvg(value.svg):validateVehicleTypeSvg(existing.svg)};
+  return{id,label:validateVehicleTypeLabel(value.label),defaultStrength:Object.prototype.hasOwnProperty.call(value,'defaultStrength')?validateVehicleTypeStrength(value.defaultStrength):validateVehicleTypeStrength(existing.defaultStrength),svg:Object.prototype.hasOwnProperty.call(value,'svg')?validateVehicleTypeSvg(value.svg):validateVehicleTypeSvg(existing.svg),dimensions:Object.prototype.hasOwnProperty.call(value,'dimensions')?validateVehicleTypeDimensions(value.dimensions):validateVehicleTypeDimensions(existing.dimensions)};
 }
-function validateVehicleTypesV2(value){
+function validateVehicleTypesV3(value){
   const keys=vtKeys(value,VT_ROOT_KEYS,'Fahrzeugtyp-Datenmodell');
-  if(keys.length!==2||value.formatVersion!==2||!Array.isArray(value.vehicleTypes)||value.vehicleTypes.length>500)throw vehicleTypeError('Ungültiges Fahrzeugtyp-Datenmodell.');
+  if(keys.length!==2||value.formatVersion!==3||!Array.isArray(value.vehicleTypes)||value.vehicleTypes.length>500)throw vehicleTypeError('Ungültiges Fahrzeugtyp-Datenmodell.');
   const ids=new Set(),vehicleTypes=[];
-  for(const raw of value.vehicleTypes){if(Object.keys(raw||{}).length!==4||!Object.prototype.hasOwnProperty.call(raw,'defaultStrength')||!Object.prototype.hasOwnProperty.call(raw,'svg'))throw vehicleTypeError('V2-Fahrzeugtypen müssen alle vier Felder enthalten.');const item=validateVehicleTypeCreate(raw);if(ids.has(item.id))throw vehicleTypeError(`Doppelte Fahrzeugtyp-ID: ${item.id}`);ids.add(item.id);vehicleTypes.push(item);}
-  return{formatVersion:2,vehicleTypes};
+  for(const raw of value.vehicleTypes){if([...VT_ITEM_KEYS].some(key=>!Object.prototype.hasOwnProperty.call(raw||{},key)))throw vehicleTypeError('V3-Fahrzeugtypen müssen alle fünf Felder enthalten.');const item=validateVehicleTypeCreate(raw);if(ids.has(item.id))throw vehicleTypeError(`Doppelte Fahrzeugtyp-ID: ${item.id}`);ids.add(item.id);vehicleTypes.push(item);}
+  return{formatVersion:3,vehicleTypes};
 }
 function validateVehicleTypesV1(value){
   const keys=vtKeys(value,VT_ROOT_KEYS,'Fahrzeugtyp-Datenmodell');
@@ -960,17 +971,26 @@ function validateVehicleTypesV1(value){
   for(const raw of value.vehicleTypes){const itemKeys=vtKeys(raw,new Set(['id','label']),'Legacy-Fahrzeugtyp');if(itemKeys.length!==2)throw vehicleTypeError('Legacy-Fahrzeugtyp darf ausschließlich id und label enthalten.');const item={id:validateVehicleTypeId(raw.id),label:validateVehicleTypeLabel(raw.label)};if(ids.has(item.id))throw vehicleTypeError(`Doppelte Fahrzeugtyp-ID: ${item.id}`);ids.add(item.id);vehicleTypes.push(item);}
   return{formatVersion:1,vehicleTypes};
 }
-function migrateVehicleTypesV1ToV2(value){const legacy=validateVehicleTypesV1(value);return validateVehicleTypesV2({formatVersion:2,vehicleTypes:legacy.vehicleTypes.map(item=>({...item,defaultStrength:{leaders:0,crew:0,pa:0},svg:null}))});}
-function validateVehicleTypes(value){if(value?.formatVersion===1)return migrateVehicleTypesV1ToV2(value);if(value?.formatVersion===2)return validateVehicleTypesV2(value);throw vehicleTypeError('Unbekannte Fahrzeugtyp-formatVersion.','UNSUPPORTED_FORMAT');}
+function migrateVehicleTypesV1ToV2(value){const legacy=validateVehicleTypesV1(value);return{formatVersion:2,vehicleTypes:legacy.vehicleTypes.map(item=>({...item,defaultStrength:{leaders:0,crew:0,pa:0},svg:null}))};}
+// Mitgelieferte Fahrzeugtypen erhalten Richtwerte, eigene Typen bleiben ohne Umriss, bis Maße eingetragen werden.
+function migrateVehicleTypesV2ToV3(value){
+  if(!Array.isArray(value?.vehicleTypes)||value.vehicleTypes.some(raw=>Object.keys(raw||{}).length!==4))throw vehicleTypeError('V2-Fahrzeugtypen müssen genau vier Felder enthalten.');
+  return validateVehicleTypesV3({...value,formatVersion:3,vehicleTypes:value.vehicleTypes.map(item=>({...item,dimensions:defaultVehicleDimensions(item.id)}))});
+}
+function validateVehicleTypes(value){if(value?.formatVersion===1)return migrateVehicleTypesV2ToV3(migrateVehicleTypesV1ToV2(value));if(value?.formatVersion===2)return migrateVehicleTypesV2ToV3(value);if(value?.formatVersion===3)return validateVehicleTypesV3(value);throw vehicleTypeError('Unbekannte Fahrzeugtyp-formatVersion.','UNSUPPORTED_FORMAT');}
 function validateVehicleType(value){return validateVehicleTypeCreate(value);}
-function readVehicleTypes(){let parsed;try{parsed=JSON.parse(fs.readFileSync(VEHICLE_TYPES_FILE,'utf8'));}catch(error){throw vehicleTypeError(`Fahrzeugtypdatei konnte nicht gelesen werden: ${error.message}`,'VEHICLE_TYPES_READ_FAILED');}if(parsed?.formatVersion!==2)throw vehicleTypeError('Fahrzeugtypdatei wurde noch nicht initialisiert oder migriert.','UNSUPPORTED_FORMAT');return validateVehicleTypesV2(parsed);}
-async function writeVehicleTypesAtomic(value){const normalized=validateVehicleTypesV2(value);await fs.promises.mkdir(DATA,{recursive:true});const temp=`${VEHICLE_TYPES_FILE}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`,json=JSON.stringify(normalized,null,2)+'\n';await fs.promises.writeFile(temp,json,{encoding:'utf8',flag:'wx'});try{await fs.promises.rename(temp,VEHICLE_TYPES_FILE);}catch(error){try{await fs.promises.unlink(temp);}catch(_){}throw error;}return normalized;}
+function readVehicleTypes(){let parsed;try{parsed=JSON.parse(fs.readFileSync(VEHICLE_TYPES_FILE,'utf8'));}catch(error){throw vehicleTypeError(`Fahrzeugtypdatei konnte nicht gelesen werden: ${error.message}`,'VEHICLE_TYPES_READ_FAILED');}if(parsed?.formatVersion!==3)throw vehicleTypeError('Fahrzeugtypdatei wurde noch nicht initialisiert oder migriert.','UNSUPPORTED_FORMAT');return validateVehicleTypesV3(parsed);}
+async function writeVehicleTypesAtomic(value){const normalized=validateVehicleTypesV3(value);await fs.promises.mkdir(DATA,{recursive:true});const temp=`${VEHICLE_TYPES_FILE}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`,json=JSON.stringify(normalized,null,2)+'\n';await fs.promises.writeFile(temp,json,{encoding:'utf8',flag:'wx'});try{await fs.promises.rename(temp,VEHICLE_TYPES_FILE);}catch(error){try{await fs.promises.unlink(temp);}catch(_){}throw error;}return normalized;}
 async function initializeVehicleTypes(){
   await fs.promises.mkdir(DATA,{recursive:true});let parsed;
-  try{parsed=JSON.parse(await fs.promises.readFile(VEHICLE_TYPES_FILE,'utf8'));}catch(error){if(error.code!=='ENOENT')throw vehicleTypeError(`Fahrzeugtypdatei konnte nicht gelesen werden: ${error.message}`,'VEHICLE_TYPES_READ_FAILED');await writeVehicleTypesAtomic({formatVersion:2,vehicleTypes:LEGACY_VEHICLE_TYPE_IDS.map(id=>({id,label:LEGACY_VEHICLE_TYPE_LABELS[id]||id,defaultStrength:{leaders:0,crew:0,pa:0},svg:null}))});return;}
-  if(parsed?.formatVersion===1){await writeVehicleTypesAtomic(migrateVehicleTypesV1ToV2(parsed));return;}
-  if(parsed?.formatVersion===2){validateVehicleTypesV2(parsed);return;}
-  throw vehicleTypeError('Unbekannte Fahrzeugtyp-formatVersion.','UNSUPPORTED_FORMAT');
+  try{parsed=JSON.parse(await fs.promises.readFile(VEHICLE_TYPES_FILE,'utf8'));}catch(error){if(error.code!=='ENOENT')throw vehicleTypeError(`Fahrzeugtypdatei konnte nicht gelesen werden: ${error.message}`,'VEHICLE_TYPES_READ_FAILED');await writeVehicleTypesAtomic({formatVersion:3,vehicleTypes:LEGACY_VEHICLE_TYPE_IDS.map(id=>({id,label:LEGACY_VEHICLE_TYPE_LABELS[id]||id,defaultStrength:{leaders:0,crew:0,pa:0},svg:null,dimensions:defaultVehicleDimensions(id)}))});return;}
+  const current=validateVehicleTypes(parsed);
+  if(parsed.formatVersion===3)return;
+  // Ältere App-Versionen können das neue Format nicht lesen, deshalb bleibt die bisherige Datei als Kopie erhalten.
+  const backup=VEHICLE_TYPES_FILE.replace(/\.json$/,`.v${parsed.formatVersion}-${new Date().toISOString().replace(/[:.]/g,'-')}.bak`);
+  await fs.promises.copyFile(VEHICLE_TYPES_FILE,backup,fs.constants.COPYFILE_EXCL);
+  await writeVehicleTypesAtomic(current);
+  console.log(`Fahrzeugtypen in Formatversion 3 übernommen. Bisherige Datei: ${path.basename(backup)}`);
 }
 function getVehicleTypeIds(){return new Set(readVehicleTypes().vehicleTypes.map(item=>item.id));}
 function queueVehicleTypeMutation(task){const run=vehicleTypesMutationQueue.catch(()=>{}).then(task);vehicleTypesMutationQueue=run.then(()=>undefined,()=>undefined);return run;}
@@ -1548,7 +1568,7 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-if(require.main!==module){module.exports={messageSenderContext,resolveMessageRecipients,directSuperior,directSubordinates,canSendMessage,canSendOrder,canSendReport,canAcknowledgeMessage,canCompleteOrder,canAcknowledgeCompletion,authorizeAssignmentEvent,authorizeCommunicationReport,validateVehicleTypes,validateVehicleTypeStrength,validateVehicleTypeSvg,validateVehicleTypeCreate,mergeAndValidateVehicleTypeUpdate,validateVehicleTypesV2,migrateVehicleTypesV1ToV2,readVehicleTypes,writeVehicleTypesAtomic,initializeVehicleTypes,getVehicleTypeIds,findVehicleTypeReferences,validateTacticalSymbolTypeCreate,mergeAndValidateTacticalSymbolTypeUpdate,validateTacticalSymbolTypesV1,readTacticalSymbolTypes,writeTacticalSymbolTypesAtomic,initializeTacticalSymbolTypes,getTacticalSymbolTypeIds,getTacticalSymbolCategory,findTacticalSymbolTypeReferences,isParticipantFreeTacticalSymbol,ensureGlobalSymbolIdSeparation};}
+if(require.main!==module){module.exports={messageSenderContext,resolveMessageRecipients,directSuperior,directSubordinates,canSendMessage,canSendOrder,canSendReport,canAcknowledgeMessage,canCompleteOrder,canAcknowledgeCompletion,authorizeAssignmentEvent,authorizeCommunicationReport,validateVehicleTypes,validateVehicleTypeStrength,validateVehicleTypeSvg,validateVehicleTypeCreate,mergeAndValidateVehicleTypeUpdate,validateVehicleTypesV3,validateVehicleTypes,readVehicleTypes,writeVehicleTypesAtomic,initializeVehicleTypes,getVehicleTypeIds,findVehicleTypeReferences,validateTacticalSymbolTypeCreate,mergeAndValidateTacticalSymbolTypeUpdate,validateTacticalSymbolTypesV1,readTacticalSymbolTypes,writeTacticalSymbolTypesAtomic,initializeTacticalSymbolTypes,getTacticalSymbolTypeIds,getTacticalSymbolCategory,findTacticalSymbolTypeReferences,isParticipantFreeTacticalSymbol,ensureGlobalSymbolIdSeparation};}
 if(require.main===module)initializeVehicleTypes().then(()=>initializeTacticalSymbolTypes()).then(()=>server.listen(PORT, '0.0.0.0', () => {
   const addresses = [];
   for (const values of Object.values(os.networkInterfaces())) for (const item of values || []) if (item.family === 'IPv4' && !item.internal) addresses.push(`http://${item.address}:${PORT}`);

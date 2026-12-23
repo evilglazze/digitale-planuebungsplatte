@@ -85,13 +85,14 @@ class Client {
   abbrechen() { try { this.ws.terminate(); } catch (_) {} }
 }
 
-async function serverStarten() {
+async function serverStarten(vorbereiten) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-sync-'));
   for (const d of ['server', 'public', 'data']) fs.mkdirSync(path.join(tmp, d));
   fs.copyFileSync(path.join(PROJEKT, 'server', 'server.js'), path.join(tmp, 'server', 'server.js'));
   for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
     const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
   }
+  vorbereiten?.(path.join(tmp, 'data'));
   fs.writeFileSync(path.join(tmp, 'public', 'index.html'), '<!doctype html><title>Prüfung</title>');
   fs.symlinkSync(path.join(PROJEKT, 'node_modules'), path.join(tmp, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const stub = path.join(tmp, 'kein-browser.js');
@@ -464,6 +465,14 @@ async function hauptprogramm() {
     const altGeloescht = await anfrage(srv.basis, 'DELETE', '/api/debriefings/debrief_sync_alt', undefined, trainerToken);
     const rest = fs.readdirSync(debriefOrdner).filter(f => f.startsWith('alt'));
     pruefung('S-18', 'AT-11.09', 'Löschen entfernt alle Dateien dieses Debriefings', altGeloescht.status === 200 && rest.length === 0, rest.join(', '));
+    // S-48 Fahrzeugtypen aus älteren App-Versionen
+    const altTypen = JSON.stringify({ formatVersion: 2, vehicleTypes: [['hlf20', 'Unser HLF', 9], ['eigener_typ', 'Eigenbau', 3]].map(([id, label, crew]) => ({ id, label, defaultStrength: { leaders: 1, crew, pa: 0 }, svg: null })) });
+    const srvAlt = await serverStarten(ordner => fs.writeFileSync(path.join(ordner, 'vehicle-types.json'), altTypen));
+    try {
+      const typen = (await anfrage(srvAlt.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes, ordner = path.join(srvAlt.tmp, 'data'), kopien = fs.readdirSync(ordner).filter(f => f.endsWith('.bak'));
+      const version = JSON.parse(fs.readFileSync(path.join(ordner, 'vehicle-types.json'), 'utf8')).formatVersion;
+      pruefung('S-48', '–', 'Fahrzeugtypen der Formatversion 2 werden übernommen: bekannte Typen erhalten Richtmaße, eigene keine, die alte Datei bleibt als Kopie', version === 3 && typen?.length === 2 && typen[0].label === 'Unser HLF' && typen[0].defaultStrength.crew === 9 && typen[0].dimensions?.length === 8.5 && typen[1].dimensions === null && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen, JSON.stringify([version, typen, kopien]));
+    } finally { srvAlt.proc.kill(); await pause(200); fs.rmSync(srvAlt.tmp, { recursive: true, force: true }); }
     pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {
     clients.forEach(c => c.schliessen());

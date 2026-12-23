@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "vehicleTypes": [
     {
       "id": "elw1",
@@ -9,7 +9,11 @@
         "crew": 3,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6,
+        "width": 2
+      }
     },
     {
       "id": "elw2",
@@ -19,7 +23,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 10,
+        "width": 2.5
+      }
     },
     {
       "id": "kdow",
@@ -29,7 +37,11 @@
         "crew": 1,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 4.8,
+        "width": 1.9
+      }
     },
     {
       "id": "hlf20",
@@ -39,7 +51,11 @@
         "crew": 8,
         "pa": 4
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 8.5,
+        "width": 2.5
+      }
     },
     {
       "id": "hlf10",
@@ -49,7 +65,11 @@
         "crew": 8,
         "pa": 4
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 7.5,
+        "width": 2.5
+      }
     },
     {
       "id": "tlf",
@@ -59,7 +79,11 @@
         "crew": 2,
         "pa": 2
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 8,
+        "width": 2.5
+      }
     },
     {
       "id": "tlf1625",
@@ -69,7 +93,11 @@
         "crew": 8,
         "pa": 4
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 7.5,
+        "width": 2.5
+      }
     },
     {
       "id": "tlf818",
@@ -79,7 +107,11 @@
         "crew": 1,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6,
+        "width": 2.3
+      }
     },
     {
       "id": "dlk",
@@ -89,7 +121,11 @@
         "crew": 2,
         "pa": 2
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 10,
+        "width": 2.5
+      }
     },
     {
       "id": "rw",
@@ -99,7 +135,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 8.5,
+        "width": 2.5
+      }
     },
     {
       "id": "gwg",
@@ -109,7 +149,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 8.5,
+        "width": 2.5
+      }
     },
     {
       "id": "mtw",
@@ -119,7 +163,11 @@
         "crew": 7,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 5.5,
+        "width": 2
+      }
     },
     {
       "id": "rtw",
@@ -129,7 +177,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6.5,
+        "width": 2.2
+      }
     },
     {
       "id": "nef",
@@ -139,7 +191,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 5,
+        "width": 1.9
+      }
     },
     {
       "id": "polizei",
@@ -149,7 +205,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 4.8,
+        "width": 1.9
+      }
     },
     {
       "id": "mzf1",
@@ -159,7 +219,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6,
+        "width": 2
+      }
     },
     {
       "id": "mzf2",
@@ -169,7 +233,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6,
+        "width": 2
+      }
     },
     {
       "id": "mzf3",
@@ -179,7 +247,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 7.5,
+        "width": 2.5
+      }
     },
     {
       "id": "rtb1",
@@ -189,7 +261,8 @@
         "crew": 3,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": null
     },
     {
       "id": "rtb2",
@@ -199,7 +272,8 @@
         "crew": 5,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": null
     },
     {
       "id": "mzb",
@@ -209,7 +283,8 @@
         "crew": 8,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": null
     },
     {
       "id": "rth",
@@ -219,7 +294,8 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": null
     },
     {
       "id": "vrw",
@@ -229,7 +305,11 @@
         "crew": 1,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 5.9,
+        "width": 2
+      }
     },
     {
       "id": "mefg",
@@ -239,7 +319,11 @@
         "crew": 3,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6,
+        "width": 2
+      }
     },
     {
       "id": "mlf",
@@ -249,7 +333,11 @@
         "crew": 5,
         "pa": 4
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6.5,
+        "width": 2.3
+      }
     },
     {
       "id": "tsf",
@@ -259,7 +347,11 @@
         "crew": 5,
         "pa": 4
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 5.8,
+        "width": 2
+      }
     },
     {
       "id": "tsfw",
@@ -269,7 +361,11 @@
         "crew": 5,
         "pa": 4
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 6.3,
+        "width": 2.2
+      }
     },
     {
       "id": "wlf",
@@ -279,7 +375,11 @@
         "crew": 2,
         "pa": 0
       },
-      "svg": null
+      "svg": null,
+      "dimensions": {
+        "length": 9,
+        "width": 2.5
+      }
     }
   ]
 }

@@ -41,12 +41,13 @@ Digitale Planübungsplatte/
 │   ├── map_layers.js                   # Kartenhintergründe (basemap.de, Ersatzkarte OpenFreeMap)
 │   ├── map_rendering.js                # Gemeinsame Darstellung von Zeichen & Zeichnungen (2D, 3D, Einsatzdialog, Debriefing)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
+│   ├── vehicle_top_views.js            # Draufsichten der Fahrzeugtypen für den maßstäblichen Umriss
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
 ├── server/                             # Node.js-Backend
 │   └── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
 ├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
 │   ├── feuerwehr_fahrzeuge_svg/        # Einzelne SVG-Grafiken der Feuerwehrfahrzeuge & Sammeldatei
-│   │   └── draufsicht/                 # Draufsichten der 28 Fahrzeugtypen (noch nicht in der App verwendet)
+│   │   └── draufsicht/                 # Draufsichten der 28 Fahrzeugtypen (Vorlagen für vehicle_top_views.js)
 │   ├── Installationsanleitung Digitale Planübungsplatte.pdf
 │   └── Technische Dokumentation Digitale Planübungsplatte.html
 ├── tests/                              # Automatisierte Prüfungen
@@ -94,7 +95,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 
 ### 4. `data/` – Persistente Daten & Übungsstände
 Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
-* **`vehicle-types.json`:** Definitionen aller verfügbaren Fahrzeugtypen (ID, Bezeichnung, Standardstärke und optionale eigene SVG-Grafik).
+* **`vehicle-types.json`:** Definitionen aller verfügbaren Fahrzeugtypen (ID, Bezeichnung, Standardstärke, Länge und Breite sowie optionale eigene SVG-Grafik).
 * **`tactical-symbol-types.json`:** Definitionen aller Nicht-Fahrzeugzeichen über die Kategorien *Einheiten*, *Führung*, *Wasser*, *Material* und *Gefahren*.
 * **`organization.json`:** Dauerhaft angelegte Fahrzeuge (mit Funkrufnamen), Einheiten/Züge und die Einsatzleitung.
 * **`scenarios.json`:** Gespeicherte Übungsszenarien inklusive Kartenausschnitt, Einsatzdaten, gesetzten Zeichen, Zeichnungen und Symbol-Snapshot.
@@ -104,6 +105,6 @@ Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
 * **Hinweis:** `debriefings/`, `logs/` und `sessions/` sind nicht im Repository enthalten, sondern werden vom Server beim Start bzw. bei Bedarf angelegt.
 
 ### 5. `Support/`, `legacy/` & `node_modules/`
-* **`Support/`:** Enthält die technische Dokumentation (`Technische Dokumentation Digitale Planübungsplatte.html`), die Installationsanleitung (`Installationsanleitung Digitale Planübungsplatte.pdf`) sowie unter `feuerwehr_fahrzeuge_svg/` alle einzelnen Fahrzeug-SVGs als Vorlagen. Alle Dateien sind nach der Fahrzeugtyp-ID der App benannt (z. B. `tlf.svg` = TLF 3000/4000, `tlf1625.svg` = TLF 16/25). Die Draufsichten in `draufsicht/` werden derzeit nicht von der App verwendet.
+* **`Support/`:** Enthält die technische Dokumentation (`Technische Dokumentation Digitale Planübungsplatte.html`), die Installationsanleitung (`Installationsanleitung Digitale Planübungsplatte.pdf`) sowie unter `feuerwehr_fahrzeuge_svg/` alle einzelnen Fahrzeug-SVGs als Vorlagen. Alle Dateien sind nach der Fahrzeugtyp-ID der App benannt (z. B. `tlf.svg` = TLF 3000/4000, `tlf1625.svg` = TLF 16/25). Die Draufsichten in `draufsicht/` sind die Vorlagen für `public/vehicle_top_views.js`.
 * **`legacy/`:** Bewahrt ältere Referenzstände (`V20-original.html`) zur Nachvollziehbarkeit auf.
 * **`node_modules/`:** Enthält die installierten Node.js-Pakete (insbesondere `ws` für WebSockets), sodass das Release-Archiv direkt ohne erneuten Download gestartet werden kann.

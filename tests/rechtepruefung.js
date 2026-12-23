@@ -358,6 +358,12 @@ async function hauptprogramm() {
       const r = await fzTyp(`prueftyp_${id.toLowerCase().replace('-', '')}`, svg);
       pruefung(id, 'AT-02.05', `${titel} wird abgelehnt`, 'HTTP 4xx, kein Katalogeintrag', r.status >= 400 && r.status < 500 ? 'OK' : 'BEFUND', `HTTP ${r.status}${r.json?.error ? ` – „${r.json.error}“` : ''}`);
     }
+    // Fahrzeugmaße für den maßstäblichen Umriss
+    const masse = (dimensions, methode = 'PUT', token = trainerToken) => anfrage(srv.basis, methode, `/api/vehicle-types${methode === 'PUT' ? '/prueftyp_ok' : ''}`, { vehicleType: { id: methode === 'PUT' ? 'prueftyp_ok' : 'prueftyp_mass', label: 'Prüftyp', ...(dimensions === undefined ? {} : { dimensions }) } }, token);
+    const gueltig = await masse({ length: 8.5, width: 2.5 }), ohneAngabe = await masse(undefined);
+    const falsch = []; for (const d of [{ length: 0, width: 2 }, { length: 31, width: 2 }, { length: 8, width: 11 }, { length: '8', width: 2 }, { length: 8 }, { length: 8, width: 2, x: 1 }, 'groß', []]) falsch.push((await masse(d)).status, (await masse(d, 'POST')).status);
+    const fremd = await masse({ length: 9, width: 2 }, 'PUT', null), danach = (await anfrage(srv.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.find(t => t.id === 'prueftyp_ok')?.dimensions;
+    pruefung('U-13', 'AT-02.05', 'Fahrzeugmaße: nur gültige Werte und nur von der Übungsleitung, Änderungen ohne Maße behalten sie', 'HTTP 400 bzw. 401/403, Werte unverändert', gueltig.status === 200 && ohneAngabe.status === 200 && falsch.every(x => x === 400) && [401, 403].includes(fremd.status) && danach?.length === 8.5 && danach?.width === 2.5 ? 'OK' : 'BEFUND', JSON.stringify([gueltig.status, ohneAngabe.status, falsch, fremd.status, danach]));
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
     const bild = (buf, mime = 'image/png') => anfrage(srv.basis, 'POST', '/api/images/upload', { dataUrl: `data:${mime};base64,${buf.toString('base64')}`, sessionCode, permanent: false, label: 'Prüfung' }, trainerToken);
     const b1 = await bild(Buffer.concat([png, Buffer.alloc(64)]));

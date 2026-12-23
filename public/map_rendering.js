@@ -6,6 +6,7 @@
  *
  * Zeichen:      tokenElement() / fillTokenElement() – das Symbol sitzt mittig auf der Koordinate,
  *               Beschriftung und Notiz hängen darunter und verschieben es nicht.
+ *               Fahrzeuge mit Maßen zeigen stark herangezoomt ihren maßstäblichen Umriss (updateTokenOutline()).
  * Zeichnungen:  drawingShapes() rechnet ein Zeichnungsobjekt mit einer Projektionsfunktion in
  *               einfache Formen um; paintDrawingShapes() malt sie auf ein Canvas,
  *               drawingShapesSvg() erzeugt daraus SVG.
@@ -39,6 +40,7 @@ function tokenSymbolSize(symbol) {
  */
 function fillTokenElement(el, token, options = {}) {
     const symbol = options.symbol || tokenSymbolDefinition(token), size = tokenSymbolSize(symbol);
+    const outline = symbol?.category === 'vehicles' ? validDimensions(symbol.dimensions) : null;
     const width = size.width + 2 * TOKEN_PADDING, height = size.height + 2 * TOKEN_PADDING;
     const rotation = Number(token.rotation) || 0, angle = rotation * Math.PI / 180;
     // Die Beschriftung beginnt unter dem gedrehten Symbol.
@@ -50,6 +52,7 @@ function fillTokenElement(el, token, options = {}) {
     el.classList.toggle('hidden-fog-student', !!token.hidden && !!options.fogStudent);
     el.classList.toggle('hidden-fog-trainer', !!token.hidden && !options.fogStudent);
     el.dataset.uid = token.uid || '';
+    if (outline) Object.assign(el.dataset, { length: outline.length, width: outline.width, rotation, scale: Number(token.scale) || 1 });
     el.style.width = `${width}px`;
     el.style.height = `${height}px`;
     el.style.transform = `translate(-50%, -50%) scale(${Number(token.scale) || 1})`;
@@ -57,12 +60,75 @@ function fillTokenElement(el, token, options = {}) {
         <div class="token-box" style="transform: rotate(${rotation}deg);">
             ${symbolGraphicMarkup(symbol, { style: 'width:100%;height:100%;object-fit:contain;display:block;' })}
         </div>
+        ${outline ? `<div class="token-outline">${topViewMarkup(symbol)}</div>` : ''}
         <div class="token-texts" style="top: calc(50% + ${halfHeight.toFixed(1)}px);">
             ${token.label ? `<div class="token-label">${escapeHtml(token.label)}${status}</div>` : ''}
             ${token.note ? `<div class="token-note">${escapeHtml(token.note)}</div>` : ''}
             ${options.imageBadge && token.linkedImage?.url && !token.hidden ? '<div class="token-image-hint">📷 Bild</div>' : ''}
         </div>`;
     return el;
+}
+
+// Länge und Breite in Metern oder null, wenn der Fahrzeugtyp keine Maße hat.
+function validDimensions(value) {
+    const length = Number(value?.length), width = Number(value?.width);
+    return length >= 1 && length <= 30 && width >= 0.5 && width <= 10 ? { length, width } : null;
+}
+
+// Draufsicht des Fahrzeugs, Front links. Eigene Fahrzeugtypen ohne Vorlage erhalten eine einfache in der Farbe ihrer Seitenansicht.
+function topViewMarkup(symbol) {
+    const view = Object.hasOwn(VEHICLE_TOP_VIEWS, symbol.id) ? VEHICLE_TOP_VIEWS[symbol.id] : null;
+    const color = /fill="(#[0-9A-F]{6})" stroke="#15191F" stroke-width="1\.6"/i.exec(symbol.svg || '')?.[1] || '#AF2B1E';
+    const simple = `<rect width="140" height="42" rx="4" fill="${color}" stroke="#FFFFFF" stroke-width="5"/><rect width="140" height="42" rx="4" fill="${color}" stroke="#15191F" stroke-width="1.6"/><rect x="5" y="4" width="7" height="34" rx="1" fill="#24323F"/><path d="M42 1V41" stroke="#15191F" stroke-width="1.6"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view?.box || '0 0 140 42'}" preserveAspectRatio="none">${view?.svg || simple}</svg>`;
+}
+
+// Ab dieser Zoomstufe (Leaflet-Zählung) ersetzt der maßstäbliche Umriss die Seitenansicht, bei allen Fahrzeugen zugleich.
+const OUTLINE_ZOOM = 19.5;
+
+/*
+ * Schaltet ein Zeichen zwischen Seitenansicht und Umriss um und passt den Umriss an die Karte an.
+ * project({lat, lng}) liefert ungerundete Bildpunkte, dadurch liegt der Umriss auch in der geneigten 3D-Ansicht am Boden.
+ * Die Drehung zählt wie bei der Seitenansicht: Bei 0° zeigt die Front nach links, auf der Karte also nach Westen.
+ */
+function updateTokenOutline(el, point, project, zoom) {
+    if (!el?.dataset.length) return;
+    const active = zoom >= OUTLINE_ZOOM;
+    el.classList.toggle('as-outline', active);
+    if (!active) return;
+    const { length, width, rotation, scale } = Object.fromEntries(Object.entries(el.dataset).map(([key, value]) => [key, Number(value)]));
+    const degree = 6371000 * Math.PI / 180, turn = rotation * Math.PI / 180, center = project(point);
+    // Ecke des Fahrzeugs als Bildpunkt relativ zur Mitte; back und left sind 1 oder -1
+    const corner = (back, left) => {
+        const ahead = -back * length / 2, side = -left * width / 2;
+        const east = -ahead * Math.cos(turn) + side * Math.sin(turn), north = ahead * Math.sin(turn) + side * Math.cos(turn);
+        const p = project({ lat: point.lat + north / degree, lng: point.lng + east / degree / Math.cos(point.lat * Math.PI / 180) });
+        return { x: (p.x - center.x) / scale, y: (p.y - center.y) / scale };
+    };
+    const corners = [corner(1, 1), corner(-1, -1), corner(1, -1), corner(-1, 1)];
+    // Perspektive entlang einer Diagonalen: Die nähere Ecke liegt weiter von der Mitte entfernt. In 2D ist der Wert 0.
+    const depth = (p, q) => ((p.x + q.x) * (q.x - p.x) + (p.y + q.y) * (q.y - p.y)) / ((q.x - p.x) ** 2 + (q.y - p.y) ** 2);
+    const k = depth(corners[0], corners[1]), m = depth(corners[2], corners[3]);
+    // Halbe Fahrzeuglänge und halbe Breite als Bildvektoren in der Fahrzeugmitte
+    const half = sign => ['x', 'y'].map(axis => (corners[0][axis] * (1 + k) + sign * corners[2][axis] * (1 + m)) / 2);
+    const back = half(1), left = half(-1), w = 2 * Math.hypot(...back), h = 2 * Math.hypot(...left);
+    const n = value => Number(value.toFixed(6)), a = back.map(v => n(v * 2 / w)), b = left.map(v => n(v * 2 / h)), g = n((k + m) / w), f = n((k - m) / h);
+    const box = el.querySelector('.token-outline');
+    const transform = `translate(-50%, -50%) ${g || f ? `matrix3d(${[...a, 0, g, ...b, 0, f, 0, 0, 1, 0, 0, 0, 0, 1].join(', ')})` : `matrix(${[...a, ...b, 0, 0].join(', ')})`}`;
+    if (box.dataset.shape === `${transform}${n(w)}`) return;
+    box.dataset.shape = `${transform}${n(w)}`;
+    Object.assign(box.style, { width: `${w.toFixed(2)}px`, height: `${h.toFixed(2)}px`, transform });
+    el.style.setProperty('--outline-bottom', `${(Math.max(...corners.map(p => p.y)) + 5).toFixed(1)}px`);
+}
+
+// Hält die Umrisse aller Zeichen auf einer Leaflet-Karte (Einsatzdialog, Debriefing) passend zur Zoomstufe.
+function attachTokenOutlines(map) {
+    const update = layer => {
+        const el = layer.getLatLng && layer.getElement?.()?.querySelector('.tactical-token[data-length]');
+        if (el) updateTokenOutline(el, layer.getLatLng(), pt => map.project([pt.lat, pt.lng]), map.getZoom());
+    };
+    map.on('layeradd', event => update(event.layer));
+    map.on('zoomend viewreset', () => map.eachLayer(update));
 }
 
 function tokenElement(token, options) {
@@ -347,9 +413,9 @@ function drawingsLeafletLayer(drawings) {
     return new Layer();
 }
 
-// Quelltext für Seiten ohne diese Datei: stellt dort drawingsLeafletLayer() bereit.
+// Quelltext für Seiten ohne diese Datei: stellt dort drawingsLeafletLayer() und attachTokenOutlines() bereit.
 function drawingExportSource() {
-    const values = { DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT, HOSE_TYPES };
+    const values = { OUTLINE_ZOOM, DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT, HOSE_TYPES };
     return 'const state={};' + Object.entries(values).map(([name, value]) => `const ${name}=${JSON.stringify(value)};`).join('')
-        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, drawingShapes, drawingShapesSvg, drawingsLeafletLayer].map(String).join('\n');
+        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, drawingShapes, drawingShapesSvg, drawingsLeafletLayer, updateTokenOutline, attachTokenOutlines].map(String).join('\n');
 }

@@ -51,7 +51,7 @@ Ist in einer Übung **kein Einsatzleiter** besetzt, dürfen Einheitsführer alar
 Vor oder zwischen Übungen pflegt die Übungsleitung dauerhaft gespeicherte Grundlagen:
 
 1. **Fahrzeugtypen (`vehicle-types.json`):**
-   - Pflege verfügbarer Fahrzeugtypen mit unveränderlicher technischer ID, Anzeigename, **Standard-Ausrückstärke** (*Führer / Mannschaft / Atemschutzgeräteträger*) sowie optional eigener SVG-Grafik (max. 256 KiB).
+   - Pflege verfügbarer Fahrzeugtypen mit unveränderlicher technischer ID, Anzeigename, **Standard-Ausrückstärke** (*Führer / Mannschaft / Atemschutzgeräteträger*), Länge und Breite für den maßstäblichen Umriss sowie optional eigener SVG-Grafik (max. 256 KiB).
    - Löschschutz bei aktiver Verwendung in Stammdaten oder Szenarien.
 2. **Taktische Zeichen (`tactical-symbol-types.json`):**
    - Pflege der Nicht-Fahrzeugzeichen über fünf fachliche Kategorien:

@@ -185,6 +185,41 @@
             width: 100% !important;
             height: 100% !important;
         }
+        /* Maßstäblicher Umriss eines Fahrzeugs, siehe updateTokenOutline(). Der kleine Rahmen bleibt als Mindestgröße für den Finger. */
+        .token-outline {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+        }
+        .token-outline > svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+        .tactical-token.as-outline {
+            width: 44px !important;
+            height: 44px !important;
+        }
+        .tactical-token.as-outline .token-box {
+            display: none;
+        }
+        .tactical-token.as-outline .token-outline {
+            display: block;
+            pointer-events: auto;
+        }
+        .tactical-token.as-outline .token-texts {
+            top: calc(50% + var(--outline-bottom)) !important;
+        }
+        .tactical-token.selected .token-outline {
+            outline: 2.5px dashed #F59E0B;
+            outline-offset: 5px;
+        }
+        .tactical-token.hose-dock-target .token-outline {
+            outline: 3px solid #22C55E;
+            outline-offset: 4px;
+        }
         .token-texts {
             position: absolute;
             left: 50%;
@@ -2154,6 +2189,14 @@
                                 <label class="text-[10px] text-slate-400">Atemschutzgeräteträger<input id="vehicle-type-strength-pa" type="number" min="0" max="99" step="1" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
                             </div>
                         </fieldset>
+                        <fieldset class="rounded-lg border border-slate-700 bg-slate-900/80 p-3">
+                            <legend class="px-1 text-xs font-bold text-slate-300">Maße in Metern</legend>
+                            <div class="grid grid-cols-2 gap-2 mt-1">
+                                <label class="text-[10px] text-slate-400">Länge<input id="vehicle-type-length" type="number" min="1" max="30" step="any" inputmode="decimal" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
+                                <label class="text-[10px] text-slate-400">Breite<input id="vehicle-type-width" type="number" min="0.5" max="10" step="any" inputmode="decimal" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-2">Für den maßstäblichen Umriss beim Heranzoomen. Mitgelieferte Werte sind Richtwerte. Ohne Angabe bleibt die Seitenansicht.</p>
+                        </fieldset>
                         <fieldset class="rounded-lg border border-slate-700 bg-slate-900/80 p-3 space-y-3">
                             <legend class="px-1 text-xs font-bold text-slate-300">Eigene SVG-Darstellung</legend>
                             <input id="vehicle-type-svg-file" type="file" accept=".svg,image/svg+xml" class="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-800 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-cyan-700">
@@ -2230,6 +2273,7 @@
     <div id="toast-container" class="fixed bottom-16 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
     <script src="map_layers.js"></script>
+    <script src="vehicle_top_views.js"></script>
     <script src="map_rendering.js"></script>
     <script>
         // =========================================================================
@@ -2602,7 +2646,9 @@
                     continue;
                 }
                 seen.add(id);
-                symbols.push({ id, category, name, defaultLabel, svg });
+                // Szenarien aus der Zeit vor den Fahrzeugmaßen verwenden die heutigen Maße.
+                const dimensions = validDimensions(raw.dimensions === undefined ? resolveSymbolDefinition(id)?.dimensions : raw.dimensions);
+                symbols.push({ id, category, name, defaultLabel, svg, dimensions });
             }
             return { formatVersion: SCENARIO_SYMBOL_SNAPSHOT_VERSION, symbols };
         }
@@ -2677,7 +2723,8 @@
                     category: definition.category || 'unknown',
                     name: definition.name || 'Unbekanntes Zeichen',
                     defaultLabel: definition.defaultLabel || definition.name || id,
-                    svg: effectiveSvg || null
+                    svg: effectiveSvg || null,
+                    dimensions: validDimensions(definition.dimensions)
                 });
             }
             return { formatVersion: SCENARIO_SYMBOL_SNAPSHOT_VERSION, symbols: JSON.parse(JSON.stringify(symbols)) };
@@ -2759,7 +2806,7 @@
                     if (!isValidRuntimeVehicleStrength(raw.defaultStrength)) continue;
                     if (!(raw.svg === null || (typeof raw.svg === 'string' && raw.svg.trim()))) continue;
                     seen.add(id);
-                    validTypes.push({ id, label, defaultStrength: { ...raw.defaultStrength }, svg: raw.svg === null ? null : raw.svg.trim() });
+                    validTypes.push({ id, label, defaultStrength: { ...raw.defaultStrength }, svg: raw.svg === null ? null : raw.svg.trim(), dimensions: validDimensions(raw.dimensions) });
                 }
                 if (!validTypes.length) throw new Error('Antwort enthält keine verwendbaren Fahrzeugtypen.');
                 const genericTemplate = STATIC_VEHICLE_SYMBOLS_BY_ID.get('mzf1') || STATIC_VEHICLE_SYMBOLS_BY_ID.get('hlf20') || STATIC_VEHICLE_SYMBOLS[0];
@@ -2770,7 +2817,7 @@
                     return {
                         ...(staticTemplate ? cloneStaticSymbol(staticTemplate) : {}),
                         id: vehicleType.id, category: 'vehicles', name: vehicleType.label, defaultLabel: vehicleType.label,
-                        defaultStrength: { ...vehicleType.defaultStrength }, svg: effectiveSvg,
+                        defaultStrength: { ...vehicleType.defaultStrength }, svg: effectiveSvg, dimensions: vehicleType.dimensions,
                         runtimeCustomVehicleSvg: typeof vehicleType.svg === 'string',
                         runtimeGenericVehicle: !vehicleType.svg && !staticTemplate
                     };
@@ -3137,7 +3184,7 @@
         // Plattenpunkte (ab linker oberer Ecke der sichtbaren Karte) und Zeichenpunkte unterscheiden
         // sich deshalb um diese Verschiebung.
         function boardToTokenPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.containerPointToLayerPoint([x,y]);return{x:pt.x,y:pt.y}}
-        function positionTokenNode(node,token){const pt=geoToTokenScreen(token.lat,token.lng);if(!pt)return;node.style.left=`${pt.x}px`;node.style.top=`${pt.y}px`}
+        function positionTokenNode(node,token){const pt=geoToTokenScreen(token.lat,token.lng);if(!pt)return;node.style.left=`${pt.x}px`;node.style.top=`${pt.y}px`;updateTokenOutline(node,token,p=>state.map.project([p.lat,p.lng]),state.map.getZoom())}
 
         function metersBetweenGeo(lat1, lng1, lat2, lng2) {
             if (state.map && typeof state.map.distance === 'function') {
@@ -3232,7 +3279,7 @@
             state.map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
-            state.map3d.on('render', () => { if(state.view3dActive) render3dDrawingOverlay(); });
+            state.map3d.on('render', () => { if(state.view3dActive) { render3dDrawingOverlay(); state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); } });
             ['move', 'zoom', 'rotate', 'pitch'].forEach(eventName => {
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(false); });
             });
@@ -3327,9 +3374,12 @@
             }
             const look = tokenElement(token, { selected, imageBadge: true });
             if (state.isStudentWindow && !canOperateToken(token)) look.style.cursor = 'not-allowed';
+            fit3dTokenOutline(look, token);
             // Nur bei geändertem Aussehen ersetzen: Liegt der Finger schon auf dem Zeichen, ginge das Ziehen oder Antippen sonst verloren.
             if (el.firstElementChild?.outerHTML !== look.outerHTML) el.replaceChildren(look);
         }
+
+        function fit3dTokenOutline(look, point) { updateTokenOutline(look, point, pt => state.map3d.project([pt.lng, pt.lat]), fromGlZoom(state.map3d.getZoom())); }
 
         function create3dTokenElement(token) {
             const el = document.createElement('div');
@@ -3707,7 +3757,7 @@
         function updateScaleBadge() {
             if (!state.mapAvailable || !state.map) return;
             const z = state.map.getZoom();
-            const approxScale = Math.round(591657550 / Math.pow(2, z) / 3780) * 100;
+            const approxScale = Math.round(591657550 * Math.cos(state.map.getCenter().lat * Math.PI / 180) / Math.pow(2, z) / 10) * 10;
             document.getElementById('scale-badge').textContent = `Zoom ${z} (~1:${approxScale.toLocaleString('de-DE')})`;
         }
 
@@ -3978,16 +4028,19 @@
             document.getElementById('vehicle-type-editor-empty').classList.add('hidden');document.getElementById('vehicle-type-delete-confirm').classList.add('hidden');document.getElementById('vehicle-type-form').classList.remove('hidden');
             const id=document.getElementById('vehicle-type-id'),label=document.getElementById('vehicle-type-label');id.value=item?.id||'';id.readOnly=mode==='edit';id.classList.toggle('opacity-60',mode==='edit');label.value=item?.label||'';
             document.getElementById('vehicle-type-strength-leaders').value=vehicleTypeEditorState.originalStrength.leaders;document.getElementById('vehicle-type-strength-crew').value=vehicleTypeEditorState.originalStrength.crew;document.getElementById('vehicle-type-strength-pa').value=vehicleTypeEditorState.originalStrength.pa;
+            document.getElementById('vehicle-type-length').value=item?.dimensions?.length??'';document.getElementById('vehicle-type-width').value=item?.dimensions?.width??'';
             document.getElementById('vehicle-type-form-title').textContent=mode==='edit'?'Fahrzeugtyp bearbeiten':'Neuen Fahrzeugtyp anlegen';document.getElementById('vehicle-type-form-subtitle').textContent=mode==='edit'?`ID: ${item.id}`:'ID, Bezeichnung, Standardstärke und optional eigene SVG festlegen';document.getElementById('vehicle-type-svg-file-info').textContent='Maximal 256 KiB. Die verbindliche Sicherheitsprüfung erfolgt beim Speichern durch den Server.';setVehicleTypeMessage('vehicle-type-form-error');applyVehicleTypeSvgEditorState();setTimeout(()=>(mode==='edit'?label:id).focus(),0)
         }
         function validateStrengthFields(){const result={};for(const [key,id] of [['leaders','vehicle-type-strength-leaders'],['crew','vehicle-type-strength-crew'],['pa','vehicle-type-strength-pa']]){const raw=document.getElementById(id).value;if(raw==='')return{error:'Alle drei Stärkenfelder müssen ausgefüllt sein.'};const n=Number(raw);if(!Number.isInteger(n)||n<0||n>99)return{error:'Stärkenwerte müssen ganze Zahlen zwischen 0 und 99 sein.'};result[key]=n}return result}
-        function validateVehicleTypeFormInput(mode){const raw=document.getElementById('vehicle-type-id').value,label=document.getElementById('vehicle-type-label').value.trim(),id=mode==='edit'?vehicleTypeManagementState.originalId:raw.trim();if(!id||id.length>80||!/^[a-z0-9_-]+$/.test(id)||(mode==='new'&&raw!==id))return{error:'Die technische ID ist ungültig.'};if(!label||label.length>120)return{error:'Die Bezeichnung ist ungültig oder zu lang.'};if(mode==='new'&&vehicleTypeManagementState.items.some(x=>x.id===id))return{error:'Diese Fahrzeugtyp-ID ist bereits vorhanden.'};const strength=validateStrengthFields();if(strength.error)return strength;const svg=vehicleTypeEditorState.removeSvg?null:(vehicleTypeEditorState.pendingSvg??vehicleTypeEditorState.originalSvg);if(svg){const e=validateLocalVehicleSvg(svg);if(e)return{error:e}}return{id,label,defaultStrength:strength,svg}}
-        function renderVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list'),count=document.getElementById('vehicle-types-count');list.replaceChildren();count.textContent=`${vehicleTypeManagementState.items.length} Fahrzeugtypen`;if(!vehicleTypeManagementState.items.length){const e=document.createElement('div');e.className='text-xs text-slate-400 p-4';e.textContent='Keine Fahrzeugtypen vorhanden.';list.appendChild(e);return}for(const item of vehicleTypeManagementState.items){const symbol=effectiveVehicleTypeSymbol(item.id),card=document.createElement('div');card.className='grid grid-cols-[5.5rem_1fr_auto] gap-3 items-center bg-slate-800/80 border border-slate-700 rounded-xl p-3';const preview=document.createElement('div');preview.className='h-14 rounded-lg bg-slate-950/70 border border-slate-700 p-1.5 flex items-center justify-center overflow-hidden';if(symbol?.svg){const img=document.createElement('img');const url=URL.createObjectURL(new Blob([symbol.svg],{type:'image/svg+xml'}));img.src=url;img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);img.className='max-h-full max-w-full';img.alt='Fahrzeugdarstellung';preview.appendChild(img)}const info=document.createElement('div');info.className='min-w-0';const title=document.createElement('div');title.className='font-extrabold text-white text-sm truncate';title.textContent=item.label;const meta=document.createElement('div');meta.className='text-[10px] text-slate-300';const s=isValidRuntimeVehicleStrength(item.defaultStrength)?item.defaultStrength:{leaders:0,crew:0,pa:0};const display=item.svg?'Eigene SVG':STATIC_VEHICLE_SYMBOLS_BY_ID.has(item.id)?'Statische Vorlage':'Generische Darstellung';meta.textContent=`${item.id} · Führer ${s.leaders} · Mannschaft ${s.crew} · AGT ${s.pa} · ${display}`;info.append(title,meta);const actions=document.createElement('div');actions.className='flex flex-col gap-1.5';for(const [label,fn,cls] of [['Bearbeiten',()=>openVehicleTypeForm('edit',item),'bg-cyan-800'],['Löschen',()=>startVehicleTypeDelete(item),'bg-red-900/80']]){const b=document.createElement('button');b.type='button';b.className=`${cls} text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold`;b.textContent=label;b.onclick=fn;actions.appendChild(b)}card.append(preview,info,actions);list.appendChild(card)}}
+        // Beide Maße oder keines
+        function validateDimensionFields(){const fields=['length','width'].map(key=>document.getElementById(`vehicle-type-${key}`)),[length,width]=fields.map(x=>x.value);if(fields.some(x=>x.validity.badInput))return{error:'Länge und Breite müssen Zahlen sein.'};if(length===''&&width==='')return{dimensions:null};if(length===''||width==='')return{error:'Länge und Breite bitte beide angeben oder beide leer lassen.'};const dimensions=validDimensions({length,width});return dimensions?{dimensions}:{error:'Die Länge muss zwischen 1 und 30 m liegen, die Breite zwischen 0,5 und 10 m.'}}
+        function validateVehicleTypeFormInput(mode){const raw=document.getElementById('vehicle-type-id').value,label=document.getElementById('vehicle-type-label').value.trim(),id=mode==='edit'?vehicleTypeManagementState.originalId:raw.trim();if(!id||id.length>80||!/^[a-z0-9_-]+$/.test(id)||(mode==='new'&&raw!==id))return{error:'Die technische ID ist ungültig.'};if(!label||label.length>120)return{error:'Die Bezeichnung ist ungültig oder zu lang.'};if(mode==='new'&&vehicleTypeManagementState.items.some(x=>x.id===id))return{error:'Diese Fahrzeugtyp-ID ist bereits vorhanden.'};const strength=validateStrengthFields();if(strength.error)return strength;const size=validateDimensionFields();if(size.error)return size;const svg=vehicleTypeEditorState.removeSvg?null:(vehicleTypeEditorState.pendingSvg??vehicleTypeEditorState.originalSvg);if(svg){const e=validateLocalVehicleSvg(svg);if(e)return{error:e}}return{id,label,defaultStrength:strength,svg,dimensions:size.dimensions}}
+        function renderVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list'),count=document.getElementById('vehicle-types-count');list.replaceChildren();count.textContent=`${vehicleTypeManagementState.items.length} Fahrzeugtypen`;if(!vehicleTypeManagementState.items.length){const e=document.createElement('div');e.className='text-xs text-slate-400 p-4';e.textContent='Keine Fahrzeugtypen vorhanden.';list.appendChild(e);return}for(const item of vehicleTypeManagementState.items){const symbol=effectiveVehicleTypeSymbol(item.id),card=document.createElement('div');card.className='grid grid-cols-[5.5rem_1fr_auto] gap-3 items-center bg-slate-800/80 border border-slate-700 rounded-xl p-3';const preview=document.createElement('div');preview.className='h-14 rounded-lg bg-slate-950/70 border border-slate-700 p-1.5 flex items-center justify-center overflow-hidden';if(symbol?.svg){const img=document.createElement('img');const url=URL.createObjectURL(new Blob([symbol.svg],{type:'image/svg+xml'}));img.src=url;img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);img.className='max-h-full max-w-full';img.alt='Fahrzeugdarstellung';preview.appendChild(img)}const info=document.createElement('div');info.className='min-w-0';const title=document.createElement('div');title.className='font-extrabold text-white text-sm truncate';title.textContent=item.label;const meta=document.createElement('div');meta.className='text-[10px] text-slate-300';const s=isValidRuntimeVehicleStrength(item.defaultStrength)?item.defaultStrength:{leaders:0,crew:0,pa:0};const display=item.svg?'Eigene SVG':STATIC_VEHICLE_SYMBOLS_BY_ID.has(item.id)?'Statische Vorlage':'Generische Darstellung';meta.textContent=`${item.id} · Führer ${s.leaders} · Mannschaft ${s.crew} · AGT ${s.pa} · ${item.dimensions?`${[item.dimensions.length,item.dimensions.width].map(x=>x.toLocaleString('de-DE')).join(' × ')} m`:'ohne Maße'} · ${display}`;info.append(title,meta);const actions=document.createElement('div');actions.className='flex flex-col gap-1.5';for(const [label,fn,cls] of [['Bearbeiten',()=>openVehicleTypeForm('edit',item),'bg-cyan-800'],['Löschen',()=>startVehicleTypeDelete(item),'bg-red-900/80']]){const b=document.createElement('button');b.type='button';b.className=`${cls} text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold`;b.textContent=label;b.onclick=fn;actions.appendChild(b)}card.append(preview,info,actions);list.appendChild(card)}}
         async function loadVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list');list.textContent='Fahrzeugtypen werden geladen …';vehicleTypeManagementState.available=false;document.getElementById('btn-new-vehicle-type').disabled=true;setVehicleTypeMessage('vehicle-types-global-error');try{vehicleTypeManagementState.items=await fetchVehicleTypeManagementItems();vehicleTypeManagementState.available=true;document.getElementById('btn-new-vehicle-type').disabled=false;renderVehicleTypeManagementList()}catch(e){setVehicleTypeMessage('vehicle-types-global-error',e.message);list.textContent='Fahrzeugtypenverwaltung nicht erreichbar.';showToast(e.message,'error')}}
         async function openVehicleTypeManagement(){if(!vehicleTypeManagementAllowed())return;const m=document.getElementById('vehicle-types-modal');m.classList.remove('hidden');m.classList.add('flex');resetVehicleTypeEditor();await loadVehicleTypeManagementList();if(typeof lucide!=='undefined')lucide.createIcons()}
         function closeVehicleTypeManagement(){const m=document.getElementById('vehicle-types-modal');m.classList.add('hidden');m.classList.remove('flex');resetVehicleTypeEditor()}
         async function parseVehicleTypeMutationResponse(r){let p;try{p=await r.json()}catch(_){throw new Error('Der Server hat keine gültige JSON-Antwort geliefert.')}if(!r.ok){const e=new Error(p?.error||`Serverfehler ${r.status}`);e.status=r.status;e.payload=p;throw e}return p}
-        async function saveVehicleTypeFromForm(event){event.preventDefault();if(vehicleTypeManagementState.busy||vehicleTypeEditorState.saving||!vehicleTypeManagementState.available)return;const mode=vehicleTypeManagementState.mode,values=validateVehicleTypeFormInput(mode);if(values.error){setVehicleTypeMessage('vehicle-type-form-error',values.error);showToast(values.error,'error');return}vehicleTypeManagementState.busy=vehicleTypeEditorState.saving=true;const button=document.getElementById('btn-save-vehicle-type');button.disabled=true;button.textContent='Speichert …';try{const url=mode==='edit'?`/api/vehicle-types/${encodeURIComponent(vehicleTypeManagementState.originalId)}`:'/api/vehicle-types',method=mode==='edit'?'PUT':'POST';const payload=await parseVehicleTypeMutationResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({vehicleType:{id:values.id,label:values.label,defaultStrength:values.defaultStrength,svg:values.svg}})}));await loadVehicleTypeRuntimeCatalog();await loadVehicleTypeManagementList();resetVehicleTypeEditor();showToast(`${payload.vehicleType.label} wurde gespeichert.`,'success')}catch(e){setVehicleTypeMessage('vehicle-type-form-error',e.message);showToast(e.message,'error')}finally{vehicleTypeManagementState.busy=vehicleTypeEditorState.saving=false;button.disabled=false;button.textContent='Speichern';renderVehicleTypeManagementList()}}
+        async function saveVehicleTypeFromForm(event){event.preventDefault();if(vehicleTypeManagementState.busy||vehicleTypeEditorState.saving||!vehicleTypeManagementState.available)return;const mode=vehicleTypeManagementState.mode,values=validateVehicleTypeFormInput(mode);if(values.error){setVehicleTypeMessage('vehicle-type-form-error',values.error);showToast(values.error,'error');return}vehicleTypeManagementState.busy=vehicleTypeEditorState.saving=true;const button=document.getElementById('btn-save-vehicle-type');button.disabled=true;button.textContent='Speichert …';try{const url=mode==='edit'?`/api/vehicle-types/${encodeURIComponent(vehicleTypeManagementState.originalId)}`:'/api/vehicle-types',method=mode==='edit'?'PUT':'POST';const payload=await parseVehicleTypeMutationResponse(await fetch(url,{method,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({vehicleType:{id:values.id,label:values.label,defaultStrength:values.defaultStrength,svg:values.svg,dimensions:values.dimensions}})}));await loadVehicleTypeRuntimeCatalog();await loadVehicleTypeManagementList();resetVehicleTypeEditor();showToast(`${payload.vehicleType.label} wurde gespeichert.`,'success')}catch(e){setVehicleTypeMessage('vehicle-type-form-error',e.message);showToast(e.message,'error')}finally{vehicleTypeManagementState.busy=vehicleTypeEditorState.saving=false;button.disabled=false;button.textContent='Speichern';renderVehicleTypeManagementList()}}
         function startVehicleTypeDelete(item){vehicleTypeManagementState.pendingDelete={id:item.id,label:item.label};document.getElementById('vehicle-type-editor-empty').classList.add('hidden');document.getElementById('vehicle-type-form').classList.add('hidden');document.getElementById('vehicle-type-delete-confirm').classList.remove('hidden');document.getElementById('vehicle-type-delete-text').textContent=`„${item.label}“ mit der technischen ID „${item.id}“ löschen?`;setVehicleTypeMessage('vehicle-type-delete-error')}
         async function confirmVehicleTypeDelete(){const item=vehicleTypeManagementState.pendingDelete;if(!item||vehicleTypeManagementState.busy)return;vehicleTypeManagementState.busy=true;const b=document.getElementById('btn-confirm-delete-vehicle-type');b.disabled=true;try{await parseVehicleTypeMutationResponse(await fetch(`/api/vehicle-types/${encodeURIComponent(item.id)}`,{method:'DELETE',headers:{Accept:'application/json'}}));await loadVehicleTypeRuntimeCatalog();await loadVehicleTypeManagementList();resetVehicleTypeEditor();showToast(`${item.label} wurde gelöscht.`,'success')}catch(e){let m=e.message;if(e.status===409&&e.payload?.references){const r=e.payload.references;m+=` Fahrzeuge: ${(r.organizationVehicleIds||[]).slice(0,8).join(', ')||'–'} · Szenarien: ${(r.scenarioIds||[]).slice(0,8).join(', ')||'–'}`}setVehicleTypeMessage('vehicle-type-delete-error',m);showToast(m,'error')}finally{vehicleTypeManagementState.busy=false;b.disabled=false}}
 
@@ -4691,7 +4744,9 @@
         function hoseDockDistance(token, pos, touch) {
             const at = geoToScreen(token.lat, token.lng);
             if (!at) return null;
-            const size = tokenSymbolSize(tokenSymbolDefinition(token)), scale = Number(token.scale) || 1, angle = -(Number(token.rotation) || 0) * Math.PI / 180;
+            const symbol = tokenSymbolDefinition(token), outline = state.map.getZoom() >= OUTLINE_ZOOM && symbol.category === 'vehicles' ? validDimensions(symbol.dimensions) : null;
+            const pixels = outline && geoToScreen(token.lat + 100 / 111195, token.lng), meter = pixels && Math.abs(pixels.y - at.y) / 100;
+            const size = outline ? { width: outline.length * meter, height: outline.width * meter } : tokenSymbolSize(symbol), scale = outline ? 1 : Number(token.scale) || 1, angle = -(Number(token.rotation) || 0) * Math.PI / 180;
             const dx = pos.x - at.x, dy = pos.y - at.y, distance = Math.hypot(dx, dy), margin = touch ? 16 : 8;
             const x = Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)), y = Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle));
             return distance <= (touch ? 40 : 28) || (x <= size.width * scale / 2 + margin && y <= size.height * scale / 2 + margin) ? distance : null;
@@ -5989,7 +6044,7 @@
             d[baseKey] = { id, layer: createMapLayer(id).addTo(map) };
         }
 
-        function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} showMissionDraftMapLayer('editorMap');d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
+        function initOrUpdateNm52EditorMap(){const d=state.missionDraft,el=document.getElementById('nm-editor-map');if(!el||typeof L==='undefined')return;if(!d.editorMap){d.editorMap=L.map('nm-editor-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});attachTokenOutlines(d.editorMap);d.editorMap.on('click',e=>{if(missionDraftSelectedSymbolId)addNm52BoardObject(e.latlng.lat,e.latlng.lng)});d.editorMap.on('moveend',()=>{d.zoom=d.editorMap.getZoom()});} showMissionDraftMapLayer('editorMap');d.editorMap.setView([d.lat,d.lng],d.zoom||18,{animate:false});document.getElementById('nm-editor-map-info').textContent=`Einsatzort: ${d.address||`${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}`}`;requestAnimationFrame(()=>d.editorMap.invalidateSize());setTimeout(()=>d.editorMap.invalidateSize(),60);renderNm52EditorObjects();}
 
         // Zeichnungen des Entwurfs schreibgeschützt darstellen; Klicks gehen zur Karte durch (Zeichen setzen).
         function drawMissionDraftDrawings(layer) {
@@ -6025,6 +6080,7 @@
                 if (!d.reviewMap) {
                     el.innerHTML = '';
                     d.reviewMap = L.map(el, { center: [d.lat, d.lng], zoom: d.zoom || 18, zoomControl: true });
+                    attachTokenOutlines(d.reviewMap);
                     d.reviewLayer = L.layerGroup().addTo(d.reviewMap);
                 }
                 showMissionDraftMapLayer('reviewMap');
@@ -6457,6 +6513,7 @@
             try {
                 if (!d.previewMap) {
                     d.previewMap=L.map('nm-preview-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});
+                    attachTokenOutlines(d.previewMap);
                     d.previewMap.on('click', e => {
                         if (d.locationPickerActive) {
                             d.locationPickerActive = false;

@@ -502,6 +502,91 @@ async function messen(browser, basis, fehlerImBrowser, bild) {
   return { rechnung, meter, drei, vorschau, gezogen, gezoomt, haftet, zurueck1, zurueck2, neu, beendet, getippt, leisten, geschoben, gespreizt, tnZurueck, still };
 }
 
+// Fahrzeuge zeigen herangezoomt ihren maßstäblichen Umriss, basemap.de-Straßen haben dort ihre wirkliche Breite.
+async function umriss(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Umriss: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.some(x => x.dimensions), null, { timeout: 30000 });
+    // Misst einen Umriss auf der Karte nach: Länge, Breite und Lage der Mitte in Metern, dazu die Himmelsrichtung der Front
+    await seite.evaluate(() => { window.__mass = (uid, wurzel = '#tokens-layer', karte = state.map) => {
+      const el = document.querySelector(`${wurzel} .tactical-token[data-uid=${uid}]`), form = el?.querySelector('.token-outline'); if (!el?.classList.contains('as-outline')) return null;
+      // Ecken aus der Umformung des Elements, gegengeprüft mit dem Rechteck, das der Browser wirklich zeichnet
+      const r = karte.getContainer().getBoundingClientRect(), dreiD = !karte.containerPointToLatLng, t0 = state.tokens.find(x => x.uid === uid), am = dreiD ? karte.project([t0.lng, t0.lat]) : karte.latLngToContainerPoint([t0.lat, t0.lng]), s = t0.scale;
+      const umformung = new DOMMatrix(form.style.transform.replace('translate(-50%, -50%)', '')), bw = parseFloat(form.style.width) / 2, bh = parseFloat(form.style.height) / 2;
+      const xy = [[-bw, -bh], [-bw, bh], [0, 0], [bw, bh], [bw, -bh]].map(([x, y]) => { const q = umformung.transformPoint(new DOMPoint(x, y)); return [am.x + q.x / q.w * s, am.y + q.y / q.w * s]; }), rahmen = form.getBoundingClientRect();
+      const abweichung = Math.max(Math.abs(rahmen.left - r.x - Math.min(...xy.map(p => p[0]))), Math.abs(rahmen.bottom - r.y - Math.max(...xy.map(p => p[1])))); if (abweichung > 1.6) return { abweichung };
+      const p = xy.map(q => dreiD ? karte.unproject(q) : karte.containerPointToLatLng(q));
+      const mitte = (a, b) => ({ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }), weit = (a, b) => metersBetweenGeo(a.lat, a.lng, b.lat, b.lng), vorn = mitte(p[0], p[1]), hinten = mitte(p[3], p[4]), t = state.tokens.find(x => x.uid === uid);
+      const richtung = Math.atan2((vorn.lng - hinten.lng) * Math.cos(vorn.lat * Math.PI / 180), vorn.lat - hinten.lat) * 180 / Math.PI;
+      return { l: weit(vorn, hinten), b: weit(p[3], p[4]), daneben: weit(mitte(vorn, hinten), t), richtung: Math.round((richtung + 360) % 360) % 360 };
+    }; });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Umriss', { hasTouch: true }), erg = {};
+  const zoom = (seite, z) => seite.evaluate(z => { state.map.setZoom(z, { animate: false }); }, z);
+  await ul.evaluate(() => {
+    const at = { lat: 50.9255, lng: 6.9455 }, z = (uid, symbolId, n, o, mehr) => ({ uid, symbolId, label: uid, note: '', lat: at.lat + n / 111195, lng: at.lng + o / 70080, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', ...mehr });
+    state.map.setView([at.lat, at.lng], 19, { animate: false });
+    state.tokens = [z('m_hlf', 'hlf20', 0, -8), z('m_dlk', 'dlk', 0, 9, { rotation: 90, scale: 1.8 }), z('m_mtw', 'mtw', -9, -7, { rotation: 217 }), z('m_boot', 'mzb', -9, 8)];
+    renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
+  });
+  await tn.waitForFunction(() => state.tokens.length === 4, null, { timeout: 8000 }); await tn.evaluate(() => state.map.setView([50.9255, 6.9455], 20, { animate: false }));
+  const alle = seite => seite.evaluate(() => ['m_hlf', 'm_dlk', 'm_mtw', 'm_boot'].map(uid => window.__mass(uid)));
+  erg.stufe19 = await alle(ul); erg.zweiD = [];
+  for (const z of [20, 21, 22]) { await zoom(ul, z); erg.zweiD.push(await alle(ul)); }
+  await tn.evaluate(() => state.map.setView([50.9255, 6.9455], 20, { animate: false })); erg.tnStufe = await tn.evaluate(() => state.map.getZoom()); erg.beimTn = await alle(tn);
+  // Ziehen mit der Maus am Heck, weit außerhalb der früheren Symbolgröße, und mit dem Finger beim Teilnehmer
+  await zoom(ul, 22); await ul.evaluate(() => { const t = state.tokens[0]; state.map.setView([t.lat, t.lng], 22, { animate: false }); });
+  const heck = await ul.evaluate(() => { const t = state.tokens[0], m = document.getElementById('map').getBoundingClientRect(), p = geoToScreen(t.lat, t.lng), x = m.x + p.x + 160, y = m.y + p.y; return { x, y, trifft: document.elementFromPoint(x, y)?.closest('.tactical-token')?.dataset.uid, lng: t.lng, lat: t.lat, je: state.map.containerPointToLatLng([100, 0]).lng - state.map.containerPointToLatLng([0, 0]).lng }; });
+  await ul.mouse.move(heck.x, heck.y); await ul.mouse.down(); await ul.mouse.move(heck.x - 50, heck.y, { steps: 5 }); await ul.mouse.move(heck.x - 100, heck.y, { steps: 5 }); await ul.mouse.up(); await pause(400);
+  erg.gezogen = await ul.evaluate(h => { const t = state.tokens.find(t => t.uid === 'm_hlf'); return { trifft: h.trifft, weg: Math.round((h.lng - t.lng) / h.je * 100), seitlich: Math.abs(h.lat - t.lat) < 1e-7 }; }, heck);
+  erg.gezogen.beimTn = await tn.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng) === await ul.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng);
+  // Schlauch rastet am Fahrzeugende ein, aber nicht dort, wo nur die frühere Seitenansicht lag
+  erg.schlauch = await ul.evaluate(() => { state.map.setZoom(20, { animate: false }); const t = state.tokens.find(t => t.uid === 'm_mtw'), p = geoToScreen(t.lat, t.lng), w = -217 * Math.PI / 180 + Math.PI, bei = px => hoseDockDistance(t, { x: p.x + px * Math.cos(w), y: p.y - px * Math.sin(w) }, false) !== null; return [bei(30), bei(45)]; });
+  // 3D: gleiche Maße am Boden, auch gedreht und geneigt
+  await ul.evaluate(() => { state.map.setView([50.9255, 6.9455], 20, { animate: false }); document.getElementById('btn-map-view-3d').click(); });
+  await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size === 4, null, { timeout: 30000 }).catch(() => {});
+  erg.dreiD = []; for (const [bearing, pitch] of [[0, 45], [130, 60]]) { await ul.evaluate(([bearing, pitch]) => state.map3d.jumpTo({ bearing, pitch }), [bearing, pitch]); await pause(700); erg.dreiD.push(await ul.evaluate(() => ['m_hlf', 'm_dlk', 'm_mtw', 'm_boot'].map(uid => window.__mass(uid, '#map-3d', state.map3d)))); }
+  if (bild) await ul.screenshot({ path: `${bild}/u3d.png` });
+  await ul.evaluate(() => { state.map3d.jumpTo({ zoom: 18 }); }); await pause(500); erg.dreiDWeit = await ul.evaluate(() => window.__mass('m_hlf', '#map-3d', state.map3d));
+  await ul.evaluate(() => document.getElementById('btn-map-view-2d').click());
+  // Wiedergabe und Export zeigen die damaligen Maße, auch wenn der Fahrzeugtyp später geändert wird; ohne Maße bleibt die Seitenansicht
+  erg.wiedergabe = await ul.evaluate(async () => {
+    state.map.setView([50.9255, 6.9455], 20, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Umriss', address: '' } }, 'Übungsleitung');
+    TACTICAL_SYMBOLS.find(s => s.id === 'hlf20').dimensions = { length: 20, width: 5 }; delete state.debrief.symbolCatalogSnapshot.symbols.find(s => s.id === 'mtw').dimensions;
+    window.Debriefing.openDebriefing(); await new Promise(r => setTimeout(r, 1500));
+    const n = uid => { const e = document.querySelector(`#debrief-replay-map [data-uid=${uid}]`); return e && { an: e.classList.contains('as-outline'), l: e.dataset.length, breit: Math.round(e.querySelector('.token-outline')?.getBoundingClientRect().width || 0) }; };
+    return ['m_hlf', 'm_mtw'].map(n);
+  });
+  const [datei] = await Promise.all([ul.waitForEvent('download', { timeout: 15000 }), ul.evaluate(() => document.getElementById('debrief-html').click())]);
+  const ablage = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-umriss-')), export_ = await ul.context().newPage(); export_.on('pageerror', e => fehlerImBrowser.push(`Umriss-Export: ${e.message}`));
+  await datei.saveAs(path.join(ablage, 'export.html')); await export_.goto(`file://${ablage}/export.html`); fs.rmSync(ablage, { recursive: true, force: true }); await pause(500);
+  erg.export_ = await export_.evaluate(() => { const breit = () => { const e = document.querySelector('[data-uid=m_hlf]'); return e.classList.contains('as-outline') ? Math.round(e.querySelector('.token-outline').getBoundingClientRect().width) : 0; }, a = [breit()]; m.setZoom(21, { animate: false }); a.push(breit()); m.setZoom(18, { animate: false }); a.push(breit()); return a; });
+  await export_.close();
+  // Straßen: gezeichnete Breite in Metern gegen die Angabe in den Kartendaten
+  // Abgebrochene Abrufe wiederholen, sonst prüft K-77 nach einer kurzen Störung die Ersatzkarte statt der amtlichen
+  await tn.route(/sgx\.geodatenzentrum\.de/, async route => {
+    for (let i = 0; i < 6; i++) { try { return await route.fulfill({ response: await route.fetch({ timeout: 8000 }) }); } catch (_) { await new Promise(r => setTimeout(r, 300)); } }
+    await route.abort().catch(() => {});
+  });
+  await tn.reload({ waitUntil: 'domcontentloaded' }); await tn.waitForFunction(() => networkJoined && state.mapAvailable && state.buildingsLayer?.getMaplibreMap()?.getSource('smarttiles_de'), null, { timeout: 30000 });
+  erg.strassen = await tn.evaluate(async () => {
+    const karte = state.buildingsLayer.getMaplibreMap(), stil = await (async () => { for (let i = 0; i < 6; i++) { try { return await (await fetch(MAP_STYLES.buildings)).json(); } catch (_) { await new Promise(r => setTimeout(r, 1000)); } } })();
+    const ruhe = () => Promise.race([new Promise(r => karte.once('idle', r)), new Promise(r => setTimeout(r, 6000))]), aus = {};
+    const breiten = () => karte.queryRenderedFeatures().filter(f => /Decker_(Gemeinde|Bundes|Landes|Kreis)/.test(f.layer.id) && !/^Bruecke/.test(f.layer.id)).map(f => ({ art: f.properties.klasse, soll: f.properties.breite, ebene: f.layer.id, px: f.layer.paint['line-width'] }));
+    for (const [z, lat, lng] of [[17, 48.1555, 11.5665], [18, 48.1555, 11.5665], [21, 48.1512, 11.5665]]) { state.map.setView([lat, lng], z, { animate: false }); await ruhe(); for (let i = 0; i < 40 && !(karte.areTilesLoaded() && breiten().length > 3); i++) await new Promise(r => setTimeout(r, 500)); const jeMeter = 1 / (40075016.7 * Math.cos(lat * Math.PI / 180) / 2 ** (z + 8)); aus[z] = breiten().map(b => ({ ...b, m: b.px / jeMeter, vorher: stil.layers.find(l => l.id === b.ebene).paint['line-width'].stops.find(s => s[0] === z - 1)?.[1] })); }
+    state.map.setZoom(24, { animate: false }); await ruhe(); await new Promise(r => setTimeout(r, 1500)); aus.hoechste = { inhalte: karte.queryRenderedFeatures().length, amtlich: !!karte.getSource('smarttiles_de') };
+    return aus;
+  });
+  for (const s of [ul, tn]) await s.context().close();
+  return erg;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -515,6 +600,7 @@ async function hauptprogramm() {
     const ausfallPruefung = netzausfall(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const schlauchPruefung = ausfallPruefung.then(() => schlaeuche(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message, rechnung: [], texte3d: [] }));
     const messPruefung = schlauchPruefung.then(() => messen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const umrissPruefung = messPruefung.then(() => umriss(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const wiedergabePruefung = tabletPruefung.then(() => wiedergabe(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
@@ -974,6 +1060,13 @@ async function hauptprogramm() {
     const m = await messPruefung;
     pruefung('K-72', 'Messen mit der Maus: Strecke und Schlauchzahl stimmen, Karte ziehen und zoomen setzt keinen Punkt, Rückgängig löscht keine Zeichnung', !m.abbruch && JSON.stringify(m.rechnung) === JSON.stringify(['87 m · 5 B oder 6 C', '90 m · 5 B oder 6 C', '15 m · 1 B oder 1 C', '3 m · 1 B oder 1 C']) && m.drei.punkte === 3 && m.drei.text === m.drei.soll && m.drei.linie === m.drei.soll && Math.abs(parseInt(m.drei.text) - m.meter) <= 1 && parseInt(m.vorschau.linie) > parseInt(m.drei.linie) && m.gezogen.punkte === 3 && m.gezogen.mitte > m.drei.mitte && m.gezoomt.zoom < m.drei.zoom && m.gezoomt.text === m.drei.text && m.haftet <= 1.5 && m.zurueck1.punkte === 2 && m.zurueck2.punkte === 1 && m.neu.punkte === 0 && m.beendet, m);
     pruefung('K-73', 'Messen mit dem Finger: Antippen setzt Punkte, Schieben und Zoomen nicht; nichts wird übertragen, gespeichert oder protokolliert', !m.abbruch && m.getippt.punkte === 2 && m.getippt.linie === m.getippt.soll && m.leisten && m.geschoben.punkte === 2 && m.geschoben.mitte > m.getippt.mitte && m.gespreizt.punkte === 2 && m.gespreizt.zoom > m.getippt.zoom && m.tnZurueck.punkte === 1 && m.still.every(s => !s.gesendet.length && s.zeichnungen === 'm_l' && s.werkzeug === 'select' && !s.verlauf), m);
+    const u = await umrissPruefung, soll = [[8.5, 2.5, 270], [10, 2.5, 0], [5.5, 2, 127]];
+    const stimmt = (liste, spiel) => liste?.length === 4 && liste[3] === null && soll.every(([l, b, r], i) => liste[i] && Math.abs(liste[i].l - l) < spiel && Math.abs(liste[i].b - b) < spiel && liste[i].daneben < spiel && Math.abs(liste[i].richtung - r) <= 2);
+    pruefung('K-74', 'Fahrzeugumriss ab Zoomstufe 20 maßstäblich und richtig gedreht, in 2D, beim Teilnehmer und in der geneigten 3D-Ansicht; Boote behalten die Seitenansicht', !u.abbruch && u.stufe19.every(x => x === null) && [...u.zweiD, u.beimTn].every(x => stimmt(x, 0.12)) && u.dreiD.every(x => stimmt(x, 0.25)) && u.dreiDWeit === null, u);
+    pruefung('K-75', 'Umriss lässt sich am Heck greifen und ziehen, Schläuche rasten an seinem Ende ein', !u.abbruch && u.gezogen.trifft === 'm_hlf' && Math.abs(u.gezogen.weg - 100) <= 1 && u.gezogen.seitlich && u.gezogen.beimTn && JSON.stringify(u.schlauch) === '[true,false]', u.abbruch || [u.gezogen, u.schlauch]);
+    pruefung('K-76', 'Wiedergabe und HTML-Export zeigen den Umriss mit den damaligen Maßen, Aufzeichnungen ohne Maße die Seitenansicht', !u.abbruch && u.wiedergabe[0]?.an && u.wiedergabe[0].l === '8.5' && Math.abs(u.wiedergabe[0].breit - 90) <= 3 && u.wiedergabe[1] && !u.wiedergabe[1].an && Math.abs(u.export_[0] - 90) <= 3 && Math.abs(u.export_[1] - 181) <= 4 && u.export_[2] === 0, u.abbruch || [u.wiedergabe, u.export_]);
+    const breit = [...(u.strassen?.[18] || []), ...(u.strassen?.[21] || [])], mitAngabe = breit.filter(b => Number(b.soll) >= 2.5), ohne = breit.filter(b => !(Number(b.soll) >= 2.5) && b.art === 'Gemeindestraße');
+    pruefung('K-77', 'Straßen haben ab Zoomstufe 18 ihre Breite aus den Kartendaten oder den Richtwert, Stufe 17 ist unverändert, Stufe 24 nicht leer', mitAngabe.length > 3 && ohne.length > 0 && mitAngabe.every(b => Math.abs(b.m - b.soll) < 0.05) && ohne.every(b => Math.abs(b.m - 5.5) < 0.05) && u.strassen[17].length > 3 && u.strassen[17].every(b => b.vorher === undefined || Math.abs(b.px - b.vorher) < 0.05) && u.strassen.hoechste.inhalte > 0 && u.strassen.hoechste.amtlich, u.abbruch || { mit: mitAngabe.slice(0, 5), ohne: ohne.slice(0, 5), stufe17: u.strassen?.[17].slice(0, 3), hoechste: u.strassen?.hoechste });
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

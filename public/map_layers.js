@@ -92,6 +92,56 @@ function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
     });
 }
 
+/*
+ * Zeichnet die Straßen von basemap.de beim Heranzoomen in ihrer wirklichen Breite. Der Kartenstil gibt ihnen eine feste
+ * Breite in Bildpunkten. Ab Zoomstufe 18 (Leaflet) gilt die Breite aus den Kartendaten, sonst ein Richtwert je Straßenart;
+ * bis Stufe 17 bleibt die Karte unverändert. Zusätzlich reicht der Kartenstil damit bis zur höchsten Zoomstufe.
+ * Die Funktion wird auch in den HTML-Export des Debriefings übernommen und darf nichts außerhalb ihrer selbst verwenden.
+ */
+function attachRealRoadWidths(gl) {
+    const START = 16, REAL = 17, END = 24; // MapLibre-Zählung
+    const meters = ['match', ['get', 'klasse'],
+        // Bei Wirtschaftswegen nennen die Kartendaten oft den ganzen Wegestreifen statt der befahrbaren Breite.
+        'Wirtschaftsweg', 3, 'Hauptwirtschaftsweg', 3.5,
+        ['case', ['>=', ['to-number', ['get', 'breite'], 0], 2.5], ['to-number', ['get', 'breite'], 0],
+            ['match', ['get', 'klasse'], 'Bundesautobahn', 11, 'Bundesstraße', 7.5, 'Landesstraße, Staatsstraße', 6.5, 'Kreisstraße', 6, 'Gemeindestraße', 5.5, 4]]];
+    // Breite einer Straße im ursprünglichen Kartenstil bei einer Zoomstufe
+    const originalWidth = (value, zoom) => {
+        const stops = value?.stops;
+        if (!stops) return typeof value === 'number' ? value : 1;
+        const next = stops.findIndex(stop => stop[0] >= zoom);
+        if (next < 0) return stops[stops.length - 1][1];
+        if (!next) return stops[0][1];
+        const [z0, w0] = stops[next - 1], [z1, w1] = stops[next];
+        return w0 + (w1 - w0) * (zoom - z0) / (z1 - z0);
+    };
+    let roads = [], latitude = null;
+    const apply = () => {
+        latitude = gl.getCenter().lat;
+        const pixels = (zoom, edge) => ['+', ['*', meters, 512 * 2 ** zoom / (40075016.7 * Math.cos(latitude * Math.PI / 180))], edge];
+        roads.forEach(({ id, first, width, edge }) => {
+            const steps = [];
+            for (let zoom = first; zoom <= START; zoom++) steps.push(zoom, originalWidth(width, zoom));
+            gl.setPaintProperty(id, 'line-width', ['interpolate', ['exponential', 2], ['zoom'], ...steps, REAL, pixels(REAL, edge), END, pixels(END, edge)]);
+        });
+    };
+    gl.on('style.load', () => {
+        roads = [];
+        const layers = gl.getStyle().layers.filter(layer => layer.source === 'smarttiles_de');
+        layers.forEach(layer => {
+            if (layer.maxzoom === 22) gl.setLayerZoomRange(layer.id, layer.minzoom ?? 0, END);
+            const part = /(^|_)(Kontur|Decker)(_|$)/.exec(layer.id)?.[2];
+            if (!part || layer.type !== 'line' || layer['source-layer'] !== 'Verkehrslinie' || layer.maxzoom <= START) return;
+            if (!/[Ss]tr(_|$|asse)|str_|Autobahn|[Ww]irtschaftsweg/.test(layer.id)) return;
+            // Die Kontur ist der Rand unter der Fahrbahn und deshalb etwas breiter. Der einfache Wirtschaftsweg besteht nur aus ihr.
+            roads.push({ id: layer.id, first: Math.floor(layer.minzoom ?? 0), width: layer.paint?.['line-width'], edge: part === 'Kontur' && layer.id !== 'Kontur_Wirtschaftsweg' ? 2 : 0 });
+        });
+        if (roads.length) apply();
+    });
+    // Der Maßstab der Karte hängt vom Breitengrad ab.
+    gl.on('moveend', () => { if (roads.length && Math.abs(gl.getCenter().lat - latitude) > 0.5 && gl.getSource('smarttiles_de')) apply(); });
+}
+
 // Leaflet-Ebene für eine Karte
 function createMapLayer(id) {
     const layerId = normalizeMapLayer(id);
@@ -107,6 +157,7 @@ function createMapLayer(id) {
     layer.on('add', () => {
         const gl = layer.getMaplibreMap();
         layer.options.attribution = MAP_ATTRIBUTION;
+        attachRealRoadWidths(gl);
         attachFallbackMap(gl, MAP_STYLES[layerId], FALLBACK_MAP_STYLE, on => {
             if (layer.getMaplibreMap() !== gl) return;
             const control = layer._map?.attributionControl;
@@ -130,6 +181,7 @@ function create3dMap(options) {
     };
     showAttribution();
     map.on('style.load', () => { if (fallback) addFallback3dBuildings(map); else showOfficial3dBuildings(map); });
+    attachRealRoadWidths(map);
     attachFallbackMap(map, MAP_STYLES.buildings, FALLBACK_MAP_STYLE, on => { fallback = on; showAttribution(); }, notifyMapOutage);
     return map;
 }
