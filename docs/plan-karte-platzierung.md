@@ -1,6 +1,6 @@
 # Umsetzungsplan Karte und Platzierung – Teil 1a „Stabilität“
 
-Stand: 22.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; Etappen 2 bis 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
+Stand: 23.12.2026 · Status: **Etappe 1 umgesetzt und getestet; Taktik-Brett entfernt; neue Kartenauswahl entschieden, noch nicht umgesetzt; Etappen 2 bis 4 noch nicht begonnen** · Gehört zu `docs/todo.md`, Abschnitt 1a
 
 **Ziel:** Ein Zeichen steht in allen Fenstern, in 2D und 3D sowie nach Zoomen, Neuladen und Wiederverbinden an derselben Stelle.
 
@@ -46,6 +46,28 @@ Im manuellen Test (KP-09) zeigte sich, dass der Hintergrund des Taktik-Bretts al
 - Bei Kartenausfall bleibt die gewählte Ebene aktiv, es erscheint ein Hinweis
 - Alte Szenarien: Elemente ohne Koordinaten werden beim Laden mit gleicher Anordnung um den Einsatzort gelegt
 - Alte Debriefings: Wiedergabe weiterhin ohne Kartenhintergrund
+
+### Kartenauswahl auf zwei Karten reduziert (Entscheidung vom 23.12.2026, noch nicht umgesetzt)
+
+Die App soll kostenlos bleiben. Dienste, die Kosten verursachen können (Esri), scheiden deshalb aus. Das Luftbild entfällt vorerst: Es wirkt unruhig, und einen belegten kostenlosen Dienst für ganz Deutschland gibt es nicht.
+
+| Bisher | Künftig |
+|---|---|
+| Gebäudekarte (OpenFreeMap) und Straßenkarte (Esri) | **Straßenkarte mit Gebäuden** und Hausnummern: basemap.de Farbe (`bm_web_col.json`), in 2D und 3D |
+| Topografisch / Gelände (Esri) | **Topografische Karte** mit Höhenlinien und Schattierung: basemap.de Relief (`bm_web_top.json`), zunächst in 2D |
+| Luftbild + Straßennamen (Esri) | entfällt, spätere Ergänzung möglich |
+
+Die Kartenstile liegen unter `https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/`. Lizenz: CC BY 4.0, Quellenangabe „© GeoBasis-DE / BKG (Jahr des letzten Datenbezugs) CC BY 4.0“ ([Nutzungsbedingungen](https://sgx.geodatenzentrum.de/public/gdz/lizenz/deu/nutzungsbedingungen_basemapde.pdf)); kein Schlüssel nötig.
+
+Bei der Umsetzung zu beachten:
+
+- OpenFreeMap bleibt Ersatz bei Ausfall und außerhalb Deutschlands (dort ohne Hausnummern)
+- Alte Szenarien und Debriefings bleiben ladbar: `osm` und `satellite` werden durch die Straßenkarte ersetzt; das mitgelieferte Szenario „Flächenbrand am Ortsrand“ erhält die topografische Karte
+- Esri auch aus Einsatzdialog, Debriefing (Wiedergabe, Kartenbilder, HTML-Export) und den Server-Routen `/api/map-export` und `/api/map-tile/` entfernen
+- 3D-Zoom berichtigen: MapLibre zählt eine Stufe niedriger als Leaflet, 3D startet deshalb bisher doppelt so stark vergrößert wie 2D
+- Hilfen, Handbuch und technische Dokumentation nachziehen
+
+Vorgeschlagen, noch nicht entschieden: Umsetzung vor Etappe 2, Entfall des Feldes für den MapTiler-Schlüssel sowie Etappe 4 gleich mit MapLibre als einziger Kartenbibliothek.
 
 ### Etappe 2 – Nur Änderungen übertragen (V3)
 

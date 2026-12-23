@@ -1,6 +1,6 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
 ## 0. Voraussetzung
 
@@ -23,6 +23,9 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Entfernung des Taktik-Bretts manuell nachgetestet: keine Auffälligkeiten
 - [x] Stand vor Etappe 2 festgehalten: Release 0.6 (`v0.6`)
 - [x] Bekannte Fälle springender Zeichen sammeln und als automatische Browsertests nachstellen: `npm run test:karte`. Fenstergröße und gleichzeitiges Verschieben folgen mit Etappe 2 und 3
+- [x] Kartenauswahl entschieden (23.12.2026): nur noch Straßenkarte mit Gebäuden und topografische Karte, beide kostenlos von basemap.de; kein Esri, vorerst kein Luftbild. Einzelheiten in `docs/plan-karte-platzierung.md`
+- [ ] Neue Kartenauswahl umsetzen: basemap.de einbinden, Esri vollständig entfernen, alte Szenarien und Debriefings mit Luftbild auf die Straßenkarte umleiten
+- [ ] 3D-Ansicht im gleichen Maßstab wie 2D starten (bisher doppelt so stark vergrößert)
 - [ ] Nur noch echte Koordinaten (`lat`/`lng`) speichern und übertragen; Bildschirmpunkte (`x`/`y`) erst bei der Anzeige berechnen. Alte Szenarien und Debriefings müssen ladbar bleiben
 - [ ] Einzelne Änderungen statt der kompletten Zeichenliste (`TOKENS_SYNC`) übertragen, damit sich gleichzeitige Änderungen nicht überschreiben; der Server führt den Stand
 - [ ] Gemeinsame Darstellung von Zeichen und Zeichnungen für Hauptkarte, 3D und die Karten im Einsatzdialog
@@ -54,3 +57,5 @@ Stand: 22.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 ## Bewusst nicht geplant
 
 - Offline-Karten: Kartendaten kommen weiterhin von Onlinediensten.
+- Kartendienste, die Kosten verursachen können (z. B. Esri): Die App soll kostenlos bleiben.
+- Luftbild: vorerst nicht. Spätere Ergänzung über offene Daten der Bundesländer möglich, falls es in der Ausbildung fehlt.
