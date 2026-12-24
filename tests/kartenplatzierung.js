@@ -707,6 +707,11 @@ async function dialoge(browser, basis, fehlerImBrowser) {
   // Einsatzdialog als Szenario gesichert: keine Rückfrage mehr
   await ul.click('#btn-new-mission'); await ul.fill('#nm-keyword', 'Probe'); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(await offen(ul, 'confirm-dialog')); await ul.click('#confirm-dialog-cancel');
   await ul.click('#btn-nm-save'); await ul.fill('#inp-scenario-title', 'Dialogprüfung'); await ul.click('#btn-confirm-save'); await pause(500); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(!await offen(ul, 'new-mission-modal') && !await offen(ul, 'confirm-dialog'));
+  // Einsatzdialog: Knöpfe jedes Schritts stehen in der festen Fußzeile, ohne zu rollen
+  await ul.click('#btn-new-mission'); await pause(300); erg.fuss = [];
+  const fuss = () => ul.evaluate(() => { const m = document.querySelector('#new-mission-modal .dialog-panel'), u = m.getBoundingClientRect().bottom; return [...m.querySelectorAll('[data-nm-footer] button, #btn-nm-cancel')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return u - r.bottom < 40 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === e ? e.id.replace('btn-nm-', '') : 'verdeckt'; }).join(); });
+  for (const weiter of ['#btn-nm-next', '#btn-nm-page2-next', '#btn-nm-review-back', '#btn-nm-page2-back', '']) { erg.fuss.push(await fuss()); if (weiter) { await ul.click(weiter); await pause(200); } }
+  await ul.click('#btn-nm-cancel');
   // Alarmierung bleibt bestätigungspflichtig
   await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'B1 – Test', address: 'Musterweg 1', isRealAlarm: true }; broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch) }); });
   await tn.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 8000 }).catch(() => {});
@@ -1219,6 +1224,8 @@ async function hauptprogramm() {
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
+    const [f1, f2, f3] = ['cancel,load,save,next', 'cancel,page2-back,page2-save,page2-next', 'cancel,review-back,review-save,review-alarm'];
+    pruefung('K-89', 'Einsatzdialog: In allen drei Schritten stehen die Knöpfe in der Fußzeile, „Zurück“ geht einen Schritt zurück', !dl.abbruch && dl.fuss.join('|') === [f1, f2, f3, f2, f1].join('|'), dl.abbruch || dl.fuss);
     pruefung('K-88', 'Werkzeug „Bereich“ wählt die Bereichsart, „Alle Zeichnungen löschen“ fragt nach, Werkzeugleiste ist vollständig sichtbar und per Finger bedienbar', !dl.abbruch && dl.bereich === 'cordon,true,true' && dl.gezeichnet === 'cordon' && dl.geloescht.join() === '1,0' && dl.leisteTn.ganz && dl.leisteTn.kleinste >= 36 && dl.leisteUl.every(l => l.ganz && l.kleinste >= 28) && dl.leisteUl[1].hoehe < 50 && dl.hilfe === 2, dl.abbruch || dl);
 
     console.log('── Szenario und Browser');

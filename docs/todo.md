@@ -62,6 +62,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Zoomknöpfe in 3D erreichbar, Zoomanzeige folgt der 3D-Karte, 2D/3D richtig hervorgehoben (K-81)
 - [x] Oberfläche auf Notebooks entzerrt: Kopfbereich zweizeilig mit den Menüs „Verwaltung“ und „Hilfe“, Seitenleisten einklappbar, Einsatzleiste und 2D/3D-Umschalter getrennt (K-82 bis K-85)
 - [x] Bedienung vereinheitlicht: Laschen an den Seitenleisten, Menü „Szenario“, gleiches × und Esc in allen Dialogen, Rückfragen, Werkzeug „Bereich“, größere Trefferflächen (K-86 bis K-88)
+- [x] Einsatzdialog: Knöpfe aller drei Schritte in der festen Fußzeile (K-89)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Drehgriff am Fahrzeug und Abstützbreite der Drehleiter (Etappe B im selben Plan)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)

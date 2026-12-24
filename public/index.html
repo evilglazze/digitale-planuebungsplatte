@@ -2027,14 +2027,12 @@
                     <p class="mt-2 text-[10px] text-slate-500">Änderungen werden unmittelbar in die vorbereitete Lage übernommen.</p>
                   </div>
                 </div>
-                <div class="mt-4 flex flex-wrap justify-between gap-2"><button id="btn-nm-page2-back" type="button" class="bg-slate-800 border border-slate-600 px-4 py-2.5 rounded-xl text-xs font-bold">Zurück zu Einsatzdaten</button><div class="flex gap-2"><button id="btn-nm-page2-save" type="button" class="bg-slate-800 border border-slate-600 px-4 py-2.5 rounded-xl text-xs font-bold">Als Szenario speichern</button><button id="btn-nm-page2-next" type="button" class="bg-sky-600 hover:bg-sky-500 px-4 py-2.5 rounded-xl text-xs font-extrabold">Weiter: Prüfen & Auslösen</button></div></div>
               </section>
               <section id="nm-review-view" class="hidden max-w-3xl mx-auto">
                 <div class="bg-slate-950/70 border border-sky-700/60 rounded-2xl p-4 sm:p-5">
                   <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-sky-600 flex items-center justify-center font-extrabold">3</span><div><h3 id="nm-review-heading" class="text-base font-extrabold text-white">Übersicht & Auslösen</h3><p class="text-xs text-slate-400">Prüfe die vorbereitete Ausgangslage vor der Alarmierung.</p></div></div>
                   <div id="nm-review-content" class="mt-4 grid sm:grid-cols-2 gap-3"></div>
                   <div class="mt-3"><div class="text-[9px] uppercase font-extrabold text-sky-300 mb-1">Kartenvorschau (schreibgeschützt)</div><div id="nm-review-map" class="w-full h-72 rounded-xl border border-slate-700 overflow-hidden bg-slate-950"></div><p id="nm-review-map-info" class="mt-1 text-[11px] text-slate-400"></p></div>
-                  <div class="mt-4 flex flex-wrap justify-between gap-2"><button id="btn-nm-review-back" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-4 py-2.5 rounded-xl text-xs font-bold">Zurück zur Bearbeitung</button><div class="flex flex-wrap gap-2"><button id="btn-nm-review-save" type="button" class="bg-sky-700 hover:bg-sky-600 border border-sky-500/60 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i>Einsatz als Szenario speichern</button><button id="btn-nm-review-alarm" type="button" class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2"><i data-lucide="siren" class="w-4 h-4"></i>Einsatz alarmieren</button></div></div>
                 </div>
               </section>
             </div>
@@ -2046,7 +2044,8 @@
                     <span>Abbrechen</span>
                 </button>
 
-                <div class="flex flex-wrap items-center gap-2">
+                <!-- Je Schritt eine Knopfgruppe, umgeschaltet in updateNewMissionSteps() -->
+                <div data-nm-footer="1" class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-nm-load"
                         class="bg-slate-800 hover:bg-slate-700 border border-emerald-500/50 text-emerald-300 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ui-btn ui-btn-large ui-btn-secondary">
                         <i data-lucide="folder-open" class="w-4 h-4"></i>
@@ -2065,6 +2064,16 @@
                         <i data-lucide="siren" class="w-4 h-4"></i>
                         <span>Direkt alarmieren</span>
                     </button>
+                </div>
+                <div data-nm-footer="2" class="hidden flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-nm-page2-back" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ui-btn ui-btn-large ui-btn-secondary"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Zurück</span></button>
+                    <button type="button" id="btn-nm-page2-save" class="bg-sky-700 hover:bg-sky-600 border border-sky-400/40 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow transition ui-btn ui-btn-large"><i data-lucide="save" class="w-4 h-4"></i><span>Als Szenario speichern</span></button>
+                    <button type="button" id="btn-nm-page2-next" class="bg-sky-600 hover:bg-sky-500 border border-sky-400/50 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ui-btn ui-btn-large"><span>Weiter: Prüfen & Auslösen</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+                </div>
+                <div data-nm-footer="3" class="hidden flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-nm-review-back" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ui-btn ui-btn-large ui-btn-secondary"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Zurück</span></button>
+                    <button type="button" id="btn-nm-review-save" class="bg-sky-700 hover:bg-sky-600 border border-sky-400/40 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow transition ui-btn ui-btn-large"><i data-lucide="save" class="w-4 h-4"></i><span>Als Szenario speichern</span></button>
+                    <button type="button" id="btn-nm-review-alarm" class="bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-white px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ui-btn ui-btn-large"><i data-lucide="siren" class="w-4 h-4"></i><span>Einsatz alarmieren</span></button>
                 </div>
             </div>
         </div>
@@ -6154,7 +6163,7 @@
         function nmWeatherLabel(id){return({sunny:'Trocken',cloudy:'Bewölkt',rain:'Regen',storm:'Starkregen / Böen',fog:'Dichter Nebel',snow:'Schnee / Glätte',heat:'Hitze / Trocken'})[id]||id||'Keine Angabe';}
         function nmWindLabel(angle){const n=((Number(angle)||0)%360+360)%360,dirs=['N','NO','O','SO','S','SW','W','NW'];return `${dirs[Math.round(n/45)%8]} (${n}°)`;}
         function formatMissionDateTime(value){if(!value)return'Keine Angabe';const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);return m?`${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}`:value;}
-        function nmReviewSelectedNames(){const grid=document.getElementById('nm-units-grid'),result=[];grid?.querySelectorAll('input[type="checkbox"]:checked').forEach(input=>{const box=input.closest('label,button,[class*="border"]')||input.parentElement,text=(box?.innerText||'').replace(/\s+/g,' ').trim();if(text&&!result.includes(text))result.push(text)});if(!result.length){(state.missionDraft.unitIds||[]).forEach(id=>result.push(`Einheit: ${id}`));(state.missionDraft.vehicleIds||[]).forEach(id=>result.push(`Fahrzeug: ${id}`));}return result;}
+        function nmReviewSelectedNames(){const grid=document.getElementById('nm-units-grid'),result=[];grid?.querySelectorAll('input[type="checkbox"]:checked').forEach(input=>{const box=input.closest('label,button,[class*="border"]')||input.parentElement,text=([...(box?.querySelectorAll('b,small')||[])].map(e=>e.textContent.trim()).filter(Boolean).join(' · ')||box?.innerText||'').replace(/\s+/g,' ').trim();if(text&&!result.includes(text))result.push(text)});if(!result.length){(state.missionDraft.unitIds||[]).forEach(id=>result.push(`Einheit: ${id}`));(state.missionDraft.vehicleIds||[]).forEach(id=>result.push(`Fahrzeug: ${id}`));}return result;}
         function renderNewMissionReview(){syncMissionDraftFromForm();const d=state.missionDraft,objects=missionDraftObjectsWithLegacyHazard(d),forces=nmReviewSelectedNames(),card=(label,value,wide=false)=>`<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 ${wide?'sm:col-span-2':''}"><div class="text-[9px] uppercase font-extrabold text-sky-300">${label}</div><div class="mt-1 text-sm text-white whitespace-pre-wrap">${value}</div></div>`,forcesHtml=forces.length?`<ul>${forces.map(x=>`<li>• ${escapeHtml(x)}</li>`).join('')}</ul>`:'Keine Kräfte ausgewählt',objectsHtml=objects.length?`<ul>${objects.map(x=>{const def=resolveSymbolDefinition(x.symbolId);return `<li class="mb-1">• ${escapeHtml(x.label||def?.name||def?.defaultLabel||x.symbolId)}${x.hidden?' (verdeckt)':''}${x.note?`<div class="ml-3 text-xs text-slate-400">${escapeHtml(x.note)}</div>`:''}</li>`}).join('')}</ul>`:'Keine Lageelemente';document.getElementById('nm-review-content').innerHTML=card('Einsatz',escapeHtml(d.keyword||'Ohne Stichwort'))+card('Ort',escapeHtml(d.address||`${d.lat}, ${d.lng}`))+card('Alarmierte Einheiten / Fahrzeuge',forcesHtml,true)+card('Vorbereitete Lageelemente',objectsHtml,true)+card('Umwelt',escapeHtml(`${nmWeatherLabel(d.weatherId)} · ${d.temperature} °C\n${nmWindLabel(d.windAngle)} · ${d.windSpeed} km/h`))+card('Zeitpunkt',escapeHtml(formatMissionDateTime(d.datetime)))+card('Einsatzmeldung / Lage',escapeHtml(d.notes||'Keine Einsatzmeldung hinterlegt'),true);renderNmReviewMap();}
         function renderNm52Catalog(){const categories=document.getElementById('nm-symbol-categories'),catalog=document.getElementById('nm-symbol-catalog');if(!categories||!catalog)return;categories.innerHTML=Object.entries(NM_CATEGORY_LABELS).map(([id,label])=>`<button type="button" data-nm-category="${id}" class="rounded-lg border px-2 py-1.5 text-[10px] font-bold ${id===missionDraftSelectedCategory?'border-sky-400 bg-sky-950 text-sky-200':'border-slate-700 bg-slate-900 text-slate-400'}">${label}</button>`).join('');categories.querySelectorAll('button').forEach(b=>b.onclick=()=>{missionDraftSelectedCategory=b.dataset.nmCategory;renderNm52Catalog()});const q=(document.getElementById('nm-symbol-search')?.value||'').trim().toLowerCase();const symbols=TACTICAL_SYMBOLS.filter(x=>x.category===missionDraftSelectedCategory&&(!q||`${x.id} ${x.name||''} ${x.defaultLabel||''}`.toLowerCase().includes(q)));catalog.innerHTML=symbols.map(x=>`<button type="button" data-nm-symbol="${escapeHtml(x.id)}" class="rounded-xl border p-2 flex flex-col items-center gap-1 ${x.id===missionDraftSelectedSymbolId?'border-amber-400 bg-amber-950/40':'border-slate-700 bg-slate-900'}"><span class="scale-75">${x.svg||''}</span><span class="text-[10px] font-bold text-slate-200 text-center">${escapeHtml(x.name||x.defaultLabel||x.id)}</span></button>`).join('')||'<p class="col-span-2 text-xs text-slate-500">Keine Zeichen gefunden.</p>';catalog.querySelectorAll('[data-nm-symbol]').forEach(b=>b.onclick=()=>{missionDraftSelectedSymbolId=b.dataset.nmSymbol;state.missionDraft.selectedBoardObjectUid=null;state.missionDraft.placementMode=true;renderNm52Catalog();renderNm52EditorObjects()});}
         function selectedNm52BoardObject(){return state.missionDraft.boardObjects.find(object=>object.uid===state.missionDraft.selectedBoardObjectUid)||null;}
@@ -6252,7 +6261,7 @@
             }
         }
 
-        function updateNewMissionSteps(active=1){document.querySelectorAll('#nm-stepbar .nm-step').forEach(btn=>{const n=Number(btn.dataset.nmStep),current=n===active,done=n<active;btn.className=`nm-step rounded-lg border px-3 py-2 text-left text-[10px] font-bold transition ${current?'border-sky-400 bg-sky-950/70 text-sky-200':done?'border-emerald-700 bg-emerald-950/40 text-emerald-300':'border-slate-700 bg-slate-900 text-slate-500'}`;});}
+        function updateNewMissionSteps(active=1){document.querySelectorAll('#new-mission-modal [data-nm-footer]').forEach(e=>e.classList.toggle('hidden',Number(e.dataset.nmFooter)!==active));document.querySelectorAll('#nm-stepbar .nm-step').forEach(btn=>{const n=Number(btn.dataset.nmStep),current=n===active,done=n<active;btn.className=`nm-step rounded-lg border px-3 py-2 text-left text-[10px] font-bold transition ${current?'border-sky-400 bg-sky-950/70 text-sky-200':done?'border-emerald-700 bg-emerald-950/40 text-emerald-300':'border-slate-700 bg-slate-900 text-slate-500'}`;});}
         function setNewMissionPage(page){page=Math.max(1,Math.min(3,Number(page)||1));syncMissionDraftFromForm();missionDraftUiPage=page;document.getElementById('nm-page-1')?.classList.toggle('hidden',page!==1);document.getElementById('nm-page-2')?.classList.toggle('hidden',page!==2);document.getElementById('nm-review-view')?.classList.toggle('hidden',page!==3);document.getElementById('nm-elements-summary')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-next')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-save')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-load')?.classList.toggle('hidden',page!==1);if(page===1)setTimeout(()=>{initOrUpdateNewMissionPreviewMap();state.missionDraft.previewMap?.invalidateSize()},50);if(page===2){missionDraftSelectedSymbolId=missionDraftSelectedSymbolId||state.missionDraft.hazardId;renderNm52Catalog();renderNm52ElementList();setTimeout(initOrUpdateNm52EditorMap,30)}if(page===3)renderNewMissionReview();updateNewMissionSteps(page);document.getElementById('nm-modal-scroll')?.scrollTo({top:0});if(typeof lucide!=='undefined')lucide.createIcons();}
         function setNewMissionReview(active){setNewMissionPage(active?3:1);}
 
@@ -6367,13 +6376,8 @@
             if (subtitle) subtitle.textContent = editMode ? 'Bearbeitungsmodus – Änderungen werden nur im Szenario gespeichert, es wird nicht alarmiert.' : 'Einsatzdaten erfassen, Kartenausschnitt prüfen und Gefahrensymbol setzen';
             document.getElementById('btn-nm-review-alarm')?.classList.toggle('hidden', editMode);
             if (editMode) document.getElementById('btn-nm-alarm')?.classList.add('hidden');
-            const reviewSave = document.getElementById('btn-nm-review-save');
-            if (reviewSave) reviewSave.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i>${editMode ? 'Änderungen speichern' : 'Einsatz als Szenario speichern'}`;
-            const footerSaveLabel = document.querySelector('#btn-nm-save span');
-            if (footerSaveLabel) footerSaveLabel.textContent = editMode ? 'Änderungen speichern' : 'Als Szenario speichern';
-            const page2Save = document.getElementById('btn-nm-page2-save');
-            if (page2Save) page2Save.textContent = editMode ? 'Änderungen speichern' : 'Als Szenario speichern';
-            const page2Next = document.getElementById('btn-nm-page2-next');
+            document.querySelectorAll('#btn-nm-save span, #btn-nm-page2-save span, #btn-nm-review-save span').forEach(label => { label.textContent = editMode ? 'Änderungen speichern' : 'Als Szenario speichern'; });
+            const page2Next = document.querySelector('#btn-nm-page2-next span');
             if (page2Next) page2Next.textContent = editMode ? 'Weiter: Prüfen & Speichern' : 'Weiter: Prüfen & Auslösen';
             const step3 = document.querySelector('#nm-stepbar [data-nm-step="3"]');
             if (step3?.lastChild) step3.lastChild.textContent = editMode ? 'Prüfen & Speichern' : 'Prüfen & Auslösen';
@@ -9822,7 +9826,7 @@
             document.getElementById('nm-symbol-search').addEventListener('input', renderNm52Catalog);
             document.getElementById('nm-page2-object-label').addEventListener('input', event=>{const object=selectedNm52BoardObject();if(!object)return;object.label=event.target.value;refreshNm52ObjectPresentation();});
             document.getElementById('nm-page2-object-note').addEventListener('input', event=>{const object=selectedNm52BoardObject();if(!object)return;object.note=event.target.value;state.missionDraft.boardObjectsTouched=true;renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();});
-            document.getElementById('btn-nm-review-back').addEventListener('click', () => setNewMissionReview(false));
+            document.getElementById('btn-nm-review-back').addEventListener('click', () => setNewMissionPage(2));
             document.getElementById('btn-nm-review-save').addEventListener('click', saveMissionFromNewMissionModal);
             document.getElementById('btn-nm-review-alarm').addEventListener('click', executeAlarmFromNewMissionModal);
             document.querySelectorAll('#nm-stepbar [data-nm-step]').forEach(btn=>btn.addEventListener('click',()=>setNewMissionPage(Number(btn.dataset.nmStep))));
