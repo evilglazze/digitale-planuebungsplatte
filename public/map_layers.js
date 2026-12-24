@@ -32,9 +32,10 @@ function normalizeMapLayer(id) { return Object.hasOwn(MAP_LAYER_NAMES, id) ? id 
  */
 function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
     const FIRST_RETRY = 5000, LAST_RETRY = 30000;
-    let fallback = false, loaded = false, errors = 0, probedAt = '', moveTimer = null, retryTimer = null, retryDelay = FIRST_RETRY;
+    let fallback = false, loaded = false, errors = 0, probedAt = '', moveTimer = null, retryTimer = null, retryDelay = FIRST_RETRY, checkTimer = null, checkDelay = FIRST_RETRY;
     const use = on => {
         fallback = on; loaded = false; errors = 0;
+        clearTimeout(checkTimer); checkTimer = null; checkDelay = FIRST_RETRY;
         onChange?.(on);
         gl.setStyle(on ? fallbackStyle : style, { diff: false });
     };
@@ -65,8 +66,25 @@ function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
         if (!waiting() || key !== centerKey()) return;
         if (found) use(false); else if (found === null) retryLater();
     };
+    // Nach einem Fehler nachsehen, ob die Karte etwas zeigt. Ohne Kachelverzeichnis bleibt sie leer und MapLibre meldet
+    // nie 'idle'; nah herangezoomt genügt eine fehlende Kachel. Dann basemap.de ersetzen bzw. die Ersatzkarte neu laden.
+    const checkLater = () => {
+        if (checkTimer) return;
+        checkTimer = setTimeout(() => {
+            checkTimer = null;
+            const canvas = gl.getCanvas();
+            if (!canvas?.isConnected) return;
+            if (!canvas.clientWidth || !canvas.clientHeight || (loaded && !gl.areTilesLoaded())) { checkLater(); return; }
+            if (loaded && gl.queryRenderedFeatures().length) { checkDelay = FIRST_RETRY; return; }
+            if (!fallback) { probedAt = centerKey(); use(true); retryLater(); return; }
+            checkDelay = Math.min(checkDelay * 2, LAST_RETRY);
+            loaded = false; errors = 0;
+            gl.setStyle(fallbackStyle, { diff: false });
+        }, checkDelay);
+    };
     gl.on('style.load', () => { loaded = true; errors = 0; });
     gl.on('error', () => {
+        checkLater();
         // Einzelne fehlende Kacheln sind unkritisch, ein nicht ladbarer Kartenstil nicht.
         if (loaded && ++errors < 3) return;
         if (fallback) { errors = 0; onOutage?.(); } else { probedAt = centerKey(); use(true); retryLater(); }
