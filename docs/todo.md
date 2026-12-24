@@ -56,9 +56,11 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Messwerkzeug (K-72, K-73); manuell an Notebook und iPad getestet und bestätigt
 - [x] Schlauchleitungen, Messwerkzeug und Rückkehr von der Ersatzkarte als Release 0.10 vorbereitet (`v0.10`)
 - [x] Maßstäblicher Fahrzeugumriss beim Heranzoomen, dazu Straßen in Metern (K-74 bis K-77, S-48, U-13, Plan: `docs/plan-fahrzeugumriss.md`); manuell getestet und bestätigt
-- [x] Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte (K-78); manueller Test steht noch aus
-- [x] Größenregler bei Fahrzeugen entfernt (K-79); manueller Test steht noch aus
+- [x] Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte (K-78); manuell getestet und bestätigt
+- [x] Größenregler bei Fahrzeugen entfernt (K-79); manuell getestet und bestätigt
 - [x] Karte bleibt nach einem abgebrochenen Abruf nicht mehr leer: Ersatzkarte lädt sich selbst neu, ein fehlendes Kachelverzeichnis von basemap.de löst den Wechsel aus (K-80)
+- [x] Zoomknöpfe in 3D erreichbar, Zoomanzeige folgt der 3D-Karte, 2D/3D richtig hervorgehoben (K-81)
+- [ ] Oberfläche auf Notebooks entzerren: Kopfbereich, Seitenleisten und Anzeigen auf der Karte lassen zu wenig Platz für die Karte (Rückmeldung bei 1920 × 1200)
 - [ ] Drehgriff am Fahrzeug und Abstützbreite der Drehleiter (Etappe B im selben Plan)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 

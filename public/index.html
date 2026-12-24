@@ -114,6 +114,12 @@
         .leaflet-control-attribution a {
             color: #cbd5e1 !important;
         }
+        /* Zoomknöpfe stehen in 2D und 3D an derselben Stelle über der Werkzeugleiste (--toolbar-space setzt initMap()). */
+        #map .leaflet-control-zoom { margin-bottom: var(--toolbar-space, 10px); }
+        #board-container.view-3d #map .leaflet-control-container { display: none; }
+        #map-3d .maplibregl-ctrl-bottom-right { display: flex; flex-direction: column; align-items: flex-end; }
+        #map-3d .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib { order: 2; }
+        #map-3d .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group { margin-bottom: var(--toolbar-space, 10px); }
 
         /* 100vh ist in Safari auf dem iPad höher als der sichtbare Bereich, der untere Rand wäre abgeschnitten. */
         body.h-screen { height: 100dvh; }
@@ -1337,9 +1343,9 @@
             <div id="map-3d" class="hidden absolute inset-0 z-[11]"></div>
             <div id="map-3d-controls" class="absolute top-3 right-3 z-[32] flex flex-col gap-2 pointer-events-auto">
                 <div class="bg-slate-950/90 border border-cyan-500/60 rounded-xl p-2 shadow-xl backdrop-blur flex gap-1">
-                    <button id="btn-map-view-2d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact">2D</button>
-                    <button id="btn-map-view-3d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-700 text-white ui-btn ui-btn-compact">3D</button>
-                    <button id="btn-map-3d-reset" type="button" title="Nordausrichtung und Draufsicht wiederherstellen" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact">Draufsicht</button>
+                    <button id="btn-map-view-2d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-700 text-white ui-btn ui-btn-compact" aria-pressed="true">2D</button>
+                    <button id="btn-map-view-3d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="false">3D</button>
+                    <button id="btn-map-3d-reset" type="button" title="Nordausrichtung und Draufsicht wiederherstellen" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact">Draufsicht</button>
                 </div>
                 <div id="map-3d-help" class="hidden bg-slate-950/85 border border-slate-700 rounded-lg px-3 py-2 text-[10px] text-slate-300 max-w-64">
                     Steuerung: rechte Maustaste + Ziehen zum Drehen/Neigen.
@@ -3276,7 +3282,8 @@
                 maxPitch: 60,
                 canvasContextAttributes: { antialias: true }
             });
-            state.map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+            state.map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+            state.map3d.on('move', () => { if (state.view3dActive) updateScaleBadge(); });
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
             state.map3d.on('render', () => { if(state.view3dActive) { render3dDrawingOverlay(); state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); } });
@@ -3609,6 +3616,8 @@
                 if(tokensLayer){tokensLayer.style.width=`${mapContainer.clientWidth}px`;tokensLayer.style.height=`${mapContainer.clientHeight}px`;tokensLayer.style.overflow='visible';}
 
                 L.control.zoom({ position: 'bottomright' }).addTo(state.map);
+                const toolbar = document.getElementById('drawing-toolbar'), board = document.getElementById('board-container');
+                new ResizeObserver(() => board.style.setProperty('--toolbar-space', toolbar.offsetHeight ? `${toolbar.offsetHeight + 22}px` : '10px')).observe(toolbar);
 
                 state.buildingsLayer = createMapLayer('buildings').addTo(state.map);
                 state.topoLayer = createMapLayer('topo');
@@ -3756,9 +3765,10 @@
 
         function updateScaleBadge() {
             if (!state.mapAvailable || !state.map) return;
-            const z = state.map.getZoom();
-            const approxScale = Math.round(591657550 * Math.cos(state.map.getCenter().lat * Math.PI / 180) / Math.pow(2, z) / 10) * 10;
-            document.getElementById('scale-badge').textContent = `Zoom ${z} (~1:${approxScale.toLocaleString('de-DE')})`;
+            // In 3D gilt der Maßstab für die Kartenmitte.
+            const in3d = state.view3dActive && state.map3d, z = in3d ? fromGlZoom(state.map3d.getZoom()) : state.map.getZoom();
+            const approxScale = Math.round(591657550 * Math.cos((in3d ? state.map3d : state.map).getCenter().lat * Math.PI / 180) / Math.pow(2, z) / 10) * 10;
+            document.getElementById('scale-badge').textContent = `Zoom ${z.toLocaleString('de-DE', { maximumFractionDigits: 1 })} (~1:${approxScale.toLocaleString('de-DE')})`;
         }
 
         // Laufzeitreste des bisherigen Einsatzes (Aufträge, Nachalarm-Countdowns) in diesem Fenster verwerfen.
@@ -4567,6 +4577,15 @@
 
         function updateDrawingToolbarForMapMode() {
             const in3d = !!state.view3dActive;
+            [['btn-map-view-2d', !in3d], ['btn-map-view-3d', in3d]].forEach(([id, active]) => {
+                const button = document.getElementById(id);
+                ['bg-cyan-700', 'text-white'].forEach(name => button?.classList.toggle(name, active));
+                ['bg-slate-800', 'hover:bg-slate-700', 'text-slate-200'].forEach(name => button?.classList.toggle(name, !active));
+                button?.setAttribute('aria-pressed', String(active));
+            });
+            document.getElementById('btn-map-3d-reset')?.classList.toggle('hidden', !in3d);
+            document.getElementById('board-container').classList.toggle('view-3d', in3d);
+            updateScaleBadge();
             const bar = document.getElementById('drawing-toolbar');
             const badge = document.getElementById('drawing-toolbar-3d-badge');
             if (!bar) return;

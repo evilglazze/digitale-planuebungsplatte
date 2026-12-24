@@ -563,6 +563,15 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
   erg.gezogen.beimTn = await tn.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng) === await ul.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng);
   // Schlauch rastet am Fahrzeugende ein, aber nicht dort, wo nur die frühere Seitenansicht lag
   erg.schlauch = await ul.evaluate(() => { state.map.setZoom(20, { animate: false }); const t = state.tokens.find(t => t.uid === 'm_mtw'), p = geoToScreen(t.lat, t.lng), w = -217 * Math.PI / 180 + Math.PI, bei = px => hoseDockDistance(t, { x: p.x + px * Math.cos(w), y: p.y - px * Math.sin(w) }, false) !== null; return [bei(30), bei(45)]; });
+  // Bedienung im Notebookfenster: Zoomknöpfe frei erreichbar, Zoomanzeige folgt der 3D-Karte, richtige Ansicht hervorgehoben
+  const bedienung = () => ul.evaluate(() => {
+    const frei = b => { const r = b.getBoundingClientRect(); return r.width > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button, a') === b; }, in3d = state.view3dActive;
+    return { frei: [...document.querySelectorAll(in3d ? '#map-3d .maplibregl-ctrl-group button' : '#map .leaflet-control-zoom a')].map(frei), anzeige: document.getElementById('scale-badge').textContent, aktiv: ['2d', '3d'].filter(n => document.getElementById(`btn-map-view-${n}`).classList.contains('bg-cyan-700')).join() };
+  });
+  const bisher = ul.viewportSize(); await ul.setViewportSize({ width: 1536, height: 857 }); await pause(500); erg.bedienung = [await bedienung()];
+  await ul.click('#btn-map-view-3d'); await ul.waitForFunction(() => state.map3d?.isStyleLoaded(), null, { timeout: 30000 }).catch(() => {}); await pause(500); erg.bedienung.push(await bedienung());
+  await ul.click('#map-3d .maplibregl-ctrl-zoom-out').catch(() => {}); await pause(1200); erg.bedienung.push(await bedienung());
+  await ul.evaluate(() => document.getElementById('btn-map-view-2d').click()); await ul.setViewportSize(bisher); await pause(500); erg.bedienung.push(await bedienung());
   // 3D: gleiche Maße am Boden, auch gedreht und geneigt
   await ul.evaluate(() => { state.map.setView([50.9255, 6.9455], 20, { animate: false }); document.getElementById('btn-map-view-3d').click(); });
   await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size === 4, null, { timeout: 30000 }).catch(() => {});
@@ -1099,6 +1108,7 @@ async function hauptprogramm() {
     pruefung('K-77', 'Straßen haben ab Zoomstufe 18 ihre Breite aus den Kartendaten oder den Richtwert, Stufe 17 ist unverändert, Stufe 24 nicht leer', mitAngabe.length > 3 && ohne.length > 0 && mitAngabe.every(b => Math.abs(b.m - b.soll) < 0.05) && ohne.every(b => Math.abs(b.m - 5.5) < 0.05) && u.strassen[17].length > 3 && u.strassen[17].every(b => b.vorher === undefined || Math.abs(b.px - b.vorher) < 0.05) && u.strassen.hoechste.inhalte > 0 && u.strassen.hoechste.amtlich, u.abbruch || { mit: mitAngabe.slice(0, 5), ohne: ohne.slice(0, 5), stufe17: u.strassen?.[17].slice(0, 3), hoechste: u.strassen?.hoechste });
     pruefung('K-78', 'Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte und stehen in 2D unverändert', !u.abbruch && u.seitlich.flat().every(x => x !== null && x < 2) && u.seitlich2d, u.abbruch || { seitlich: u.seitlich, zweiD: u.seitlich2d });
     pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
+    pruefung('K-81', 'Zoomknöpfe sind in 2D und 3D frei erreichbar, Zoomanzeige und Hervorhebung passen zur Ansicht', !u.abbruch && u.bedienung.every(b => b.frei.length >= 2 && b.frei.every(Boolean)) && u.bedienung.map(b => b.aktiv).join() === '2d,3d,3d,2d' && u.bedienung.map(b => /^Zoom ([\d,]+) /.exec(b.anzeige)?.[1]).join('|') === '20|20|19|19', u.abbruch || u.bedienung);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });
