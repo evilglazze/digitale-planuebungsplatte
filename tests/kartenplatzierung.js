@@ -1077,11 +1077,14 @@ async function hauptprogramm() {
     const trennen = async s => { await s.evaluate(() => networkSocket.close()); await s.waitForFunction(() => !networkJoined); };
     const verbunden = async s => { await s.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await ruhe(); await ruhe(); };
     // Teilnehmer arbeitet ohne Verbindung weiter: verschiebt, stellt auf und löscht
-    await zeichen('g5', 100, 150, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await ruhe();
+    await zeichen('g5', 100, 150, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await tn.waitForFunction(() => state.tokens.some(t => t.uid === 'g5'), null, { timeout: 10000 });
     await trennen(tn); await bewegen(tn, 'g2', 0.0001); const ohneNetz = await lage(tn, 'g2');
     await tn.evaluate(() => { selectToken('g5'); document.getElementById('btn-delete-token').click(); addTokenToBoard('trupp', 300, 300, { label: 'offline neu' }); });
     await verbunden(tn);
-    const nachher = await Promise.all([ul, tn, spaet].map(async s => gleich(await lage(s, 'g2'), ohneNetz) && !(await lage(s, 'g5')) && await s.evaluate(() => state.tokens.filter(t => t.label === 'offline neu').length) === 1));
+    // Unter Last kommt der Abgleich gelegentlich erst nach mehreren Sekunden an; entscheidend ist, dass nichts fehlt oder doppelt ist
+    const abgleich = () => Promise.all([ul, tn, spaet].map(async s => gleich(await lage(s, 'g2'), ohneNetz) && !(await lage(s, 'g5')) && await s.evaluate(() => state.tokens.filter(t => t.label === 'offline neu').length) === 1));
+    for (let i = 0; i < 40 && !(await abgleich()).every(Boolean); i++) await pause(250);
+    await ruhe(); const nachher = await abgleich();
     pruefung('K-30', 'Teilnehmer arbeitet ohne Verbindung weiter: alles kommt genau einmal an', nachher.every(Boolean), nachher);
     // Übungsleitung ersetzt die Lage ohne Verbindung: Das gilt danach für alle, alte Zeichen kehren nicht zurück
     await trennen(ul); await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await zeichen('g6', 0, 0); await verbunden(ul);

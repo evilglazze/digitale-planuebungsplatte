@@ -2,11 +2,11 @@
 
 Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
-## Fahrplan (Vorschlag vom 24.12.2026, noch nicht freigegeben)
+## Fahrplan (Vorschlag vom 24.12.2026, ab 0.13 noch nicht freigegeben)
 
 | Schritt | Inhalt | Begründung |
 |---|---|---|
-| Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt, wartet auf Freigabe |
+| Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt und getestet, als `v0.12` vorbereitet |
 | 0.13 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen | Hilft in jeder Übung |
 | 0.14 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
@@ -76,7 +76,8 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Einsatzdialog: Knöpfe aller drei Schritte in der festen Fußzeile (K-89); manuell getestet und bestätigt
 - [x] Fahrzeugumriss und überarbeitete Oberfläche als Release 0.11 vorbereitet (`v0.11`)
 - [x] Drehgriff am Fahrzeug und Platzbedarf der Drehleiter nach HAUS-Regel (K-90 bis K-93, S-49, P-17, Etappe B in `docs/plan-fahrzeugumriss.md`), manuell getestet
-- [x] Debriefing: Selbst gewählter Kartenausschnitt bleibt beim Wechsel der Ereignisse stehen (K-94); manueller Test steht aus
+- [x] Debriefing: Selbst gewählter Kartenausschnitt bleibt beim Wechsel der Ereignisse stehen (K-94); manuell getestet und bestätigt
+- [x] Drehgriff, Platzbedarf der Drehleiter und fester Kartenausschnitt im Debriefing als Release 0.12 vorbereitet (`v0.12`)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 
