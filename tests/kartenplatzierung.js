@@ -919,7 +919,6 @@ async function hauptprogramm() {
     const messPruefung = schlauchPruefung.then(() => messen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const umrissPruefung = messPruefung.then(() => umriss(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const drehPruefung = umrissPruefung.then(() => drehleiter(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
-    const leiterPruefung = drehPruefung.then(() => leiterpark(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const wiedergabePruefung = tabletPruefung.then(() => wiedergabe(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
@@ -1323,7 +1322,8 @@ async function hauptprogramm() {
     await pause(2000);
     const druckbild = async () => {
       await ul.evaluate(() => { window.__bericht = null; document.getElementById('debrief-print').click(); });
-      await ul.waitForFunction(() => window.__bericht, null, { timeout: 12000 }).catch(() => {});
+      // Geprüft wird der Bildinhalt: Ohne Grafikkarte dauert das Bild schon im Leerlauf rund 8 Sekunden.
+      await ul.waitForFunction(() => window.__bericht, null, { timeout: 30000 }).catch(() => {});
       return ul.evaluate(async () => {
         const quelle = /id="print-map"[^>]*src="([^"]+)"/.exec(window.__bericht || '')?.[1]; if (!quelle) return null;
         const im = new Image(); im.src = quelle; if (!await im.decode().then(() => true, () => false)) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
@@ -1409,7 +1409,8 @@ async function hauptprogramm() {
     pruefung('K-91', 'Drehen am Griff in 2D, 3D und per Finger: Winkel stimmt in beiden Fenstern, auch wenn dabei ein neuer Stand eintrifft; je Drehung ein Debriefing-Eintrag', !dr.abbruch && dr.anzeige === `${dr.zweiD[0]}°` && etwa(dr.zweiD, 120) && etwa(dr.stufe18, 200) && etwa(dr.dreiD, 45) && dr.ausgewaehlt === 'd_dlk' && dr.ort < 1e-9 && dr.eintrag.length === 2 && Math.abs(dr.fingerLokal - 300) <= 3 && dr.fingerKarte && dr.fingerAbgelehnt, dr.abbruch || dr);
     pruefung('K-92', 'Platzbedarf der Drehleiter: Abstützung, Drehbereich, Freiraum und Abstandskreise in Metern richtig, nur ab Zoomstufe 20, beim Teilnehmer gleich, verdeckt unsichtbar', !dr.abbruch && dr.felder.join('|') === 'false,,false|true,,false|true,left,true' && dr.beimTn === 'left,true,1' && dr.masse.join('|') === '5,15,-1.2,1.3|-5,5,1.3,3.3|-5,5,-2.8,2.8|-4.2,9.8,-7,7|-6.2,11.8,-9,9' && dr.gemalt.join() === 'true,false' && dr.verdeckt === 0 && dr.vorschau, dr.abbruch || { felder: dr.felder, beimTn: dr.beimTn, masse: dr.masse, gemalt: dr.gemalt, verdeckt: dr.verdeckt, vorschau: dr.vorschau });
     pruefung('K-93', 'Platzbedarf erscheint auch in 3D, Szenario, Wiedergabe und HTML-Export mit den damaligen Maßen', !dr.abbruch && dr.formen3d === 5 && dr.szenario === 'left,true,1.5,1.5' && dr.wiedergabe[0] === 5 && dr.wiedergabe[1] >= 1 && dr.export_.join() === '5,0', dr.abbruch || { formen3d: dr.formen3d, szenario: dr.szenario, wiedergabe: dr.wiedergabe, export_: dr.export_ });
-    const lp = await leiterPruefung, reicht = (x, w) => !!x && Math.abs(x.laenge - 14.75) <= 0.06 && x.winkel === w && x.schild && x.fest && x.text === '12 m Nennausladung';
+    // Erst jetzt starten: Parallel zu den Prüfungen mit Zeitgrenze (K-41, K-47) wäre der Rechner überlastet.
+    const lp = await leiterpark(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message })), reicht = (x, w) => !!x && Math.abs(x.laenge - 14.75) <= 0.06 && x.winkel === w && x.schild && x.fest && x.text === '12 m Nennausladung';
     pruefung('K-95', 'Leiterpark fährt mit 12 m Nennausladung ab Abstützung aus und schwenkt in acht Stellungen, beim Teilnehmer gleich', !lp.abbruch && lp.vorher.join() === ',true' && lp.stellungen.length === 8 && lp.stellungen.every(([x], i) => reicht(x, i * 45)) && lp.stellungen[2][1] === 'nach rechts' && reicht(lp.beimTn, 90) && lp.links === 315, lp.abbruch || lp);
     pruefung('K-96', 'Leiterpark und Platzbedarf erscheinen gemeinsam ab Zoomstufe 20, auch in der geneigten 3D-Karte; Zeichen darunter bleiben anwählbar', !lp.abbruch && lp.stufen.join('|') === 'true,true,true|false,false,false|true,true,true' && reicht(lp.dreiD, 315) && lp.weit3d === null && lp.darunter === 'l_trupp', lp.abbruch || lp);
     pruefung('K-97', 'Ausgefahren lässt sich die Drehleiter weder verschieben noch drehen (Maus, Finger, 3D, Server), eingefahren wieder normal', !lp.abbruch && [...lp.maus, lp.finger, ...lp.server, ...lp.maus3d].every(Boolean) && lp.griff === 'true,true,true' && lp.danach.slice(0, 4).map(String).join() === 'null,true,true,null' && lp.danach[5] === false, lp.abbruch || lp);
