@@ -7,7 +7,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Schritt | Inhalt | Begründung |
 |---|---|---|
 | Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt und getestet, als `v0.12` vorbereitet |
-| 0.13 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen | Hilft in jeder Übung |
+| 0.13 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen, Leiterpark der Drehleiter ausfahren | Hilft in jeder Übung |
 | 0.14 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Ebenen ein- und ausblenden, `Quick-Start.html` klären, Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
@@ -80,6 +80,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Drehgriff, Platzbedarf der Drehleiter und fester Kartenausschnitt im Debriefing als Release 0.12 vorbereitet (`v0.12`)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
+- [ ] Leiterpark der Drehleiter ausfahren (23 m) und in 45°-Schritten schwenken, nur 2D ab Zoomstufe 20 (für 0.13, Plan: `docs/plan-leiterpark.md`)
 
 ### 1c. Bedienung
 
