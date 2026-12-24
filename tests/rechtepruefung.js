@@ -237,6 +237,10 @@ async function hauptprogramm() {
     tn.fza.paket('TOKENS_SYNC', { changed: [{ uid: 'p_tok_v1', label: 'Eigener Text', vehicleId: 'p_v2', ownerRole: 'trainer', symbolId: 'vollbrand' }], removed: [], autoReveal: true, revealed: [{ uid: 'p_haz_verdeckt' }], catalogRefresh: true });
     const eigen = (await ul.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'TOKENS_SYNC', WARTEZEIT_POSITIV_MS, ab))?.packet?.payload;
     pruefung('P-15', 'AT-06.03', 'Fahrzeugführer A beschriftet eigenes Fahrzeug', 'Nur der Text wird verteilt', JSON.stringify(eigen) === JSON.stringify({ changed: [{ uid: 'p_tok_v1', label: 'Eigener Text' }], removed: [] }) ? 'OK' : eigen ? 'BEFUND' : 'FEHLER', '');
+    ab = ul.nachrichten.length;
+    tn.fza.paket('TOKENS_SYNC', { changed: [{ uid: 'p_tok_v1', rotation: 90, ladderSide: 'oben', ladderRings: 'ja' }], removed: [] });
+    const platz = (await ul.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'TOKENS_SYNC', WARTEZEIT_POSITIV_MS, ab))?.packet?.payload?.changed;
+    pruefung('P-17', 'AT-06.03', 'Fahrzeugführer A dreht eigenes Fahrzeug, ungültige Angaben zum Platzbedarf', 'Drehung wird verteilt, ungültige Angaben gelten als aus', JSON.stringify(platz) === JSON.stringify([{ uid: 'p_tok_v1', rotation: 90, ladderSide: null, ladderRings: null }]) ? 'OK' : platz ? 'BEFUND' : 'FEHLER', JSON.stringify(platz));
 
     console.log('\n── Funktionen der Übungsleitung (AT-09.03)');
     await negativ({ id: 'N-08', bezug: 'AT-09.03', titel: 'Teilnehmer sendet Meldung der Leitstelle', absender: tn.el, typ: 'CONTROL_CENTER_MESSAGE', beobachter: tn.fza, payload: { id: 'p_cc_tn', text: 'Gefälschte Leitstellenmeldung', recipientMode: 'broadcast' } });
@@ -360,10 +364,10 @@ async function hauptprogramm() {
     }
     // Fahrzeugmaße für den maßstäblichen Umriss
     const masse = (dimensions, methode = 'PUT', token = trainerToken) => anfrage(srv.basis, methode, `/api/vehicle-types${methode === 'PUT' ? '/prueftyp_ok' : ''}`, { vehicleType: { id: methode === 'PUT' ? 'prueftyp_ok' : 'prueftyp_mass', label: 'Prüftyp', ...(dimensions === undefined ? {} : { dimensions }) } }, token);
-    const gueltig = await masse({ length: 8.5, width: 2.5 }), ohneAngabe = await masse(undefined);
-    const falsch = []; for (const d of [{ length: 0, width: 2 }, { length: 31, width: 2 }, { length: 8, width: 11 }, { length: '8', width: 2 }, { length: 8 }, { length: 8, width: 2, x: 1 }, 'groß', []]) falsch.push((await masse(d)).status, (await masse(d, 'POST')).status);
+    const gueltig = await masse({ length: 8.5, width: 2.5, support: 1.4 }), ohneAngabe = await masse(undefined);
+    const falsch = []; for (const d of [{ length: 0, width: 2 }, { length: 31, width: 2 }, { length: 8, width: 11 }, { length: '8', width: 2 }, { length: 8 }, { length: 8, width: 2, x: 1 }, { length: 8, width: 2, support: 0.4 }, { length: 8, width: 2, support: 3.1 }, { length: 8, width: 2, support: '1.5' }, 'groß', []]) falsch.push((await masse(d)).status, (await masse(d, 'POST')).status);
     const fremd = await masse({ length: 9, width: 2 }, 'PUT', null), danach = (await anfrage(srv.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.find(t => t.id === 'prueftyp_ok')?.dimensions;
-    pruefung('U-13', 'AT-02.05', 'Fahrzeugmaße: nur gültige Werte und nur von der Übungsleitung, Änderungen ohne Maße behalten sie', 'HTTP 400 bzw. 401/403, Werte unverändert', gueltig.status === 200 && ohneAngabe.status === 200 && falsch.every(x => x === 400) && [401, 403].includes(fremd.status) && danach?.length === 8.5 && danach?.width === 2.5 ? 'OK' : 'BEFUND', JSON.stringify([gueltig.status, ohneAngabe.status, falsch, fremd.status, danach]));
+    pruefung('U-13', 'AT-02.05', 'Fahrzeugmaße: nur gültige Werte und nur von der Übungsleitung, Änderungen ohne Maße behalten sie', 'HTTP 400 bzw. 401/403, Werte unverändert', gueltig.status === 200 && ohneAngabe.status === 200 && falsch.every(x => x === 400) && [401, 403].includes(fremd.status) && danach?.length === 8.5 && danach?.width === 2.5 && danach?.support === 1.4 ? 'OK' : 'BEFUND', JSON.stringify([gueltig.status, ohneAngabe.status, falsch, fremd.status, danach]));
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
     const bild = (buf, mime = 'image/png') => anfrage(srv.basis, 'POST', '/api/images/upload', { dataUrl: `data:${mime};base64,${buf.toString('base64')}`, sessionCode, permanent: false, label: 'Prüfung' }, trainerToken);
     const b1 = await bild(Buffer.concat([png, Buffer.alloc(64)]));

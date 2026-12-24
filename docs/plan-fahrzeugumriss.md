@@ -1,6 +1,6 @@
 # Plan: Maßstäblicher Fahrzeugumriss
 
-Stand: 23.12.2026. Status: Etappe A umgesetzt, manuell getestet und bestätigt. Etappe B offen.
+Stand: 23.12.2026. Status: Etappe A umgesetzt, manuell getestet und bestätigt. Etappe B umgesetzt, manueller Test steht aus.
 
 ## Ziel
 
@@ -49,7 +49,7 @@ Straßen:
 
 ## Etappe B: Drehgriff und Platzbedarf der Drehleiter
 
-Geplant am 24.12.2026, wartet auf Freigabe. Zwei Teile, gemeinsam umgesetzt und getestet.
+Umgesetzt am 24.12.2026 in zwei Teilen.
 
 ### Teil 1: Drehgriff
 

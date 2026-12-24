@@ -10,6 +10,8 @@
  * Zeichnungen:  drawingShapes() rechnet ein Zeichnungsobjekt mit einer Projektionsfunktion in
  *               einfache Formen um; paintDrawingShapes() malt sie auf ein Canvas,
  *               drawingShapesSvg() erzeugt daraus SVG.
+ * Platzbedarf:  ladderAreas() liefert die eingeblendeten Flächen der Drehleitern. Sie laufen wie
+ *               Zeichnungen durch drawingShapes() und liegen damit überall unter den Zeichen.
  */
 
 // ---------------------------------------------------------------- Zeichen
@@ -73,10 +75,10 @@ function fillTokenElement(el, token, options = {}) {
     return el;
 }
 
-// Länge und Breite in Metern oder null, wenn der Fahrzeugtyp keine Maße hat.
+// Länge und Breite in Metern oder null, wenn der Fahrzeugtyp keine Maße hat. support: Abstützung je Seite, nur bei Drehleitern.
 function validDimensions(value) {
-    const length = Number(value?.length), width = Number(value?.width);
-    return length >= 1 && length <= 30 && width >= 0.5 && width <= 10 ? { length, width } : null;
+    const length = Number(value?.length), width = Number(value?.width), support = Number(value?.support);
+    return length >= 1 && length <= 30 && width >= 0.5 && width <= 10 ? { length, width, support: support >= 0.5 && support <= 3 ? support : null } : null;
 }
 
 // Draufsicht des Fahrzeugs, Front links. Eigene Fahrzeugtypen ohne Vorlage erhalten eine einfache in der Farbe ihrer Seitenansicht.
@@ -167,6 +169,69 @@ function homeStationElement() {
 function tokenStyleRules() {
     return [...document.styleSheets].flatMap(sheet => { try { return [...sheet.cssRules]; } catch (_) { return []; } })
         .filter(rule => /^\.(tactical-token|token-)/.test(rule.selectorText || '')).map(rule => rule.cssText).join('\n');
+}
+
+// ---------------------------------------------------------------- Platzbedarf der Drehleiter
+
+/*
+ * Eingeblendete Flächen der Drehleitern als Einträge für drawingShapes(), erst ab der Zoomstufe des Umrisses gezeichnet.
+ * symbolOf(token) gibt das Symbol vor (Debriefing: damalige Maße).
+ */
+function ladderAreas(tokens, { symbolOf = tokenSymbolDefinition, fogStudent = false } = {}) {
+    return (tokens || []).flatMap(token => {
+        const side = ['left', 'right'].includes(token?.ladderSide) ? token.ladderSide : null, rings = token?.ladderRings === true;
+        if ((!side && !rings) || (token.hidden && fogStudent) || !Number.isFinite(token.lat) || !Number.isFinite(token.lng)) return [];
+        const symbol = symbolOf(token), size = symbol?.category === 'vehicles' ? validDimensions(symbol.dimensions) : null;
+        return size?.support ? [{ type: 'ladder', lat: token.lat, lng: token.lng, rotation: Number(token.rotation) || 0, ...size, side, rings }] : [];
+    });
+}
+
+// Koordinate eines Punkts am Fahrzeug: ahead Meter vor und right Meter rechts der Mitte. Bei 0° zeigt die Front nach Westen.
+function vehiclePoint(vehicle, ahead, right) {
+    const degree = 6371000 * Math.PI / 180, turn = (Number(vehicle.rotation) || 0) * Math.PI / 180;
+    const east = -ahead * Math.cos(turn) + right * Math.sin(turn), north = ahead * Math.sin(turn) + right * Math.cos(turn);
+    return { lat: vehicle.lat + north / degree, lng: vehicle.lng + east / degree / Math.cos(vehicle.lat * Math.PI / 180) };
+}
+
+/*
+ * Richtwerte in Metern für Drehleitern der Leiterklasse 30 m nach der HAUS-Regel, Ausgabe 9 vom 15.03.2022
+ * (Jan Ole Unger, Nils Beneke, DREHLEITER.info). Nur die Abstützung ist je Fahrzeugtyp einstellbar.
+ * turntable: Lage der Drehkranzmitte ab Front als Anteil der Fahrzeuglänge, aus der Draufsicht der DLK abgeleitet.
+ */
+const LADDER_AREAS = { swing: 2, rear: 10, rings: [7, 9], turntable: 0.78 };
+
+function ladderShapes(item, project) {
+    const at = (ahead, right) => project(vehiclePoint(item, ahead, right)), front = item.length / 2, edge = item.width / 2, shapes = [], badges = [];
+    const area = (from, to, left, right, color, fill) => shapes.push({ kind: 'path', points: [at(from, left), at(from, right), at(to, right), at(to, left)], closed: true, stroke: color, width: 2, dash: [8, 5], fill });
+    const badge = (text, x, y, color) => { const width = drawingTextWidth(text, 11) + 12; badges.push({ kind: 'badge', x: x - width / 2, y: y - 9, width, height: 18, radius: 5, text, size: 11, stroke: color, strokeWidth: 1.5, color: '#F8FAFC', fill: 'rgba(15,23,42,0.92)' }); };
+    // Beschriftet werden die Flächen neben dem Fahrzeugende, das auf dem Bildschirm weiter oben liegt (unten hängt der Name), die Kreise seitlich.
+    const end = at(front, 0).y <= at(-front, 0).y + 1 ? front : -front;
+    const meters = value => `${String(value).replace('.', ',')} m`;
+    if (item.side) {
+        const work = item.side === 'left' ? -1 : 1, outer = edge + item.support, swing = edge + LADDER_AREAS.swing;
+        area(-front, -front - LADDER_AREAS.rear, -edge, edge, '#0284C7', 'rgba(2,132,199,0.14)');
+        area(front, -front, -work * edge, -work * swing, '#DC2626', 'rgba(220,38,38,0.16)');
+        area(front, -front, -outer, outer, '#D97706', 'rgba(217,119,6,0.2)');
+        [[work, outer, `Abstützung ${meters(item.support)}`, '#D97706'], [-work, Math.max(outer, swing), `Drehbereich ${meters(LADDER_AREAS.swing)}`, '#DC2626']].forEach(([side, reach, text, color]) => {
+            // Von der Ecke aus nach außen und über das Fahrzeugende hinaus schieben
+            const corner = at(end, side * reach), half = drawingTextWidth(text, 11) / 2 + 10;
+            const shift = [at(end, 0), at(0, side * reach)].map(from => { const x = corner.x - from.x, y = corner.y - from.y, length = Math.hypot(x, y) || 1; return { x: x / length * Math.abs(x / length) * half, y: y / length * Math.abs(y / length) * 13 }; });
+            badge(text, corner.x + shift[0].x + shift[1].x, corner.y + shift[0].y + shift[1].y, color);
+        });
+        const rear = at(-front - LADDER_AREAS.rear * 0.65, 0);
+        badge(`${meters(LADDER_AREAS.rear)} freihalten`, rear.x, rear.y, '#0284C7');
+    }
+    if (item.rings) {
+        const middle = vehiclePoint(item, front - LADDER_AREAS.turntable * item.length, 0), center = project(middle);
+        LADDER_AREAS.rings.forEach((radius, index) => {
+            const ring = drawingZoneRing({ points: [middle], radiusMeters: radius }).map(project), color = ['#7C3AED', '#0F766E'][index];
+            shapes.push({ kind: 'path', points: ring, closed: true, stroke: color, width: 2.5, dash: [10, 6] });
+            const place = at(front - LADDER_AREAS.turntable * item.length, index ? radius : -radius);
+            badge(meters(radius), place.x, place.y, color);
+        });
+        shapes.push({ kind: 'dot', x: center.x, y: center.y, radius: 5, fill: '#7C3AED' });
+    }
+    return [...shapes, ...badges];
 }
 
 // ---------------------------------------------------------------- Zeichnungen
@@ -303,6 +368,7 @@ function drawingZoneRing(item, steps = 72) {
  *         { kind: 'badge', x, y, width, height, radius, text, size, stroke, strokeWidth, color, fill }
  */
 function drawingShapes(item, project) {
+    if (item?.type === 'ladder') return ladderShapes(item, project);
     const color = item?.color || '#EF4444', zone = DRAWING_ZONES[item?.type];
     const points = drawingGeoPoints(item).map(project).filter(Boolean);
     if (!points.length) return [];
@@ -421,7 +487,7 @@ function drawingsLeafletLayer(drawings) {
         getBounds() { return L.latLngBounds(drawings.flatMap(item => DRAWING_ZONES[item?.type] ? drawingZoneRing(item) : drawingGeoPoints(item))); },
         _redraw() {
             const project = pt => this._map.latLngToLayerPoint([pt.lat, pt.lng]);
-            this._svg.replaceChildren(...drawings.map(item => drawingShapesSvg(drawingShapes(item, project))));
+            this._svg.replaceChildren(...drawings.filter(item => item?.type !== 'ladder' || this._map.getZoom() >= OUTLINE_ZOOM).map(item => drawingShapesSvg(drawingShapes(item, project))));
         }
     });
     return new Layer();
@@ -429,7 +495,7 @@ function drawingsLeafletLayer(drawings) {
 
 // Quelltext für Seiten ohne diese Datei: stellt dort drawingsLeafletLayer() und attachTokenOutlines() bereit.
 function drawingExportSource() {
-    const values = { OUTLINE_ZOOM, DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT, HOSE_TYPES };
+    const values = { OUTLINE_ZOOM, LADDER_AREAS, DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT, HOSE_TYPES };
     return 'const state={};' + Object.entries(values).map(([name, value]) => `const ${name}=${JSON.stringify(value)};`).join('')
-        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, drawingShapes, drawingShapesSvg, drawingsLeafletLayer, updateTokenOutline, attachTokenOutlines].map(String).join('\n');
+        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, vehiclePoint, ladderShapes, drawingShapes, drawingShapesSvg, drawingsLeafletLayer, updateTokenOutline, attachTokenOutlines].map(String).join('\n');
 }

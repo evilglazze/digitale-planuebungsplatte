@@ -465,14 +465,21 @@ async function hauptprogramm() {
     const altGeloescht = await anfrage(srv.basis, 'DELETE', '/api/debriefings/debrief_sync_alt', undefined, trainerToken);
     const rest = fs.readdirSync(debriefOrdner).filter(f => f.startsWith('alt'));
     pruefung('S-18', 'AT-11.09', 'Löschen entfernt alle Dateien dieses Debriefings', altGeloescht.status === 200 && rest.length === 0, rest.join(', '));
-    // S-48 Fahrzeugtypen aus älteren App-Versionen
+    // S-48, S-49 Fahrzeugtypen aus älteren App-Versionen
     const altTypen = JSON.stringify({ formatVersion: 2, vehicleTypes: [['hlf20', 'Unser HLF', 9], ['eigener_typ', 'Eigenbau', 3]].map(([id, label, crew]) => ({ id, label, defaultStrength: { leaders: 1, crew, pa: 0 }, svg: null })) });
     const srvAlt = await serverStarten(ordner => fs.writeFileSync(path.join(ordner, 'vehicle-types.json'), altTypen));
     try {
       const typen = (await anfrage(srvAlt.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes, ordner = path.join(srvAlt.tmp, 'data'), kopien = fs.readdirSync(ordner).filter(f => f.endsWith('.bak'));
       const version = JSON.parse(fs.readFileSync(path.join(ordner, 'vehicle-types.json'), 'utf8')).formatVersion;
-      pruefung('S-48', '–', 'Fahrzeugtypen der Formatversion 2 werden übernommen: bekannte Typen erhalten Richtmaße, eigene keine, die alte Datei bleibt als Kopie', version === 3 && typen?.length === 2 && typen[0].label === 'Unser HLF' && typen[0].defaultStrength.crew === 9 && typen[0].dimensions?.length === 8.5 && typen[1].dimensions === null && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen, JSON.stringify([version, typen, kopien]));
+      pruefung('S-48', '–', 'Fahrzeugtypen der Formatversion 2 werden übernommen: bekannte Typen erhalten Richtmaße, eigene keine, die alte Datei bleibt als Kopie', version === 4 && typen?.length === 2 && typen[0].label === 'Unser HLF' && typen[0].defaultStrength.crew === 9 && typen[0].dimensions?.length === 8.5 && typen[1].dimensions === null && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen, JSON.stringify([version, typen, kopien]));
     } finally { srvAlt.proc.kill(); await pause(200); fs.rmSync(srvAlt.tmp, { recursive: true, force: true }); }
+    const typ = (id, dimensions) => ({ id, label: id, defaultStrength: { leaders: 1, crew: 2, pa: 0 }, svg: null, dimensions });
+    const altTypen3 = JSON.stringify({ formatVersion: 3, vehicleTypes: [typ('dlk', { length: 9.8, width: 2.45 }), typ('hlf20', { length: 8, width: 2.5 }), typ('mzb', null)] });
+    const srvAlt3 = await serverStarten(ordner => fs.writeFileSync(path.join(ordner, 'vehicle-types.json'), altTypen3));
+    try {
+      const typen = (await anfrage(srvAlt3.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.map(t => JSON.stringify(t.dimensions)).join('|'), ordner = path.join(srvAlt3.tmp, 'data'), kopien = fs.readdirSync(ordner).filter(f => f.endsWith('.bak'));
+      pruefung('S-49', '–', 'Fahrzeugtypen der Formatversion 3 behalten ihre Maße, die DLK erhält den Richtwert der Abstützung, die alte Datei bleibt als Kopie', typen === '{"length":9.8,"width":2.45,"support":1.5}|{"length":8,"width":2.5,"support":null}|null' && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen3, JSON.stringify([typen, kopien]));
+    } finally { srvAlt3.proc.kill(); await pause(200); fs.rmSync(srvAlt3.tmp, { recursive: true, force: true }); }
     pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {
     clients.forEach(c => c.schliessen());

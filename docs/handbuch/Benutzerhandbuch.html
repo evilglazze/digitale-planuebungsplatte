@@ -211,7 +211,7 @@
   <li><b>Fahrzeugtyp anlegen oder bearbeiten:</b> Über <span class="ui">Neuer Fahrzeugtyp</span> legen Sie zusätzliche Typen an oder wählen über <span class="ui">Bearbeiten</span> einen vorhandenen Typ aus.</li>
   <li><b>Technische ID &amp; Bezeichnung:</b> Die technische ID darf nur Kleinbuchstaben, Ziffern, Unterstriche und Bindestriche enthalten (max. 80 Zeichen) und bleibt nach dem Anlegen unveränderlich. Die Bezeichnung (max. 120 Zeichen) legt den Anzeigenamen fest.</li>
   <li><b>Standardstärke:</b> Für jeden Fahrzeugtyp lassen sich Vorgabewerte für Führer, Mannschaft und Atemschutzgeräteträger (jeweils 0 bis 99) hinterlegen.</li>
-  <li><b>Maße:</b> Länge und Breite in Metern für den maßstäblichen Umriss. Mitgelieferte Werte sind Richtwerte und lassen sich an die eigenen Fahrzeuge anpassen. Ohne Angabe bleibt die Seitenansicht.</li>
+  <li><b>Maße:</b> Länge und Breite in Metern für den maßstäblichen Umriss. Mitgelieferte Werte sind Richtwerte und lassen sich an die eigenen Fahrzeuge anpassen. Ohne Angabe bleibt die Seitenansicht. Für Drehleitern der 30-m-Klasse kommt die Abstützung je Seite hinzu.</li>
   <li><b>Eigene SVG-Darstellung:</b> Optional kann eine eigene SVG-Datei (max. 256 KiB) hochgeladen werden. Ohne eigene SVG nutzt die Anwendung die eingebaute Vorlage oder eine generische Fahrzeugdarstellung; im Editor lässt sich eine eigene Grafik über „Eigene SVG entfernen“ oder „SVG-Änderung zurücksetzen“ anpassen. Hochgeladene SVGs werden lokal vorgeprüft und beim Speichern verbindlich durch den Server auf unzulässige Elemente, Skripte, Event-Handler oder externe Ressourcen geprüft.</li>
   <li><b>Löschschutz bei Verwendung:</b> Über <span class="ui">Löschen</span> und „Endgültig löschen“ lassen sich Fahrzeugtypen dauerhaft entfernen. Wird der Typ noch in „Einheiten &amp; Führung“ oder in gespeicherten Szenarien verwendet, lehnt der Server das Löschen ab und zeigt die betroffenen Referenzen an.</li>
 </ul>
@@ -302,7 +302,8 @@
   <tr><th>Eigenschaft (Inspektor)</th><th>Wirkung</th></tr>
   <tr><td>Funkrufname / Bezeichnung</td><td>Ändert die Beschriftung unter dem Zeichen (bei verknüpften Fahrzeugen wird der Funkstatus automatisch ergänzt).</td></tr>
   <tr><td>Auftrag / Zusatzinfo</td><td>Blendet einen hervorgehobenen Auftragshinweis direkt unter dem Zeichen ein.</td></tr>
-  <tr><td>Drehung &amp; Größe</td><td>Stufenlose Drehung (oder ±45°-Schnellschritte) und Skalierung zwischen 60 % und 180 %. Fahrzeuge haben eine einheitliche Größe, dort entfällt der Regler.</td></tr>
+  <tr><td>Drehung &amp; Größe</td><td>Stufenlose Drehung (oder ±45°-Schnellschritte) und Skalierung zwischen 60 % und 180 %. Fahrzeuge haben eine einheitliche Größe, dort entfällt der Regler. Fahrzeuge drehen Sie auch direkt auf der Karte am orangefarbenen Drehgriff vor der Front, mit Maus oder Finger, in 2D und 3D.</td></tr>
+  <tr><td>Platzbedarf der Drehleiter</td><td>Nur bei Drehleitern: Anleitern nach links oder rechts und Abstandskreise einblenden, siehe Abschnitt 8.3.</td></tr>
   <tr><td>Verdeckt &amp; Aufdeckung</td><td>Blendet das Zeichen für Teilnehmende aus (die Übungsleitung sieht es halbtransparent mit „VERDECKT“) und legt den Aufdeckungsmodus fest.</td></tr>
   <tr><td>Duplizieren / Entfernen</td><td>Erzeugt eine Kopie oder löscht das ausgewählte Zeichen.</td></tr>
 </table>
@@ -314,6 +315,19 @@
 <p><b>Leitungen anschließen:</b> Beginnt oder endet eine Leitung an einem Fahrzeug, einer Wasserentnahmestelle, einem Verteiler, einer Tragkraftspritze, einem Strahl- oder Schaumrohr oder einem Trupp, rastet das Ende dort ein; das Zeichen ist dabei grün umrandet. Angeschlossene Fahrzeuge und Wasserentnahmestellen bleiben stehen, bis die Leitung entfernt ist, auch für die Übungsleitung. Verteiler, Rohre und Trupps bleiben beweglich und nehmen das Leitungsende mit. Wer ein Fahrzeug bewegen darf, kann in der 2D-Ansicht auch Leitungen anderer Personen an diesem Fahrzeug auswählen und löschen.</p>
 <p><b>Messen:</b> Über <span class="ui">Messen</span> prüfen Sie Entfernungen, ohne etwas in die Lage einzutragen. Klicken oder tippen Sie die Punkte nacheinander an; an der Linie und in der Messleiste stehen Strecke und Schlauchbedarf, z. B. „87 m · 5 B oder 6 C“. Durch Ziehen verschieben Sie die Karte auch während der Messung. „Punkt zurück“ nimmt den letzten Punkt zurück, „Neu“ beginnt von vorn, „Beenden“ oder die Esc-Taste schließt das Werkzeug. Die Messung ist nur für Sie sichtbar und erscheint weder im Lagebild noch im Debriefing.</p>
 <p><b>Maßstäblicher Umriss:</b> Ab Zoomstufe 20 zeigt die Karte Fahrzeuge in wirklicher Größe von oben. Damit lassen sich Aufstellung und Abstände zu Gebäuden beurteilen. Straßen erscheinen ab Stufe 18 mit der Breite aus den Kartendaten; fehlt sie, was bei Gemeindestraßen häufig ist, mit einem Richtwert (Gemeindestraße 5,5 m). Ob ein Fahrzeug durch eine enge Straße passt, lässt sich daran nicht sicher ablesen.</p>
+
+<h3>8.3 Platzbedarf der Drehleiter</h3>
+<figure><img src="bilder/drehleiter.jpg" alt="Drehleiter mit Abstützung, Drehbereich, Freiraum und Abstandskreisen"><figcaption>Drehleiter mit eingeblendetem Platzbedarf und Abstandskreisen, vor der Front der Drehgriff.</figcaption></figure>
+<p>Wählen Sie die Drehleiter aus und stellen Sie im Objekt-Inspektor <span class="ui">Anleitern nach links</span> oder <span class="ui">Anleitern nach rechts</span> ein (in Fahrtrichtung). Ab Zoomstufe 20 zeigt die Karte:</p>
+<table>
+  <tr><th>Anzeige</th><th>Bedeutung</th></tr>
+  <tr><td>Abstützung 1,5 m (orange)</td><td>Platz für die volle Abstützbreite, auf beiden Seiten ab Fahrzeugkante. Der genaue Wert liegt je Hersteller bei 1,10 bis 1,40 m und lässt sich unter „Fahrzeugtypen“ anpassen.</td></tr>
+  <tr><td>Drehbereich 2 m (rot)</td><td>Abstand für den drehenden Hubrettungssatz auf der abgewandten Seite.</td></tr>
+  <tr><td>10 m freihalten (blau)</td><td>Freiraum hinter dem Fahrzeug zum Ablegen des Auslegers.</td></tr>
+  <tr><td>Abstandskreis 7 m (violett)</td><td>Abstand Objekt bis Drehkranzmitte für die maximale Rettungshöhe bei frontalem Anleitern.</td></tr>
+  <tr><td>Abstandskreis 9 m (grün)</td><td>Abstand für geringe Rettungshöhe und das Durchleitern von Toreinfahrten.</td></tr>
+</table>
+<p>Alle Teilnehmenden sehen die Anzeige; sie erscheint auch in Debriefing und Export. Quelle der Richtwerte ist die HAUS-Regel, Ausgabe 9 vom 15.03.2022 (Jan Ole Unger, Nils Beneke, DREHLEITER.info), für Drehleitern der Leiterklasse 30 m. Hubarbeitsbühnen, Gelenkdrehleitern und andere Leiterklassen haben abweichende Werte. Stützenposition und Lage des Drehkranzes sind vereinfacht dargestellt. Maßgeblich bleibt die Bedienungsanleitung des Fahrzeugs.</p>
 
 <h2 class="neu">9. Verdeckte Informationen, POI und Erkundungsbilder</h2>
 <ul>

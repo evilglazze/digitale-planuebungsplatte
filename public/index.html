@@ -226,6 +226,62 @@
             outline: 3px solid #22C55E;
             outline-offset: 4px;
         }
+        /* Drehgriff am ausgewählten Fahrzeug, siehe updateRotateHandle(). Er liegt als eigenes Element über der Karte. */
+        #rotate-handle {
+            position: absolute;
+            left: 0;
+            top: 0;
+            z-index: 22;
+            width: 44px;
+            height: 44px;
+            margin: -22px 0 0 -22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #rotate-handle.hidden { display: none; }
+        #rotate-handle.is-turning { cursor: grabbing; }
+        #rotate-handle > * { pointer-events: none; }
+        #rotate-handle-line {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            height: 0;
+            border-top: 2.5px dashed #F59E0B;
+            transform-origin: 0 0;
+        }
+        #rotate-handle-knob {
+            position: relative;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #F59E0B;
+            border: 2px solid #0F172A;
+            color: #0F172A;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #rotate-handle-angle {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid #F59E0B;
+            border-radius: 6px;
+            padding: 1px 7px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #F8FAFC;
+        }
+        #rotate-handle:not(.is-turning) #rotate-handle-angle { display: none; }
+        body.presentation-mode #rotate-handle, body.observer-mode #rotate-handle { display: none !important; }
         .token-texts {
             position: absolute;
             left: 50%;
@@ -1474,6 +1530,13 @@
             <!-- Ebene für platzierte taktische Zeichen -->
             <div id="tokens-layer"></div>
 
+            <!-- Drehgriff am ausgewählten Fahrzeug -->
+            <div id="rotate-handle" class="hidden" data-html2canvas-ignore title="Ziehen, um das Fahrzeug zu drehen">
+                <span id="rotate-handle-line"></span>
+                <span id="rotate-handle-knob"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg></span>
+                <span id="rotate-handle-angle"></span>
+            </div>
+
             <!-- Status-Badge & Alarmierungs-Banner oben links auf der Karte -->
             <div id="map-hud" class="absolute top-3 left-3 right-3 z-30 flex flex-col gap-2 pointer-events-none">
                 <div class="flex flex-wrap items-center gap-2">
@@ -1723,7 +1786,7 @@
                 </button>
 
                 <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center gap-3">
-                    <div id="inspector-preview-svg" class="shrink-0"></div>
+                    <div id="inspector-preview-svg" class="shrink-0 w-24"></div>
                     <div class="min-w-0">
                         <span class="text-[10px] uppercase font-bold text-slate-400 block">Ausgewähltes Zeichen</span>
                         <span id="inspector-type-name" class="text-sm font-extrabold text-white truncate block">Fahrzeug</span>
@@ -1749,6 +1812,19 @@
                             <input id="inp-token-rotation" type="range" min="0" max="359" value="0" class="flex-1 accent-amber-500 ui-input">
                             <button id="btn-rot-right" type="button" class="bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded text-slate-200 font-bold">+45°</button>
                         </div>
+                    </div>
+                    <div id="token-ladder-field" class="hidden space-y-1.5">
+                        <label for="inp-token-ladder-side" class="block text-[10px] text-slate-400">Platzbedarf der Drehleiter</label>
+                        <select id="inp-token-ladder-side" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 ui-input">
+                            <option value="">Aus</option>
+                            <option value="left">Anleitern nach links</option>
+                            <option value="right">Anleitern nach rechts</option>
+                        </select>
+                        <label class="flex items-center gap-2 pt-0.5 text-slate-200 cursor-pointer">
+                            <input id="inp-token-ladder-rings" type="checkbox" class="rounded bg-slate-800 border-slate-600">
+                            <span>Abstandskreise 7 m und 9 m</span>
+                        </label>
+                        <p class="text-[10px] text-slate-500">Sichtbar ab Zoomstufe 20. Richtwerte der HAUS-Regel für Drehleitern der 30-m-Klasse, links und rechts in Fahrtrichtung.</p>
                     </div>
                     <div id="token-scale-field">
                         <div class="flex justify-between text-[10px] text-slate-400 mb-1">
@@ -2306,8 +2382,9 @@
                             <div class="grid grid-cols-2 gap-2 mt-1">
                                 <label class="text-[10px] text-slate-400">Länge<input id="vehicle-type-length" type="number" min="1" max="30" step="any" inputmode="decimal" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
                                 <label class="text-[10px] text-slate-400">Breite<input id="vehicle-type-width" type="number" min="0.5" max="10" step="any" inputmode="decimal" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
+                                <label class="col-span-2 text-[10px] text-slate-400">Abstützung je Seite (nur Drehleiter der 30-m-Klasse)<input id="vehicle-type-support" type="number" min="0.5" max="3" step="any" inputmode="decimal" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-2 text-sm text-white"></label>
                             </div>
-                            <p class="text-[10px] text-slate-500 mt-2">Für den maßstäblichen Umriss beim Heranzoomen. Mitgelieferte Werte sind Richtwerte. Ohne Angabe bleibt die Seitenansicht.</p>
+                            <p class="text-[10px] text-slate-500 mt-2">Für den maßstäblichen Umriss beim Heranzoomen. Mitgelieferte Werte sind Richtwerte. Ohne Angabe bleibt die Seitenansicht. Mit Abstützung (Richtwert der HAUS-Regel: 1,5 m ab Fahrzeugkante) lässt sich der Platzbedarf der Drehleiter einblenden.</p>
                         </fieldset>
                         <fieldset class="rounded-lg border border-slate-700 bg-slate-900/80 p-3 space-y-3">
                             <legend class="px-1 text-xs font-bold text-slate-300">Eigene SVG-Darstellung</legend>
@@ -2758,8 +2835,9 @@
                     continue;
                 }
                 seen.add(id);
-                // Szenarien aus der Zeit vor den Fahrzeugmaßen verwenden die heutigen Maße.
-                const dimensions = validDimensions(raw.dimensions === undefined ? resolveSymbolDefinition(id)?.dimensions : raw.dimensions);
+                // Szenarien aus der Zeit vor den Fahrzeugmaßen oder vor der Abstützung verwenden dafür die heutigen Werte.
+                const today = resolveSymbolDefinition(id)?.dimensions;
+                const dimensions = validDimensions(raw.dimensions === undefined ? today : raw.dimensions && { support: today?.support, ...raw.dimensions });
                 symbols.push({ id, category, name, defaultLabel, svg, dimensions });
             }
             return { formatVersion: SCENARIO_SYMBOL_SNAPSHOT_VERSION, symbols };
@@ -3392,7 +3470,7 @@
             state.map3d.on('move', () => { if (state.view3dActive) updateScaleBadge(); });
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
-            state.map3d.on('render', () => { if(state.view3dActive) { render3dDrawingOverlay(); state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); } });
+            state.map3d.on('render', () => { if(state.view3dActive) { render3dDrawingOverlay(); state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); updateRotateHandle(); } });
             ['move', 'zoom', 'rotate', 'pitch'].forEach(eventName => {
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(false); });
             });
@@ -3530,7 +3608,7 @@
                         const pos = marker.getLngLat();
                         state.activeDragPosition = { lat: pos.lat, lng: pos.lng };
                         Object.assign(current, state.activeDragPosition);
-                        if (hasHose(uid)) refresh3dDrawings();
+                        if (hasHose(uid) || hasLadderArea(current)) refresh3dDrawings();
                     };
                     marker.on('click', () => select3dItem('token', uid));
                     marker.on('dragstart', () => {
@@ -3588,7 +3666,8 @@
             if(!state.map3d||!state.view3dActive)return;
             const svg=ensure3dDrawingOverlay();if(!svg)return;
             const project=pt=>state.map3d.project([pt.lng,pt.lat]);
-            svg.replaceChildren(...state.drawings.map(d=>{
+            const areas=fromGlZoom(state.map3d.getZoom())>=OUTLINE_ZOOM?visibleLadderAreas().map(item=>drawingShapesSvg(drawingShapes(item,project))):[];
+            svg.replaceChildren(...areas,...state.drawings.map(d=>{
                 const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
                 const group=drawingShapesSvg([...drawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
                 if(!state.isStudentWindow){
@@ -3737,6 +3816,10 @@
                 state.map.on('resize',()=>{const l=document.getElementById('tokens-layer'),c=state.map.getContainer();if(l){l.style.width=`${c.clientWidth}px`;l.style.height=`${c.clientHeight}px`}updateGeoAnchoredOverlays()});
                 state.map.on('move zoom', updateHomeStationOverlayPosition);
                 state.map.on('move zoom', scheduleDrawingOverlayRedraw);
+                // Während der animierten Zoomstufe stehen Zeichen und Griff an verschiedenen Orten, deshalb blendet er kurz aus.
+                state.map.on('zoomstart', () => { state.mapZooming = true; updateRotateHandle(); });
+                state.map.on('zoomend', () => { state.mapZooming = false; });
+                state.map.on('move zoomend', () => updateRotateHandle());
                 state.map.on('moveend viewreset', updateGeoAnchoredOverlays);
                 state.map.on('zoomend',()=>{resizeDrawCanvas();updateGeoAnchoredOverlays();renderAllTokens();});
                 state.mapAvailable = true;
@@ -4146,12 +4229,12 @@
             document.getElementById('vehicle-type-editor-empty').classList.add('hidden');document.getElementById('vehicle-type-delete-confirm').classList.add('hidden');document.getElementById('vehicle-type-form').classList.remove('hidden');
             const id=document.getElementById('vehicle-type-id'),label=document.getElementById('vehicle-type-label');id.value=item?.id||'';id.readOnly=mode==='edit';id.classList.toggle('opacity-60',mode==='edit');label.value=item?.label||'';
             document.getElementById('vehicle-type-strength-leaders').value=vehicleTypeEditorState.originalStrength.leaders;document.getElementById('vehicle-type-strength-crew').value=vehicleTypeEditorState.originalStrength.crew;document.getElementById('vehicle-type-strength-pa').value=vehicleTypeEditorState.originalStrength.pa;
-            document.getElementById('vehicle-type-length').value=item?.dimensions?.length??'';document.getElementById('vehicle-type-width').value=item?.dimensions?.width??'';
+            document.getElementById('vehicle-type-length').value=item?.dimensions?.length??'';document.getElementById('vehicle-type-width').value=item?.dimensions?.width??'';document.getElementById('vehicle-type-support').value=item?.dimensions?.support??'';
             document.getElementById('vehicle-type-form-title').textContent=mode==='edit'?'Fahrzeugtyp bearbeiten':'Neuen Fahrzeugtyp anlegen';document.getElementById('vehicle-type-form-subtitle').textContent=mode==='edit'?`ID: ${item.id}`:'ID, Bezeichnung, Standardstärke und optional eigene SVG festlegen';document.getElementById('vehicle-type-svg-file-info').textContent='Maximal 256 KiB. Die verbindliche Sicherheitsprüfung erfolgt beim Speichern durch den Server.';setVehicleTypeMessage('vehicle-type-form-error');applyVehicleTypeSvgEditorState();setTimeout(()=>(mode==='edit'?label:id).focus(),0)
         }
         function validateStrengthFields(){const result={};for(const [key,id] of [['leaders','vehicle-type-strength-leaders'],['crew','vehicle-type-strength-crew'],['pa','vehicle-type-strength-pa']]){const raw=document.getElementById(id).value;if(raw==='')return{error:'Alle drei Stärkenfelder müssen ausgefüllt sein.'};const n=Number(raw);if(!Number.isInteger(n)||n<0||n>99)return{error:'Stärkenwerte müssen ganze Zahlen zwischen 0 und 99 sein.'};result[key]=n}return result}
-        // Beide Maße oder keines
-        function validateDimensionFields(){const fields=['length','width'].map(key=>document.getElementById(`vehicle-type-${key}`)),[length,width]=fields.map(x=>x.value);if(fields.some(x=>x.validity.badInput))return{error:'Länge und Breite müssen Zahlen sein.'};if(length===''&&width==='')return{dimensions:null};if(length===''||width==='')return{error:'Länge und Breite bitte beide angeben oder beide leer lassen.'};const dimensions=validDimensions({length,width});return dimensions?{dimensions}:{error:'Die Länge muss zwischen 1 und 30 m liegen, die Breite zwischen 0,5 und 10 m.'}}
+        // Länge und Breite beide oder keine; die Abstützung ist nur dazu möglich
+        function validateDimensionFields(){const fields=['length','width','support'].map(key=>document.getElementById(`vehicle-type-${key}`)),[length,width,support]=fields.map(x=>x.value);if(fields.some(x=>x.validity.badInput))return{error:'Die Maße müssen Zahlen sein.'};if(length===''&&width==='')return support===''?{dimensions:null}:{error:'Zur Abstützung bitte auch Länge und Breite angeben.'};if(length===''||width==='')return{error:'Länge und Breite bitte beide angeben oder beide leer lassen.'};const dimensions=validDimensions({length,width,support});if(!dimensions)return{error:'Die Länge muss zwischen 1 und 30 m liegen, die Breite zwischen 0,5 und 10 m.'};return support!==''&&dimensions.support===null?{error:'Die Abstützung muss zwischen 0,5 und 3 m je Seite liegen.'}:{dimensions}}
         function validateVehicleTypeFormInput(mode){const raw=document.getElementById('vehicle-type-id').value,label=document.getElementById('vehicle-type-label').value.trim(),id=mode==='edit'?vehicleTypeManagementState.originalId:raw.trim();if(!id||id.length>80||!/^[a-z0-9_-]+$/.test(id)||(mode==='new'&&raw!==id))return{error:'Die technische ID ist ungültig.'};if(!label||label.length>120)return{error:'Die Bezeichnung ist ungültig oder zu lang.'};if(mode==='new'&&vehicleTypeManagementState.items.some(x=>x.id===id))return{error:'Diese Fahrzeugtyp-ID ist bereits vorhanden.'};const strength=validateStrengthFields();if(strength.error)return strength;const size=validateDimensionFields();if(size.error)return size;const svg=vehicleTypeEditorState.removeSvg?null:(vehicleTypeEditorState.pendingSvg??vehicleTypeEditorState.originalSvg);if(svg){const e=validateLocalVehicleSvg(svg);if(e)return{error:e}}return{id,label,defaultStrength:strength,svg,dimensions:size.dimensions}}
         function renderVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list'),count=document.getElementById('vehicle-types-count');list.replaceChildren();count.textContent=`${vehicleTypeManagementState.items.length} Fahrzeugtypen`;if(!vehicleTypeManagementState.items.length){const e=document.createElement('div');e.className='text-xs text-slate-400 p-4';e.textContent='Keine Fahrzeugtypen vorhanden.';list.appendChild(e);return}for(const item of vehicleTypeManagementState.items){const symbol=effectiveVehicleTypeSymbol(item.id),card=document.createElement('div');card.className='grid grid-cols-[5.5rem_1fr_auto] gap-3 items-center bg-slate-800/80 border border-slate-700 rounded-xl p-3';const preview=document.createElement('div');preview.className='h-14 rounded-lg bg-slate-950/70 border border-slate-700 p-1.5 flex items-center justify-center overflow-hidden';if(symbol?.svg){const img=document.createElement('img');const url=URL.createObjectURL(new Blob([symbol.svg],{type:'image/svg+xml'}));img.src=url;img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);img.className='max-h-full max-w-full';img.alt='Fahrzeugdarstellung';preview.appendChild(img)}const info=document.createElement('div');info.className='min-w-0';const title=document.createElement('div');title.className='font-extrabold text-white text-sm truncate';title.textContent=item.label;const meta=document.createElement('div');meta.className='text-[10px] text-slate-300';const s=isValidRuntimeVehicleStrength(item.defaultStrength)?item.defaultStrength:{leaders:0,crew:0,pa:0};const display=item.svg?'Eigene SVG':STATIC_VEHICLE_SYMBOLS_BY_ID.has(item.id)?'Statische Vorlage':'Generische Darstellung';meta.textContent=`${item.id} · Führer ${s.leaders} · Mannschaft ${s.crew} · AGT ${s.pa} · ${item.dimensions?`${[item.dimensions.length,item.dimensions.width].map(x=>x.toLocaleString('de-DE')).join(' × ')} m`:'ohne Maße'} · ${display}`;info.append(title,meta);const actions=document.createElement('div');actions.className='flex flex-col gap-1.5';for(const [label,fn,cls] of [['Bearbeiten',()=>openVehicleTypeForm('edit',item),'bg-cyan-800'],['Löschen',()=>startVehicleTypeDelete(item),'bg-red-900/80']]){const b=document.createElement('button');b.type='button';b.className=`${cls} text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold`;b.textContent=label;b.onclick=fn;actions.appendChild(b)}card.append(preview,info,actions);list.appendChild(card)}}
         async function loadVehicleTypeManagementList(){const list=document.getElementById('vehicle-types-list');list.textContent='Fahrzeugtypen werden geladen …';vehicleTypeManagementState.available=false;document.getElementById('btn-new-vehicle-type').disabled=true;setVehicleTypeMessage('vehicle-types-global-error');try{vehicleTypeManagementState.items=await fetchVehicleTypeManagementItems();vehicleTypeManagementState.available=true;document.getElementById('btn-new-vehicle-type').disabled=false;renderVehicleTypeManagementList()}catch(e){setVehicleTypeMessage('vehicle-types-global-error',e.message);list.textContent='Fahrzeugtypenverwaltung nicht erreichbar.';showToast(e.message,'error')}}
@@ -4501,11 +4584,16 @@
             });
             if (draggedEl && !draggedPlaced) draggedEl.remove();
             if (state.view3dActive) refresh3dTokens();
+            redrawLadderAreas();
+            updateRotateHandle();
         }
 
         // Während des Ziehens gilt die Position unter dem Zeiger, auch wenn inzwischen eine
         // Zeichenliste mit der alten Position eingetroffen ist und alle Objekte ersetzt hat.
         function applyActiveDragPosition() {
+            // Gleiches gilt für die Drehung, solange der Griff gezogen wird.
+            const turning = state.activeRotation && state.tokens.find(t => t.uid === state.activeRotation.uid);
+            if (turning) turning.rotation = state.activeRotation.rotation;
             if (!state.activeDraggingUid) return;
             const token = state.tokens.find(t => t.uid === state.activeDraggingUid);
             if (!token || (token.hidden && state.isStudentWindow)) { endActiveDrag(); return; }
@@ -4515,6 +4603,103 @@
         function endActiveDrag() {
             state.activeDraggingUid = null;
             state.activeDragPosition = null;
+            updateRotateHandle();
+        }
+
+        // ---- Drehgriff ----
+        function hasLadderArea(token) { return !!token?.ladderSide || token?.ladderRings === true; }
+        // Zeichnet die Zeichenfläche nur neu, wenn Platzbedarf sichtbar ist oder gerade verschwunden ist.
+        function redrawLadderAreas() {
+            const shown = state.tokens.some(hasLadderArea);
+            if (shown || state.ladderAreasShown) { if (state.view3dActive) state.map3d?.triggerRepaint(); else redrawCanvas(); }
+            state.ladderAreasShown = shown;
+        }
+        // Fahrzeug, das der Griff dreht: ausgewählt, bedienbar und nicht gerade in Bewegung.
+        function rotatableToken() {
+            const uid = state.selectedTokenId, token = uid && state.tokens.find(t => t.uid === uid);
+            if (!token || !state.mapAvailable || state.activeTool !== 'select' || state.activeDraggingUid || state.pendingSymbolPlacement) return null;
+            if (state.view3dActive ? !(state.selected3dKind === 'token' && state.selected3dId === uid) : state.mapZooming) return null;
+            if (document.body.classList.contains('observer-mode') || !canOperateToken(token) || (token.hidden && state.isStudentWindow)) return null;
+            return resolveTokenSymbolDefinition(token)?.category === 'vehicles' ? token : null;
+        }
+        // Der Griff sitzt vor der Front. Er ist ein eigenes Element und bleibt beim Ziehen bestehen, auch wenn die Zeichen neu aufgebaut werden.
+        function updateRotateHandle() {
+            const handle = document.getElementById('rotate-handle'), token = rotatableToken();
+            if (!handle) return;
+            handle.classList.toggle('hidden', !token);
+            if (!token) return;
+            const project = pt => state.view3dActive ? state.map3d.project([pt.lng, pt.lat]) : geoToScreen(pt.lat, pt.lng);
+            const zoom = state.view3dActive ? fromGlZoom(state.map3d.getZoom()) : state.map.getZoom();
+            const size = zoom >= OUTLINE_ZOOM ? validDimensions(tokenSymbolDefinition(token).dimensions) : null;
+            const center = project(token), front = project(vehiclePoint(token, size ? size.length / 2 : 5, 0));
+            const length = Math.hypot(front.x - center.x, front.y - center.y) || 1, x = (front.x - center.x) / length, y = (front.y - center.y) / length;
+            // Bei stark vergrößertem Fahrzeug bleibt der Griff am Rand des Kartenausschnitts erreichbar.
+            const board = document.getElementById('board-container'), margin = 30;
+            const room = (at, way, max) => way > 0.001 ? (max - margin - at) / way : way < -0.001 ? (margin - at) / way : Infinity;
+            const reach = (size ? length : TOKEN_VEHICLE_SIZE.width / 2) + 40, limit = Math.min(room(center.x, x, board.clientWidth), room(center.y, y, board.clientHeight));
+            const distance = limit > 70 ? Math.min(reach, limit) : reach;
+            handle.style.transform = `translate(${(center.x + x * distance).toFixed(1)}px, ${(center.y + y * distance).toFixed(1)}px)`;
+            Object.assign(document.getElementById('rotate-handle-line').style, { width: `${Math.min(distance, 34).toFixed(1)}px`, transform: `rotate(${(Math.atan2(-y, -x) * 180 / Math.PI).toFixed(1)}deg)` });
+            document.getElementById('rotate-handle-angle').textContent = `${Math.round(Number(token.rotation) || 0)}°`;
+        }
+        function setTokenRotation(token, degrees) {
+            token.rotation = degrees;
+            document.getElementById('inp-token-rotation').value = degrees;
+            document.getElementById('val-token-rotation').textContent = `${degrees}°`;
+            renderAllTokens();
+        }
+        function setupRotateHandle() {
+            const handle = document.getElementById('rotate-handle'), board = document.getElementById('board-container');
+            let pointer = null, offset = 0, sent = 0;
+            const currentToken = () => state.activeRotation && state.tokens.find(t => t.uid === state.activeRotation.uid);
+            // Winkel des Zeigers um die Fahrzeugmitte, über Koordinaten berechnet und damit auch in der gedrehten und geneigten 3D-Karte richtig.
+            const pointerAngle = (event, token) => {
+                const rect = board.getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
+                const center = state.view3dActive ? state.map3d.project([token.lng, token.lat]) : geoToScreen(token.lat, token.lng);
+                if (!center || Math.hypot(x - center.x, y - center.y) < 14) return null;
+                const geo = state.view3dActive ? state.map3d.unproject([x, y]) : screenToGeo(x, y);
+                return geo && Math.atan2(geo.lat - token.lat, (token.lng - geo.lng) * Math.cos(token.lat * Math.PI / 180)) * 180 / Math.PI;
+            };
+            const send = token => { sent = Date.now(); broadcastTokenChange(token, ['rotation']); };
+            handle.addEventListener('pointerdown', event => {
+                const token = rotatableToken();
+                if (!token || pointer !== null || (event.pointerType === 'mouse' && event.button !== 0)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const angle = pointerAngle(event, token);
+                if (angle === null) return;
+                const rotation = Math.round(Number(token.rotation) || 0);
+                pointer = event.pointerId;
+                offset = rotation - angle;
+                sent = 0;
+                state.activeRotation = { uid: token.uid, rotation };
+                handle.classList.add('is-turning');
+                try { handle.setPointerCapture(pointer); } catch (_) {}
+            });
+            handle.addEventListener('pointermove', event => {
+                if (event.pointerId !== pointer) return;
+                event.preventDefault();
+                const token = currentToken(), angle = token && pointerAngle(event, token);
+                if (!token || angle === null) return;
+                const rotation = ((Math.round(angle + offset) % 360) + 360) % 360;
+                if (rotation === state.activeRotation.rotation) return;
+                state.activeRotation.rotation = rotation;
+                setTokenRotation(token, rotation);
+                if (Date.now() - sent >= 100) send(token);
+            });
+            const finish = event => {
+                if (pointer === null || event.pointerId !== pointer) return;
+                const token = currentToken();
+                pointer = null;
+                state.activeRotation = null;
+                handle.classList.remove('is-turning');
+                // Den Endwert immer senden: Ein Stand des Servers, der während des Ziehens eintraf, gilt sonst nur in den anderen Fenstern.
+                if (token && sent) send(token);
+                updateRotateHandle();
+            };
+            ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => handle.addEventListener(name, finish));
+            // Hält Safari davon ab, das Ziehen zugunsten eigener Gesten abzubrechen.
+            handle.addEventListener('touchstart', event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
         }
 
         // Gemeinsamer Abschluss einer Verschiebung in 2D und 3D.
@@ -4594,7 +4779,7 @@
                 if (state.activeDraggingUid === uid) state.activeDragPosition = geo;
                 el.style.left = `${point.x}px`;
                 el.style.top = `${point.y}px`;
-                if (hasHose(uid)) redrawCanvas();
+                if (hasHose(uid) || hasLadderArea(token)) redrawCanvas();
                 throttledBroadcastTokenMove(token);
             });
 
@@ -4645,6 +4830,7 @@
             const headerTitle = document.getElementById('inspector-header-title');
             const token = state.tokens.find(t => t.uid === state.selectedTokenId);
 
+            updateRotateHandle();
             if (!token) {
                 document.body.classList.remove('inspector-peek');
                 selectedPanel.classList.add('hidden');
@@ -4664,6 +4850,11 @@
             document.getElementById('inp-token-note').value = token.note;
             document.getElementById('inp-token-rotation').value = token.rotation;
             document.getElementById('val-token-rotation').textContent = `${token.rotation}°`;
+            const ladder = symDef?.category === 'vehicles' && !!validDimensions(symDef.dimensions)?.support;
+            document.getElementById('token-ladder-field').classList.toggle('hidden', !ladder);
+            document.getElementById('inp-token-ladder-side').value = ['left', 'right'].includes(token.ladderSide) ? token.ladderSide : '';
+            document.getElementById('inp-token-ladder-rings').checked = token.ladderRings === true;
+            ['inp-token-ladder-side', 'inp-token-ladder-rings'].forEach(id => { document.getElementById(id).disabled = !canOperateToken(token); });
             document.getElementById('token-scale-field').classList.toggle('hidden', symDef?.category === 'vehicles');
             document.getElementById('inp-token-scale').value = token.scale;
             document.getElementById('val-token-scale').textContent = `${Math.round(token.scale * 100)}%`;
@@ -4696,6 +4887,7 @@
             document.getElementById('btn-map-3d-reset')?.classList.toggle('hidden', !in3d);
             document.getElementById('board-container').classList.toggle('view-3d', in3d);
             updateScaleBadge();
+            updateRotateHandle();
             const bar = document.getElementById('drawing-toolbar');
             const badge = document.getElementById('drawing-toolbar-3d-badge');
             if (!bar) return;
@@ -5082,6 +5274,7 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ensureDrawingIds();
             alignHoseEnds(state.drawings, state.tokens);
+            if (state.map?.getZoom() >= OUTLINE_ZOOM) visibleLadderAreas().forEach(item => drawSingleItem(ctx, item));
             state.drawings.forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
             if (selected) drawDrawingSelection(ctx, selected);
@@ -5090,6 +5283,8 @@
             if (state.activeTool === 'measure') renderMeasure();
         }
 
+        // Platzbedarf eingeblendeter Drehleitern; verdeckte Zeichen verraten sich dadurch nicht.
+        function visibleLadderAreas() { return ladderAreas(state.tokens, { fogStudent: state.isStudentWindow || state.fogStudentView }); }
         const projectDrawingPoint = pt => geoToScreen(pt.lat, pt.lng);
         function drawDrawingSelection(ctx, item) { paintDrawingShapes(ctx, drawingSelectionShapes(item, projectDrawingPoint)); }
         function drawSingleItem(ctx, item) { paintDrawingShapes(ctx, drawingShapes(item, projectDrawingPoint)); }
@@ -9036,7 +9231,8 @@
                             positionTokenNode(node, tok);
                         }
                         if (state.view3dActive) refresh3dTokens();
-                        if (hasHose(tok.uid)) redrawCanvas();
+                        if (hasHose(tok.uid) || hasLadderArea(tok)) redrawCanvas();
+                        if (tok.uid === state.selectedTokenId) updateRotateHandle();
                     }
                     if (!ownPacket && !state.isStudentWindow && tok && revealAfterRemoteMove(tok)) {
                         renderAllTokens();
@@ -9518,7 +9714,7 @@
                 if (state.view3dActive) return;
                 // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
                 // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
-                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box')) return;
+                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -9631,6 +9827,21 @@
                     renderAllTokens();
                     broadcastTokenChange(tok, ['rotation']);
                 }
+            });
+            setupRotateHandle();
+            document.getElementById('inp-token-ladder-side').addEventListener('change', (e) => {
+                const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
+                if (!tok || !canOperateToken(tok)) return;
+                tok.ladderSide = e.target.value || null;
+                renderAllTokens();
+                broadcastTokenChange(tok, ['ladderSide']);
+            });
+            document.getElementById('inp-token-ladder-rings').addEventListener('change', (e) => {
+                const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
+                if (!tok || !canOperateToken(tok)) return;
+                tok.ladderRings = e.target.checked || null;
+                renderAllTokens();
+                broadcastTokenChange(tok, ['ladderRings']);
             });
             document.getElementById('inp-token-scale').addEventListener('input', (e) => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);

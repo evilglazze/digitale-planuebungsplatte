@@ -39,7 +39,8 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 ### Taktische Zeichen und Zeichnungen
 - Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren
 - Verwaltung verfügbarer Fahrzeugtypen (Bezeichnung, Standardstärke, Länge und Breite, optionale eigene SVG-Darstellung bis 256 KiB sowie Löschschutz bei Verwendung)
-- Zeichen platzieren, verschieben, drehen und skalieren
+- Zeichen platzieren, verschieben, drehen und skalieren, Fahrzeuge direkt am Drehgriff
+- Platzbedarf der Drehleiter nach HAUS-Regel einblenden (Abstützung, Drehbereich, Freiraum, Abstandskreise)
 - Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
 - B- und C-Schlauchleitungen mit Länge und Anzahl der Schläuche; die Enden rasten an Fahrzeugen, Hydranten und Verteilern ein, angeschlossene Fahrzeuge bleiben stehen
 - Messwerkzeug für Entfernungen und Schlauchbedarf, nur im eigenen Fenster sichtbar
