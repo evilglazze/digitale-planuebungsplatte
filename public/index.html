@@ -444,32 +444,33 @@
             :is(#save-scenario-modal,#scenarios-modal,#new-mission-modal,#student-vehicle-status-modal,#student-status-report-modal,#student-realarm-modal,#scenario-notes-popup,#control-center-compose-modal,#trainer-situation-report-modal,#student-control-center-modal,#student-alarm-modal,#end-exercise-choice-modal,#debrief-archive-modal,#vehicle-types-modal,#tactical-symbol-types-modal) > div { max-height: calc(100vh - 1rem); }
             :is(#save-scenario-modal,#scenarios-modal,#new-mission-modal,#student-vehicle-status-modal,#student-status-report-modal,#student-realarm-modal,#scenario-notes-popup,#control-center-compose-modal,#trainer-situation-report-modal,#student-control-center-modal,#student-alarm-modal,#end-exercise-choice-modal,#debrief-archive-modal,#vehicle-types-modal,#tactical-symbol-types-modal) > div > div:first-child { padding: .7rem .85rem; }
         }
-        /* UI-P2: rein strukturelle Header-Gruppierung ohne neue Interaktionslogik. */
-        .header-primary-row { align-items: stretch; }
-        .header-brand-group { min-height: 2.5rem; }
-        .header-groups { align-content: center; }
-        .header-action-group {
-            position: relative;
-            min-height: 2.5rem;
-            padding: 0.65rem 0.3rem 0.25rem;
-            border: 1px solid rgba(51, 65, 85, 0.8);
-            border-radius: 0.625rem;
-            background: rgba(15, 23, 42, 0.62);
-        }
-        .header-group-label {
+        /* Kopfbereich: eine Zeile mit den häufigen Funktionen, seltene liegen in Menüs (.header-menu, siehe initHeaderMenus()). */
+        .header-primary-row { align-items: center; }
+        .header-groups { gap: .5rem; }
+        .header-menu { position: relative; }
+        .header-menu-panel {
             position: absolute;
-            top: 0.12rem;
-            left: 0.45rem;
-            color: #64748b;
-            font-size: 0.5rem;
-            line-height: 0.6rem;
-            font-weight: 800;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            pointer-events: none;
+            left: 0;
+            top: calc(100% + .4rem);
+            z-index: 150;
+            min-width: 15rem;
+            padding: .5rem;
+            border: 1px solid #475569;
+            border-radius: .75rem;
+            background: #020617;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
         }
-        .header-view-group { border-color: rgba(99, 102, 241, 0.28); }
-        .header-evaluation-group { border-color: rgba(245, 158, 11, 0.36); }
+        .header-menu-title { margin: .35rem .5rem .25rem; color: #94a3b8; font-size: .625rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+        .header-menu-panel .ui-btn {
+            width: 100%;
+            min-height: 2.25rem;
+            justify-content: flex-start;
+            border-color: transparent !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #e2e8f0 !important;
+        }
+        .header-menu-panel .ui-btn:hover, .header-menu-panel .ui-btn:focus-visible { background: #1e293b !important; }
         #btn-open-debrief-archive {
             background: rgba(120, 53, 15, 0.72) !important;
             border-color: rgba(245, 158, 11, 0.48) !important;
@@ -479,10 +480,6 @@
         #btn-fog-mode, #student-window-badge, #observer-window-badge { min-height: 2rem; border-radius: var(--ui-radius-control) !important; }
         .header-secondary-group .ui-btn { min-height: 1.75rem; opacity: 0.88; }
         .header-secondary-group .ui-btn:hover { opacity: 1; }
-        @media (max-width: 1279px) {
-            .header-group-label { display: none; }
-            .header-action-group { min-height: 2rem; padding: 0; border-color: transparent; background: transparent; }
-        }
         @media (max-width: 767px) {
             .header-primary-row { align-items: center; }
             .header-groups { justify-content: flex-start; flex-basis: 100%; }
@@ -598,6 +595,7 @@
         /* UI-P5.1: einheitliches Größenraster im Karten-HUD. */
         #hud-active-mission-state > div:first-child > div:first-child {
             align-items: center;
+            flex-wrap: wrap;
         }
         #hud-keyword-badge,
         #hud-address-text,
@@ -737,7 +735,38 @@
             body[data-mobile-view="dispatch"] #left-sidebar {
                 display: none !important;
             }
+            .panel-toggle { display: none !important; }
         }
+        /* Seitenleisten einklappen (ab 1024 px): Zustand als left-collapsed/right-collapsed am body, siehe initSidePanels(). */
+        .panel-strip {
+            display: none;
+            width: 2.75rem;
+            flex-shrink: 0;
+            flex-direction: column;
+            align-items: center;
+            gap: .8rem;
+            padding-top: .65rem;
+            z-index: 30;
+            background: #0f172a;
+            color: #cbd5e1;
+        }
+        .panel-strip:hover { background: #1e293b; }
+        .panel-strip span { writing-mode: vertical-rl; font-size: .69rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        @media (min-width: 1024px) {
+            body.left-collapsed #left-sidebar, body.right-collapsed:not(.inspector-peek) #right-inspector { display: none; }
+            body.left-collapsed #btn-expand-left, body.right-collapsed #btn-expand-right { display: flex; }
+            /* Vorübergehend über der Karte, damit sie sich beim Antippen eines Zeichens nicht verschiebt. */
+            body.right-collapsed.inspector-peek #right-inspector { position: absolute; right: 0; top: 0; bottom: 0; z-index: 36; }
+            #map-hud { right: calc(var(--map-switch-width, 0px) + 1.5rem); }
+            #map-3d-help, #map-3d-selection { width: 0; min-width: 100%; }
+        }
+        /* Kleinere Notebooks: Kopfbereich in einer Zeile halten */
+        @media (min-width: 1024px) and (max-width: 1439px) {
+            .header-primary-row, .header-groups, .header-secondary-group { gap: .25rem; }
+            .header-groups .ui-btn:not(.ui-btn-compact), #btn-fog-mode { padding-left: .5rem; padding-right: .5rem; }
+            .header-menu > .ui-btn [data-lucide="chevron-down"] { display: none; }
+        }
+        body.presentation-mode .panel-strip, body.observer-mode .panel-strip { display: none !important; }
 
         /* UI-8: Teilnehmer- und Observeransicht visuell an das gemeinsame Designfundament angleichen. */
         body.student-window-mode,
@@ -1076,9 +1105,8 @@
 </button>
                 </div>
             </div>
-            <div class="header-groups flex flex-1 flex-wrap items-center justify-end gap-1.5 min-w-0">
+            <div class="header-groups flex flex-1 flex-wrap items-center justify-end min-w-0">
                 <div class="header-action-group header-view-group flex flex-wrap items-center gap-1">
-                    <span class="header-group-label trainer-only">Ansicht</span>
                     <button class="trainer-only bg-purple-900/60 hover:bg-purple-800/70 border border-purple-500/50 text-purple-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" id="btn-fog-mode" title="Schnell-Umschaltung zwischen Ausbilder-Ansicht und Teilnehmer-Ansicht in diesem Fenster" type="button">
 <i class="w-3.5 h-3.5 text-purple-300" data-lucide="eye" id="fog-icon"></i>
 <span id="fog-label">Ausbilder-Sicht</span>
@@ -1118,41 +1146,52 @@
 <span>Handbuch</span>
 </button>
                 </div>
-                <div class="header-action-group header-admin-group trainer-only flex flex-wrap items-center gap-1">
-                    <span class="header-group-label">Verwaltung</span>
+                <div class="header-menu trainer-only" id="header-admin-menu">
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" type="button" aria-expanded="false">
+<i class="w-3.5 h-3.5" data-lucide="settings"></i>
+<span>Verwaltung</span>
+<i class="w-3.5 h-3.5" data-lucide="chevron-down"></i>
+</button>
+                    <div class="header-menu-panel hidden">
+                        <div class="header-menu-title">Szenario</div>
+                    <button class="trainer-only bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-secondary" id="btn-open-load-modal" title="Vorbereitete Übungsszenarien laden" type="button">
+<i class="w-3.5 h-3.5" data-lucide="folder-open"></i>
+<span>Szenario laden</span>
+</button>
+                    <button class="trainer-only bg-sky-700 hover:bg-sky-600 border border-sky-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-secondary" id="btn-open-save-modal" title="Aktuelles Übungsszenario benennen und speichern" type="button">
+<i class="w-3.5 h-3.5" data-lucide="save"></i>
+<span>Szenario speichern</span>
+</button>
+                        <div class="header-menu-title">Stammdaten</div>
                     <button class="trainer-only bg-indigo-700 hover:bg-indigo-600 border border-indigo-400/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-admin" id="btn-open-organization" title="Fahrzeuge, Einheiten und Einsatzleitung verwalten" type="button">
 <i class="w-3.5 h-3.5" data-lucide="network"></i>
-<span class="hidden sm:inline">Einheiten &amp; Führung</span>
+<span>Einheiten &amp; Führung</span>
 </button>
                     <button class="trainer-only bg-cyan-800 hover:bg-cyan-700 border border-cyan-400/50 text-cyan-50 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-admin" id="btn-open-vehicle-types" title="Fahrzeugtypen verwalten" type="button">
 <i class="w-3.5 h-3.5" data-lucide="truck"></i>
-<span class="hidden sm:inline">Fahrzeugtypen</span>
+<span>Fahrzeugtypen</span>
 </button>
                     <button class="trainer-only bg-violet-800 hover:bg-violet-700 border border-violet-400/50 text-violet-50 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-admin" id="btn-open-tactical-symbol-types" title="Taktische Zeichen verwalten" type="button">
 <i class="w-3.5 h-3.5" data-lucide="shapes"></i>
-<span class="hidden sm:inline">Taktische Zeichen</span>
+<span>Taktische Zeichen</span>
 </button>
-                </div>
-                <div class="header-action-group header-scenario-group trainer-only flex flex-wrap items-center gap-1">
-                    <span class="header-group-label">Szenario</span>
-                    <button class="trainer-only bg-sky-700 hover:bg-sky-600 border border-sky-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-secondary" id="btn-open-save-modal" title="Aktuelles Übungsszenario benennen und speichern" type="button">
-<i class="w-3.5 h-3.5" data-lucide="save"></i>
-<span class="hidden sm:inline">Szenario speichern</span>
-</button>
-                    <button class="trainer-only bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-secondary" id="btn-open-load-modal" title="Vorbereitete Übungsszenarien laden" type="button">
-<i class="w-3.5 h-3.5" data-lucide="folder-open"></i>
-<span class="hidden sm:inline">Szenario laden</span>
-</button>
+                    </div>
                 </div>
                 <div class="header-action-group header-evaluation-group trainer-only flex items-center gap-1">
-                    <span class="header-group-label">Auswertung</span>
                     <button class="trainer-only bg-amber-700 hover:bg-amber-600 border border-amber-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-secondary" id="btn-open-debrief-archive" title="Gespeicherte Debriefings öffnen und verwalten" type="button">
 <i class="w-3.5 h-3.5" data-lucide="history"></i>
 <span class="hidden sm:inline">Debriefings</span>
 </button>
                 </div>
                 <div class="header-action-group header-secondary-group trainer-only flex flex-wrap items-center gap-1">
-                    <span class="header-group-label">Weitere</span>
+                <div class="header-menu trainer-only" id="header-help-menu">
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" type="button" aria-expanded="false">
+<i class="w-3.5 h-3.5" data-lucide="circle-help"></i>
+<span>Hilfe</span>
+<i class="w-3.5 h-3.5" data-lucide="chevron-down"></i>
+</button>
+                    <div class="header-menu-panel hidden">
+                        <div class="header-menu-title">Nachschlagen</div>
                     <button class="trainer-only bg-slate-800 hover:bg-slate-700 border border-sky-500/60 text-sky-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" id="btn-help-trainer" title="Hilfe für Übungsleiter in einem neuen Fenster öffnen" type="button">
 <i class="w-3.5 h-3.5" data-lucide="circle-help"></i>
 <span>Hilfe</span>
@@ -1161,6 +1200,8 @@
 <i class="w-3.5 h-3.5" data-lucide="book-open"></i>
 <span>Handbuch</span>
 </button>
+                    </div>
+                </div>
                     <div class="trainer-only relative hidden" id="network-menu-wrap">
 <button aria-expanded="false" class="bg-slate-800 hover:bg-slate-700 border border-emerald-500/60 text-emerald-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" id="btn-network-menu" type="button">
 <span class="w-2 h-2 rounded-full bg-amber-400" id="network-menu-dot"></span>
@@ -1266,11 +1307,14 @@
     <div class="flex-1 flex overflow-hidden relative">
 
         <!-- LINKE SIDEBAR: TAKTISCHE ZEICHEN BIBLIOTHEK -->
+        <button id="btn-expand-left" type="button" class="panel-toggle panel-strip border-r border-slate-700/80" title="Leiste mit taktischen Zeichen ausklappen">
+            <i data-lucide="chevrons-right" class="w-4 h-4"></i><span>Taktische Zeichen</span>
+        </button>
         <aside id="left-sidebar" class="w-72 bg-slate-900/95 border-r border-slate-700/80 flex flex-col z-30 shrink-0 shadow-2xl">
             <div class="symbol-library-header">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Taktische Zeichen</span>
-                    <span class="text-[10px] text-slate-500">Tippen / Ziehen</span>
+                    <span class="flex items-center gap-2"><span class="text-[10px] text-slate-500">Tippen / Ziehen</span><button id="btn-collapse-left" type="button" title="Leiste einklappen" aria-label="Leiste einklappen" class="panel-toggle bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 p-1.5 rounded-lg shrink-0 ui-btn ui-btn-compact"><i data-lucide="chevrons-left" class="w-3.5 h-3.5"></i></button></span>
                 </div>
                 <div class="symbol-search-wrap">
                     <i data-lucide="search" class="symbol-search-icon"></i>
@@ -1342,7 +1386,7 @@
             <div id="map" class="w-full h-full"></div>
             <div id="map-3d" class="hidden absolute inset-0 z-[11]"></div>
             <div id="map-3d-controls" class="absolute top-3 right-3 z-[32] flex flex-col gap-2 pointer-events-auto">
-                <div class="bg-slate-950/90 border border-cyan-500/60 rounded-xl p-2 shadow-xl backdrop-blur flex gap-1">
+                <div class="self-end bg-slate-950/90 border border-cyan-500/60 rounded-xl p-2 shadow-xl backdrop-blur flex gap-1">
                     <button id="btn-map-view-2d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-700 text-white ui-btn ui-btn-compact" aria-pressed="true">2D</button>
                     <button id="btn-map-view-3d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="false">3D</button>
                     <button id="btn-map-3d-reset" type="button" title="Nordausrichtung und Draufsicht wiederherstellen" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact">Draufsicht</button>
@@ -1373,7 +1417,7 @@
             <div id="tokens-layer"></div>
 
             <!-- Status-Badge & Alarmierungs-Banner oben links auf der Karte -->
-            <div class="absolute top-3 left-3 right-3 z-30 flex flex-col gap-2 pointer-events-none">
+            <div id="map-hud" class="absolute top-3 left-3 right-3 z-30 flex flex-col gap-2 pointer-events-none">
                 <div class="flex flex-wrap items-center gap-2">
                     <div id="map-status-pill" class="bg-slate-900/90 backdrop-blur border border-slate-700 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 shadow-lg pointer-events-auto ui-badge">
                         <span id="map-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -1514,8 +1558,8 @@
         <!-- RECHTE SIDEBAR: EINSATZVORBEREITUNG & OBJEKT-INSPEKTOR -->
         <aside id="right-inspector" class="w-80 bg-slate-900/95 border-l border-slate-700/80 flex flex-col z-30 shrink-0 shadow-2xl">
             <div class="p-2.5 border-b border-slate-800 flex items-center justify-between">
-                <span id="inspector-header-title" class="text-xs font-bold uppercase tracking-wider text-slate-300">Einsatz- & Lagevorbereitung</span>
-                <span id="token-count-badge" class="text-[10px] font-mono bg-slate-800 border border-slate-700 px-2 py-0.5 rounded text-slate-300 ui-badge">0 Zeichen</span>
+                <span id="inspector-header-title" class="text-xs font-bold uppercase tracking-wider text-slate-300">Einsatz & Lage</span>
+                <span class="flex items-center gap-2"><span id="token-count-badge" class="text-[10px] font-mono bg-slate-800 border border-slate-700 px-2 py-0.5 rounded text-slate-300 ui-badge whitespace-nowrap">0 Zeichen</span><button id="btn-collapse-right" type="button" title="Leiste einklappen" aria-label="Leiste einklappen" class="panel-toggle bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 p-1.5 rounded-lg shrink-0 ui-btn ui-btn-compact"><i data-lucide="chevrons-right" class="w-3.5 h-3.5"></i></button></span>
             </div>
 
             <!-- ANSICHT 1: EINSATZDATEN & SZENARIO-VORBEREITUNG -->
@@ -1681,6 +1725,9 @@
                 </div>
             </div>
         </aside>
+        <button id="btn-expand-right" type="button" class="panel-toggle panel-strip border-l border-slate-700/80" title="Leiste mit Einsatz und Lage ausklappen">
+            <i data-lucide="chevrons-left" class="w-4 h-4"></i><span>Einsatz &amp; Lage</span>
+        </button>
     </div>
 
     <!-- RESPONSIVE MOBILE/TABLET NAVIGATION (< 1024px) -->
@@ -3396,7 +3443,7 @@
             el.addEventListener('click', e => {
                 e.stopPropagation();
                 const current = state.tokens.find(x => x.uid === el.dataset.uid);
-                if (current) select3dItem('token', current.uid);
+                if (current) { select3dItem('token', current.uid); peekInspector(); }
             });
             el.addEventListener('dblclick', e => {
                 e.stopPropagation();
@@ -3543,6 +3590,8 @@
             document.getElementById('map-3d').classList.remove('hidden');
             document.getElementById('map-3d-controls').classList.remove('hidden');
             document.getElementById('map-3d-help')?.classList.remove('hidden');
+            clearTimeout(state.map3dHelpTimer);
+            state.map3dHelpTimer = setTimeout(() => document.getElementById('map-3d-help')?.classList.add('hidden'), 6000);
             setPrototypeOverlayVisibility(true);
             applyMap3dLockState();
             map3d.resize();
@@ -4501,6 +4550,7 @@
                 }
                 if (!token) return;
                 finishTokenMove(token, leftClickRange, { fromLat: orig.lat, fromLng: orig.lng });
+                if (e.type === 'pointerup' && !leftClickRange) peekInspector();
             };
 
             // Leaflet verschiebt die Karte per Finger über touchstart, nicht über pointerdown. Ohne dies wandert
@@ -4537,9 +4587,10 @@
             const token = state.tokens.find(t => t.uid === state.selectedTokenId);
 
             if (!token) {
+                document.body.classList.remove('inspector-peek');
                 selectedPanel.classList.add('hidden');
                 emptyPanel.classList.remove('hidden');
-                headerTitle.textContent = state.isStudentWindow ? 'Einsatzlage & Hinweise' : 'Einsatz- & Lagevorbereitung';
+                headerTitle.textContent = state.isStudentWindow ? 'Einsatzlage & Hinweise' : 'Einsatz & Lage';
                 return;
             }
 
@@ -7671,6 +7722,58 @@
             }
         }
 
+        // Aufgeklapptes Menü am rechten Fensterrand nach links rücken
+        function keepMenuInWindow(panel) {
+            panel.style.left = '0';
+            panel.style.left = `${Math.min(0, window.innerWidth - 8 - panel.getBoundingClientRect().right)}px`;
+        }
+        function initHeaderMenus() {
+            const menus = [...document.querySelectorAll('.header-menu')];
+            const toggle = (menu, open) => {
+                const panel = menu.querySelector('.header-menu-panel');
+                panel.classList.toggle('hidden', !open);
+                menu.firstElementChild.setAttribute('aria-expanded', String(open));
+                if (open) keepMenuInWindow(panel);
+            };
+            document.addEventListener('click', event => menus.forEach(menu => {
+                const own = menu.firstElementChild.contains(event.target);
+                toggle(menu, own && menu.querySelector('.header-menu-panel').classList.contains('hidden'));
+            }), true); // vor allen anderen: „Verbunden“ hält seinen Klick an
+            document.addEventListener('keydown', event => { if (event.key === 'Escape') menus.forEach(menu => toggle(menu, false)); });
+        }
+
+        // Seitenleisten ein- und ausklappen. Übungsleitung und Teilnehmende merken sich den Zustand getrennt.
+        function initSidePanels() {
+            const key = `ffw_side_panels_v1_${state.isStudentWindow ? 'student' : 'trainer'}`;
+            let collapsed = {};
+            try { collapsed = JSON.parse(localStorage.getItem(key)) || {}; } catch (_) {}
+            const apply = () => ['left', 'right'].forEach(side => document.body.classList.toggle(`${side}-collapsed`, collapsed[side] === true));
+            const refit = () => {
+                if (state.mapAvailable && state.map) state.map.invalidateSize();
+                renderTacticalGrid();
+                resizeDrawCanvas();
+                updateGeoAnchoredOverlays();
+            };
+            const set = (side, value) => {
+                collapsed[side] = value;
+                document.body.classList.remove('inspector-peek');
+                apply();
+                try { localStorage.setItem(key, JSON.stringify(collapsed)); } catch (_) {}
+                refit();
+            };
+            ['left', 'right'].forEach(side => {
+                document.getElementById(`btn-collapse-${side}`).addEventListener('click', () => set(side, true));
+                document.getElementById(`btn-expand-${side}`).addEventListener('click', () => set(side, false));
+            });
+            apply();
+            refit();
+            const controls = document.getElementById('map-3d-controls');
+            new ResizeObserver(() => document.getElementById('board-container').style.setProperty('--map-switch-width', `${controls.firstElementChild.offsetWidth}px`)).observe(controls.firstElementChild);
+        }
+        // Angetipptes Zeichen bei eingeklappter Leiste: Eigenschaften über der Karte zeigen, bis nichts mehr ausgewählt ist.
+        // Erst nach dem Loslassen, sonst läge die Leiste beim Ziehen im Weg.
+        function peekInspector() { setTimeout(() => document.body.classList.toggle('inspector-peek', !!state.selectedTokenId && !state.activeDraggingUid), 50); }
+
         function initNetworkMenu() {
             const button = document.getElementById('btn-network-menu');
             const panel = document.getElementById('network-menu-panel');
@@ -7679,6 +7782,7 @@
                 event.stopPropagation();
                 const opening = panel.classList.contains('hidden');
                 panel.classList.toggle('hidden', !opening);
+                if (opening) keepMenuInWindow(panel);
                 button.setAttribute('aria-expanded', String(opening));
             });
             document.addEventListener('click', event => {
@@ -9703,6 +9807,9 @@
                     }
                 });
             });
+
+            initHeaderMenus();
+            initSidePanels();
 
             // Mobile/Tablet Tab-Umschaltung
             document.querySelectorAll('.mob-tab-btn').forEach(btn => {

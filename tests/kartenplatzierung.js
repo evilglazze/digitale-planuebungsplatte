@@ -625,6 +625,59 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Kopfbereich mit Menüs, einklappbare Seitenleisten und geordnete Anzeigen auf der Karte.
+async function oberflaeche(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {};
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1829, height: 1020 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Oberfläche: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Leisten', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true }), ob = await fenster('observer', '', { viewport: { width: 1280, height: 800 } });
+  // Kopfbereich zweizeilig, jeder Menüeintrag frei erreichbar
+  erg.kopf = []; for (const width of [1280, 1366, 1829]) { await ul.setViewportSize({ width, height: 1020 }); await pause(200); erg.kopf.push(await ul.evaluate(() => document.getElementById('top-navbar').offsetHeight)); }
+  erg.menues = [];
+  for (const width of [820, 1829]) {
+    await ul.setViewportSize({ width, height: 1020 }); await pause(200);
+    for (const menue of ['header-admin-menu', 'header-help-menu']) {
+      await ul.click(`#${menue} > button`);
+      erg.menues.push(await ul.evaluate(m => [...document.querySelectorAll(`#${m} .header-menu-panel button`)].map(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === b; }), menue));
+      if (width === 820) await ul.keyboard.press('Escape');
+    }
+    erg.offen = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length); await ul.click('#btn-network-menu'); erg.netzImFenster = await ul.evaluate(() => document.getElementById('network-menu-panel').getBoundingClientRect().right <= innerWidth);
+    erg.zu = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length);
+  }
+  await ul.click('#header-admin-menu > button'); erg.netzZu = await ul.evaluate(() => document.getElementById('network-menu-panel').classList.contains('hidden')); await ul.click('#btn-open-load-modal'); erg.dialog = await ul.evaluate(() => !document.getElementById('scenarios-modal').classList.contains('hidden') && !document.querySelector('.header-menu-panel:not(.hidden)')); await ul.click('#btn-close-modal');
+  // Leisten einklappen: Karte nutzt die Fläche, Zeichen und Leinwand passen, Zustand übersteht das Neuladen
+  await ul.evaluate(() => { const m = state.map.getCenter(); state.tokens.push({ uid: 'l_1', symbolId: 'trupp', label: 'Trupp', note: '', lat: m.lat, lng: m.lng, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token: state.tokens[0] }); });
+  const flaeche = s => s.evaluate(() => {
+    const b = document.getElementById('board-container').getBoundingClientRect(), g = state.map.getSize(), t = state.tokens[0], k = document.querySelector('#tokens-layer .token-box')?.getBoundingClientRect(), p = t && geoToScreen(t.lat, t.lng);
+    return { breite: Math.round(b.width), karte: Math.abs(g.x - b.width) <= 1, leinwand: Math.abs(document.getElementById('drawing-canvas').getBoundingClientRect().width - b.width) <= 1, zeichen: !k || Math.hypot(k.x + k.width / 2 - b.x - p.x, k.y + k.height / 2 - b.y - p.y) < 2, streifen: [...document.querySelectorAll('.panel-strip')].filter(e => e.offsetParent).length, inspektor: !!document.getElementById('right-inspector').offsetParent };
+  });
+  const einklappen = async s => { for (const seite of ['left', 'right']) await s.click(`#btn-collapse-${seite}`); await pause(400); };
+  erg.leisten = [await flaeche(ul)]; await einklappen(ul); erg.leisten.push(await flaeche(ul));
+  erg.tnVorher = await flaeche(tn); await einklappen(tn); erg.tnNachher = await flaeche(tn); erg.beobachter = await flaeche(ob);
+  // Zeichen antippen zeigt die Eigenschaften, ohne dass sich die Karte verschiebt; Ziehen lässt die Leiste zu
+  const mitte = () => ul.evaluate(() => { const r = document.querySelector('#tokens-layer .token-box').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  let [x, y] = await mitte(); await ul.mouse.move(x, y); await ul.mouse.down(); await ul.mouse.move(x - 60, y, { steps: 4 }); await ul.mouse.up(); await pause(300); erg.gezogen = await flaeche(ul);
+  [x, y] = await mitte(); await ul.mouse.click(x, y); await pause(300); erg.angetippt = await flaeche(ul); const [x2, y2] = await mitte(); erg.ruhig = Math.hypot(x2 - x, y2 - y) < 1;
+  await ul.mouse.click(x - 250, y + 150); await pause(300); erg.abgewaehlt = await flaeche(ul);
+  await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); await pause(500); erg.neuGeladen = await flaeche(ul);
+  await ul.setViewportSize({ width: 900, height: 1020 }); await pause(300); erg.schmal = await flaeche(ul); await ul.setViewportSize({ width: 1829, height: 1020 });
+  for (const seite of ['left', 'right']) await ul.click(`#btn-expand-${seite}`); await pause(400); erg.leisten.push(await flaeche(ul));
+  // Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis verschwindet
+  const frei = () => ul.evaluate(() => { const a = document.getElementById('dispatch-hud-banner').getBoundingClientRect(), b = document.getElementById('map-3d-controls').firstElementChild.getBoundingClientRect(); return a.width > 0 && (a.right <= b.left || a.top >= b.bottom); });
+  await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'Wohnungsbrand mit Menschenrettung', address: 'Lange Beispielstraße 119, 34117 Musterstadt-Mitte', isRealAlarm: true }; updateDispatchHudBanner(); });
+  erg.frei = []; const ansichten = async () => { for (const width of [1024, 1280, 1829]) { await ul.setViewportSize({ width, height: 1020 }); await pause(250); erg.frei.push(await frei()); } };
+  await ansichten(); await ul.click('#btn-map-view-3d'); const hinweis = () => ul.evaluate(() => !!document.getElementById('map-3d-help').offsetParent);
+  await ul.waitForFunction(() => state.view3dActive, null, { timeout: 15000 }).catch(() => {}); erg.hinweis = [await hinweis()]; await ansichten(); await ul.waitForFunction(() => !document.getElementById('map-3d-help').offsetParent, null, { timeout: 15000 }).catch(() => {}); erg.hinweis.push(await hinweis());
+  for (const s of [ul, tn, ob]) await s.context().close();
+  return erg;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -644,6 +697,7 @@ async function hauptprogramm() {
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ebenenPruefung = neuladenPruefung.then(() => ebenen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const quellenPruefung = ebenenPruefung.then(() => kartenquellen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const oberflaechenPruefung = quellenPruefung.then(() => oberflaeche(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const seite = await kontext.newPage();
@@ -1109,6 +1163,11 @@ async function hauptprogramm() {
     pruefung('K-78', 'Seitenansichten der Fahrzeuge folgen in 3D der gedrehten Karte und stehen in 2D unverändert', !u.abbruch && u.seitlich.flat().every(x => x !== null && x < 2) && u.seitlich2d, u.abbruch || { seitlich: u.seitlich, zweiD: u.seitlich2d });
     pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
     pruefung('K-81', 'Zoomknöpfe sind in 2D und 3D frei erreichbar, Zoomanzeige und Hervorhebung passen zur Ansicht', !u.abbruch && u.bedienung.every(b => b.frei.length >= 2 && b.frei.every(Boolean)) && u.bedienung.map(b => b.aktiv).join() === '2d,3d,3d,2d' && u.bedienung.map(b => /^Zoom ([\d,]+) /.exec(b.anzeige)?.[1]).join('|') === '20|20|19|19', u.abbruch || u.bedienung);
+    const o = await oberflaechenPruefung, passt = f => f.karte && f.leinwand && f.zeichen;
+    pruefung('K-82', 'Kopfbereich bleibt ab 1280 Bildpunkten zweizeilig, alle Einträge der Menüs „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.every(h => h <= 100) && o.menues.map(m => m.length).join() === '5,2,5,2' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
+    pruefung('K-83', 'Seitenleisten lassen sich einklappen, die Karte nutzt die Fläche; der Zustand übersteht das Neuladen und gilt nicht unter 1024 Bildpunkten', !o.abbruch && [...o.leisten, o.tnVorher, o.tnNachher, o.neuGeladen].every(passt) && o.leisten[1].breite - o.leisten[0].breite > 500 && o.leisten[1].streifen === 2 && o.neuGeladen.breite === o.leisten[1].breite && o.leisten[2].breite === o.leisten[0].breite && o.tnNachher.breite - o.tnVorher.breite > 500 && o.schmal.streifen === 0 && o.beobachter.streifen === 0, o);
+    pruefung('K-84', 'Antippen eines Zeichens zeigt bei eingeklappter Leiste die Eigenschaften, ohne die Karte zu verschieben; beim Ziehen bleibt sie zu', !o.abbruch && !o.gezogen.inspektor && o.angetippt.inspektor && o.ruhig && o.angetippt.breite === o.gezogen.breite && !o.abgewaehlt.inspektor, o.abbruch || { gezogen: o.gezogen, angetippt: o.angetippt, ruhig: o.ruhig, abgewaehlt: o.abgewaehlt });
+    pruefung('K-85', 'Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis in 3D verschwindet von selbst', !o.abbruch && o.frei.length === 6 && o.frei.every(Boolean) && o.hinweis.join() === 'true,false', o.abbruch || { frei: o.frei, hinweis: o.hinweis });
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

@@ -60,7 +60,8 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Größenregler bei Fahrzeugen entfernt (K-79); manuell getestet und bestätigt
 - [x] Karte bleibt nach einem abgebrochenen Abruf nicht mehr leer: Ersatzkarte lädt sich selbst neu, ein fehlendes Kachelverzeichnis von basemap.de löst den Wechsel aus (K-80)
 - [x] Zoomknöpfe in 3D erreichbar, Zoomanzeige folgt der 3D-Karte, 2D/3D richtig hervorgehoben (K-81)
-- [ ] Oberfläche auf Notebooks entzerren: Kopfbereich, Seitenleisten und Anzeigen auf der Karte lassen zu wenig Platz für die Karte (Rückmeldung bei 1920 × 1200)
+- [x] Oberfläche auf Notebooks entzerrt: Kopfbereich zweizeilig mit den Menüs „Verwaltung“ und „Hilfe“, Seitenleisten einklappbar, Einsatzleiste und 2D/3D-Umschalter getrennt (K-82 bis K-85)
+- [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Drehgriff am Fahrzeug und Abstützbreite der Drehleiter (Etappe B im selben Plan)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 

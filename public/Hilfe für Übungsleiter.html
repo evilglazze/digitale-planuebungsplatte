@@ -188,7 +188,7 @@
     <p>Die Anwendung wird über die Startseite (<code>start.html</code>) im Netzwerkmodus betrieben. Dort werden oben die lokalen <b>Netzwerkadressen</b> (IPv4-Adressen des Servers im WLAN/LAN) angezeigt, über die sich andere Geräte per Browser verbinden können.</p>
     <ol>
       <li>Auf der Startseite unter <b>Übungsleitung</b> auf <b>Netzwerkübung starten</b> klicken. Es wird ein 6-stelliger <b>Übungscode</b> erzeugt.</li>
-      <li>Über <b>Übungsleitung öffnen</b> die Hauptoberfläche starten. (Über die Schaltfläche <b>Handbuch</b> in der Kopfzeile lässt sich zusätzlich jederzeit das PDF-Benutzerhandbuch öffnen.)</li>
+      <li>Über <b>Übungsleitung öffnen</b> die Hauptoberfläche starten. (Über <b>Hilfe → Handbuch</b> in der Kopfzeile lässt sich zusätzlich jederzeit das PDF-Benutzerhandbuch öffnen.)</li>
       <li>Teilnehmende öffnen die angezeigte Netzwerkadresse, vergeben einen eindeutigen <b>Benutzernamen</b> und treten mit dem <b>Übungscode</b> bei.</li>
     </ol>
     <p>In der oberen Leiste zeigt die Schaltfläche <b>Verbunden</b> den aktuellen Verbindungsstatus, den Sitzungscode sowie die Liste aller verbundenen Teilnehmenden inklusive ihrer zugewiesenen Führungsfunktion. Per Klick auf einen Teilnehmer in dieser Liste kann ihm direkt eine Führungsfunktion zugewiesen werden.</p>
@@ -197,7 +197,7 @@
 
   <h2 id="sec-2">2. Einheiten &amp; Führungsorganisation (Stammdaten)</h2>
   <div class="card">
-    <p>Über die Schaltfläche <b>Einheiten &amp; Führung</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Organisationsstrukturen (<code>organization.json</code>), die in allen Einsätzen und Szenarien zur Verfügung stehen:</p>
+    <p>Über <b>Verwaltung → Einheiten &amp; Führung</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Organisationsstrukturen (<code>organization.json</code>), die in allen Einsätzen und Szenarien zur Verfügung stehen:</p>
     <div class="grid-2">
       <div class="subcard">
         <h3>Fahrzeuginstanzen</h3>
@@ -214,7 +214,7 @@
 
   <h2 id="sec-2b">2a. Fahrzeugtypen verwalten</h2>
   <div class="card">
-    <p>Über die Schaltfläche <b>Fahrzeugtypen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Fahrzeugtypen (<code>vehicle-types.json</code>). Diese bilden die Grundlage für die Fahrzeugpalette, die Einsatzalarmierung sowie die konkreten Fahrzeuginstanzen unter <i>Einheiten &amp; Führung</i>.</p>
+    <p>Über <b>Verwaltung → Fahrzeugtypen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Fahrzeugtypen (<code>vehicle-types.json</code>). Diese bilden die Grundlage für die Fahrzeugpalette, die Einsatzalarmierung sowie die konkreten Fahrzeuginstanzen unter <i>Einheiten &amp; Führung</i>.</p>
     <div class="grid-2">
       <div class="subcard">
         <h3>Fahrzeugtyp anlegen &amp; bearbeiten</h3>
@@ -238,7 +238,7 @@
 
   <h2 id="sec-2c">2b. Taktische Zeichen verwalten</h2>
   <div class="card">
-    <p>Über die Schaltfläche <b>Taktische Zeichen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Nicht-Fahrzeugzeichen (<code>tactical-symbol-types.json</code>) über die fünf Kategorien <i>Einheiten / Formationen</i>, <i>Führung / Orte</i>, <i>Löschwasser</i>, <i>Material</i> und <i>Gefahren</i> hinweg.</p>
+    <p>Über <b>Verwaltung → Taktische Zeichen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Nicht-Fahrzeugzeichen (<code>tactical-symbol-types.json</code>) über die fünf Kategorien <i>Einheiten / Formationen</i>, <i>Führung / Orte</i>, <i>Löschwasser</i>, <i>Material</i> und <i>Gefahren</i> hinweg.</p>
     <div class="grid-2">
       <div class="subcard">
         <h3>Zeichen anlegen &amp; bearbeiten</h3>
@@ -277,6 +277,7 @@
   <div class="card">
     <h3>Kartenebenen, 2D/3D-Umschaltung &amp; Umgebung</h3>
     <ul>
+      <li><b>Mehr Platz für die Karte:</b> Mit <b>«</b> und <b>»</b> oben in den Seitenleisten klappen Sie die linke und die rechte Leiste einzeln ein, ein Tippen auf den schmalen Streifen am Rand klappt sie wieder aus. Die Einstellung bleibt in diesem Browser gespeichert. Tippen Sie bei eingeklappter rechter Leiste ein Zeichen an, erscheinen seine Eigenschaften vorübergehend über der Karte, bis Sie auf eine freie Stelle der Karte tippen.</li>
       <li><b>Kartenebenen (unten links):</b> Wechsel zwischen <i>Straßenkarte mit Gebäuden</i> (mit Hausnummern) und <i>Topografische Karte</i> (Höhenlinien und Geländeschattierung), beide kostenlos von basemap.de. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern). Nach einer Störung kehrt die Karte von selbst zu basemap.de zurück. Szenarien mit früheren Karten wie dem Luftbild öffnen mit der Straßenkarte. Ist kein Kartenserver erreichbar, bleiben Zeichen und Positionen erhalten; es fehlt nur der Hintergrund.</li>
       <li><b>3D-Gebäudeansicht (oben rechts auf der Karte):</b> Bei aktiver Straßenkarte lässt sich zwischen <b>2D</b> und <b>3D</b> (inklusive 3D-Gebäudekörpern) wechseln. Mit gedrückter rechter Maustaste lässt sich die Karte neigen und drehen; <b>Draufsicht</b> stellt die Nordausrichtung wieder her.</li>
       <li><b>Startpunkt / Gerätehaus:</b> Ein Klick auf das Gerätehaus-Panel unten links zentriert die Karte wieder auf das Heimat-Gerätehaus. Neue Adressen oder die aktuelle Kartenmitte können dort dauerhaft als Startpunkt gespeichert werden.</li>
@@ -353,7 +354,7 @@
   <div class="card">
     <h3>Szenario-Verwaltung &amp; automatische Hydranten</h3>
     <ul>
-      <li><b>Szenario speichern &amp; laden:</b> Übungen lassen sich benennen, serverseitig dauerhaft speichern, aktualisieren, filtern sowie als JSON-Datei ex- und importieren.</li>
+      <li><b>Szenario speichern &amp; laden</b> (Menü <b>Verwaltung</b>): Übungen lassen sich benennen, serverseitig dauerhaft speichern, aktualisieren, filtern sowie als JSON-Datei ex- und importieren.</li>
       <li><b>Vorschau &amp; Alarm / Bearbeiten:</b> Gespeicherte Szenarien öffnen sich immer im Einsatzdialog. <i>Vorschau &amp; Alarm</i> zeigt die Übersicht mit Kartenvorschau und alarmiert erst nach Klick auf <i>Einsatz alarmieren</i> (bei laufendem Einsatz mit Rückfrage; Aufträge, Fahrzeugstatus und Protokoll beginnen dann neu). <i>Bearbeiten</i> öffnet den Bearbeitungsmodus ohne Alarmierung; Änderungen werden nur im Szenario gespeichert, die laufende Übung bleibt unverändert.</li>
       <li><b>OSM-Hydranten:</b> Beim Laden eines Szenarios fragt die Anwendung automatisch real erfasste Hydranten im Umkreis von 250 Metern über OpenStreetMap ab und platziert sie auf der Karte.</li>
     </ul>
