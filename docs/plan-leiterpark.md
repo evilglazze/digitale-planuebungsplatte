@@ -10,7 +10,7 @@ Eine ausgewählte Drehleiter kann ihren Leiterpark auf der Karte ausfahren und i
 
 - Im Objekt-Inspektor steht unter „Platzbedarf der Drehleiter“ der Knopf „Leiterpark ausfahren“ bzw. „einfahren“, daneben zwei Knöpfe zum Schwenken um 45° nach links und rechts.
 - Ausgefahren wird zunächst in Fahrtrichtung, so wie die Leiter auf dem Fahrzeug liegt. Es gibt acht Stellungen, immer bezogen auf das Fahrzeug.
-- Reichweite 23 m, gemessen ab Drehkranzmitte und maßstäblich gezeichnet.
+- Gezeichnet wird die Nennausladung von 12 m, an der Spitze beschriftet mit „12 m Nennausladung“. Sie zählt ab der äußeren Kante der Abstützung. Ab Drehkranzmitte ist der Leiterpark damit bei der mitgelieferten DLK 14,75 m lang (halbe Breite 1,25 m + Abstützung 1,5 m + 12 m), in allen acht Stellungen gleich.
 - Sichtbar nach derselben Logik wie der Platzbedarf: ab Zoomstufe 20, in 2D und 3D, bei Teilnehmenden, in Wiedergabe und Export. Darunter bleibt die Seitenansicht, die Stellung geht nicht verloren.
 - Solange der Leiterpark ausgefahren ist, bleibt das Fahrzeug stehen, wie mit angeschlossenem Schlauch und auch für die Übungsleitung. Ein Versuch zeigt den Hinweis: „DLK“ hat den Leiterpark ausgefahren. Zuerst einfahren.
 - Anders als beim Schlauch ist auch das Drehen des Fahrzeugs gesperrt, denn es ist abgestützt. Drehgriff und Drehregler sind so lange ausgeblendet bzw. abgeschaltet.
@@ -30,20 +30,21 @@ Eine ausgewählte Drehleiter kann ihren Leiterpark auf der Karte ausfahren und i
 
 ## Prüfung
 
-- Länge 23 m und alle acht Winkel auf der Karte nachmessen, auch bei gedrehtem Fahrzeug, in 3D und beim Teilnehmer.
+- Länge (14,75 m ab Drehkranzmitte, seitlich 12 m ab Abstützung; bei geänderter Breite oder Abstützung entsprechend) und alle acht Winkel auf der Karte nachmessen, auch bei gedrehtem Fahrzeug, in 3D und beim Teilnehmer.
 - Leiterpark und Platzbedarf erscheinen und verschwinden in allen Ansichten gemeinsam.
 - Ausgefahren lässt sich das Fahrzeug weder verschieben noch drehen (2D, 3D, Maus, Finger, direkt am Server), nach dem Einfahren wieder normal.
 - Rechte: fremde Teilnehmende und Beobachtende können nichts verstellen, ungültige Winkel verwirft der Server.
 - Szenario, Neuladen, Debriefing und HTML-Export.
 - Zeichen unter dem Leiterpark bleiben mit Maus und Finger bedienbar.
 
-## Offene Entscheidung
+## Entscheidungen
 
-Die Bezeichnung DLK 23/12 bedeutet 23 m Rettungs**höhe** bei 12 m Ausladung. 23 m waagerecht erreicht eine solche Drehleiter nicht. In der Draufsicht wirkt eine 23 m lange Leiter aber wie die waagerechte Reichweite. Zur Wahl stehen:
-
-1. **23 m mit Markierung bei 12 m (Empfehlung):** Leiterpark wie gewünscht, dazu eine beschriftete Marke „12 m Nennausladung“. So bleibt der Effekt erhalten und niemand lernt etwas Falsches.
-2. Nur 23 m, ohne Markierung.
-3. Nur 12 m, fachlich am strengsten.
+| Frage | Entscheidung |
+|---|---|
+| Reichweite 23 m oder 12 m | 12 m Nennausladung. Bei der DLK 23/12 sind 23 m die Nennrettungshöhe, nicht die waagerechte Reichweite |
+| Messpunkt | Äußerster Punkt der Abstützung ([Nennausladung, Wikipedia-Spiegel](https://de-academic.com/dic.nsf/dewiki/1008859)); an der DIN EN 14043 selbst nicht geprüft |
+| Gleiche Länge in alle Richtungen | Vereinfacht: Länge aus der seitlichen Stellung übernommen. Nach vorn, hinten und schräg liegt die Spitze deshalb nicht genau 12 m vor der Fahrzeugkante |
+| Fahrzeug ausgefahren | Weder verschieben noch drehen |
 
 ## Nicht enthalten
 
