@@ -65,7 +65,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Einsatzdialog: Knöpfe aller drei Schritte in der festen Fußzeile (K-89); manuell getestet und bestätigt
 - [x] Fahrzeugumriss und überarbeitete Oberfläche als Release 0.11 vorbereitet (`v0.11`)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
-- [ ] Drehgriff am Fahrzeug und Abstützbreite der Drehleiter (Etappe B im selben Plan)
+- [ ] Drehgriff am Fahrzeug und Platzbedarf der Drehleiter nach HAUS-Regel (Etappe B in `docs/plan-fahrzeugumriss.md`)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 
 ### 1c. Bedienung
