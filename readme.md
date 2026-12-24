@@ -211,6 +211,7 @@ digitale-planuebungsplatte/
 │   ├── index.html
 │   ├── start.html
 │   ├── map_rendering.js
+│   ├── dialogs.js
 │   ├── poi_features.js
 │   └── debriefing.js
 ├── server/                 # Node.js-Server

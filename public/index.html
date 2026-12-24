@@ -362,13 +362,51 @@
         .ui-input:focus { border-color: #64748b !important; outline: none; box-shadow: 0 0 0 1px rgba(148,163,184,.18); }
         #top-navbar .ui-btn { min-height: 2rem; }
         #drawing-toolbar .tool-btn { min-height: 1.875rem; border-radius: .5rem !important; }
-        /* Tablets: alle Werkzeuge sichtbar statt seitlich abgeschnitten */
-        @media (pointer: coarse) and (min-width: 1024px) {
-            #drawing-toolbar { flex-wrap: wrap; justify-content: center; row-gap: .35rem; width: max-content; }
-            #drawing-toolbar .tool-btn { min-height: 2.25rem; }
+        /* Alle Werkzeuge sichtbar statt seitlich abgeschnitten: Die Leiste bricht um, wenn sie nicht in eine Zeile passt. */
+        @media (min-width: 1024px) { #drawing-toolbar { flex-wrap: wrap; justify-content: center; row-gap: .35rem; } }
+        @media (min-width: 1024px) and (max-width: 1600px) and (pointer: fine) {
+            #drawing-toolbar { gap: .125rem; }
+            #drawing-toolbar .tool-btn { padding-left: .4rem; padding-right: .4rem; }
         }
-        #drawing-toolbar .color-swatch { box-shadow: 0 0 0 1px rgba(148,163,184,.35); }
-        #drawing-toolbar .color-swatch.ring-2 { box-shadow: 0 0 0 2px #f8fafc, 0 0 0 3px rgba(15,23,42,.9); }
+        /* In 3D wird nicht gezeichnet: Farben ausblenden, damit die Leiste einzeilig bleibt */
+        #drawing-toolbar-3d-badge:not(.hidden) ~ .color-swatch, #drawing-toolbar-3d-badge:not(.hidden) ~ div .color-swatch { display: none; }
+        @media (min-width: 1024px) and (pointer: coarse) {
+            #drawing-toolbar .tool-btn { min-height: 2.5rem; }
+            #drawing-toolbar .drawing-toolbar-separator { display: none; }
+        }
+        /* Farbpunkte: kleiner Punkt, aber große Trefferfläche. Den Punkt zeichnet ::before in der Hintergrundfarbe des Knopfes. */
+        #drawing-toolbar .color-swatch { width: 1.75rem; height: 1.75rem; display: flex; align-items: center; justify-content: center; background: transparent; box-shadow: none; transform: none; }
+        #drawing-toolbar .color-swatch::before { content: ''; width: 1rem; height: 1rem; border-radius: 999px; background: var(--swatch); box-shadow: 0 0 0 1px rgba(148,163,184,.35); }
+        #drawing-toolbar .color-swatch.ring-2::before { box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #f8fafc; }
+        #btn-undo-draw, #btn-clear-draw { min-width: 1.75rem; display: inline-flex; align-items: center; justify-content: center; }
+        #btn-clear-draw { margin-left: .75rem; }
+        #drawing-toolbar { width: max-content; }
+        #zone-tool-menu .tool-btn { width: 100%; min-height: 2.25rem; border-radius: .5rem !important; }
+        .timer-btn { min-width: 1.75rem; min-height: 1.75rem; display: inline-flex; align-items: center; justify-content: center; }
+        @media (pointer: coarse) {
+            .timer-btn, #drawing-toolbar .color-swatch, #btn-undo-draw, #btn-clear-draw { min-width: 2.5rem; min-height: 2.5rem; }
+            #zone-tool-menu .tool-btn, .header-menu-panel .ui-btn { min-height: 2.75rem; }
+        }
+        /* Einheitliches × aller Dialoge, siehe dialogs.js */
+        .dialog-panel { position: relative; }
+        .dialog-panel > :first-child { padding-right: 4rem !important; }
+        .dialog-close {
+            position: absolute;
+            top: .7rem;
+            right: .8rem;
+            z-index: 5;
+            width: 2.25rem;
+            height: 2.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #475569;
+            border-radius: .5rem;
+            background: #1e293b;
+            color: #e2e8f0;
+        }
+        .dialog-close:hover, .dialog-close:focus-visible { background: #334155; color: #fff; }
+        @media (pointer: coarse) { .dialog-close { width: 2.5rem; height: 2.5rem; top: .5rem; } }
         /* UI-6: rein visuelle Gruppierung der Zeichenwerkzeugleiste. */
         #drawing-toolbar .drawing-toolbar-separator {
             width: 1px;
@@ -460,7 +498,6 @@
             background: #020617;
             box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
         }
-        .header-menu-title { margin: .35rem .5rem .25rem; color: #94a3b8; font-size: .625rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
         .header-menu-panel .ui-btn {
             width: 100%;
             min-height: 2.25rem;
@@ -512,8 +549,6 @@
         }
         .inspector-section-situation { border-color: rgba(180, 83, 9, 0.42); }
         .inspector-section-vehicles { border-color: rgba(3, 105, 161, 0.45); }
-        .inspector-tools-zone { background: rgba(15, 23, 42, 0.56); }
-        .inspector-tools-zone #btn-export-png-quick { width: 100%; }
         .inspector-danger-zone,
         .inspector-finish-zone {
             padding: 0.65rem;
@@ -735,26 +770,35 @@
             body[data-mobile-view="dispatch"] #left-sidebar {
                 display: none !important;
             }
-            .panel-toggle { display: none !important; }
+            .panel-handle { display: none !important; }
         }
-        /* Seitenleisten einklappen (ab 1024 px): Zustand als left-collapsed/right-collapsed am body, siehe initSidePanels(). */
-        .panel-strip {
-            display: none;
-            width: 2.75rem;
-            flex-shrink: 0;
-            flex-direction: column;
+        /* Seitenleisten einklappen (ab 1024 px): Zustand als left-collapsed/right-collapsed am body, siehe initSidePanels().
+           Je eine Lasche sitzt spiegelgleich an der Kante zwischen Leiste und Karte. */
+        .panel-handle {
+            position: absolute;
+            top: 50%;
+            z-index: 37;
+            width: 1.25rem;
+            height: 3.75rem;
+            display: flex;
             align-items: center;
-            gap: .8rem;
-            padding-top: .65rem;
-            z-index: 30;
-            background: #0f172a;
+            justify-content: center;
+            transform: translateY(-50%);
+            border: 1px solid #475569;
+            background: #1e293b;
             color: #cbd5e1;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .4);
         }
-        .panel-strip:hover { background: #1e293b; }
-        .panel-strip span { writing-mode: vertical-rl; font-size: .69rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .panel-handle:hover { background: #334155; color: #fff; }
+        .panel-handle::after { content: ''; position: absolute; inset: -.5rem 0; } /* größere Trefferfläche */
+        #btn-panel-left { left: 18rem; border-left: 0; border-radius: 0 .6rem .6rem 0; }
+        #btn-panel-right { right: 20rem; border-right: 0; border-radius: .6rem 0 0 .6rem; }
+        body.left-collapsed #btn-panel-left { left: 0; }
+        body.right-collapsed:not(.inspector-peek) #btn-panel-right { right: 0; }
+        body.left-collapsed #btn-panel-left svg, body.right-collapsed:not(.inspector-peek) #btn-panel-right svg { transform: rotate(180deg); }
+        @media (pointer: coarse) { .panel-handle { width: 1.75rem; height: 4.5rem; } }
         @media (min-width: 1024px) {
             body.left-collapsed #left-sidebar, body.right-collapsed:not(.inspector-peek) #right-inspector { display: none; }
-            body.left-collapsed #btn-expand-left, body.right-collapsed #btn-expand-right { display: flex; }
             /* Vorübergehend über der Karte, damit sie sich beim Antippen eines Zeichens nicht verschiebt. */
             body.right-collapsed.inspector-peek #right-inspector { position: absolute; right: 0; top: 0; bottom: 0; z-index: 36; }
             #map-hud { right: calc(var(--map-switch-width, 0px) + 1.5rem); }
@@ -763,10 +807,12 @@
         /* Kleinere Notebooks: Kopfbereich in einer Zeile halten */
         @media (min-width: 1024px) and (max-width: 1439px) {
             .header-primary-row, .header-groups, .header-secondary-group { gap: .25rem; }
+            .header-primary-row .ui-btn, #btn-fog-mode { font-size: .7rem; }
             .header-groups .ui-btn:not(.ui-btn-compact), #btn-fog-mode { padding-left: .5rem; padding-right: .5rem; }
-            .header-menu > .ui-btn [data-lucide="chevron-down"] { display: none; }
+            .header-menu > .ui-btn [data-lucide="chevron-down"], .header-wide { display: none; }
+            #btn-open-student-window { text-transform: capitalize; }
         }
-        body.presentation-mode .panel-strip, body.observer-mode .panel-strip { display: none !important; }
+        body.presentation-mode .panel-handle, body.observer-mode .panel-handle, body.presentation-mode #zone-tool-menu, body.observer-mode #zone-tool-menu { display: none !important; }
 
         /* UI-8: Teilnehmer- und Observeransicht visuell an das gemeinsame Designfundament angleichen. */
         body.student-window-mode,
@@ -1114,7 +1160,7 @@
                     <div class="trainer-only flex items-center gap-1 shrink-0">
 <button class="bg-indigo-800/80 hover:bg-indigo-700 border border-indigo-400/50 text-indigo-100 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition ui-btn ui-btn-secondary" id="btn-open-student-window" title="Teilnehmeransicht in einem separaten Beobachtungsfenster öffnen" type="button">
 <i class="w-3.5 h-3.5 text-indigo-300" data-lucide="external-link"></i>
-<span class="hidden sm:inline">Teilnehmer beobachten</span>
+<span class="hidden sm:inline"><span class="header-wide">Teilnehmer </span>beobachten</span>
 <span class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="student-sync-dot" title="Beobachtungsfenster verbunden"></span>
 </button>
 <button class="bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-400/50 text-emerald-100 p-1.5 rounded-lg transition ui-btn ui-btn-compact" id="btn-sync-student-camera" title="Aktuellen Kartenausschnitt &amp; Zoom auf das Teilnehmer-Fenster übertragen" type="button">
@@ -1137,23 +1183,31 @@
 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
 <span>TEILNEHMER-ANSICHT</span>
 </div>
-                    <button class="hidden bg-slate-800 hover:bg-slate-700 border border-emerald-500/60 text-emerald-200 px-2.5 py-1.5 rounded-lg text-xs font-bold items-center gap-1.5 transition shrink-0" id="btn-help-student" title="Hilfe für Teilnehmer in einem neuen Fenster öffnen" type="button">
+                <div class="header-menu hidden" id="header-student-help-menu">
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" type="button" aria-expanded="false">
 <i class="w-3.5 h-3.5" data-lucide="circle-help"></i>
 <span>Hilfe</span>
-</button>
-                    <button class="hidden bg-slate-800 hover:bg-slate-700 border border-amber-500/60 text-amber-200 px-2.5 py-1.5 rounded-lg text-xs font-bold items-center gap-1.5 transition shrink-0" id="btn-manual-student" title="Benutzerhandbuch als PDF in einem neuen Browsertab öffnen" type="button">
-<i class="w-3.5 h-3.5" data-lucide="book-open"></i>
-<span>Handbuch</span>
-</button>
-                </div>
-                <div class="header-menu trainer-only" id="header-admin-menu">
-                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" type="button" aria-expanded="false">
-<i class="w-3.5 h-3.5" data-lucide="settings"></i>
-<span>Verwaltung</span>
 <i class="w-3.5 h-3.5" data-lucide="chevron-down"></i>
 </button>
                     <div class="header-menu-panel hidden">
-                        <div class="header-menu-title">Szenario</div>
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-emerald-500/60 text-emerald-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn" id="btn-help-student" title="Hilfe für Teilnehmer in einem neuen Fenster öffnen" type="button">
+<i class="w-3.5 h-3.5" data-lucide="circle-help"></i>
+<span>Hilfe</span>
+</button>
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-amber-500/60 text-amber-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn" id="btn-manual-student" title="Benutzerhandbuch als PDF in einem neuen Browsertab öffnen" type="button">
+<i class="w-3.5 h-3.5" data-lucide="book-open"></i>
+<span>Handbuch</span>
+</button>
+                    </div>
+                </div>
+                </div>
+                <div class="header-menu trainer-only" id="header-scenario-menu">
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" type="button" aria-expanded="false">
+<i class="w-3.5 h-3.5" data-lucide="map"></i>
+<span>Szenario</span>
+<i class="w-3.5 h-3.5" data-lucide="chevron-down"></i>
+</button>
+                    <div class="header-menu-panel hidden">
                     <button class="trainer-only bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-secondary" id="btn-open-load-modal" title="Vorbereitete Übungsszenarien laden" type="button">
 <i class="w-3.5 h-3.5" data-lucide="folder-open"></i>
 <span>Szenario laden</span>
@@ -1162,7 +1216,15 @@
 <i class="w-3.5 h-3.5" data-lucide="save"></i>
 <span>Szenario speichern</span>
 </button>
-                        <div class="header-menu-title">Stammdaten</div>
+                    </div>
+                </div>
+                <div class="header-menu trainer-only" id="header-admin-menu">
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" type="button" aria-expanded="false">
+<i class="w-3.5 h-3.5" data-lucide="settings"></i>
+<span>Verwaltung</span>
+<i class="w-3.5 h-3.5" data-lucide="chevron-down"></i>
+</button>
+                    <div class="header-menu-panel hidden">
                     <button class="trainer-only bg-indigo-700 hover:bg-indigo-600 border border-indigo-400/50 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-admin" id="btn-open-organization" title="Fahrzeuge, Einheiten und Einsatzleitung verwalten" type="button">
 <i class="w-3.5 h-3.5" data-lucide="network"></i>
 <span>Einheiten &amp; Führung</span>
@@ -1191,7 +1253,6 @@
 <i class="w-3.5 h-3.5" data-lucide="chevron-down"></i>
 </button>
                     <div class="header-menu-panel hidden">
-                        <div class="header-menu-title">Nachschlagen</div>
                     <button class="trainer-only bg-slate-800 hover:bg-slate-700 border border-sky-500/60 text-sky-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" id="btn-help-trainer" title="Hilfe für Übungsleiter in einem neuen Fenster öffnen" type="button">
 <i class="w-3.5 h-3.5" data-lucide="circle-help"></i>
 <span>Hilfe</span>
@@ -1255,14 +1316,14 @@
             <!-- Ausbildungs-Parameter: Einsatz-Timer, Windrichtung & Wetter -->
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 <!-- Einsatz-Timer HUD -->
-                <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 px-2.5 py-1 rounded-lg">
+                <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 px-2.5 rounded-lg">
                     <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400"></i>
                     <span id="scenario-timer" class="font-mono text-xs font-bold text-amber-300 w-16 text-center">00:00:00</span>
-                    <button id="btn-timer-toggle" type="button" title="Einsatzzeit starten/pausieren" class="trainer-only p-0.5 hover:bg-slate-700 rounded text-slate-300">
+                    <button id="btn-timer-toggle" type="button" title="Einsatzzeit starten/pausieren" class="trainer-only timer-btn hover:bg-slate-700 rounded text-slate-300">
                         <i id="timer-play-icon" data-lucide="play" class="w-3 h-3"></i>
                     </button>
-                    <button id="btn-timer-speed" type="button" title="Zeitfaktor (1x / 5x / 15x)" class="trainer-only text-[10px] font-mono bg-slate-700 hover:bg-slate-600 px-1.5 py-0.5 rounded text-slate-200 font-bold">1x</button>
-                    <button id="btn-timer-reset" type="button" title="Timer zurücksetzen" class="trainer-only p-0.5 hover:bg-slate-700 rounded text-slate-400">
+                    <button id="btn-timer-speed" type="button" title="Zeitfaktor (1x / 5x / 15x)" class="trainer-only timer-btn text-[10px] font-mono bg-slate-700 hover:bg-slate-600 px-1.5 py-0.5 rounded text-slate-200 font-bold">1x</button>
+                    <button id="btn-timer-reset" type="button" title="Timer zurücksetzen" class="trainer-only timer-btn hover:bg-slate-700 rounded text-slate-400">
                         <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
                     </button>
                 </div>
@@ -1307,14 +1368,11 @@
     <div class="flex-1 flex overflow-hidden relative">
 
         <!-- LINKE SIDEBAR: TAKTISCHE ZEICHEN BIBLIOTHEK -->
-        <button id="btn-expand-left" type="button" class="panel-toggle panel-strip border-r border-slate-700/80" title="Leiste mit taktischen Zeichen ausklappen">
-            <i data-lucide="chevrons-right" class="w-4 h-4"></i><span>Taktische Zeichen</span>
-        </button>
         <aside id="left-sidebar" class="w-72 bg-slate-900/95 border-r border-slate-700/80 flex flex-col z-30 shrink-0 shadow-2xl">
             <div class="symbol-library-header">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Taktische Zeichen</span>
-                    <span class="flex items-center gap-2"><span class="text-[10px] text-slate-500">Tippen / Ziehen</span><button id="btn-collapse-left" type="button" title="Leiste einklappen" aria-label="Leiste einklappen" class="panel-toggle bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 p-1.5 rounded-lg shrink-0 ui-btn ui-btn-compact"><i data-lucide="chevrons-left" class="w-3.5 h-3.5"></i></button></span>
+                    <span class="text-[10px] text-slate-500">Tippen / Ziehen</span>
                 </div>
                 <div class="symbol-search-wrap">
                     <i data-lucide="search" class="symbol-search-icon"></i>
@@ -1359,7 +1417,7 @@
                     </div>
                     <div class="flex gap-1">
                         <input id="inp-home-station-addr" type="text" placeholder="Neue Adresse oder Lat, Lng..." class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-red-500">
-                        <button id="btn-set-home-by-addr" type="button" title="Adresse suchen & als Startpunkt speichern" class="bg-red-600 hover:bg-red-500 text-white px-2 py-1 rounded text-[10px] font-bold shrink-0">Setzen</button>
+                        <button id="btn-set-home-by-addr" type="button" title="Adresse suchen & als Startpunkt speichern" class="bg-sky-600 hover:bg-sky-500 text-white px-2 py-1 rounded text-[10px] font-bold shrink-0">Setzen</button>
                         <button id="btn-set-home-from-map" type="button" title="Aktuelle Kartenmitte als Startpunkt & Gerätehaus speichern" class="bg-slate-800 hover:bg-sky-700 border border-slate-600 text-sky-300 px-1.5 py-1 rounded text-[10px] font-bold shrink-0">
                             <i data-lucide="crosshair" class="w-3 h-3"></i>
                         </button>
@@ -1496,6 +1554,19 @@
                 <button id="btn-measure-close" type="button" title="Messen beenden (Esc)" class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ui-btn disabled:opacity-40"><i data-lucide="x" class="w-3.5 h-3.5"></i><span>Beenden</span></button>
             </div>
 
+            <!-- Auswahl der Bereichsarten; außerhalb der Werkzeugleiste, weil diese seitlich rollt -->
+            <div id="zone-tool-menu" class="hidden absolute z-[75] w-48 bg-slate-950 border border-slate-600 rounded-xl p-1.5 shadow-2xl">
+                <button type="button" data-tool="work_zone" title="Arbeitsbereich (Rot, ca. 5 m) aufziehen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
+                    <i data-lucide="circle-dot" class="w-3.5 h-3.5 text-red-400"></i><span>Arbeitsbereich</span>
+                </button>
+                <button type="button" data-tool="cordon" title="Absperrbereich (Gelb, ca. 10 m) aufziehen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
+                    <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-yellow-400"></i><span>Absperrbereich</span>
+                </button>
+                <button type="button" data-tool="outer_zone" title="Äußerer Bereich (Grün, ab 30 m) aufziehen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
+                    <i data-lucide="circle-dashed" class="w-3.5 h-3.5 text-green-400"></i><span>Äußerer Bereich</span>
+                </button>
+            </div>
+
             <!-- UNTERE ZEICHEN-WERKZEUGLEISTE -->
             <div id="drawing-toolbar" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 backdrop-blur border border-slate-700/90 rounded-2xl px-2 py-1.5 shadow-2xl flex items-center gap-1 max-w-[96%] overflow-x-auto">
                 <span id="drawing-toolbar-3d-badge" class="hidden shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-cyan-200 bg-cyan-950/90 border border-cyan-600/60 px-2 py-1 rounded-lg whitespace-nowrap" title="Zeichnen ist nur in der 2D-Ansicht möglich">3D · Nur Auswahl</span>
@@ -1516,14 +1587,8 @@
                     <i data-lucide="move-up-right" class="w-3.5 h-3.5 text-amber-400"></i><span>Pfeil</span>
                 </button>
                 <span class="drawing-toolbar-separator" aria-hidden="true"></span>
-                <button type="button" data-tool="work_zone" title="Arbeitsbereich (Rot, ca. 5 m) aufziehen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
-                    <i data-lucide="circle-dot" class="w-3.5 h-3.5 text-red-400"></i><span>Arbeitsbereich</span>
-                </button>
-                <button type="button" data-tool="cordon" title="Absperrbereich (Gelb, ca. 10 m) aufziehen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
-                    <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-yellow-400"></i><span>Absperrbereich</span>
-                </button>
-                <button type="button" data-tool="outer_zone" title="Äußerer Bereich (Grün, ab 30 m) aufziehen" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
-                    <i data-lucide="circle-dashed" class="w-3.5 h-3.5 text-green-400"></i><span>Äußerer Bereich</span>
+                <button type="button" id="btn-zone-tools" title="Arbeits-, Absperr- oder äußeren Bereich aufziehen" aria-expanded="false" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
+                    <i data-lucide="circle-dashed" class="w-3.5 h-3.5 text-green-400"></i><span>Bereich</span><i data-lucide="chevron-up" class="w-3 h-3"></i>
                 </button>
                 <span class="drawing-toolbar-separator" aria-hidden="true"></span>
                 <button type="button" data-tool="pen" title="Freihand-Skizze" class="tool-btn text-slate-300 hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
@@ -1537,11 +1602,11 @@
 
                 <!-- Farbauswahl -->
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-color="#EF4444" class="color-swatch w-4 h-4 rounded-full bg-red-500 ring-2 ring-white scale-110 transition"></button>
-                    <button type="button" data-color="#0EA5E9" class="color-swatch w-4 h-4 rounded-full bg-sky-500 transition"></button>
-                    <button type="button" data-color="#F59E0B" class="color-swatch w-4 h-4 rounded-full bg-amber-500 transition"></button>
-                    <button type="button" data-color="#22C55E" class="color-swatch w-4 h-4 rounded-full bg-green-500 transition"></button>
-                    <button type="button" data-color="#F8FAFC" class="color-swatch w-4 h-4 rounded-full bg-slate-100 transition"></button>
+                    <button type="button" data-color="#EF4444" class="color-swatch ring-2 ring-white scale-110 transition" style="--swatch:#EF4444"></button>
+                    <button type="button" data-color="#0EA5E9" class="color-swatch transition" style="--swatch:#0EA5E9"></button>
+                    <button type="button" data-color="#F59E0B" class="color-swatch transition" style="--swatch:#F59E0B"></button>
+                    <button type="button" data-color="#22C55E" class="color-swatch transition" style="--swatch:#22C55E"></button>
+                    <button type="button" data-color="#F8FAFC" class="color-swatch transition" style="--swatch:#F8FAFC"></button>
                 </div>
 
                 <span class="drawing-toolbar-separator" aria-hidden="true"></span>
@@ -1559,7 +1624,7 @@
         <aside id="right-inspector" class="w-80 bg-slate-900/95 border-l border-slate-700/80 flex flex-col z-30 shrink-0 shadow-2xl">
             <div class="p-2.5 border-b border-slate-800 flex items-center justify-between">
                 <span id="inspector-header-title" class="text-xs font-bold uppercase tracking-wider text-slate-300">Einsatz & Lage</span>
-                <span class="flex items-center gap-2"><span id="token-count-badge" class="text-[10px] font-mono bg-slate-800 border border-slate-700 px-2 py-0.5 rounded text-slate-300 ui-badge whitespace-nowrap">0 Zeichen</span><button id="btn-collapse-right" type="button" title="Leiste einklappen" aria-label="Leiste einklappen" class="panel-toggle bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 p-1.5 rounded-lg shrink-0 ui-btn ui-btn-compact"><i data-lucide="chevrons-right" class="w-3.5 h-3.5"></i></button></span>
+                <span id="token-count-badge" class="text-[10px] font-mono bg-slate-800 border border-slate-700 px-2 py-0.5 rounded text-slate-300 ui-badge whitespace-nowrap">0 Zeichen</span>
             </div>
 
             <!-- ANSICHT 1: EINSATZDATEN & SZENARIO-VORBEREITUNG -->
@@ -1638,20 +1703,6 @@
 </div>
                     </div>
                 </section>
-                <section class="trainer-only inspector-section inspector-tools-zone">
-                    <div class="inspector-section-title"><i data-lucide="wrench" class="w-3.5 h-3.5 text-slate-400"></i><span>Werkzeuge</span></div>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button class="bg-sky-700 hover:bg-sky-600 text-white py-2 px-2.5 rounded-lg font-bold flex items-center justify-center gap-1.5 transition ui-btn" id="btn-sidebar-save" type="button">
-<i class="w-3.5 h-3.5" data-lucide="save"></i> Speichern
-                    </button>
-                        <button class="bg-emerald-700 hover:bg-emerald-600 text-white py-2 px-2.5 rounded-lg font-bold flex items-center justify-center gap-1.5 transition ui-btn" id="btn-sidebar-load" type="button">
-<i class="w-3.5 h-3.5" data-lucide="folder-open"></i> Laden
-                    </button>
-                        <div class="col-span-2"><button class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 py-2 px-2.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition ui-btn ui-btn-secondary" id="btn-export-png-quick" type="button">
-<i class="w-3.5 h-3.5 text-amber-400" data-lucide="camera"></i> PNG-Bild
-                    </button></div>
-                    </div>
-                </section>
                 <section class="trainer-only inspector-danger-zone">
                     <div class="inspector-zone-label">Gefahrenbereich</div>
                     <button class="bg-red-950/70 hover:bg-red-900 border border-red-800/60 text-red-200 py-2 px-2.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition ui-btn" id="btn-clear-all-board" type="button">
@@ -1725,9 +1776,8 @@
                 </div>
             </div>
         </aside>
-        <button id="btn-expand-right" type="button" class="panel-toggle panel-strip border-l border-slate-700/80" title="Leiste mit Einsatz und Lage ausklappen">
-            <i data-lucide="chevrons-left" class="w-4 h-4"></i><span>Einsatz &amp; Lage</span>
-        </button>
+        <button id="btn-panel-left" type="button" class="panel-handle"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+        <button id="btn-panel-right" type="button" class="panel-handle"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
     </div>
 
     <!-- RESPONSIVE MOBILE/TABLET NAVIGATION (< 1024px) -->
@@ -1875,7 +1925,7 @@
                         <label class="block font-bold text-slate-300 mb-1">Einsatzadresse</label>
                         <div class="flex gap-1.5">
                             <input id="nm-address" type="text" placeholder="z.B. Beispielstraße 1, Musterstadt" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input">
-                            <button id="btn-nm-search-addr" type="button" class="bg-red-600 hover:bg-red-500 text-white px-3 rounded-xl text-xs font-bold shrink-0">Suchen</button>
+                            <button id="btn-nm-search-addr" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-3 rounded-xl text-xs font-bold shrink-0">Suchen</button>
                         </div>
                     </div>
 
@@ -1984,7 +2034,7 @@
                   <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-sky-600 flex items-center justify-center font-extrabold">3</span><div><h3 id="nm-review-heading" class="text-base font-extrabold text-white">Übersicht & Auslösen</h3><p class="text-xs text-slate-400">Prüfe die vorbereitete Ausgangslage vor der Alarmierung.</p></div></div>
                   <div id="nm-review-content" class="mt-4 grid sm:grid-cols-2 gap-3"></div>
                   <div class="mt-3"><div class="text-[9px] uppercase font-extrabold text-sky-300 mb-1">Kartenvorschau (schreibgeschützt)</div><div id="nm-review-map" class="w-full h-72 rounded-xl border border-slate-700 overflow-hidden bg-slate-950"></div><p id="nm-review-map-info" class="mt-1 text-[11px] text-slate-400"></p></div>
-                  <div class="mt-4 flex flex-wrap justify-between gap-2"><button id="btn-nm-review-back" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-4 py-2.5 rounded-xl text-xs font-bold">Zurück zur Bearbeitung</button><div class="flex flex-wrap gap-2"><button id="btn-nm-review-save" type="button" class="bg-sky-700 hover:bg-sky-600 border border-sky-500/60 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i>Einsatz als Szenario speichern</button><button id="btn-nm-review-alarm" type="button" class="bg-red-600 hover:bg-red-500 px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2"><i data-lucide="siren" class="w-4 h-4"></i>Einsatz alarmieren</button></div></div>
+                  <div class="mt-4 flex flex-wrap justify-between gap-2"><button id="btn-nm-review-back" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-4 py-2.5 rounded-xl text-xs font-bold">Zurück zur Bearbeitung</button><div class="flex flex-wrap gap-2"><button id="btn-nm-review-save" type="button" class="bg-sky-700 hover:bg-sky-600 border border-sky-500/60 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i>Einsatz als Szenario speichern</button><button id="btn-nm-review-alarm" type="button" class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2"><i data-lucide="siren" class="w-4 h-4"></i>Einsatz alarmieren</button></div></div>
                 </div>
               </section>
             </div>
@@ -2011,7 +2061,7 @@
 
                     <button type="button" id="btn-nm-next" class="bg-sky-600 hover:bg-sky-500 border border-sky-400/50 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ui-btn ui-btn-large"><span>Weiter: Lage verfeinern</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>
                     <button type="button" id="btn-nm-alarm"
-                        class="hidden bg-red-600 hover:bg-red-500 border border-red-400/50 text-white px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-red-950/70 transition ui-btn ui-btn-large ui-btn-primary">
+                        class="hidden bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-white px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-emerald-950/70 transition ui-btn ui-btn-large ui-btn-primary">
                         <i data-lucide="siren" class="w-4 h-4"></i>
                         <span>Direkt alarmieren</span>
                     </button>
@@ -2061,7 +2111,7 @@
                 </div>
             </div>
             <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
-                <button id="btn-send-vehicle-status" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold text-white disabled:opacity-40 ui-btn ui-btn-large">Status senden</button>
+                <button id="btn-send-vehicle-status" type="button" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-xs font-bold text-white disabled:opacity-40 ui-btn ui-btn-large">Status senden</button>
                 <button id="btn-cancel-vehicle-status" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 ui-btn ui-btn-large ui-btn-secondary">Abbrechen</button>
             </div>
         </div>
@@ -2093,7 +2143,7 @@
             <div id="student-realarm-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto"></div>
             <div class="px-5 py-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
                 <button id="btn-cancel-realarm" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-xl text-xs font-bold ui-btn ui-btn-large ui-btn-secondary">Abbrechen</button>
-                <button id="btn-confirm-realarm" type="button" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl text-xs font-extrabold ui-btn ui-btn-large">Nachalarm auslösen</button>
+                <button id="btn-confirm-realarm" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-extrabold ui-btn ui-btn-large">Nachalarm auslösen</button>
             </div>
         </div>
     </div>
@@ -2118,7 +2168,7 @@
                 <div id="control-center-recipient-box" class="hidden border-t border-slate-700 pt-3"><div class="text-xs font-bold text-slate-300 mb-2">Empfänger auswählen</div><div id="control-center-recipient-list" class="max-h-48 overflow-y-auto space-y-2"></div></div>
             </div>
             <textarea id="control-center-message-text" rows="6" maxlength="1000" placeholder="Meldung eingeben …" class="w-full bg-slate-950 border border-slate-600 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-violet-400"></textarea>
-            <div class="flex justify-end gap-2 mt-4"><button id="btn-cancel-control-center-message" type="button" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm font-bold">Abbrechen</button><button id="btn-send-control-center-message" type="button" class="bg-violet-700 hover:bg-violet-600 px-4 py-2 rounded-lg text-sm font-bold text-white">Meldung senden</button></div>
+            <div class="flex justify-end gap-2 mt-4"><button id="btn-cancel-control-center-message" type="button" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm font-bold">Abbrechen</button><button id="btn-send-control-center-message" type="button" class="bg-sky-700 hover:bg-sky-600 px-4 py-2 rounded-lg text-sm font-bold text-white">Meldung senden</button></div>
         </div>
     </div>
 
@@ -2144,7 +2194,7 @@
             <div class="flex items-center gap-3 mb-4"><div class="p-3 rounded-xl bg-violet-900 text-violet-200"><i data-lucide="radio" class="w-6 h-6"></i></div><div><div class="text-xs font-bold uppercase tracking-widest text-violet-300">Leitstelle</div><h2 class="text-xl font-black text-white">Neue Meldung</h2></div></div>
             <div id="student-control-center-message-text" class="bg-slate-950 border border-slate-700 rounded-xl p-4 text-base text-slate-100 whitespace-pre-wrap"></div>
             <div id="student-control-center-message-time" class="mt-2 text-right text-xs font-mono text-slate-500"></div>
-            <button id="btn-confirm-control-center-message" type="button" class="mt-5 w-full bg-violet-700 hover:bg-violet-600 px-4 py-3 rounded-xl text-sm font-black text-white">Meldung bestätigen</button>
+            <button id="btn-confirm-control-center-message" type="button" class="mt-5 w-full bg-emerald-700 hover:bg-emerald-600 px-4 py-3 rounded-xl text-sm font-black text-white">Meldung bestätigen</button>
         </div>
     </div>
 
@@ -2207,7 +2257,7 @@
                             <h3 class="text-xs font-extrabold text-cyan-200 uppercase tracking-wide">Gespeicherte Fahrzeugtypen</h3>
                             <p id="vehicle-types-count" class="text-[11px] text-slate-400">Noch nicht geladen</p>
                         </div>
-                        <button id="btn-new-vehicle-type" type="button" class="bg-emerald-700 hover:bg-emerald-600 border border-emerald-400/50 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5">
+                        <button id="btn-new-vehicle-type" type="button" class="bg-sky-700 hover:bg-sky-600 border border-sky-400/50 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5">
                             <i data-lucide="plus" class="w-4 h-4"></i> Neuer Fahrzeugtyp
                         </button>
                     </div>
@@ -2266,7 +2316,7 @@
                         <div id="vehicle-type-form-error" class="hidden rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
                         <div class="flex justify-end gap-2">
                             <button id="btn-cancel-vehicle-type" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Abbrechen</button>
-                            <button id="btn-save-vehicle-type" type="submit" class="bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i> Speichern</button>
+                            <button id="btn-save-vehicle-type" type="submit" class="bg-sky-700 hover:bg-sky-600 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i> Speichern</button>
                         </div>
                     </form>
                     <div id="vehicle-type-delete-confirm" class="hidden space-y-3">
@@ -2302,7 +2352,7 @@
             </nav>
             <div class="grid grid-cols-1 lg:grid-cols-[minmax(260px,0.8fr)_minmax(360px,1.2fr)] flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
                 <section class="border-b lg:border-b-0 lg:border-r border-slate-700 flex flex-col min-h-[260px] lg:min-h-0">
-                    <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-700 shrink-0"><div><h3 class="font-bold text-sm">Gespeicherte Zeichen</h3><p id="tactical-symbol-list-count" class="text-[11px] text-slate-400"></p></div><button id="btn-new-tactical-symbol" type="button" class="bg-violet-700 hover:bg-violet-600 px-3 py-2 rounded-lg text-xs font-bold flex gap-1 items-center"><i data-lucide="plus" class="w-4 h-4"></i>Neu</button></div>
+                    <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-700 shrink-0"><div><h3 class="font-bold text-sm">Gespeicherte Zeichen</h3><p id="tactical-symbol-list-count" class="text-[11px] text-slate-400"></p></div><button id="btn-new-tactical-symbol" type="button" class="bg-sky-700 hover:bg-sky-600 px-3 py-2 rounded-lg text-xs font-bold flex gap-1 items-center"><i data-lucide="plus" class="w-4 h-4"></i>Neu</button></div>
                     <div id="tactical-symbol-list-error" class="hidden m-3 rounded-lg border border-red-500/60 bg-red-950/40 px-3 py-2 text-xs text-red-200" role="alert"></div>
                     <div id="tactical-symbol-list" class="overflow-y-auto p-3 space-y-2 max-h-[42vh] lg:max-h-none lg:flex-1"></div>
                 </section>
@@ -4670,6 +4720,21 @@
             if (in3d && state.activeTool !== 'select') setActiveTool('select');
         }
 
+        // „Bereich“ in der Werkzeugleiste klappt die drei Bereichsarten auf.
+        function initZoneTools() {
+            const button = document.getElementById('btn-zone-tools'), menu = document.getElementById('zone-tool-menu');
+            const toggle = open => {
+                menu.classList.toggle('hidden', !open);
+                button.setAttribute('aria-expanded', String(open));
+                if (!open) return;
+                const board = document.getElementById('board-container').getBoundingClientRect(), at = button.getBoundingClientRect();
+                menu.style.left = `${Math.max(8, Math.min(board.width - menu.offsetWidth - 8, at.left - board.left))}px`;
+                menu.style.bottom = `${board.bottom - at.top + 8}px`;
+            };
+            document.addEventListener('click', event => toggle(button.contains(event.target) && menu.classList.contains('hidden')));
+            document.addEventListener('keydown', event => { if (event.key === 'Escape') toggle(false); });
+        }
+
         function setActiveTool(toolName) {
             if (state.view3dActive && toolName !== 'select') {
                 showToast('Zeichnen ist nur in der 2D-Ansicht möglich.', 'info');
@@ -4702,8 +4767,9 @@
                 }
             }
             renderMeasure();
+            const zoneActive = !!document.querySelector(`#zone-tool-menu [data-tool="${toolName}"]`);
             document.querySelectorAll('.tool-btn').forEach(btn => {
-                if (btn.dataset.tool === toolName) {
+                if (btn.dataset.tool === toolName || (zoneActive && btn.id === 'btn-zone-tools')) {
                     btn.classList.add('active', 'bg-red-600', 'text-white');
                     btn.classList.remove('text-slate-300', 'hover:bg-slate-800');
                 } else {
@@ -5586,6 +5652,7 @@
             state.missionSavePreviousScenarioContext = null;
             applyMissionDraftModeUi();
             document.getElementById('save-scenario-modal').classList.add('hidden');
+            window.planDialogs.saved('new-mission-modal');
             showToast(`Szenario „${title}“ ${isOverwrite ? 'überschrieben' : 'gespeichert'} (${formatGermanDateTime(scenarioObj.lastSavedAt)}). Die laufende Übung bleibt unverändert.`, 'success');
         }
 
@@ -7747,7 +7814,13 @@
             const key = `ffw_side_panels_v1_${state.isStudentWindow ? 'student' : 'trainer'}`;
             let collapsed = {};
             try { collapsed = JSON.parse(localStorage.getItem(key)) || {}; } catch (_) {}
-            const apply = () => ['left', 'right'].forEach(side => document.body.classList.toggle(`${side}-collapsed`, collapsed[side] === true));
+            const apply = () => ['left', 'right'].forEach(side => {
+                document.body.classList.toggle(`${side}-collapsed`, collapsed[side] === true);
+                const handle = document.getElementById(`btn-panel-${side}`);
+                handle.title = collapsed[side] ? 'Leiste ausklappen' : 'Leiste einklappen';
+                handle.setAttribute('aria-label', `${side === 'left' ? 'Taktische Zeichen' : 'Einsatz und Lage'}: ${handle.title}`);
+                handle.setAttribute('aria-expanded', String(!collapsed[side]));
+            });
             const refit = () => {
                 if (state.mapAvailable && state.map) state.map.invalidateSize();
                 renderTacticalGrid();
@@ -7762,8 +7835,8 @@
                 refit();
             };
             ['left', 'right'].forEach(side => {
-                document.getElementById(`btn-collapse-${side}`).addEventListener('click', () => set(side, true));
-                document.getElementById(`btn-expand-${side}`).addEventListener('click', () => set(side, false));
+                // Zeigt die rechte Leiste nur vorübergehend ein Zeichen, schließt die Lasche sie wieder.
+                document.getElementById(`btn-panel-${side}`).addEventListener('click', () => set(side, document.body.classList.contains('inspector-peek') && side === 'right' ? true : !collapsed[side]));
             });
             apply();
             refit();
@@ -8194,10 +8267,7 @@
                 renderVehicleStatusHud();renderVehicleStatusOverview();
                 window.clearInterval(window.planDerivedUiTimer);window.planDerivedUiTimer=setInterval(()=>{if(state.isStudentWindow){refreshVehicleStatusAction();renderVehicleStatusOverview();}},750);
                 setTimeout(() => window.planPermissions?.refresh?.(), 0);
-                const studentHelpBtn = document.getElementById('btn-help-student');
-                if (studentHelpBtn) { studentHelpBtn.classList.remove('hidden'); studentHelpBtn.classList.add('flex'); }
-                const studentManualBtn = document.getElementById('btn-manual-student');
-                if (studentManualBtn) { studentManualBtn.classList.remove('hidden'); studentManualBtn.classList.add('flex'); }
+                document.getElementById('header-student-help-menu')?.classList.remove('hidden');
                 state.activeCategory = 'units';
                 document.querySelectorAll('.cat-tab').forEach(btn => {
                     const active = btn.dataset.cat === 'units';
@@ -8485,7 +8555,7 @@
         let activeControlCenterMessageId = null;
         function ensureControlCenterImageUi(){
             const modal=document.getElementById('control-center-compose-modal');if(!modal||document.getElementById('cc-image-tools'))return;
-            const textarea=document.getElementById('control-center-message-text');const box=document.createElement('div');box.id='cc-image-tools';box.className='mt-3 bg-slate-950/70 border border-slate-700 rounded-xl p-3 space-y-3';box.innerHTML=`<div class="flex flex-wrap gap-2"><label class="bg-sky-700 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer">Neues Bild hochladen<input id="cc-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"></label><button id="cc-image-library-btn" type="button" class="bg-emerald-700 px-3 py-2 rounded-lg text-xs font-bold">Aus Bestand auswählen</button><button id="cc-image-clear" type="button" class="hidden bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">Bild entfernen</button></div><div id="cc-upload-options" class="hidden space-y-2"><input id="cc-image-label" maxlength="120" placeholder="Bezeichnung des Bildes" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs"><label class="flex gap-2 text-xs text-emerald-200"><input id="cc-image-permanent" type="checkbox">Dauerhaft im Bildbestand speichern</label></div><div id="cc-preview" class="hidden"><div class="text-[10px] uppercase font-bold text-slate-400 mb-1">Kontrollvorschau</div><img id="cc-preview-img" class="w-full max-h-64 object-contain rounded-lg bg-black/30"><div id="cc-preview-label" class="text-xs font-bold mt-1"></div></div><div id="cc-library" class="hidden"><div id="cc-library-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto"></div></div>`;textarea.insertAdjacentElement('afterend',box);
+            const textarea=document.getElementById('control-center-message-text');const box=document.createElement('div');box.id='cc-image-tools';box.className='mt-3 bg-slate-950/70 border border-slate-700 rounded-xl p-3 space-y-3';box.innerHTML=`<div class="flex flex-wrap gap-2"><label class="bg-sky-700 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer">Neues Bild hochladen<input id="cc-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"></label><button id="cc-image-library-btn" type="button" class="bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">Aus Bestand auswählen</button><button id="cc-image-clear" type="button" class="hidden bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">Bild entfernen</button></div><div id="cc-upload-options" class="hidden space-y-2"><input id="cc-image-label" maxlength="120" placeholder="Bezeichnung des Bildes" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs"><label class="flex gap-2 text-xs text-emerald-200"><input id="cc-image-permanent" type="checkbox">Dauerhaft im Bildbestand speichern</label></div><div id="cc-preview" class="hidden"><div class="text-[10px] uppercase font-bold text-slate-400 mb-1">Kontrollvorschau</div><img id="cc-preview-img" class="w-full max-h-64 object-contain rounded-lg bg-black/30"><div id="cc-preview-label" class="text-xs font-bold mt-1"></div></div><div id="cc-library" class="hidden"><div id="cc-library-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto"></div></div>`;textarea.insertAdjacentElement('afterend',box);
             document.getElementById('cc-image-file').addEventListener('change',e=>selectControlCenterUpload(e.target.files?.[0]));document.getElementById('cc-image-library-btn').addEventListener('click',loadControlCenterImageLibrary);document.getElementById('cc-image-clear').addEventListener('click',resetControlCenterImageSelection);
             const studentText=document.getElementById('student-control-center-message-text');if(studentText&&!document.getElementById('student-cc-image-button')){const b=document.createElement('button');b.id='student-cc-image-button';b.type='button';b.className='hidden mt-3 w-full bg-slate-950 border border-violet-700 rounded-xl p-2';b.innerHTML='<img id="student-cc-image" class="w-full max-h-[50vh] object-contain rounded-lg"><span class="block mt-1 text-xs text-violet-300">Bild für Großansicht anklicken</span>';studentText.insertAdjacentElement('afterend',b);}
         }
@@ -9444,7 +9514,7 @@
                 if (state.view3dActive) return;
                 // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
                 // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
-                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box')) return;
+                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -9476,8 +9546,9 @@
             // Zeichenwerkzeuge & Farben
             document.querySelectorAll('.tool-btn').forEach(btn => {
                 if (!btn.dataset.originalTitle) btn.dataset.originalTitle = btn.title || '';
-                btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
+                if (btn.dataset.tool) btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
             });
+            initZoneTools();
             document.querySelectorAll('.color-swatch').forEach(sw => {
                 sw.addEventListener('click', () => setActiveColor(sw.dataset.color));
             });
@@ -9490,8 +9561,10 @@
                 redrawCanvas();
                 if (removed) broadcastDrawingRemoval([removed.id]);
             });
-            document.getElementById('btn-clear-draw').addEventListener('click', () => {
+            document.getElementById('btn-clear-draw').addEventListener('click', async () => {
                 if (state.activeTool === 'measure') { resetMeasure(); renderMeasure(); return; }
+                if (!state.drawings.some(isOwnDrawing)) { showToast('Keine eigenen Zeichnungen vorhanden.', 'info'); return; }
+                if (!await window.planDialogs.ask({ title: 'Alle Zeichnungen löschen?', text: state.isStudentWindow ? 'Alle eigenen Zeichnungen werden für alle Teilnehmenden entfernt.' : 'Alle Zeichnungen werden für alle Teilnehmenden entfernt.', confirm: 'Alle löschen' })) return;
                 const removedIds=state.drawings.filter(isOwnDrawing).map(d=>d.id);
                 state.drawings=state.drawings.filter(d=>!isOwnDrawing(d));
                 state.selectedDrawingId = null;
@@ -9722,16 +9795,11 @@
 
             // Szenario Speichern & Laden Modals
             document.getElementById('btn-open-save-modal').addEventListener('click', openSaveScenarioModal);
-            document.getElementById('btn-sidebar-save').addEventListener('click', openSaveScenarioModal);
             document.getElementById('btn-close-save-modal').addEventListener('click', () => { document.getElementById('save-scenario-modal').classList.add('hidden'); restoreMissionSaveScenarioContext(); });
             document.getElementById('btn-cancel-save').addEventListener('click', () => { document.getElementById('save-scenario-modal').classList.add('hidden'); restoreMissionSaveScenarioContext(); });
             document.getElementById('btn-confirm-save').addEventListener('click', confirmSaveScenario);
 
             document.getElementById('btn-open-load-modal').addEventListener('click', () => {
-                state.scenarioLoadTarget = 'board';
-                openLoadScenarioModal();
-            });
-            document.getElementById('btn-sidebar-load').addEventListener('click', () => {
                 state.scenarioLoadTarget = 'board';
                 openLoadScenarioModal();
             });
@@ -9828,5 +9896,6 @@
     <script src="communication.js"></script>
     <script src="poi_features.js"></script>
     <script src="debriefing.js"></script>
+    <script src="dialogs.js"></script>
 </body>
 </html>

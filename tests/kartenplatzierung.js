@@ -642,7 +642,7 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
   erg.menues = [];
   for (const width of [820, 1829]) {
     await ul.setViewportSize({ width, height: 1020 }); await pause(200);
-    for (const menue of ['header-admin-menu', 'header-help-menu']) {
+    for (const menue of ['header-scenario-menu', 'header-admin-menu', 'header-help-menu']) {
       await ul.click(`#${menue} > button`);
       erg.menues.push(await ul.evaluate(m => [...document.querySelectorAll(`#${m} .header-menu-panel button`)].map(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === b; }), menue));
       if (width === 820) await ul.keyboard.press('Escape');
@@ -650,14 +650,14 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
     erg.offen = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length); await ul.click('#btn-network-menu'); erg.netzImFenster = await ul.evaluate(() => document.getElementById('network-menu-panel').getBoundingClientRect().right <= innerWidth);
     erg.zu = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length);
   }
-  await ul.click('#header-admin-menu > button'); erg.netzZu = await ul.evaluate(() => document.getElementById('network-menu-panel').classList.contains('hidden')); await ul.click('#btn-open-load-modal'); erg.dialog = await ul.evaluate(() => !document.getElementById('scenarios-modal').classList.contains('hidden') && !document.querySelector('.header-menu-panel:not(.hidden)')); await ul.click('#btn-close-modal');
+  await ul.click('#header-scenario-menu > button'); erg.netzZu = await ul.evaluate(() => document.getElementById('network-menu-panel').classList.contains('hidden')); await ul.click('#btn-open-load-modal'); erg.dialog = await ul.evaluate(() => !document.getElementById('scenarios-modal').classList.contains('hidden') && !document.querySelector('.header-menu-panel:not(.hidden)')); await ul.click('#btn-close-modal');
   // Leisten einklappen: Karte nutzt die Fläche, Zeichen und Leinwand passen, Zustand übersteht das Neuladen
   await ul.evaluate(() => { const m = state.map.getCenter(); state.tokens.push({ uid: 'l_1', symbolId: 'trupp', label: 'Trupp', note: '', lat: m.lat, lng: m.lng, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token: state.tokens[0] }); });
   const flaeche = s => s.evaluate(() => {
     const b = document.getElementById('board-container').getBoundingClientRect(), g = state.map.getSize(), t = state.tokens[0], k = document.querySelector('#tokens-layer .token-box')?.getBoundingClientRect(), p = t && geoToScreen(t.lat, t.lng);
-    return { breite: Math.round(b.width), karte: Math.abs(g.x - b.width) <= 1, leinwand: Math.abs(document.getElementById('drawing-canvas').getBoundingClientRect().width - b.width) <= 1, zeichen: !k || Math.hypot(k.x + k.width / 2 - b.x - p.x, k.y + k.height / 2 - b.y - p.y) < 2, streifen: [...document.querySelectorAll('.panel-strip')].filter(e => e.offsetParent).length, inspektor: !!document.getElementById('right-inspector').offsetParent };
+    return { breite: Math.round(b.width), karte: Math.abs(g.x - b.width) <= 1, leinwand: Math.abs(document.getElementById('drawing-canvas').getBoundingClientRect().width - b.width) <= 1, zeichen: !k || Math.hypot(k.x + k.width / 2 - b.x - p.x, k.y + k.height / 2 - b.y - p.y) < 2, streifen: [...document.querySelectorAll('.panel-handle')].filter(e => e.offsetParent).length, inspektor: !!document.getElementById('right-inspector').offsetParent };
   });
-  const einklappen = async s => { for (const seite of ['left', 'right']) await s.click(`#btn-collapse-${seite}`); await pause(400); };
+  const einklappen = async s => { for (const seite of ['left', 'right']) await s.click(`#btn-panel-${seite}`); await pause(400); };
   erg.leisten = [await flaeche(ul)]; await einklappen(ul); erg.leisten.push(await flaeche(ul));
   erg.tnVorher = await flaeche(tn); await einklappen(tn); erg.tnNachher = await flaeche(tn); erg.beobachter = await flaeche(ob);
   // Zeichen antippen zeigt die Eigenschaften, ohne dass sich die Karte verschiebt; Ziehen lässt die Leiste zu
@@ -667,7 +667,7 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
   await ul.mouse.click(x - 250, y + 150); await pause(300); erg.abgewaehlt = await flaeche(ul);
   await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); await pause(500); erg.neuGeladen = await flaeche(ul);
   await ul.setViewportSize({ width: 900, height: 1020 }); await pause(300); erg.schmal = await flaeche(ul); await ul.setViewportSize({ width: 1829, height: 1020 });
-  for (const seite of ['left', 'right']) await ul.click(`#btn-expand-${seite}`); await pause(400); erg.leisten.push(await flaeche(ul));
+  for (const seite of ['left', 'right']) await ul.click(`#btn-panel-${seite}`); await pause(400); erg.leisten.push(await flaeche(ul));
   // Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis verschwindet
   const frei = () => ul.evaluate(() => { const a = document.getElementById('dispatch-hud-banner').getBoundingClientRect(), b = document.getElementById('map-3d-controls').firstElementChild.getBoundingClientRect(); return a.width > 0 && (a.right <= b.left || a.top >= b.bottom); });
   await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'Wohnungsbrand mit Menschenrettung', address: 'Lange Beispielstraße 119, 34117 Musterstadt-Mitte', isRealAlarm: true }; updateDispatchHudBanner(); });
@@ -675,6 +675,53 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
   await ansichten(); await ul.click('#btn-map-view-3d'); const hinweis = () => ul.evaluate(() => !!document.getElementById('map-3d-help').offsetParent);
   await ul.waitForFunction(() => state.view3dActive, null, { timeout: 15000 }).catch(() => {}); erg.hinweis = [await hinweis()]; await ansichten(); await ul.waitForFunction(() => !document.getElementById('map-3d-help').offsetParent, null, { timeout: 15000 }).catch(() => {}); erg.hinweis.push(await hinweis());
   for (const s of [ul, tn, ob]) await s.context().close();
+  return erg;
+}
+
+// Dialoge: gleiches × oben rechts, Esc, Rückfrage bei ungespeicherten Eingaben; dazu Werkzeugleiste und Trefferflächen.
+async function dialoge(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {};
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Dialoge: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Dialog', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
+  const offen = (s, id) => s.evaluate(id => !document.getElementById(id).classList.contains('hidden'), id);
+  // Jeder Dialog: × mit gleicher Größe und Lage, frei erreichbar, Esc schließt
+  erg.dialoge = {};
+  for (const [knopf, id] of [['btn-open-load-modal', 'scenarios-modal'], ['btn-open-save-modal', 'save-scenario-modal'], ['btn-open-organization', 'organization-modal'], ['btn-open-vehicle-types', 'vehicle-types-modal'], ['btn-open-tactical-symbol-types', 'tactical-symbol-types-modal'], ['btn-new-mission', 'new-mission-modal'], ['btn-open-debrief-archive', 'debrief-archive-modal'], ['btn-open-control-center-message', 'control-center-compose-modal'], ['btn-open-trainer-situation-report', 'trainer-situation-report-modal']]) {
+    await ul.evaluate(k => document.getElementById(k).click(), knopf); await pause(250);
+    const kreuz = await ul.evaluate(id => { const x = document.querySelectorAll(`#${id} .dialog-close`), r = x[0]?.getBoundingClientRect(), p = x[0]?.closest('.dialog-panel')?.getBoundingClientRect(); return x.length === 1 && p && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === x[0] ? [r.width, r.height, p.right - r.right, r.top - p.top].map(Math.round).join() : `fehlt (${x.length})`; }, id);
+    await ul.keyboard.press('Escape'); await pause(100); erg.dialoge[id] = [kreuz, await offen(ul, id)];
+  }
+  // Ungespeicherte Eingaben: Rückfrage bei Esc und ×, „Weiter bearbeiten“ behält den Text
+  const text = '#control-center-message-text', dialog = 'control-center-compose-modal';
+  await ul.evaluate(() => document.getElementById('btn-open-control-center-message').click()); await ul.fill(text, 'Entwurf'); await ul.keyboard.press('Escape'); await pause(100);
+  erg.rueckfrage = [await offen(ul, 'confirm-dialog')]; await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(await offen(ul, dialog), await ul.inputValue(text) === 'Entwurf', !await offen(ul, 'confirm-dialog'));
+  await ul.click(`#${dialog} .dialog-close`); await pause(100); erg.rueckfrage.push(await offen(ul, 'confirm-dialog')); await ul.click('#confirm-dialog-ok'); await pause(100); erg.rueckfrage.push(!await offen(ul, dialog));
+  await ul.evaluate(() => document.getElementById('btn-open-control-center-message').click()); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(!await offen(ul, dialog) && !await offen(ul, 'confirm-dialog'));
+  // Einsatzdialog als Szenario gesichert: keine Rückfrage mehr
+  await ul.click('#btn-new-mission'); await ul.fill('#nm-keyword', 'Probe'); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(await offen(ul, 'confirm-dialog')); await ul.click('#confirm-dialog-cancel');
+  await ul.click('#btn-nm-save'); await ul.fill('#inp-scenario-title', 'Dialogprüfung'); await ul.click('#btn-confirm-save'); await pause(500); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(!await offen(ul, 'new-mission-modal') && !await offen(ul, 'confirm-dialog'));
+  // Alarmierung bleibt bestätigungspflichtig
+  await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'B1 – Test', address: 'Musterweg 1', isRealAlarm: true }; broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch) }); });
+  await tn.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 8000 }).catch(() => {});
+  await tn.keyboard.press('Escape'); await pause(100); erg.alarm = [await offen(tn, 'student-alarm-modal'), await tn.locator('#student-alarm-modal .dialog-close').count()]; await tn.click('#btn-confirm-student-alarm');
+  // Werkzeug „Bereich“, Löschen mit Rückfrage, nichts abgeschnitten, Trefferflächen
+  await tn.locator('#btn-zone-tools').tap(); await tn.locator('#zone-tool-menu [data-tool="cordon"]').tap(); await pause(150);
+  erg.bereich = await tn.evaluate(() => [state.activeTool, document.getElementById('btn-zone-tools').classList.contains('active'), document.getElementById('zone-tool-menu').classList.contains('hidden')].join());
+  const b = await tn.locator('#board-container').boundingBox(); const m = [b.x + b.width / 2, b.y + b.height / 2]; await tn.mouse.move(...m); await tn.mouse.down(); await tn.mouse.move(m[0] + 60, m[1], { steps: 3 }); await tn.mouse.up(); await pause(300);
+  erg.gezeichnet = await tn.evaluate(() => state.drawings.map(d => d.type).join()); await tn.locator('[data-tool="select"]').tap();
+  await tn.locator('#btn-clear-draw').tap(); await pause(100); await tn.locator('#confirm-dialog-cancel').tap(); await pause(100); const behalten = await tn.evaluate(() => state.drawings.length);
+  await tn.locator('#btn-clear-draw').tap(); await pause(100); await tn.locator('#confirm-dialog-ok').tap(); await pause(200); erg.geloescht = [behalten, await tn.evaluate(() => state.drawings.length)];
+  const leiste = s => s.evaluate(() => { const l = document.getElementById('drawing-toolbar'), klein = [...document.querySelectorAll('#drawing-toolbar button, .timer-btn')].filter(e => e.offsetParent).map(e => Math.min(e.offsetWidth, e.offsetHeight)); return { ganz: l.scrollWidth <= l.clientWidth + 1, hoehe: l.offsetHeight, kleinste: Math.min(...klein) }; });
+  erg.leisteTn = await leiste(tn); erg.leisteUl = []; for (const width of [1280, 1536, 1829]) { await ul.setViewportSize({ width, height: 900 }); await pause(200); erg.leisteUl.push(await leiste(ul)); }
+  await tn.locator('#header-student-help-menu > button').tap(); erg.hilfe = await tn.evaluate(() => [...document.querySelectorAll('#header-student-help-menu .header-menu-panel button')].filter(e => e.offsetParent).length);
+  for (const s of [ul, tn]) await s.context().close();
   return erg;
 }
 
@@ -698,6 +745,7 @@ async function hauptprogramm() {
     const ebenenPruefung = neuladenPruefung.then(() => ebenen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const quellenPruefung = ebenenPruefung.then(() => kartenquellen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const oberflaechenPruefung = quellenPruefung.then(() => oberflaeche(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const dialogPruefung = oberflaechenPruefung.then(() => dialoge(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const fenster = async (name, rolle, zusatz = '') => {
       const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const seite = await kontext.newPage();
@@ -940,7 +988,7 @@ async function hauptprogramm() {
     const einzeichnen = (seite, d) => seite.evaluate(d => { const m = state.map.getCenter(), { y, ...rest } = d, z = { ...rest, points: [{ lat: m.lat + y, lng: m.lng - 0.0004 }, { lat: m.lat + y, lng: m.lng + 0.0004 }] }; state.drawings.push(z); redrawCanvas(); broadcastDrawingChange([z]); }, d);
     const zeichnungen = seite => seite.evaluate(() => state.drawings.map(d => d.id).sort().join());
     const alleGleich = async soll => { for (let i = 0; i < 20; i++) { const a = [await zeichnungen(ul), await zeichnungen(tn)]; if (a.every(x => x === soll)) return a; await pause(100); } return [await zeichnungen(ul), await zeichnungen(tn)]; };
-    await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); await ruhe();
+    await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); if (await ul.locator('#confirm-dialog-ok').isVisible()) await ul.click('#confirm-dialog-ok'); await ruhe();
     await Promise.all([...[1, 2, 3].map(n => einzeichnen(ul, linie(`u${n}`, 'trainer', n * 0.0001))), ...[1, 2, 3].map(n => einzeichnen(tn, linie(`t${n}`, 'student', -n * 0.0001)))]);
     let stand = await alleGleich('t1,t2,t3,u1,u2,u3');
     pruefung('K-42', 'Gleichzeitig gezeichnet: alle Zeichnungen bleiben in beiden Fenstern', stand.every(x => x === 't1,t2,t3,u1,u2,u3'), stand);
@@ -961,8 +1009,8 @@ async function hauptprogramm() {
     stand = await alleGleich('t2,t3,t4,u3,u4');
     pruefung('K-44', 'Verbindungsabbruch beim Zeichnen: neue und gelöschte Zeichnungen beider Seiten stimmen danach', stand.every(x => x === 't2,t3,t4,u3,u4') && await ul.evaluate(() => unconfirmedTokenPackets.size) === 0, stand);
     // Teilnehmer löscht „alle“: nur die eigenen; Übungsleitung löscht danach alle
-    await tn.evaluate(() => document.getElementById('btn-clear-draw').click()); const nurUl = await alleGleich('u3,u4');
-    await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); const leer = await alleGleich('');
+    await tn.evaluate(() => document.getElementById('btn-clear-draw').click()); await tn.click('#confirm-dialog-ok'); const nurUl = await alleGleich('u3,u4');
+    await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); await ul.click('#confirm-dialog-ok'); const leer = await alleGleich('');
     pruefung('K-45', '„Alle löschen“ entfernt bei Teilnehmenden nur eigene, bei der Übungsleitung alle Zeichnungen', nurUl.every(x => x === 'u3,u4') && leer.every(x => x === ''), { nurUl, leer });
 
     // Vier Leitungen: t4 entstand, während die Übungsleitung getrennt war, und wird nachgetragen.
@@ -1164,10 +1212,14 @@ async function hauptprogramm() {
     pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
     pruefung('K-81', 'Zoomknöpfe sind in 2D und 3D frei erreichbar, Zoomanzeige und Hervorhebung passen zur Ansicht', !u.abbruch && u.bedienung.every(b => b.frei.length >= 2 && b.frei.every(Boolean)) && u.bedienung.map(b => b.aktiv).join() === '2d,3d,3d,2d' && u.bedienung.map(b => /^Zoom ([\d,]+) /.exec(b.anzeige)?.[1]).join('|') === '20|20|19|19', u.abbruch || u.bedienung);
     const o = await oberflaechenPruefung, passt = f => f.karte && f.leinwand && f.zeichen;
-    pruefung('K-82', 'Kopfbereich bleibt ab 1280 Bildpunkten zweizeilig, alle Einträge der Menüs „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.every(h => h <= 100) && o.menues.map(m => m.length).join() === '5,2,5,2' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
+    pruefung('K-82', 'Kopfbereich bleibt ab 1280 Bildpunkten zweizeilig, alle Einträge der Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.every(h => h <= 100) && o.menues.map(m => m.length).join() === '2,3,2,2,3,2' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
     pruefung('K-83', 'Seitenleisten lassen sich einklappen, die Karte nutzt die Fläche; der Zustand übersteht das Neuladen und gilt nicht unter 1024 Bildpunkten', !o.abbruch && [...o.leisten, o.tnVorher, o.tnNachher, o.neuGeladen].every(passt) && o.leisten[1].breite - o.leisten[0].breite > 500 && o.leisten[1].streifen === 2 && o.neuGeladen.breite === o.leisten[1].breite && o.leisten[2].breite === o.leisten[0].breite && o.tnNachher.breite - o.tnVorher.breite > 500 && o.schmal.streifen === 0 && o.beobachter.streifen === 0, o);
     pruefung('K-84', 'Antippen eines Zeichens zeigt bei eingeklappter Leiste die Eigenschaften, ohne die Karte zu verschieben; beim Ziehen bleibt sie zu', !o.abbruch && !o.gezogen.inspektor && o.angetippt.inspektor && o.ruhig && o.angetippt.breite === o.gezogen.breite && !o.abgewaehlt.inspektor, o.abbruch || { gezogen: o.gezogen, angetippt: o.angetippt, ruhig: o.ruhig, abgewaehlt: o.abgewaehlt });
     pruefung('K-85', 'Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis in 3D verschwindet von selbst', !o.abbruch && o.frei.length === 6 && o.frei.every(Boolean) && o.hinweis.join() === 'true,false', o.abbruch || { frei: o.frei, hinweis: o.hinweis });
+    const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
+    pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
+    pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
+    pruefung('K-88', 'Werkzeug „Bereich“ wählt die Bereichsart, „Alle Zeichnungen löschen“ fragt nach, Werkzeugleiste ist vollständig sichtbar und per Finger bedienbar', !dl.abbruch && dl.bereich === 'cordon,true,true' && dl.gezeichnet === 'cordon' && dl.geloescht.join() === '1,0' && dl.leisteTn.ganz && dl.leisteTn.kleinste >= 36 && dl.leisteUl.every(l => l.ganz && l.kleinste >= 28) && dl.leisteUl[1].hoehe < 50 && dl.hilfe === 2, dl.abbruch || dl);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

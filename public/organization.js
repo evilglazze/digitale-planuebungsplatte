@@ -2,6 +2,7 @@
 (() => {
     'use strict';
 
+    const TRASH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>';
     const clone = value => JSON.parse(JSON.stringify(value));
     const uid = prefix => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const emptyOrganization = () => ({ formatVersion: 3, incidentCommand: { enabled: false, leaderEnabled: false, vehicleId: null }, vehicles: [], units: [] });
@@ -120,7 +121,7 @@
                 </div>
                 <div class="p-4 grid lg:grid-cols-2 gap-4">
                   <section class="bg-slate-950/60 border border-slate-700 rounded-xl p-4">
-                    <div class="flex justify-between items-center gap-2 mb-3"><div><h3 class="font-extrabold text-white">Fahrzeuginstanzen</h3><p class="text-xs text-slate-400">Konkrete Fahrzeuge mit Rufname/Bezeichnung</p></div><button id="organization-add-vehicle" class="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">+ Fahrzeug</button></div>
+                    <div class="flex justify-between items-center gap-2 mb-3"><div><h3 class="font-extrabold text-white">Fahrzeuginstanzen</h3><p class="text-xs text-slate-400">Konkrete Fahrzeuge mit Rufname/Bezeichnung</p></div><button id="organization-add-vehicle" class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold">+ Fahrzeug</button></div>
                     <div id="organization-vehicles" class="space-y-2"></div>
                   </section>
                   <section class="bg-slate-950/60 border border-slate-700 rounded-xl p-4">
@@ -137,7 +138,7 @@
                   <h3 class="font-extrabold text-indigo-100 mb-2">Führungsstruktur</h3>
                   <div id="organization-leadership-tree" class="space-y-2"></div>
                 </div>
-                <div class="p-4 border-t border-slate-700 flex justify-end"><button id="organization-done" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold">Übernehmen</button></div>
+                <div class="p-4 border-t border-slate-700 flex justify-end"><button id="organization-done" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">Übernehmen</button></div>
               </div>
             </div>
 
@@ -149,7 +150,7 @@
                 <label class="block text-xs font-bold text-slate-300">Rufname / Bezeichnung<input id="organization-vehicle-callsign" maxlength="120" required class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg p-2 text-white" placeholder="z. B. Florian 1/46-1"></label>
                 <div class="grid grid-cols-3 gap-2"><label class="text-xs font-bold text-slate-300">Führungskräfte<input id="organization-vehicle-strength-leaders" type="number" min="0" max="99" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg p-2 text-white"></label><label class="text-xs font-bold text-slate-300">Mannschaft<input id="organization-vehicle-strength-crew" type="number" min="0" max="99" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg p-2 text-white"></label><label class="text-xs font-bold text-slate-300">PA-Träger<input id="organization-vehicle-strength-pa" type="number" min="0" max="99" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg p-2 text-white"></label></div>
                 <p class="text-[10px] text-slate-400">Vorgabewerte für die Ausrückstärke bei Status 3.</p>
-                <div class="flex justify-end gap-2"><button type="button" id="organization-vehicle-cancel" class="px-3 py-2 bg-slate-700 rounded-lg text-white">Abbrechen</button><button class="px-3 py-2 bg-emerald-600 rounded-lg text-white font-bold">Speichern</button></div>
+                <div class="flex justify-end gap-2"><button type="button" id="organization-vehicle-cancel" class="px-3 py-2 bg-slate-700 rounded-lg text-white">Abbrechen</button><button class="px-3 py-2 bg-sky-600 rounded-lg text-white font-bold">Speichern</button></div>
               </form>
             </div>
 
@@ -157,7 +158,7 @@
               <form id="organization-role-form" class="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-indigo-500/50 rounded-xl p-4 space-y-3">
                 <div><h3 class="text-lg font-extrabold text-white">Führungsfunktion zuweisen</h3><p id="organization-role-participant" class="text-sm text-indigo-200"></p></div>
                 <div id="organization-role-options" class="space-y-2"></div>
-                <div class="flex flex-wrap justify-end gap-2"><button type="button" id="organization-role-unassign" class="px-3 py-2 bg-red-950 hover:bg-red-900 border border-red-700 rounded-lg text-red-200">Zuordnung aufheben</button><button type="button" id="organization-role-cancel" class="px-3 py-2 bg-slate-700 rounded-lg text-white">Abbrechen</button><button class="px-3 py-2 bg-indigo-600 rounded-lg text-white font-bold">Übernehmen</button></div>
+                <div class="flex flex-wrap justify-end gap-2"><button type="button" id="organization-role-unassign" class="px-3 py-2 bg-red-950 hover:bg-red-900 border border-red-700 rounded-lg text-red-200">Zuordnung aufheben</button><button type="button" id="organization-role-cancel" class="px-3 py-2 bg-slate-700 rounded-lg text-white">Abbrechen</button><button class="px-3 py-2 bg-sky-600 rounded-lg text-white font-bold">Übernehmen</button></div>
               </form>
             </div>
             <div id="organization-unit-modal" class="fixed inset-0 z-[10060] hidden bg-slate-950/85 p-4 grid place-items-center">
@@ -218,7 +219,7 @@
         vehiclesBox.innerHTML = org.vehicles.length ? org.vehicles.map(v => `
           <div class="flex items-center justify-between gap-2 p-3 bg-slate-900 border border-slate-700 rounded-lg">
             <div class="min-w-0"><div class="font-bold text-white truncate">${escapeHtml(v.callSign)}</div><div class="text-xs text-slate-400">${escapeHtml(vehicleTypeName(v.symbolId))}${assigned.has(v.id) ? ` · ${escapeHtml(assigned.get(v.id))}` : ' · nicht zugeordnet'}</div></div>
-            <div class="flex gap-1"><button data-toggle-vehicle-leader="${v.id}" class="px-2 py-1 rounded ${v.leaderEnabled ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-300'} text-[10px] font-bold" title="Führungsfunktion Fahrzeugführer umschalten">FzFü</button><button data-edit-vehicle="${v.id}" class="p-2 rounded bg-slate-700 text-sky-200" title="Bearbeiten">✎</button><button data-delete-vehicle="${v.id}" class="p-2 rounded bg-red-950 text-red-200" title="Löschen">×</button></div>
+            <div class="flex gap-1"><button data-toggle-vehicle-leader="${v.id}" class="px-2 py-1 rounded ${v.leaderEnabled ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-300'} text-[10px] font-bold" title="Führungsfunktion Fahrzeugführer umschalten">FzFü</button><button data-edit-vehicle="${v.id}" class="p-2 rounded bg-slate-700 text-sky-200" title="Bearbeiten">✎</button><button data-delete-vehicle="${v.id}" class="p-2 rounded bg-red-950 text-red-200" title="Löschen" aria-label="Löschen">${TRASH_ICON}</button></div>
           </div>`).join('') : '<p class="text-sm text-slate-500 italic">Noch keine konkreten Fahrzeuge angelegt.</p>';
         vehiclesBox.querySelectorAll('[data-toggle-vehicle-leader]').forEach(b => b.onclick = () => {
             const vehicle = org.vehicles.find(v => v.id === b.dataset.toggleVehicleLeader);
@@ -233,7 +234,7 @@
         const unitsBox = document.getElementById('organization-units');
         unitsBox.innerHTML = org.units.length ? org.units.map(u => `
           <div class="p-3 bg-slate-900 border border-slate-700 rounded-lg">
-            <div class="flex items-start justify-between gap-2"><div><div class="font-bold text-white">${escapeHtml(u.name)}</div><div class="text-xs text-slate-400">${escapeHtml(u.type || 'ohne Typ')} · ${u.vehicleIds.length} Fahrzeug(e)</div></div><div class="flex gap-1"><button data-toggle-unit-leader="${u.id}" class="px-2 py-1 rounded ${u.leaderEnabled ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-300'} text-[10px] font-bold" title="Führungsfunktion Einheitsführer umschalten">EinFü</button><button data-edit-unit="${u.id}" class="p-2 rounded bg-slate-700 text-sky-200" title="Bearbeiten">✎</button><button data-delete-unit="${u.id}" class="p-2 rounded bg-red-950 text-red-200" title="Löschen">×</button></div></div>
+            <div class="flex items-start justify-between gap-2"><div><div class="font-bold text-white">${escapeHtml(u.name)}</div><div class="text-xs text-slate-400">${escapeHtml(u.type || 'ohne Typ')} · ${u.vehicleIds.length} Fahrzeug(e)</div></div><div class="flex gap-1"><button data-toggle-unit-leader="${u.id}" class="px-2 py-1 rounded ${u.leaderEnabled ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-300'} text-[10px] font-bold" title="Führungsfunktion Einheitsführer umschalten">EinFü</button><button data-edit-unit="${u.id}" class="p-2 rounded bg-slate-700 text-sky-200" title="Bearbeiten">✎</button><button data-delete-unit="${u.id}" class="p-2 rounded bg-red-950 text-red-200" title="Löschen" aria-label="Löschen">${TRASH_ICON}</button></div></div>
             <div class="mt-2 text-xs text-slate-300">${u.vehicleIds.map(id => org.vehicles.find(v => v.id === id)?.callSign).filter(Boolean).map(escapeHtml).join(' · ') || '<span class="text-slate-500 italic">keine Fahrzeuge zugeordnet</span>'}</div>
           </div>`).join('') : '<p class="text-sm text-slate-500 italic">Noch keine Einheiten angelegt.</p>';
         unitsBox.querySelectorAll('[data-toggle-unit-leader]').forEach(b => b.onclick = () => {
@@ -300,10 +301,10 @@
         persistOrganizationOnServer(existingId ? 'Fahrzeug aktualisiert.' : 'Fahrzeug gespeichert.');
         closeVehicleEditor(); renderOrganization();
     }
-    function deleteVehicle(id) {
+    async function deleteVehicle(id) {
         const org = organization();
         const vehicle = org.vehicles.find(v => v.id === id);
-        if (!vehicle || !confirm(`Fahrzeug „${vehicle.callSign}“ wirklich löschen?`)) return;
+        if (!vehicle || !await window.planDialogs.ask({ title: 'Fahrzeug löschen?', text: `Fahrzeug „${vehicle.callSign}“ wird dauerhaft gelöscht.`, confirm: 'Löschen' })) return;
         org.vehicles = org.vehicles.filter(v => v.id !== id);
         org.units.forEach(u => u.vehicleIds = u.vehicleIds.filter(x => x !== id));
         persistOrganizationOnServer('Fahrzeug gelöscht.');
@@ -339,10 +340,10 @@
         persistOrganizationOnServer(existingId ? 'Einheit aktualisiert.' : 'Einheit gespeichert.');
         closeUnitEditor(); renderOrganization();
     }
-    function deleteUnit(id) {
+    async function deleteUnit(id) {
         const org = organization();
         const unit = org.units.find(u => u.id === id);
-        if (!unit || !confirm(`Einheit „${unit.name}“ wirklich löschen? Die Fahrzeuge bleiben erhalten.`)) return;
+        if (!unit || !await window.planDialogs.ask({ title: 'Einheit löschen?', text: `Einheit „${unit.name}“ wird dauerhaft gelöscht. Die Fahrzeuge bleiben erhalten.`, confirm: 'Löschen' })) return;
         org.units = org.units.filter(u => u.id !== id);
         persistOrganizationOnServer('Einheit gelöscht.');
         renderOrganization();
