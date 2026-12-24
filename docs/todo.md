@@ -80,7 +80,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Drehgriff, Platzbedarf der Drehleiter und fester Kartenausschnitt im Debriefing als Release 0.12 vorbereitet (`v0.12`)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
-- [ ] Leiterpark der Drehleiter ausfahren (23 m) und in 45°-Schritten schwenken, nur 2D ab Zoomstufe 20 (für 0.13, Plan: `docs/plan-leiterpark.md`)
+- [ ] Leiterpark der Drehleiter ausfahren (23 m) und in 45°-Schritten schwenken, sichtbar wie der Platzbedarf, Fahrzeug so lange gesperrt (für 0.13, Plan: `docs/plan-leiterpark.md`)
 
 ### 1c. Bedienung
 
