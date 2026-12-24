@@ -2,6 +2,17 @@
 
 Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
+## Fahrplan (Vorschlag vom 24.12.2026, noch nicht freigegeben)
+
+| Schritt | Inhalt | Begründung |
+|---|---|---|
+| Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt, wartet auf Freigabe |
+| 0.13 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen | Hilft in jeder Übung |
+| 0.14 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
+| Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
+| 1.0 | Ebenen ein- und ausblenden, `Quick-Start.html` klären, Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
+| Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
+
 ## 0. Voraussetzung
 
 - [x] Nachtest 2 bestanden: 14 von 14 Prüfungen, keine Befunde (Teststand laut Vorgabe `bd5ceb6` oder neuer)
