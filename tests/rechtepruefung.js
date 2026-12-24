@@ -242,6 +242,16 @@ async function hauptprogramm() {
     const platz = (await ul.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'TOKENS_SYNC', WARTEZEIT_POSITIV_MS, ab))?.packet?.payload?.changed;
     pruefung('P-17', 'AT-06.03', 'Fahrzeugführer A dreht eigenes Fahrzeug, ungültige Angaben zum Platzbedarf', 'Drehung wird verteilt, ungültige Angaben gelten als aus', JSON.stringify(platz) === JSON.stringify([{ uid: 'p_tok_v1', rotation: 90, ladderSide: null, ladderRings: null }]) ? 'OK' : platz ? 'BEFUND' : 'FEHLER', JSON.stringify(platz));
 
+    // Leiterpark: ungültiger Winkel gilt als eingefahren, ausgefahren bleibt das Fahrzeug stehen
+    const leiter = async (wer, felder) => { const start = ul.nachrichten.length; wer.paket('TOKENS_SYNC', { changed: [{ uid: 'p_tok_v1', ...felder }], removed: [] }); return (await ul.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'TOKENS_SYNC' && !m.packet.payload?.correction, WARTEZEIT_POSITIV_MS, start))?.packet?.payload?.changed?.[0]; };
+    const schief = await leiter(tn.fza, { ladderAngle: 50 }), aus = await leiter(tn.fza, { ladderAngle: 90 });
+    pruefung('P-18', 'AT-06.03', 'Fahrzeugführer A fährt den Leiterpark des eigenen Fahrzeugs aus', 'Gültiger Winkel wird verteilt, ungültiger gilt als eingefahren', schief?.ladderAngle === null && aus?.ladderAngle === 90 ? 'OK' : schief && aus ? 'BEFUND' : 'FEHLER', JSON.stringify([schief, aus]));
+    await abgelehnt('N-36', 'Fahrzeug mit ausgefahrenem Leiterpark verschieben', tn.fza, { uid: 'p_tok_v1', lat: 50.2, lng: 8.2, final: true }, 'p_tok_v1', 'TOKEN_MOVED');
+    await abgelehnt('N-37', 'Fahrzeug mit ausgefahrenem Leiterpark drehen', tn.fza, { changed: [{ uid: 'p_tok_v1', rotation: 10 }], removed: [] }, 'p_tok_v1');
+    await abgelehnt('N-38', 'Fahrzeugführer C fährt den Leiterpark eines fremden Fahrzeugs ein', tn.fzc, { changed: [{ uid: 'p_tok_v1', ladderAngle: null }], removed: [] }, 'p_tok_v1');
+    const ein = await leiter(tn.fza, { ladderAngle: null, rotation: 10 });
+    pruefung('P-19', 'AT-06.03', 'Leiterpark einfahren und Fahrzeug im selben Paket drehen (Nachlieferung nach einer Störung)', 'Beides wird verteilt', ein?.ladderAngle === null && ein?.rotation === 10 ? 'OK' : 'FEHLER', JSON.stringify(ein));
+
     console.log('\n── Funktionen der Übungsleitung (AT-09.03)');
     await negativ({ id: 'N-08', bezug: 'AT-09.03', titel: 'Teilnehmer sendet Meldung der Leitstelle', absender: tn.el, typ: 'CONTROL_CENTER_MESSAGE', beobachter: tn.fza, payload: { id: 'p_cc_tn', text: 'Gefälschte Leitstellenmeldung', recipientMode: 'broadcast' } });
     await negativ({ id: 'N-09', bezug: 'AT-09.03', titel: 'Teilnehmer löst Alarmierung aus', absender: tn.el, typ: 'ALARM_RECEIVED', beobachter: tn.fza, payload: { dispatch: { unitIds: ['p_u1'] }, keyword: 'Gefälscht' } });

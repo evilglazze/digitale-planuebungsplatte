@@ -226,6 +226,34 @@
             outline: 3px solid #22C55E;
             outline-offset: 4px;
         }
+        /* Ausgefahrener Leiterpark, siehe ladderMarkup(). Er ragt über andere Zeichen, die darunter bedienbar bleiben. */
+        .tactical-token.ladder-out {
+            z-index: 10;
+        }
+        .token-ladder {
+            position: absolute;
+        }
+        .token-ladder > svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .token-reach {
+            display: none;
+            position: absolute;
+            white-space: nowrap;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1.5px solid #E8382B;
+            border-radius: 5px;
+            padding: 1px 6px;
+            font-size: 11px;
+            line-height: 14px;
+            font-weight: 700;
+            color: #F8FAFC;
+        }
+        .tactical-token.as-outline .token-reach {
+            display: block;
+        }
         /* Drehgriff am ausgewählten Fahrzeug, siehe updateRotateHandle(). Er liegt als eigenes Element über der Karte. */
         #rotate-handle {
             position: absolute;
@@ -1825,6 +1853,16 @@
                             <span>Abstandskreise 7 m und 9 m</span>
                         </label>
                         <p class="text-[10px] text-slate-500">Sichtbar ab Zoomstufe 20. Richtwerte der HAUS-Regel für Drehleitern der 30-m-Klasse, links und rechts in Fahrtrichtung.</p>
+                        <div class="flex justify-between pt-1 text-[10px] text-slate-400">
+                            <span>Leiterpark</span>
+                            <span id="val-token-ladder" class="text-amber-300">eingefahren</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btn-ladder-left" type="button" title="Leiterpark um 45° nach links schwenken" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-2 py-1 rounded text-slate-200 font-bold">-45°</button>
+                            <button id="btn-ladder-toggle" type="button" class="flex-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-2 py-1 rounded text-slate-200 font-bold">Ausfahren</button>
+                            <button id="btn-ladder-right" type="button" title="Leiterpark um 45° nach rechts schwenken" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-2 py-1 rounded text-slate-200 font-bold">+45°</button>
+                        </div>
+                        <p class="text-[10px] text-slate-500">12 m Nennausladung ab Abstützung. Ausgefahren bleibt das Fahrzeug stehen.</p>
                     </div>
                     <div id="token-scale-field">
                         <div class="flex justify-between text-[10px] text-slate-400 mb-1">
@@ -3556,7 +3594,7 @@
         function update3dTokenElement(el, token) {
             // Am Wurzelelement kein transform setzen: Dort schreibt MapLibre die Kartenposition hinein.
             el.dataset.uid = token.uid;
-            Object.assign(el.style, { width: '0', height: '0', overflow: 'visible', zIndex: '40' });
+            Object.assign(el.style, { width: '0', height: '0', overflow: 'visible', zIndex: ladderAngle(token) === null ? '40' : '41' });
             const selected = state.selected3dKind === 'token' && state.selected3dId === token.uid;
             // Während des Ziehens muss das berührte Element im DOM bleiben, sonst bricht das Ziehen per Finger ab.
             if (token.uid === state.activeDraggingUid && el.firstElementChild) {
@@ -3615,7 +3653,7 @@
                         const current = currentToken();
                         orig = null;
                         if (!canEdit3dToken(current)) return;
-                        if (isHoseLocked(current)) { showHoseLockHint(current); return; }
+                        if (isMoveLocked(current)) { showMoveLockHint(current); return; }
                         orig = { lat: current.lat, lng: current.lng };
                         state.activeDraggingUid = uid;
                         followMarker(current);
@@ -3624,7 +3662,7 @@
                     marker.on('drag', () => {
                         const current = currentToken();
                         if (orig && current && state.activeDraggingUid === uid) followMarker(current);
-                        else if (!orig && current && isHoseLocked(current)) marker.setLngLat([current.lng, current.lat]);
+                        else if (!orig && current && isMoveLocked(current)) marker.setLngLat([current.lng, current.lat]);
                     });
                     marker.on('dragend', () => {
                         const current = currentToken();
@@ -4620,7 +4658,7 @@
             if (!token || !state.mapAvailable || state.activeTool !== 'select' || state.activeDraggingUid || state.pendingSymbolPlacement) return null;
             if (state.view3dActive ? !(state.selected3dKind === 'token' && state.selected3dId === uid) : state.mapZooming) return null;
             if (document.body.classList.contains('observer-mode') || !canOperateToken(token) || (token.hidden && state.isStudentWindow)) return null;
-            return resolveTokenSymbolDefinition(token)?.category === 'vehicles' ? token : null;
+            return resolveTokenSymbolDefinition(token)?.category === 'vehicles' && !isLadderOut(token) ? token : null;
         }
         // Der Griff sitzt vor der Front. Er ist ein eigenes Element und bleibt beim Ziehen bestehen, auch wenn die Zeichen neu aufgebaut werden.
         function updateRotateHandle() {
@@ -4766,8 +4804,8 @@
 
                 // Kleine Pointer-Jitter bis 3 Pixel gelten als Klick und werden weder angezeigt noch verteilt.
                 if (!leftClickRange && Math.hypot(e.clientX - startX, e.clientY - startY) <= 3) return;
-                if (isHoseLocked(token)) {
-                    if (!lockHintShown) { lockHintShown = true; showHoseLockHint(token); }
+                if (isMoveLocked(token)) {
+                    if (!lockHintShown) { lockHintShown = true; showMoveLockHint(token); }
                     return;
                 }
                 leftClickRange = true;
@@ -4850,7 +4888,13 @@
             document.getElementById('inp-token-note').value = token.note;
             document.getElementById('inp-token-rotation').value = token.rotation;
             document.getElementById('val-token-rotation').textContent = `${token.rotation}°`;
-            const ladder = symDef?.category === 'vehicles' && !!validDimensions(symDef.dimensions)?.support;
+            // Ausgefahren bleibt das Feld auch dann erreichbar, wenn dem Fahrzeugtyp inzwischen die Abstützung fehlt.
+            const ladderOut = isLadderOut(token), ladder = symDef?.category === 'vehicles' && (!!validDimensions(symDef.dimensions)?.support || ladderOut), mayOperate = canOperateToken(token);
+            ['inp-token-rotation', 'btn-rot-left', 'btn-rot-right'].forEach(id => { const el = document.getElementById(id); el.disabled = ladderOut; el.title = ladderOut ? 'Zuerst den Leiterpark einfahren' : ''; el.classList.toggle('opacity-40', ladderOut); });
+            document.getElementById('val-token-ladder').textContent = ladderOut ? LADDER_DIRECTIONS[token.ladderAngle / 45] : 'eingefahren';
+            document.getElementById('btn-ladder-toggle').textContent = ladderOut ? 'Einfahren' : 'Ausfahren';
+            document.getElementById('btn-ladder-toggle').disabled = !mayOperate;
+            ['btn-ladder-left', 'btn-ladder-right'].forEach(id => { document.getElementById(id).disabled = !mayOperate || !ladderOut; });
             document.getElementById('token-ladder-field').classList.toggle('hidden', !ladder);
             document.getElementById('inp-token-ladder-side').value = ['left', 'right'].includes(token.ladderSide) ? token.ladderSide : '';
             document.getElementById('inp-token-ladder-rings').checked = token.ladderRings === true;
@@ -5078,6 +5122,13 @@
         // Fahrzeuge und Wasserentnahmestellen bleiben stehen, solange eine Leitung angeschlossen ist. Der Server prüft das ebenfalls.
         function isHoseLocked(token) { return !!token && ['vehicles', 'water'].includes(resolveTokenSymbolDefinition(token)?.category) && hasHose(token.uid); }
         function showHoseLockHint(token) { showToast(`„${token.label || 'Dieses Zeichen'}“ ist angeschlossen. Zuerst die Schlauchleitung entfernen.`, 'info'); }
+        // Mit ausgefahrenem Leiterpark lässt sich ein Fahrzeug weder verschieben noch drehen (Server: isLadderOut()).
+        function isLadderOut(token) { return ladderAngle(token) !== null && resolveTokenSymbolDefinition(token)?.category === 'vehicles'; }
+        function isMoveLocked(token) { return isLadderOut(token) || isHoseLocked(token); }
+        function showMoveLockHint(token) {
+            if (isLadderOut(token)) showToast(`„${token.label || 'Dieses Fahrzeug'}“ hat den Leiterpark ausgefahren. Zuerst einfahren.`, 'info');
+            else showHoseLockHint(token);
+        }
         // Liegt der Punkt auf dem Zeichen oder dicht daneben? Liefert den Abstand zur Mitte, sonst null.
         function hoseDockDistance(token, pos, touch) {
             const at = geoToScreen(token.lat, token.lng);
@@ -9843,6 +9894,17 @@
                 renderAllTokens();
                 broadcastTokenChange(tok, ['ladderRings']);
             });
+            const setLadder = next => {
+                const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
+                if (!tok || !canOperateToken(tok)) return;
+                tok.ladderAngle = next(ladderAngle(tok));
+                updateInspectorPanel();
+                renderAllTokens();
+                broadcastTokenChange(tok, ['ladderAngle']);
+            };
+            document.getElementById('btn-ladder-toggle').addEventListener('click', () => setLadder(angle => angle === null ? 0 : null));
+            document.getElementById('btn-ladder-left').addEventListener('click', () => setLadder(angle => angle === null ? null : (angle + 315) % 360));
+            document.getElementById('btn-ladder-right').addEventListener('click', () => setLadder(angle => angle === null ? null : (angle + 45) % 360));
             document.getElementById('inp-token-scale').addEventListener('input', (e) => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (tok) {

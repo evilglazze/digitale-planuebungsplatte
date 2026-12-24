@@ -433,11 +433,15 @@ function applyDrawingPacket(session, ws, packet) {
 const TOKEN_PACKET_TYPES = new Set(['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC']);
 // Merkmale, die Teilnehmende an vorhandenen Zeichen nicht ändern dürfen.
 const STUDENT_LOCKED_TOKEN_FIELDS = new Set(['symbolId', 'vehicleId', 'ownerRole', 'ownerName', 'source', 'osmId']);
-// Platzbedarf der Drehleiter: Seite, zu der angeleitert wird, und Abstandskreise. Andere Werte gelten als „aus“.
+const LADDER_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+// Drehleiter: Seite, zu der angeleitert wird, Abstandskreise und Winkel des ausgefahrenen Leiterparks. Andere Werte gelten als „aus“ bzw. eingefahren.
 function cleanLadderFields(token) {
   if ('ladderSide' in token && !['left', 'right'].includes(token.ladderSide)) token.ladderSide = null;
   if ('ladderRings' in token && token.ladderRings !== true) token.ladderRings = null;
+  if ('ladderAngle' in token && !LADDER_ANGLES.includes(token.ladderAngle)) token.ladderAngle = null;
 }
+// Mit ausgefahrenem Leiterpark ist das Fahrzeug abgestützt und bleibt stehen, auch für die Übungsleitung.
+function isLadderOut(token) { return LADDER_ANGLES.includes(token.ladderAngle) && getVehicleTypeIds().has(token.symbolId); }
 function mayEditToken(session, ws, token) {
   if (ws.meta.role === 'trainer') return true;
   if (getVehicleTypeIds().has(token.symbolId)) return canOperateVehicle(session, ws.meta.senderId, token.vehicleId);
@@ -504,6 +508,7 @@ function applyTokenPacket(session, ws, packet) {
     }
     if (!Number.isFinite(payload.lat) || !Number.isFinite(payload.lng)) return reject('INVALID_POSITION', '', { tokenId: payload.uid });
     if (isHoseLocked(session, existing)) return reject('TOKEN_HOSE_LOCKED', payload.final === true ? 'Hier ist ein Schlauch angeschlossen. Zuerst die Schlauchleitung entfernen.' : '', { tokenId: payload.uid });
+    if (isLadderOut(existing)) return reject('TOKEN_LADDER_LOCKED', payload.final === true ? 'Der Leiterpark ist ausgefahren. Zuerst einfahren.' : '', { tokenId: payload.uid });
     Object.assign(existing, { lat: payload.lat, lng: payload.lng });
     alignHoseEnds(session);
     const { tokens, x, y, fromX, fromY, ...move } = payload;
@@ -524,6 +529,11 @@ function applyTokenPacket(session, ws, packet) {
     }
     if (['lat', 'lng'].some(key => key in patch && patch[key] !== existing[key]) && isHoseLocked(session, existing)) { delete patch.lat; delete patch.lng; refused.push(raw.uid); if (Object.keys(patch).length < 2) continue; }
     cleanLadderFields(patch);
+    // Wer einfährt, darf im selben Paket bewegen: So kommen nach einer Störung mehrere Änderungen zusammen an.
+    if (isLadderOut(existing) && patch.ladderAngle !== null) {
+      const moved = ['lat', 'lng', 'rotation'].filter(key => key in patch && patch[key] !== existing[key]);
+      if (moved.length) { moved.forEach(key => delete patch[key]); refused.push(raw.uid); if (Object.keys(patch).length < 2) continue; }
+    }
     Object.assign(existing, patch);
     changed.push(patch);
   }

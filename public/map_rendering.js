@@ -10,6 +10,7 @@
  * Zeichnungen:  drawingShapes() rechnet ein Zeichnungsobjekt mit einer Projektionsfunktion in
  *               einfache Formen um; paintDrawingShapes() malt sie auf ein Canvas,
  *               drawingShapesSvg() erzeugt daraus SVG.
+ * Leiterpark:   Ausgefahren gehört er zum Umriss (ladderMarkup()) und erscheint damit überall ab derselben Zoomstufe.
  * Platzbedarf:  ladderAreas() liefert die eingeblendeten Flächen der Drehleitern. Sie laufen wie
  *               Zeichnungen durch drawingShapes() und liegen damit überall unter den Zeichen.
  */
@@ -59,6 +60,10 @@ function fillTokenElement(el, token, options = {}) {
     el.dataset.uid = token.uid || '';
     if (symbol?.category === 'vehicles') el.dataset.rotation = rotation;
     if (outline) Object.assign(el.dataset, { length: outline.length, width: outline.width });
+    // Ausgefahrener Leiterpark: Winkel zur Fahrtrichtung und Länge ab Drehkranzmitte für updateTokenOutline()
+    const ladder = outline?.support ? ladderAngle(token) : null;
+    el.classList.toggle('ladder-out', ladder !== null);
+    if (ladder !== null) Object.assign(el.dataset, { ladder, reach: ladderReach(outline) });
     el.style.width = `${width}px`;
     el.style.height = `${height}px`;
     el.style.transform = `translate(-50%, -50%) scale(${tokenScale(token, symbol)})`;
@@ -66,7 +71,8 @@ function fillTokenElement(el, token, options = {}) {
         <div class="token-box" style="transform: rotate(${rotation}deg);">
             ${symbolGraphicMarkup(symbol, { style: 'width:100%;height:100%;object-fit:contain;display:block;' })}
         </div>
-        ${outline ? `<div class="token-outline">${topViewMarkup(symbol)}</div>` : ''}
+        ${outline ? `<div class="token-outline">${topViewMarkup(symbol, ladder !== null)}${ladder !== null ? ladderMarkup(outline, ladder) : ''}</div>` : ''}
+        ${ladder !== null ? `<div class="token-reach">${LADDER_OUTREACH} m Nennausladung</div>` : ''}
         <div class="token-texts" style="top: calc(50% + ${halfHeight.toFixed(1)}px);">
             ${token.label ? `<div class="token-label">${escapeHtml(token.label)}${status}</div>` : ''}
             ${token.note ? `<div class="token-note">${escapeHtml(token.note)}</div>` : ''}
@@ -82,11 +88,42 @@ function validDimensions(value) {
 }
 
 // Draufsicht des Fahrzeugs, Front links. Eigene Fahrzeugtypen ohne Vorlage erhalten eine einfache in der Farbe ihrer Seitenansicht.
-function topViewMarkup(symbol) {
+function topViewMarkup(symbol, withoutLadder = false) {
     const view = Object.hasOwn(VEHICLE_TOP_VIEWS, symbol.id) ? VEHICLE_TOP_VIEWS[symbol.id] : null;
     const color = /fill="(#[0-9A-F]{6})" stroke="#15191F" stroke-width="1\.6"/i.exec(symbol.svg || '')?.[1] || '#AF2B1E';
     const simple = `<rect width="140" height="42" rx="4" fill="${color}" stroke="#FFFFFF" stroke-width="5"/><rect width="140" height="42" rx="4" fill="${color}" stroke="#15191F" stroke-width="1.6"/><rect x="5" y="4" width="7" height="34" rx="1" fill="#24323F"/><path d="M42 1V41" stroke="#15191F" stroke-width="1.6"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view?.box || '0 0 140 42'}" preserveAspectRatio="none">${view?.svg || simple}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view?.box || '0 0 140 42'}" preserveAspectRatio="none">${withoutLadder && view ? view.svg.replace(/<g class="ladder">.*?<\/g>/g, '') : view?.svg || simple}</svg>`;
+}
+
+// ---- Leiterpark der Drehleiter
+// Nennausladung einer DLK 23/12 in Metern, ab dem äußersten Punkt der Abstützung bis zur Korbkante.
+const LADDER_OUTREACH = 12;
+const LADDER_DIRECTIONS = ['nach vorn', 'schräg nach vorn rechts', 'nach rechts', 'schräg nach hinten rechts', 'nach hinten', 'schräg nach hinten links', 'nach links', 'schräg nach vorn links'];
+
+// Winkel des ausgefahrenen Leiterparks im Uhrzeigersinn ab Fahrtrichtung (0, 45, … 315) oder null, wenn er eingefahren ist.
+function ladderAngle(token) { const angle = token?.ladderAngle; return Number.isInteger(angle) && angle >= 0 && angle < 360 && angle % 45 === 0 ? angle : null; }
+// Länge ab Drehkranzmitte, aus der seitlichen Stellung abgeleitet und in alle Richtungen gleich.
+function ladderReach({ width, support }) { return width / 2 + support + LADDER_OUTREACH; }
+
+// Ausgefahrener Leiterpark als Teil des Umrisses, in Metern um die Drehkranzmitte gezeichnet (x zur Spitze, y nach rechts).
+function ladderMarkup(size, angle) {
+    const reach = ladderReach(size), turn = angle * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn), n = value => Number(value.toFixed(3));
+    const rail = reach - 0.8, sections = [1, 0.88, 0.76, 0.64].map((width, i) => ({ from: Math.max(0, i * rail / 4 - 0.4), to: (i + 1) * rail / 4, half: width / 2 })).reverse();
+    const box = (x, y, width, height, look) => `<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" ${look}/>`;
+    const dark = 'stroke="#15191F" stroke-width="0.09" stroke-linejoin="round"', halo = 'fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.29" stroke-linejoin="round"';
+    const ladder = sections.map(({ from, to, half }) => {
+        const rungs = []; for (let x = from + 0.3; x < to - 0.1; x += 0.4) rungs.push(`M${n(x)} ${n(-half + 0.17)}V${n(half - 0.17)}`);
+        return box(from, -half, to - from, 2 * half, `fill="#D3D9DE" ${dark}`) + `<path d="${rungs.join('')}M${n(from)} ${n(-half + 0.17)}H${n(to)}M${n(from)} ${n(half - 0.17)}H${n(to)}" fill="none" stroke="#59636E" stroke-width="0.075"/>`;
+    }).join('');
+    // Nur so groß wie nötig: Der Ausschnitt umschließt den geschwenkten Leiterpark.
+    const corners = [[-1.35, -1.25], [-1.35, 1.25], [reach + 0.2, -1.25], [reach + 0.2, 1.25]].map(([x, y]) => [-cos * x + sin * y, -sin * x - cos * y]);
+    const left = Math.min(...corners.map(p => p[0])), top = Math.min(...corners.map(p => p[1])), width = Math.max(...corners.map(p => p[0])) - left, height = Math.max(...corners.map(p => p[1])) - top;
+    const place = `left:${n((LADDER_AREAS.turntable + left / size.length) * 100)}%;top:${n((0.5 + top / size.width) * 100)}%;width:${n(width / size.length * 100)}%;height:${n(height / size.width * 100)}%`;
+    // Die Platzierung steht nicht am SVG selbst, sonst wendet html2canvas sie beim Lagebild doppelt an.
+    return `<div class="token-ladder" style="${place}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${[left, top, width, height].map(n).join(' ')}" preserveAspectRatio="none"><g transform="matrix(${[-cos, -sin, sin, -cos].map(n).join(' ')} 0 0)">`
+        + box(0, -0.5, rail, 1, halo) + box(reach - 0.89, -0.96, 0.89, 1.92, halo) + ladder
+        + box(-1.15, -0.6, 1.15, 1.2, `rx="0.09" fill="#AF2B1E" ${dark}`) + box(-0.29, 0.6, 0.87, 0.51, `rx="0.06" fill="#AF2B1E" ${dark}`) + box(0.08, 0.69, 0.38, 0.33, 'fill="#24323F"')
+        + box(reach - 0.89, -0.96, 0.89, 1.92, `rx="0.09" fill="#FFFFFF" ${dark}`) + box(reach - 0.75, -0.79, 0.58, 1.58, 'fill="#D3D9DE" stroke="#15191F" stroke-width="0.06"') + box(reach - 0.14, -0.91, 0.11, 1.82, 'fill="#E8382B"') + '</g></svg></div>';
 }
 
 // Ab dieser Zoomstufe (Leaflet-Zählung) ersetzt der maßstäbliche Umriss die Seitenansicht, bei allen Fahrzeugen zugleich.
@@ -99,7 +136,7 @@ const OUTLINE_ZOOM = 19.5;
  */
 function updateTokenOutline(el, point, project, zoom) {
     if (!el?.dataset.rotation) return;
-    const { length, width, rotation } = Object.fromEntries(Object.entries(el.dataset).map(([key, value]) => [key, Number(value)]));
+    const { length, width, rotation, ladder, reach } = Object.fromEntries(Object.entries(el.dataset).map(([key, value]) => [key, Number(value)]));
     const active = !!length && zoom >= OUTLINE_ZOOM;
     el.classList.toggle('as-outline', active);
     const degree = 6371000 * Math.PI / 180, turn = rotation * Math.PI / 180, center = project(point);
@@ -122,6 +159,13 @@ function updateTokenOutline(el, point, project, zoom) {
         return { x: p.x - center.x, y: p.y - center.y };
     };
     const corners = [corner(1, 1), corner(-1, -1), corner(1, -1), corner(-1, 1)];
+    // Beschriftung des Leiterparks hinter seiner Spitze, waagerecht lesbar
+    const label = reach ? el.querySelector('.token-reach') : null;
+    if (label) {
+        const at = meters => project(vehiclePoint({ ...point, rotation }, length / 2 - LADDER_AREAS.turntable * length + meters * Math.cos(ladder * Math.PI / 180), meters * Math.sin(ladder * Math.PI / 180)));
+        const tip = at(reach), before = at(reach - 1), distance = Math.hypot(tip.x - before.x, tip.y - before.y) || 1, x = (tip.x - before.x) / distance, y = (tip.y - before.y) / distance;
+        Object.assign(label.style, { left: `calc(50% + ${(tip.x - center.x).toFixed(1)}px)`, top: `calc(50% + ${(tip.y - center.y).toFixed(1)}px)`, transform: `translate(calc(-50% + ${x.toFixed(3)} * (50% + 8px)), calc(-50% + ${y.toFixed(3)} * (50% + 8px)))` });
+    }
     // Perspektive entlang einer Diagonalen: Die nähere Ecke liegt weiter von der Mitte entfernt. In 2D ist der Wert 0.
     const depth = (p, q) => ((p.x + q.x) * (q.x - p.x) + (p.y + q.y) * (q.y - p.y)) / ((q.x - p.x) ** 2 + (q.y - p.y) ** 2);
     const k = depth(corners[0], corners[1]), m = depth(corners[2], corners[3]);

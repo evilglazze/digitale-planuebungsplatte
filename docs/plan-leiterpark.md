@@ -1,6 +1,6 @@
 # Plan: Leiterpark der Drehleiter ausfahren
 
-Stand: 24.12.2026. Status: für Version 0.13 vorgesehen, noch nicht umgesetzt.
+Stand: 24.12.2026. Status: umgesetzt (K-95 bis K-98, P-18, P-19, N-36 bis N-38), manueller Test steht aus.
 
 ## Ziel
 
@@ -20,8 +20,8 @@ Eine ausgewählte Drehleiter kann ihren Leiterpark auf der Karte ausfahren und i
 ## Umsetzung
 
 - Neues Feld `ladderAngle` am Zeichen: 0, 45, … 315 oder `null` für eingefahren. Der Server prüft es in `cleanLadderFields()`. Übertragung mit `broadcastTokenChange()`, keine neuen Pakettypen.
-- Darstellung nur in `public/map_rendering.js`. Der ausgefahrene Leiterpark gehört **über** Fahrzeuge und Beschriftungen, die Flächen des Platzbedarfs liegen darunter. Er kann deshalb nicht einfach als weitere Fläche in `ladderShapes()` ergänzt werden, sondern braucht in 2D, 3D, Wiedergabe und Export eine eigene Ebene darüber. Ob er sichtbar ist, entscheidet dieselbe Stelle wie beim Platzbedarf.
-- Sperre im Fenster und auf dem Server an denselben Stellen wie `isHoseLocked()`, für `lat`, `lng` und zusätzlich `rotation`. Maßgeblich ist der gespeicherte Stand, eine Änderung kann also nicht zugleich einfahren und verschieben.
+- Darstellung nur in `public/map_rendering.js`. Der ausgefahrene Leiterpark ist Teil des Fahrzeugumrisses. Er braucht deshalb keine eigene Ebene, liegt über den anderen Zeichen und erscheint überall ab derselben Zoomstufe wie der Platzbedarf.
+- Sperre im Fenster und auf dem Server an denselben Stellen wie `isHoseLocked()`, für `lat`, `lng` und zusätzlich `rotation`. Fährt eine Änderung zugleich ein, wird sie angenommen: Nach einer Störung kommen mehrere Schritte zusammen an.
 - In der Draufsicht der DLK ist die Leiter fest eingezeichnet. Sie wird als eigener Bestandteil gekennzeichnet, damit sie beim Ausfahren vom Fahrzeug verschwindet. Bei Fahrzeugtypen ohne diese Draufsicht wird der Leiterpark über den Umriss gezeichnet.
 - Der ausgefahrene Leiterpark fängt keine Klicks ab: Zeichen darunter bleiben bedienbar.
 - Keine Bewegung als Animation. Übergänge an Zeichen führten in Safari zu stehenden Abbildern.

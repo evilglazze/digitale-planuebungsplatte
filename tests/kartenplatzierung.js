@@ -351,6 +351,7 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
   await schritt(0); blick.push(['ohne', await sicht(ul), await knopf()]); await schritt(1); blick.push(['ohne2', await sicht(ul), await knopf()]);
   const mitte = await ul.locator('#debrief-replay-map').boundingBox(); await ul.mouse.move(mitte.x + mitte.width / 2 + 60, mitte.y + mitte.height / 2 + 40);
   for (let i = 0; i < 3; i++) { await ul.mouse.wheel(0, -240); await pause(600); }
+  for (let i = 0, vorher = ''; i < 20; i++) { const jetzt = JSON.stringify(await sicht(ul)); if (jetzt === vorher) break; vorher = jetzt; await pause(500); } // Zoom unter Last auslaufen lassen
   blick.push(['nah', await sicht(ul), await knopf()]); await schritt(0); blick.push(['nah2', await sicht(ul), await knopf()], ['tn', await sicht(tn), await tn.locator('#debrief-view-recorded').isVisible()]);
   await ul.locator('#debrief-view-3d').click(); await pause(1500); blick.push(['3d', await sicht(ul)]); await ul.locator('#debrief-replay-map-3d .maplibregl-ctrl-zoom-in').click(); await pause(900); blick.push(['3dnah', await sicht(ul)]);
   await schritt(1); blick.push(['3dnah2', await sicht(ul)], ['tn3d', await sicht(tn)]); await ul.locator('#debrief-view-2d').click(); await pause(700); blick.push(['zurueck2d', await sicht(ul)]);
@@ -831,6 +832,78 @@ async function drehleiter(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Ausfahrbarer Leiterpark der Drehleiter.
+async function leiterpark(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Leiterpark: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.some(x => x.dimensions), null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Leiter', { hasTouch: true });
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 20, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    const z = (uid, symbolId, n, o, mehr) => ({ uid, symbolId, label: uid, note: '', lat: lat + n / 111195, lng: lng + o / 70080, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', ...mehr });
+    state.tokens = [z('l_dlk', 'dlk', 0, 0, { rotation: 30 }), z('l_hlf', 'hlf20', -14, -14), z('l_trupp', 'trupp', 0, 8)]; renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
+    window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Leiterpark', address: '' } }, 'Übungsleitung'); selectToken('l_dlk');
+  }, ORT);
+  await tn.waitForFunction(() => state.tokens.length === 3, null, { timeout: 8000 }); await tn.evaluate(o => state.map.setView(o, 20, { animate: false }), ORT);
+  const dlk = seite => seite.evaluate(() => { const t = state.tokens.find(t => t.uid === 'l_dlk'); return { lat: t.lat, lng: t.lng, rotation: t.rotation, winkel: t.ladderAngle ?? null }; });
+  const abgleich = async winkel => { for (const s of [ul, tn]) await s.waitForFunction(w => (state.tokens.find(t => t.uid === 'l_dlk').ladderAngle ?? null) === w, winkel, { timeout: 5000 }).catch(() => {}); };
+  // Länge ab Drehkranzmitte, Winkel zur Fahrtrichtung und Abstand zur Abstützung, gemessen an der gezeichneten Korbkante
+  const spitze = (seite, wurzel = '#tokens-layer', art = 'karte') => seite.evaluate(([wurzel, art]) => {
+    const e = document.querySelector(`${wurzel} [data-uid=l_dlk] .token-ladder`), schild = document.querySelector(`${wurzel} [data-uid=l_dlk] .token-reach`); if (!e || !e.getBoundingClientRect().width) return null;
+    const r = [...e.querySelectorAll('rect')].at(-1).getBoundingClientRect(), k = document.querySelector(wurzel === '#tokens-layer' ? '#board-container' : wurzel).getBoundingClientRect(), x = r.x + r.width / 2 - k.x, y = r.y + r.height / 2 - k.y;
+    const g = art === '3d' ? state.map3d.unproject([x, y]) : screenToGeo(x, y), t = state.tokens.find(t => t.uid === 'l_dlk'), m = vehiclePoint({ ...t }, 5 - 7.8, 0);
+    const ost = (g.lng - m.lng) * 111195 * Math.cos(t.lat * Math.PI / 180), nord = (g.lat - m.lat) * 111195;
+    return { laenge: Math.round((Math.hypot(ost, nord) + 0.085) * 100) / 100, winkel: ((Math.round(Math.atan2(nord, -ost) * 180 / Math.PI - t.rotation) % 360) + 360) % 360, text: schild.textContent, schild: getComputedStyle(schild).display !== 'none', fest: document.querySelector(`${wurzel} [data-uid=l_dlk] .token-outline > svg .ladder`) === null };
+  }, [wurzel, art]);
+  const knopf = async id => { await ul.click(id); await pause(120); };
+  // Ausfahren und alle acht Stellungen
+  erg.vorher = [await spitze(ul), await ul.locator('#btn-ladder-right').isDisabled()]; await knopf('#btn-ladder-toggle'); await abgleich(0); erg.stellungen = [];
+  for (let i = 0; i < 8; i++) { erg.stellungen.push([await spitze(ul), await ul.locator('#val-token-ladder').textContent()]); if (i === 2) { await abgleich(90); erg.beimTn = await spitze(tn); if (bild) await ul.screenshot({ path: `${bild}/lp90.png` }); } if (i === 1 && bild) await ul.screenshot({ path: `${bild}/lp45.png` }); await knopf('#btn-ladder-right'); }
+  await knopf('#btn-ladder-left'); await abgleich(315); erg.links = (await dlk(tn)).winkel; if (bild) await ul.screenshot({ path: `${bild}/lp315.png` });
+  // Gemeinsam mit dem Platzbedarf sichtbar
+  await ul.selectOption('#inp-token-ladder-side', 'left'); await pause(200);
+  const beide = () => ul.evaluate(() => { const c = document.getElementById('drawing-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return [n > 500, !!document.querySelector('#tokens-layer .token-ladder')?.getBoundingClientRect().width, getComputedStyle(document.querySelector('#tokens-layer .token-reach')).display !== 'none'].join(); });
+  erg.stufen = []; for (const z of [20, 19, 20]) { await ul.evaluate(z => state.map.setZoom(z, { animate: false }), z); await pause(250); erg.stufen.push(await beide()); }
+  // Gesperrt: Maus, Finger, Drehgriff, Regler und direkt am Server
+  const vorSperre = await dlk(ul), mitte = seite => seite.evaluate(() => { const r = document.querySelector('#tokens-layer [data-uid=l_dlk] .token-outline').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const gleich = (a, b) => Math.abs(a.lat - b.lat) < 1e-9 && Math.abs(a.lng - b.lng) < 1e-9 && a.rotation === b.rotation, ziehen = async () => { const p = await mitte(ul); await ul.mouse.move(...p); await ul.mouse.down(); await ul.mouse.move(p[0] + 60, p[1] + 40, { steps: 5 }); await ul.mouse.up(); await pause(300); };
+  await ziehen(); erg.maus = [gleich(await dlk(ul), vorSperre), await ul.evaluate(() => /hat den Leiterpark ausgefahren/.test(document.getElementById('toast-container').textContent))];
+  erg.griff = await ul.evaluate(() => [document.getElementById('rotate-handle').offsetParent === null, document.getElementById('inp-token-rotation').disabled, document.getElementById('btn-rot-left').disabled].join());
+  await tn.evaluate(() => { window.__darf = canOperateToken; canOperateToken = () => true; }); const f = await mitte(tn), cdp = await tn.context().newCDPSession(tn), tipp = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  await tipp('touchStart', { x: f[0], y: f[1] }); for (let i = 1; i <= 6; i++) { await tipp('touchMove', { x: f[0] + i * 10, y: f[1] }); await pause(20); } await tipp('touchEnd'); await pause(300); erg.finger = gleich(await dlk(tn), vorSperre); await tn.evaluate(() => { canOperateToken = window.__darf; selectToken(null); });
+  await ul.evaluate(() => { const t = state.tokens.find(t => t.uid === 'l_dlk'); broadcastLiveSync('TOKEN_MOVED', { uid: t.uid, lat: t.lat + 0.0002, lng: t.lng, final: true }); broadcastLiveSync('TOKENS_SYNC', { changed: [{ uid: t.uid, rotation: 200, lng: t.lng + 0.0002 }], removed: [] }); }); await pause(600);
+  erg.server = [gleich(await dlk(ul), vorSperre), gleich(await dlk(tn), vorSperre)];
+  // Zeichen unter dem Leiterpark bleibt anwählbar
+  await ul.evaluate(() => { const t = state.tokens.find(t => t.uid === 'l_trupp'), d = state.tokens.find(t => t.uid === 'l_dlk'), a = d.ladderAngle * Math.PI / 180; Object.assign(t, vehiclePoint(d, -2.8 + 9 * Math.cos(a), 9 * Math.sin(a))); renderAllTokens(); finishTokenMove(t, true); selectToken('l_dlk'); }); await pause(200);
+  const unten = await ul.evaluate(() => { const r = document.querySelector('#tokens-layer [data-uid=l_trupp] .token-box').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ul.mouse.click(...unten); await pause(150); erg.darunter = await ul.evaluate(() => state.selectedTokenId); await ul.evaluate(() => selectToken('l_dlk'));
+  // Lagebild: Leiterpark vollständig enthalten (rote Korbkante an der Spitze)
+  const rot = await ul.evaluate(async () => { const c = await window.Debriefing.renderBoardImage({ scale: 1 }), b = document.getElementById('board-container').getBoundingClientRect(), r = [...document.querySelectorAll('#tokens-layer .token-ladder rect')].at(-1).getBoundingClientRect(), x = Math.round(r.x + r.width / 2 - b.x), y = Math.round(r.y + r.height / 2 - b.y), d = c.getContext('2d').getImageData(x - 3, y - 3, 7, 7).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 110) n++; window.__lagebild = c.toDataURL('image/png'); return n; }); erg.lagebild = rot > 0;
+  if (bild) fs.writeFileSync(`${bild}/lpbild.png`, Buffer.from((await ul.evaluate(() => window.__lagebild)).split(',')[1], 'base64'));
+  // 3D bei gedrehter, geneigter Karte
+  await ul.evaluate(() => document.getElementById('btn-map-view-3d').click()); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size === 3, null, { timeout: 30000 }).catch(() => {});
+  await ul.evaluate(() => { state.map3d.jumpTo({ bearing: 130, pitch: 40 }); select3dItem('token', 'l_dlk'); }); await pause(800); erg.dreiD = await spitze(ul, '#map-3d', '3d'); if (bild) await ul.screenshot({ path: `${bild}/lp3d.png` });
+  const p3 = await ul.evaluate(() => { const r = document.querySelector('#map-3d [data-uid=l_dlk] .token-outline').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ul.mouse.move(...p3); await ul.mouse.down(); await ul.mouse.move(p3[0] + 50, p3[1] + 20, { steps: 5 }); await ul.mouse.up(); await pause(300); erg.maus3d = [gleich(await dlk(ul), vorSperre), await ul.evaluate(() => { const p = state.map3dMarkers.get('l_dlk').getLngLat(), t = state.tokens.find(t => t.uid === 'l_dlk'); return Math.abs(p.lat - t.lat) + Math.abs(p.lng - t.lng) < 1e-9; })];
+  await ul.evaluate(() => state.map3d.jumpTo({ zoom: 17 })); await pause(300); erg.weit3d = await spitze(ul, '#map-3d', '3d'); await ul.evaluate(() => { document.getElementById('btn-map-view-2d').click(); state.map.setZoom(20, { animate: false }); selectToken('l_dlk'); }); await pause(400);
+  // Szenario, danach Einfahren: wieder beweglich
+  erg.szenario = await ul.evaluate(() => buildCurrentScenarioObject('sz_lp', 'Leiter').boardObjects.find(t => t.uid === 'l_dlk').ladderAngle);
+  await pause(1200); erg.eintraege = await ul.evaluate(() => state.debrief.events.filter(e => /Leiterpark (aus|ein|ge)/.test(e.label)).map(e => e.label));
+  // Wiedergabe und Export zeigen die damalige Stellung, auch wenn danach eingefahren wurde
+  erg.wiedergabe = await ul.evaluate(async () => { window.Debriefing.openDebriefing(); await new Promise(r => setTimeout(r, 1200)); const e = document.querySelector('#debrief-replay-map [data-uid=l_dlk] .token-ladder'); return [Math.round((e?.getBoundingClientRect().width || 0) / 10) > 0, Number(e?.closest('.leaflet-marker-icon').style.zIndex) > 5e4]; }); if (bild) await ul.screenshot({ path: `${bild}/lpw.png` });
+  const [datei] = await Promise.all([ul.waitForEvent('download', { timeout: 15000 }), ul.evaluate(() => document.getElementById('debrief-html').click())]);
+  const ablage = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-lp-')), export_ = await ul.context().newPage(); export_.on('pageerror', e => fehlerImBrowser.push(`Leiterpark-Export: ${e.message}`));
+  await datei.saveAs(path.join(ablage, 'export.html')); await export_.goto(`file://${ablage}/export.html`); fs.rmSync(ablage, { recursive: true, force: true }); await pause(500);
+  erg.export_ = await export_.evaluate(() => { const n = () => Math.round(document.querySelector('[data-uid=l_dlk] .token-ladder').getBoundingClientRect().width) > 0, a = [n(), getComputedStyle(document.querySelector('[data-uid=l_dlk] .token-reach')).position]; m.setZoom(18, { animate: false }); a.push(n()); return a; }); await export_.close();
+  await ul.evaluate(() => { document.getElementById('debrief-modal').classList.add('hidden'); selectToken('l_dlk'); }); await knopf('#btn-ladder-toggle'); await abgleich(null); await ziehen(); erg.danach = [(await dlk(tn)).winkel, !gleich(await dlk(ul), vorSperre), gleich(await dlk(ul), await dlk(tn)), await spitze(ul), await pause(1200).then(() => ul.evaluate(() => state.debrief.events.some(e => /: Leiterpark eingefahren\.$/.test(e.label)))), await ul.evaluate(() => document.getElementById('inp-token-rotation').disabled)];
+  for (const s of [ul, tn]) await s.context().close();
+  return erg;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -846,6 +919,7 @@ async function hauptprogramm() {
     const messPruefung = schlauchPruefung.then(() => messen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const umrissPruefung = messPruefung.then(() => umriss(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const drehPruefung = umrissPruefung.then(() => drehleiter(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const leiterPruefung = drehPruefung.then(() => leiterpark(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const tabletPruefung = touchBedienung(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const wiedergabePruefung = tabletPruefung.then(() => wiedergabe(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
@@ -1335,6 +1409,11 @@ async function hauptprogramm() {
     pruefung('K-91', 'Drehen am Griff in 2D, 3D und per Finger: Winkel stimmt in beiden Fenstern, auch wenn dabei ein neuer Stand eintrifft; je Drehung ein Debriefing-Eintrag', !dr.abbruch && dr.anzeige === `${dr.zweiD[0]}°` && etwa(dr.zweiD, 120) && etwa(dr.stufe18, 200) && etwa(dr.dreiD, 45) && dr.ausgewaehlt === 'd_dlk' && dr.ort < 1e-9 && dr.eintrag.length === 2 && Math.abs(dr.fingerLokal - 300) <= 3 && dr.fingerKarte && dr.fingerAbgelehnt, dr.abbruch || dr);
     pruefung('K-92', 'Platzbedarf der Drehleiter: Abstützung, Drehbereich, Freiraum und Abstandskreise in Metern richtig, nur ab Zoomstufe 20, beim Teilnehmer gleich, verdeckt unsichtbar', !dr.abbruch && dr.felder.join('|') === 'false,,false|true,,false|true,left,true' && dr.beimTn === 'left,true,1' && dr.masse.join('|') === '5,15,-1.2,1.3|-5,5,1.3,3.3|-5,5,-2.8,2.8|-4.2,9.8,-7,7|-6.2,11.8,-9,9' && dr.gemalt.join() === 'true,false' && dr.verdeckt === 0 && dr.vorschau, dr.abbruch || { felder: dr.felder, beimTn: dr.beimTn, masse: dr.masse, gemalt: dr.gemalt, verdeckt: dr.verdeckt, vorschau: dr.vorschau });
     pruefung('K-93', 'Platzbedarf erscheint auch in 3D, Szenario, Wiedergabe und HTML-Export mit den damaligen Maßen', !dr.abbruch && dr.formen3d === 5 && dr.szenario === 'left,true,1.5,1.5' && dr.wiedergabe[0] === 5 && dr.wiedergabe[1] >= 1 && dr.export_.join() === '5,0', dr.abbruch || { formen3d: dr.formen3d, szenario: dr.szenario, wiedergabe: dr.wiedergabe, export_: dr.export_ });
+    const lp = await leiterPruefung, reicht = (x, w) => !!x && Math.abs(x.laenge - 14.75) <= 0.06 && x.winkel === w && x.schild && x.fest && x.text === '12 m Nennausladung';
+    pruefung('K-95', 'Leiterpark fährt mit 12 m Nennausladung ab Abstützung aus und schwenkt in acht Stellungen, beim Teilnehmer gleich', !lp.abbruch && lp.vorher.join() === ',true' && lp.stellungen.length === 8 && lp.stellungen.every(([x], i) => reicht(x, i * 45)) && lp.stellungen[2][1] === 'nach rechts' && reicht(lp.beimTn, 90) && lp.links === 315, lp.abbruch || lp);
+    pruefung('K-96', 'Leiterpark und Platzbedarf erscheinen gemeinsam ab Zoomstufe 20, auch in der geneigten 3D-Karte; Zeichen darunter bleiben anwählbar', !lp.abbruch && lp.stufen.join('|') === 'true,true,true|false,false,false|true,true,true' && reicht(lp.dreiD, 315) && lp.weit3d === null && lp.darunter === 'l_trupp', lp.abbruch || lp);
+    pruefung('K-97', 'Ausgefahren lässt sich die Drehleiter weder verschieben noch drehen (Maus, Finger, 3D, Server), eingefahren wieder normal', !lp.abbruch && [...lp.maus, lp.finger, ...lp.server, ...lp.maus3d].every(Boolean) && lp.griff === 'true,true,true' && lp.danach.slice(0, 4).map(String).join() === 'null,true,true,null' && lp.danach[5] === false, lp.abbruch || lp);
+    pruefung('K-98', 'Lagebild, Szenario, Wiedergabe und HTML-Export zeigen den Leiterpark, der Verlauf nennt Aus- und Einfahren', !lp.abbruch && lp.lagebild && lp.szenario === 315 && lp.eintraege.some(t => /Leiterpark ausgefahren schräg nach vorn links/.test(t)) && lp.wiedergabe.every(Boolean) && lp.export_.join() === 'true,absolute,false' && lp.danach[4], lp.abbruch || lp);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
