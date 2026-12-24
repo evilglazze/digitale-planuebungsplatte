@@ -1,6 +1,6 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
 ## 0. Voraussetzung
 
@@ -80,6 +80,12 @@ Stand: 23.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 - [ ] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C, bekannte Befunde N-22/N-23 in `npm run test:rechte`)
 - [ ] `Quick-Start.html` aktualisieren oder entfernen (veraltete Einzeldatei-Kopie)
+
+## Mögliche Weiterentwicklungen
+
+Ideen für die Zukunft, keine beschlossenen Vorhaben und ohne Priorität.
+
+- Fahrzeuge als einfache 3D-Körper in der herangezoomten 3D-Ansicht, erzeugt aus den vorhandenen Seiten- und Draufsichten. Machbarkeit geprüft, Plan: `docs/plan-3d-fahrzeuge.md`
 
 ## Bewusst nicht geplant
 

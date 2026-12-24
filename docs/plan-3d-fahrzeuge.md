@@ -1,0 +1,81 @@
+# Plan: Fahrzeuge als einfache 3D-Körper
+
+Stand: 24.12.2026. Status: mögliche Weiterentwicklung, nicht beschlossen und nicht eingeplant. Machbarkeit mit einem Wegwerf-Prototyp außerhalb des Projekts geprüft, am Programm ist nichts umgesetzt.
+
+## Ziel
+
+In der 3D-Ansicht erscheinen Fahrzeuge beim Heranzoomen als maßstäbliche Körper statt als flache Draufsicht am Boden. Größe, Ausrichtung und Abstand zu Gebäuden werden dadurch anschaulicher.
+
+## Geltungsbereich
+
+| Ansicht | Darstellung |
+|---|---|
+| 3D ab Zoomstufe 20 (`OUTLINE_ZOOM`), Hauptkarte und Debriefing-Wiedergabe | 3D-Körper |
+| 3D weiter herausgezoomt | wie bisher Seitenansicht, 3D-Körper wären zu klein zum Unterscheiden |
+| 2D, Einsatzdialog, HTML-Export | wie bisher, von oben ist nur die Draufsicht zu sehen |
+| Fahrzeuge ohne Maße (RTB 1, RTB 2, MZB, RTH) | wie bisher Seitenansicht |
+
+## Ergebnis der Prüfung
+
+- **Vorlagen genügen:** Die Seitenansicht liefert Höhenprofil und Seitenwände, die Draufsicht das Dach. Für alle 24 Fahrzeugtypen mit Maßen ließ sich so automatisch ein Körper erzeugen (beim HLF 20 264 Dreiecke), ohne neue Bibliothek.
+- **Nacharbeit an den Formen:** Antennen werden zu Blöcken (ELW 1 wird 3,9 m hoch, ELW 2 5,2 m), unter der Leiter der DLK klafft ein Loch. Front und Heck fehlen als Zeichnung.
+- **Leistung:** Zeit je Bild auf Zoomstufe 20, gemessen ohne Grafikkarte und daher nur im Vergleich aussagekräftig:
+
+| Fahrzeuge | heute | Prototyp |
+|---|---|---|
+| 30 | 61 ms | 61 ms |
+| 100 | 98 ms | 75 ms |
+
+- **Laden:** Alle 24 Körper waren in rund 0,6 Sekunden erzeugt.
+- **Speicher (gerechnet):** knapp 100 MB Grafikspeicher für alle Typen in der Auflösung des Prototyps, rund 25 MB bei halber Auflösung.
+- **Nicht geprüft:** echtes iPad, echte Grafikkarte, Antippen und Ziehen.
+
+## Technische Umsetzung
+
+- **Darstellung:** eigene MapLibre-Ebene (`type: 'custom'`, `renderingMode: '3d'`) in der vorhandenen 3D-Karte. Sie muss für Hauptkarte und Wiedergabe gemeinsam gelten und gehört daher zu `public/map_rendering.js`, gegebenenfalls mit eigener Datei für die Körper.
+- **Körper:** im Browser aus `svg`, `VEHICLE_TOP_VIEWS` und `dimensions` erzeugen, nur für verwendete Typen und mit höchstens 512 Bildpunkten Texturbreite. Der weiße Rand der Vorlagen entfällt.
+- **Höhe:** für die mitgelieferten Typen fest hinterlegen, Antennen nicht mitrechnen. Der Server und die Datenformate bleiben dadurch unverändert. Eine einstellbare Höhe bräuchte eine neue Formatversion von `vehicle-types.json` und ist nicht Teil des Versuchs.
+- **Eigene Fahrzeugtypen:** Seitenwände aus der eigenen Grafik, einfaches Dach wie in `topViewMarkup()`.
+- **Rückfall:** Kann ein Körper nicht erzeugt oder gezeichnet werden, bleibt der heutige Umriss.
+
+### Zu lösende Punkte
+
+1. **Verdeckung:** Gebäude verdecken 3D-Körper, heutige Zeichen bleiben immer sichtbar. Verdeckte Fahrzeuge müssen durchscheinen oder als Umriss erscheinen.
+2. **Reihenfolge:** Zeichnungen liegen über der Karte und damit auch über den Körpern. Schlauchleitungen dürfen Fahrzeuge nicht durchstreichen.
+3. **Antippen und Ziehen:** Die heutigen Zeichen bleiben als unsichtbare Greiffläche erhalten und müssen auch den höheren Fahrzeugkörper abdecken. Der Körper folgt beim Ziehen der Greiffläche.
+4. **Ersatzkarte:** `attachFallbackMap()` tauscht den Kartenstil aus, dabei verschwinden eigene Ebenen (im Prototyp bestätigt). Nach jedem `style.load` neu einsetzen.
+5. **Zustände:** Auswahl, verdeckte Zeichen (Übungsleitung und Teilnehmende), gesperrte Fahrzeuge und Beschriftung müssen erkennbar bleiben. Für Teilnehmende verdeckte Fahrzeuge dürfen nicht als Körper erscheinen.
+6. **Wiedergabe:** damaliges Symbol und damalige Maße verwenden, nicht die heutigen.
+7. **Bildexport:** Kartenbild und Zeichen werden getrennt aufgenommen. Körper dürfen weder fehlen noch zusammen mit dem Umriss doppelt erscheinen.
+
+## Etappen
+
+### Etappe 1: Begrenzter Versuch
+
+- Nur HLF 20, DLK und RTW, abschaltbar, übrige Typen unverändert
+- Verdeckung, Reihenfolge, Greiffläche, Zustände und Ersatzkarte gelöst
+- Test an Notebook und iPad
+
+**Entscheidung danach:** Nur weiterführen, wenn die Bedienung am iPad so zuverlässig ist wie heute, kein Fahrzeug unbemerkt hinter Gebäuden verschwindet und die Karte flüssig bleibt. Sonst bleibt es beim Umriss.
+
+### Etappe 2: Alle Fahrzeugtypen
+
+- Übrige Typen mit Maßen und eigene Fahrzeugtypen, bereinigte Vorlagen, Front und Heck
+- Debriefing-Wiedergabe und Bildexport
+- Hilfen, Handbuch, Funktionsbeschreibung und technische Dokumentation
+
+## Prüfung
+
+- Länge, Breite und Richtung wie beim Umriss (K-74 bis K-77), auch gedreht und geneigt
+- Ziehen per Maus und Finger, Schlauchleitungen und Fahrzeugsperre in 3D
+- Wechsel zur Ersatzkarte und zurück, Umschalten zwischen 2D und 3D
+- Trainer-, Teilnehmer- und Observer-Ansicht sowie Präsentationsmodus
+- `npm run test:karte`, danach manueller Test an Notebook und iPad
+
+## Voraussetzung
+
+Etappe B aus `docs/plan-fahrzeugumriss.md` (Drehgriff und Abstützbreite der Drehleiter) geht vor, weil sie für die Ausbildung mehr bringt.
+
+## Nicht enthalten
+
+Fertige 3D-Modelle mit Three.js (zusätzliche Bibliothek, Beschaffung, Lizenz und Pflege von 28 Modellen), Körper in 2D, Boote und Hubschrauber, aufgerichtete oder bewegliche Drehleiter, Schattenwurf.
