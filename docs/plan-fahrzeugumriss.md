@@ -47,14 +47,50 @@ Straßen:
 - Angenommene Breiten sind als Schätzung zu verstehen. Hinweis dazu in Hilfe und Handbuch
 - Auf der Ersatzkarte bleibt die bisherige Straßendarstellung
 
-## Etappe B: Bedienung und Drehleiter
+## Etappe B: Drehgriff und Abstützfläche
 
-- Drehgriff am ausgewählten Fahrzeug, per Maus und Finger. Bisher gibt es nur den Regler im Objekt-Inspektor
-- Abstützbreite als weiteres freiwilliges Maß je Fahrzeugtyp, vor allem für die DLK, als gestrichelte Fläche um den Umriss, je Fahrzeug ein- und ausschaltbar
+Geplant am 24.12.2026, wartet auf Freigabe. Zwei Teile, gemeinsam umgesetzt und getestet.
+
+### Teil 1: Drehgriff
+
+Bisher lassen sich Fahrzeuge nur über Regler und 45°-Knöpfe im Objekt-Inspektor drehen. Bei eingeklappter Leiste oder am iPad ist das umständlich.
+
+- Ist ein Fahrzeug ausgewählt, sitzt vor seiner Front ein runder Griff, mit einer kurzen Linie zum Fahrzeug. Ziehen dreht das Fahrzeug um seine Mitte, der Winkel steht währenddessen daneben
+- Gleich in 2D und 3D, bei Seitenansicht und Umriss, per Maus und Finger (Trefferfläche 44 px)
+- Sichtbar nur im Werkzeug „Auswahl“ und nur für Personen, die das Fahrzeug bewegen dürfen. Nicht im Beobachter-Modus
+- Andere sehen die Drehung laufend mit. Im Debriefing steht je Drehung ein Eintrag
+- Regler und 45°-Knöpfe bleiben
+- Mit angeschlossenem Schlauch bleibt Drehen möglich wie bisher: Leitungen enden in der Fahrzeugmitte, ihre Länge ändert sich dabei nicht
+
+### Teil 2: Abstützfläche
+
+- Neues freiwilliges Feld „Abstützbreite“ in Metern unter „Fahrzeugtypen“ (gesamte Breite über beide Seiten). Die DLK erhält 5 m als Richtwert, bitte am eigenen Fahrzeug prüfen. Alle anderen Typen bleiben leer
+- Ist das Feld gefüllt, erscheint im Objekt-Inspektor die Auswahl „Abstützung“: aus, beidseitig, nur links, nur rechts. Voreinstellung ist aus
+- Darstellung als gestrichelte, leicht gefüllte Fläche unter dem Umriss mit der Breite als Beschriftung, z. B. „5,0 m“. Bei „nur links“ und „nur rechts“ schließt die andere Seite mit dem Fahrzeug ab. Links und rechts gelten in Fahrtrichtung
+- Zu sehen, sobald der Umriss erscheint (ab Zoomstufe 20), in 2D, 3D, Lagebild, Wiedergabe, PDF und HTML-Export
+- Die Fläche reicht über die ganze Fahrzeuglänge. Wo die Stützen genau sitzen, ist je Fahrzeug verschieden und wird nicht abgebildet. Hilfe und Handbuch weisen darauf hin
+- Bedienen darf sie, wer das Fahrzeug bewegen darf
+
+### Umsetzung
+
+- Der Griff liegt als eigenes Element über der Karte, nicht im Zeichen. So bleibt er beim Ziehen bestehen, wenn gleichzeitig ein neuer Stand eintrifft (Safari bricht das Ziehen sonst ab). Der Winkel wird aus Koordinaten berechnet, damit er auch in der gedrehten und geneigten 3D-Ansicht stimmt
+- Übertragen wird mit dem vorhandenen `broadcastTokenChange()`, höchstens etwa zehnmal je Sekunde und einmal beim Loslassen. Keine neuen Pakettypen oder Endpunkte
+- `vehicle-types.json`: Formatversion 4 mit `dimensions.supportWidth` (Zahl oder `null`; mindestens die Fahrzeugbreite, höchstens 10 m). Übernahme der Versionen 1 bis 3 mit Sicherungskopie. Version 0.11 kann die neue Datei nicht lesen
+- Am Fahrzeug steht `support` (`both`, `left`, `right`; fehlt = aus). Der Server prüft den Wert. Szenarien übernehmen das Feld beim Speichern und Laden, ältere bleiben unverändert ladbar
+- Debriefing: Maß im Symbol-Snapshot, Einträge „Abstützung angezeigt/ausgeblendet“ und „gedreht“. Ältere Debriefings bleiben unverändert
+
+### Prüfung
+
+- Drehen in 2D und 3D per Maus und Finger, bei gedrehter und geneigter Karte, während ein anderes Fenster Zeichen verändert
+- Griff fehlt bei fremden Fahrzeugen, im Beobachter-Modus und in anderen Werkzeugen. Ziehen und Antippen der Fahrzeuge bleiben unverändert
+- Abstützfläche gegen bekannte Strecken, alle vier Einstellungen, mehrere Drehungen
+- Szenario speichern und laden, Neuladen, Wiedergabe und Export
+- Übernahme der Versionen 1 bis 3, ungültige Maße, Rechte
+- Danach manueller Test an Notebook und iPad
 
 ## Technische Umsetzung
 
-- `data/vehicle-types.json`: Formatversion 3 mit `dimensions` (`length`, `width`, in Etappe B `supportWidth`) oder `null`. Die bisherige Prüfung lässt nur genau vier Felder zu, deshalb ist eine neue Version mit automatischer Übernahme der Version 2 nötig
+- `data/vehicle-types.json`: Formatversion 3 mit `dimensions` (`length`, `width`) oder `null`. Die bisherige Prüfung lässt nur genau vier Felder zu, deshalb ist eine neue Version mit automatischer Übernahme der Version 2 nötig
 - **Kein einfacher Rückweg:** Eine ältere App-Version kann eine Datei der Version 3 nicht lesen. Der Server legt daher vor der Umstellung eine Sicherungskopie an, der Release-Text weist darauf hin
 - `server/server.js`: Prüfung der Maße (Länge 1 bis 30 m, Breite 0,5 bis 10 m), keine neuen Endpunkte oder WebSocket-Pakettypen
 - `public/map_rendering.js`: Draufsicht im Zeichen selbst, über die projizierten Fahrzeugecken auf die Karte gelegt. So stimmt sie auch in der geneigten 3D-Ansicht und lässt sich wie bisher ziehen
@@ -79,6 +115,8 @@ Straßen:
 | Maße | je Fahrzeugtyp, nicht je einzelnem Fahrzeug |
 | Straßen ohne Breitenangabe | üblicher Wert je Straßenart, als Schätzung benannt |
 | Reihenfolge | Etappe A mit Test, danach Etappe B |
+| Abstützung (Etappe B) | einstellbar: aus, beidseitig, nur links, nur rechts |
+| Länge der Abstützfläche (Etappe B) | ganze Fahrzeuglänge, vereinfacht |
 
 ## Nicht enthalten
 
