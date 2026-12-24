@@ -507,6 +507,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <ul>
     <li><b>Ereignisverdichtung:</b> <code>queueTokenEdit()</code> bündelt schnelle Text-/Notizänderungen je Token über ein 1000-ms-Zeitfenster; gleichzeitige Änderungen verschiedener Personen werden getrennt mit ihrem Urheber aufgezeichnet; <code>TOKEN_MOVED</code> wird nur bei <code>final === true</code> und Bewegungen &gt; 3&nbsp;px protokolliert.</li>
     <li><b>Mehrkriterien-Filterung:</b> Im Debriefing-Viewer lassen sich Ereignisse nach Ereignisart (<code>leadership</code>, <code>orders</code>, <code>messages</code>, <code>status</code>, <code>situation</code>, <code>alarm</code>), Organisationsbezug (Einsatzleitung, konkrete Einheit oder einzelnes Fahrzeug) sowie über <i>Nur Kommunikation</i> filtern.</li>
+    <li><b>Kartenausschnitt der Wiedergabe:</b> Ohne Eingriff folgt die Karte dem im Snapshot gespeicherten Ausschnitt. Sobald die Karte bedient wird (<code>ownReplayView</code>), bleibt der gewählte Ausschnitt bei jedem Ereignis und beim Wechsel zwischen 2D und 3D erhalten, bis <code>#debrief-view-recorded</code> gewählt oder das Debriefing neu geöffnet wird.</li>
     <li><b>Live-Übertragung an Teilnehmende:</b> Über <i>An Teilnehmer senden</i> (<code>DEBRIEFING_REMOTE_OPEN</code>, <code>DEBRIEFING_REMOTE_STATE</code>, <code>DEBRIEFING_REMOTE_CAMERA</code>, <code>DEBRIEFING_REMOTE_CLOSE</code>) steuert die Übungsleitung die Debriefing-Ansicht inklusive 2D/3D-Kameraposition synchron auf allen Teilnehmergeräten.</li>
   </ul>
 </section>

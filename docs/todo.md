@@ -64,7 +64,8 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Bedienung vereinheitlicht: Laschen an den Seitenleisten, Menü „Szenario“, gleiches × und Esc in allen Dialogen, Rückfragen, Werkzeug „Bereich“, größere Trefferflächen (K-86 bis K-88); manuell getestet und bestätigt
 - [x] Einsatzdialog: Knöpfe aller drei Schritte in der festen Fußzeile (K-89); manuell getestet und bestätigt
 - [x] Fahrzeugumriss und überarbeitete Oberfläche als Release 0.11 vorbereitet (`v0.11`)
-- [x] Drehgriff am Fahrzeug und Platzbedarf der Drehleiter nach HAUS-Regel (K-90 bis K-93, S-49, P-17, Etappe B in `docs/plan-fahrzeugumriss.md`); manueller Test steht aus
+- [x] Drehgriff am Fahrzeug und Platzbedarf der Drehleiter nach HAUS-Regel (K-90 bis K-93, S-49, P-17, Etappe B in `docs/plan-fahrzeugumriss.md`), manuell getestet
+- [x] Debriefing: Selbst gewählter Kartenausschnitt bleibt beim Wechsel der Ereignisse stehen (K-94); manueller Test steht aus
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 

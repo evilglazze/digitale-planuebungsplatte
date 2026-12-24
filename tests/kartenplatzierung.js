@@ -344,8 +344,20 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
   // Auf der um 45° geneigten Karte erscheint das um 30° gedrehte Fahrzeug bei 22,2°; alles andere muss der Hauptkarte gleichen.
   dreiD.zeichen.w_f = dreiD.zeichen.w_f.replace(/rotate\(([\d.]+)deg\)/, (text, grad) => Math.abs(grad - 22.2) < 0.5 ? 'rotate(30deg)' : text);
   const obenauf = await ul.evaluate(() => Number(getComputedStyle(document.querySelector('#debrief-replay-map-3d [data-uid=w_f]').closest('.maplibregl-marker')).zIndex) > Number(getComputedStyle(document.getElementById('debrief-replay-3d-overlay')).zIndex));
+  // Selbst gewählter Ausschnitt bleibt beim Wechsel des Ereignisses stehen, in 2D, 3D und beim Teilnehmer
+  const sicht = seite => seite.evaluate(() => window.Debriefing.currentReplayCamera()), blick = [];
+  const knopf = () => ul.locator('#debrief-view-recorded').isVisible(), schritt = async n => { await ul.locator('.debrief-event').nth(n).click(); await pause(700); };
+  await ul.evaluate(() => { state.map.setView([state.map.getCenter().lat + 0.001, state.map.getCenter().lng], 17, { animate: false }); window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Zweite', address: '' } }, 'Übungsleitung'); window.Debriefing.openDebriefing(); document.getElementById('debrief-view-2d').click(); document.getElementById('debrief-share').click(); }); await pause(700);
+  await schritt(0); blick.push(['ohne', await sicht(ul), await knopf()]); await schritt(1); blick.push(['ohne2', await sicht(ul), await knopf()]);
+  const mitte = await ul.locator('#debrief-replay-map').boundingBox(); await ul.mouse.move(mitte.x + mitte.width / 2 + 60, mitte.y + mitte.height / 2 + 40);
+  for (let i = 0; i < 3; i++) { await ul.mouse.wheel(0, -240); await pause(600); }
+  blick.push(['nah', await sicht(ul), await knopf()]); await schritt(0); blick.push(['nah2', await sicht(ul), await knopf()], ['tn', await sicht(tn), await tn.locator('#debrief-view-recorded').isVisible()]);
+  await ul.locator('#debrief-view-3d').click(); await pause(1500); blick.push(['3d', await sicht(ul)]); await ul.locator('#debrief-replay-map-3d .maplibregl-ctrl-zoom-in').click(); await pause(900); blick.push(['3dnah', await sicht(ul)]);
+  await schritt(1); blick.push(['3dnah2', await sicht(ul)], ['tn3d', await sicht(tn)]); await ul.locator('#debrief-view-2d').click(); await pause(700); blick.push(['zurueck2d', await sicht(ul)]);
+  if (process.env.BILD) await ul.screenshot({ path: process.env.BILD });
+  await ul.locator('#debrief-view-recorded').click(); await pause(700); blick.push(['aufgezeichnet', await sicht(ul), await knopf()], ['tnauf', await sicht(tn)]);
   for (const s of [ul, tn]) await s.context().close();
-  return { soll, zweiD, dreiD, beimTn, html, bild, obenauf };
+  return { soll, zweiD, dreiD, beimTn, html, bild, obenauf, blick: Object.fromEntries(blick.map(([n, k, an]) => [n, [k?.mode, k && Number(k.lat.toFixed(5)), k && Number(k.lng.toFixed(5)), k && Number(k.zoom.toFixed(2)), k && Math.round(k.pitch), an ?? null]])) };
 }
 
 // Hauptkarte in 2D: Zeichnungen liegen unter den Zeichen, auch im Zeichenmodus, nach dem Verschieben und im Lagebild.
@@ -564,11 +576,12 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
   // Schlauch rastet am Fahrzeugende ein, aber nicht dort, wo nur die frühere Seitenansicht lag
   erg.schlauch = await ul.evaluate(() => { state.map.setZoom(20, { animate: false }); const t = state.tokens.find(t => t.uid === 'm_mtw'), p = geoToScreen(t.lat, t.lng), w = -217 * Math.PI / 180 + Math.PI, bei = px => hoseDockDistance(t, { x: p.x + px * Math.cos(w), y: p.y - px * Math.sin(w) }, false) !== null; return [bei(30), bei(45)]; });
   // Bedienung im Notebookfenster: Zoomknöpfe frei erreichbar, Zoomanzeige folgt der 3D-Karte, richtige Ansicht hervorgehoben
-  const bedienung = () => ul.evaluate(() => {
+  // Einblendungen liegen einige Sekunden über den Knöpfen und zählen nicht
+  const bedienung = () => ul.waitForFunction(() => !document.getElementById('toast-container').childElementCount, null, { timeout: 15000 }).then(() => ul.evaluate(() => {
     const frei = b => { const r = b.getBoundingClientRect(); return r.width > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button, a') === b; }, in3d = state.view3dActive;
     const knoepfe = [...document.querySelectorAll(in3d ? '#map-3d .maplibregl-ctrl-group button' : '#map .leaflet-control-zoom a')], darueber = b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${e?.id}|${e?.className}|${e?.textContent.trim().slice(0, 60)}`; };
     return { frei: knoepfe.map(frei), verdecktVon: knoepfe.filter(b => !frei(b)).map(darueber), anzeige: document.getElementById('scale-badge').textContent, aktiv: ['2d', '3d'].filter(n => document.getElementById(`btn-map-view-${n}`).classList.contains('bg-cyan-700')).join() };
-  });
+  }));
   const bisher = ul.viewportSize(); await ul.setViewportSize({ width: 1536, height: 857 }); await pause(500); erg.bedienung = [await bedienung()];
   await ul.click('#btn-map-view-3d'); await ul.waitForFunction(() => state.map3d?.isStyleLoaded(), null, { timeout: 30000 }).catch(() => {}); await pause(500); erg.bedienung.push(await bedienung());
   await ul.click('#map-3d .maplibregl-ctrl-zoom-out').catch(() => {}); await pause(1200); erg.bedienung.push(await bedienung());
@@ -1284,6 +1297,9 @@ async function hauptprogramm() {
     pruefung('K-63', 'Zeichnungen haben dort dieselben Formen, Farben und Beschriftungen, Zeichen liegen in 3D darüber', !w.abbruch && w.soll.formen.length >= 9 && w.soll.formen.some(f => /B · \d+ m · \d+ Schl/.test(f)) && sichten.every(s => s && wie(s.formen) === wie(w.soll.formen)) && w.obenauf, w);
     pruefung('K-64', 'Wiedergabe zeigt damaligen Fahrzeugstatus und damaliges Symbol, Notizen ungekürzt', !w.abbruch && sichten.every(s => s && / · S4\|/.test(s.zeichen.w_f) && s.alt && s.notiz), w);
     pruefung('K-65', 'Kartenbild für PDF und PNG enthält die Zeichnungen', w.bild?.blau > 500 && w.bild?.gelb > 500, w.bild || w);
+
+    const bl = w.blick || {}, selbe = (a, b) => !!bl[a]?.[0] && [0, 1, 2, 3, 4].every(i => i ? Math.abs(bl[a][i] - bl[b]?.[i]) < 3e-5 : bl[a][0] === bl[b]?.[0]);
+    pruefung('K-94', 'Wiedergabe: Selbst gewählter Ausschnitt bleibt beim Wechsel des Ereignisses in 2D, 3D und beim Teilnehmer stehen, sonst gilt der aufgezeichnete; der Knopf führt dorthin zurück', !w.abbruch && !!bl.ohne && bl.ohne[3] === 18 && bl.ohne2[3] === 17 && !bl.ohne2[5] && bl.nah[3] > 19 && bl.nah[5] && !bl.tn[5] && selbe('nah', 'nah2') && selbe('nah', 'tn') && bl['3d'][0] === '3d' && Math.abs(bl['3d'][3] - bl.nah[3] + 1) < 0.01 && bl['3dnah'][3] > bl['3d'][3] && selbe('3dnah', '3dnah2') && selbe('3dnah', 'tn3d') && bl.zurueck2d[0] === '2d' && selbe('aufgezeichnet', 'ohne2') && selbe('aufgezeichnet', 'tnauf') && !bl.aufgezeichnet[5], w.abbruch || bl);
 
     const ebene = await ebenenPruefung, bilder = ['beimZeichnen', 'fertig', 'unterwegs', 'verschoben', 'fenster', 'lagebild'].map(k => ebene[k]);
     pruefung('K-66', 'Hauptkarte in 2D: Zeichnungen verdecken keine Beschriftung und bleiben beim Zeichnen, Verschieben und im Lagebild an ihrer Stelle', ebene.striche === 1 && bilder.every(b => b && b.auf === 0 && b.alle > 300 && b.versatz <= 2), ebene);
