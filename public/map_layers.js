@@ -111,6 +111,27 @@ function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
 }
 
 /*
+ * Lädt eine Kachel nach einem abgebrochenen Abruf von selbst erneut; MapLibre lässt sonst eine Lücke, bis die Karte
+ * bewegt wird. Höchstens fünf Versuche in wachsenden Abständen. Kacheln, die es nicht gibt (404), meldet MapLibre nicht.
+ * Eine öffentliche Schnittstelle fehlt in MapLibre 4.7, deshalb der Zugriff auf sourceCaches; bei einem Versionswechsel prüfen.
+ * Die Funktion wird auch in den HTML-Export des Debriefings übernommen und darf nichts außerhalb ihrer selbst verwenden.
+ */
+function attachTileRetry(gl) {
+    const DELAYS = [2000, 5000, 15000, 30000, 60000], attempts = new WeakMap();
+    gl.on('error', ({ tile, error }) => {
+        const key = tile?.tileID?.key, attempt = attempts.get(tile) || 0;
+        // Verweigerte Abrufe (4xx) würden durch Wiederholen nicht besser, außer bei Überlastung (429).
+        if (key === undefined || attempt >= DELAYS.length || (error?.status >= 400 && error.status < 500 && error.status !== 429)) return;
+        attempts.set(tile, attempt + 1);
+        setTimeout(() => {
+            // Inzwischen kann die Kachel aus dem Bild oder die Karte gewechselt sein.
+            const cache = Object.values(gl.style?.sourceCaches || {}).find(source => source._tiles?.[key] === tile);
+            if (cache && tile.state === 'errored' && gl.getCanvas()?.isConnected) cache._reloadTile?.(key, 'expired');
+        }, DELAYS[attempt]);
+    });
+}
+
+/*
  * Zeichnet die Straßen von basemap.de beim Heranzoomen in ihrer wirklichen Breite. Der Kartenstil gibt ihnen eine feste
  * Breite in Bildpunkten. Ab Zoomstufe 18 (Leaflet) gilt die Breite aus den Kartendaten, sonst ein Richtwert je Straßenart;
  * bis Stufe 17 bleibt die Karte unverändert. Zusätzlich reicht der Kartenstil damit bis zur höchsten Zoomstufe.
@@ -176,6 +197,7 @@ function createMapLayer(id) {
         const gl = layer.getMaplibreMap();
         layer.options.attribution = MAP_ATTRIBUTION;
         attachRealRoadWidths(gl);
+        attachTileRetry(gl);
         attachFallbackMap(gl, MAP_STYLES[layerId], FALLBACK_MAP_STYLE, on => {
             if (layer.getMaplibreMap() !== gl) return;
             const control = layer._map?.attributionControl;
@@ -200,6 +222,7 @@ function create3dMap(options) {
     showAttribution();
     map.on('style.load', () => { if (fallback) addFallback3dBuildings(map); else showOfficial3dBuildings(map); });
     attachRealRoadWidths(map);
+    attachTileRetry(map);
     attachFallbackMap(map, MAP_STYLES.buildings, FALLBACK_MAP_STYLE, on => { fallback = on; showAttribution(); }, notifyMapOutage);
     return map;
 }

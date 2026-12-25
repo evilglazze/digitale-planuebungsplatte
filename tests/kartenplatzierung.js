@@ -235,6 +235,33 @@ async function neuladen(browser, basis, fehlerImBrowser) {
   return erg;
 }
 
+// Einzelne Kacheln: Nach abgebrochenen Abrufen schließt sich die Lücke von selbst, ohne die Karte zu bewegen und ohne Dauerabfragen.
+async function kachelNachladen(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, KACHEL = /bm_web_de_3857\/.*\.pbf/;
+  const seite = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  seite.on('pageerror', e => fehlerImBrowser.push(`Kacheln: ${e.message}`));
+  await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+  await seite.goto(`${basis}/index.html?sync=network&role=trainer&session=${sessionCode}`, { waitUntil: 'domcontentloaded' });
+  await seite.waitForFunction(() => networkJoined && state.mapAvailable && state.buildingsLayer.getMaplibreMap?.()?.isStyleLoaded(), null, { timeout: 60000 });
+  // Zustand der Kacheln einer Karte: geladen, fehlend, amtliche Karte
+  const kacheln = drei => seite.evaluate(drei => { const gl = drei ? state.map3d : state.buildingsLayer.getMaplibreMap(), t = Object.values(gl.style?.sourceCaches?.smarttiles_de?._tiles || {}); return { da: t.filter(k => k.state === 'loaded').length, fehlt: t.filter(k => k.state === 'errored').length, amtlich: !!gl.getSource('smarttiles_de') }; }, drei);
+  // Bricht den Abruf einer bestimmten Kachel (der ersten angefragten) so oft wie angegeben ab und zählt ihre Abrufe.
+  const stoeren = async (oft, status) => { const z = { url: null, abrufe: 0 }; await seite.route(KACHEL, q => { const u = q.request().url().split('?')[0]; z.url ||= u; if (u !== z.url) return q.fallback(); z.abrufe++; if (z.abrufe > oft) return q.fallback(); return status ? q.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*' } }) : q.abort(); }); return z; };
+  const warte = async (drei, bedingung, ms) => { const ende = Date.now() + ms; let k; do { k = await kacheln(drei); if (bedingung(k)) return k; await pause(150); } while (Date.now() < ende); return k; };
+  const nach = (lat, lng) => seite.evaluate(([a, b]) => state.map.setView([a, b], 16, { animate: false }), [lat, lng]);
+  // 1. Zwei Abbrüche derselben Kachel: erst Lücke, dann geschlossen
+  let z = await stoeren(2); await nach(50.93, 6.95); erg.luecke = (await warte(false, k => k.fehlt === 1, 15000)).fehlt; erg.danach = await warte(false, k => !k.fehlt && k.da > 1, 40000); erg.abrufe = z.abrufe; await seite.unrouteAll();
+  // 2. Verweigerter Abruf wird nicht wiederholt
+  z = await stoeren(99, 403); await nach(51.05, 13.74); await warte(false, k => k.fehlt === 1, 15000); await pause(4000); erg.verweigert = z.abrufe; await seite.unrouteAll();
+  // 3. Dauerhaft gestörte Kachel: wachsende Abstände, die übrige Karte bleibt stehen
+  z = await stoeren(99); await nach(48.14, 11.57); await warte(false, k => k.fehlt === 1, 15000); await pause(9500); erg.dauerhaft = [z.abrufe, (await kacheln(false)).amtlich]; await seite.unrouteAll();
+  // 4. Ebenso in 3D
+  await nach(52.52, 13.40); await seite.evaluate(() => enterPrototype3d()); await seite.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded(), null, { timeout: 60000 }).catch(() => {});
+  z = await stoeren(1); await seite.evaluate(() => state.map3d.jumpTo({ center: [11.08, 49.45], zoom: 15 })); erg.luecke3d = (await warte(true, k => k.fehlt === 1, 15000)).fehlt; erg.danach3d = await warte(true, k => !k.fehlt && k.da > 1, 40000);
+  await seite.context().close();
+  return erg;
+}
+
 // Kartenquellen: basemap.de mit Ersatzkarte OpenFreeMap, Maßstab der 3D-Ansicht, Ebenen aus Altbeständen.
 async function kartenquellen(browser, basis, fehlerImBrowser) {
   const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), hosts = new Set();
@@ -1142,6 +1169,7 @@ async function hauptprogramm() {
     const wiedergabePruefung = tabletPruefung.then(() => wiedergabe(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const neuladenPruefung = neuladen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const ebenenPruefung = neuladenPruefung.then(() => ebenen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
+    const kachelPruefung = ebenenPruefung.then(() => kachelNachladen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const quellenPruefung = ebenenPruefung.then(() => kartenquellen(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const oberflaechenPruefung = quellenPruefung.then(() => oberflaeche(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
     const dialogPruefung = oberflaechenPruefung.then(() => dialoge(browser, srv.basis, fehlerImBrowser)).catch(e => ({ abbruch: e.message }));
@@ -1647,6 +1675,8 @@ async function hauptprogramm() {
     const er = await erkundungsradius(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-107', 'Verdeckte Elemente werden erst im eigenen Umkreis aufgedeckt, der Kreis folgt dem Regler in 2D und 3D und ist nur bei der Übungsleitung zu sehen', !er.abbruch && JSON.stringify(er.kreis) === '[null,28,100,null,null,null,null,10,null]' && er.anzeige === '100 m' && er.tnWert === 100 && !er.reglerHand && JSON.stringify(er.dreiD) === '[1,null]' && er.naeher.join('|') === 'rauch,standard,person,hand,krumm|standard,person,hand,krumm|standard,person,hand,krumm|person,hand|person,hand|hand' && er.debrief.length === 1, er);
     pruefung('K-108', 'Einsatzdialog: Verdeckung und Umkreis gelten nur für das gewählte Element und bleiben im Szenario gespeichert', !er.abbruch && er.dialog.join('|') === 'gefahr/v/manual/- hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12' && er.felder1.join() === 'false,true' && er.felder2.join() === 'false,false,true' && er.kreisDialog === 75 && er.formular.join() === '12 m,true' && er.gespeichert.join() === '200,60,75,12', er);
+    const kn = await kachelPruefung;
+    pruefung('K-109', 'Eine Kachel mit abgebrochenem Abruf lädt sich in 2D und 3D von selbst nach, verweigerte gar nicht, dauerhaft gestörte in wachsenden Abständen', !kn.abbruch && kn.luecke === 1 && kn.danach.fehlt === 0 && kn.danach.amtlich && kn.abrufe === 3 && kn.verweigert === 1 && kn.dauerhaft[0] >= 2 && kn.dauerhaft[0] <= 4 && kn.dauerhaft[1] && kn.luecke3d === 1 && kn.danach3d.fehlt === 0 && kn.danach3d.amtlich, kn);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
