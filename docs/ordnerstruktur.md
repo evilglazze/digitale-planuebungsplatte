@@ -47,6 +47,7 @@ Digitale Planübungsplatte/
 ├── server/                             # Node.js-Backend
 │   └── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
 ├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
+│   ├── dev-abgleich/                   # Hält einen Testserver (Windows) auf dem Stand des Entwicklungsbranches, nicht Teil des Release
 │   ├── feuerwehr_fahrzeuge_svg/        # Einzelne SVG-Grafiken der Feuerwehrfahrzeuge & Sammeldatei
 │   │   └── draufsicht/                 # Draufsichten der 28 Fahrzeugtypen (Vorlagen für vehicle_top_views.js)
 │   ├── Installationsanleitung Digitale Planübungsplatte.pdf
