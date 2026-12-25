@@ -490,7 +490,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <p><code>poi_features.js</code> ergänzt die Symboldatenbank um <code>poi</code> (<code>trainerOnly: true</code>) und verknüpft Gefahren- sowie Erkundungspunkte mit Bildern und Aufdeckungslogik:</p>
   <ul>
     <li><b>Bildspeicherung:</b> Uploads (PNG, JPEG, WebP bis 8&nbsp;MB) werden über <code>POST /api/images/upload</code> entweder sitzungsbezogen unter <code>data/sessions/&lt;SESSION&gt;/images/</code> oder dauerhaft unter <code>data/images/permanent/</code> inklusive Eintrag in <code>data/images/library.json</code> gespeichert.</li>
-    <li><b>Proximity-Reveal:</b> Beim Aufstellen oder Verschieben eines erkundungsfähigen Symbols (<code>RECON_SYMBOL_IDS</code>) prüft <code>checkProximityReveal()</code> den Abstand zu allen verdeckten Objekten mit <code>revealMode !== "manual"</code> (Schwellwert: 28&nbsp;Meter georeferenziert bzw. 90&nbsp;px im Offline-Modus) und deckt erreichte Objekte automatisch auf.</li>
+    <li><b>Proximity-Reveal:</b> Beim Aufstellen oder Verschieben eines erkundungsfähigen Symbols (<code>RECON_SYMBOL_IDS</code>) prüft <code>checkProximityReveal()</code> den Abstand zu allen verdeckten Objekten mit <code>revealMode !== "manual"</code> (Umkreis in Metern aus <code>revealRadius</code> am Zeichen, gelesen über <code>revealRadius()</code>: 5 bis 150, ohne oder mit ungültiger Angabe 28) und deckt erreichte Objekte automatisch auf.</li>
   </ul>
 </section>
 

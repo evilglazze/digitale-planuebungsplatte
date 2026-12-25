@@ -44,6 +44,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - Leiterpark der Drehleiter ausfahren und schwenken (12 m Nennausladung)
 - Rückgängig für Zeichen und Zeichnungen (letzte eigene Schritte)
 - Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen im Abstand der Schlauchlängen
+- Erkundungsradius je verdecktem Element einstellbar (5 bis 150 m)
 - Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
 - B- und C-Schlauchleitungen mit Länge und Anzahl der Schläuche; die Enden rasten an Fahrzeugen, Hydranten und Verteilern ein, angeschlossene Fahrzeuge bleiben stehen
 - Messwerkzeug für Entfernungen und Schlauchbedarf, nur im eigenen Fenster sichtbar

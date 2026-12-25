@@ -82,11 +82,11 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Leiterpark der Drehleiter ausfahren (12 m Nennausladung) und in 45°-Schritten schwenken, Fahrzeug so lange gesperrt (K-95 bis K-98, P-18, P-19, N-36 bis N-38, Plan: `docs/plan-leiterpark.md`); manuell getestet
 - [x] Leiterpark als Release 0.13 vorbereitet (`v0.13`)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
-- [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
+- [x] Erkundungsradius je Element einstellbar, 5 bis 150 m, im Inspektor und im Einsatzdialog (K-107, K-108); manueller Test steht aus
 
 ### 1c. Bedienung
 
-- [x] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Knicke, Radius, Notiztext, Leitungsenden), Schläuche mit Kupplungen im Abstand der Schlauchlängen (K-103 bis K-106); manueller Test steht aus
+- [x] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Knicke, Radius, Notiztext, Leitungsenden), Schläuche mit Kupplungen im Abstand der Schlauchlängen (K-103 bis K-106); manuell getestet und bestätigt
 - [x] Rückgängig auch für Zeichen (aufstellen, verschieben, drehen, löschen), gemeinsam mit Zeichnungen, auch in 3D (K-99 bis K-102, P-20, N-39); manuell getestet und bestätigt
 - [ ] Ebenen ein- und ausblenden, Beschriftungen ohne Überdeckung
 

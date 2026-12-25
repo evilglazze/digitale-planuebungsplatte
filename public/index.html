@@ -1924,6 +1924,10 @@
                         <input id="inp-token-hidden" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-purple-600">
                         <span>Verdeckt (erst bei Erkundung sichtbar)</span>
                     </label>
+                    <div id="token-reveal-radius-field" class="trainer-only hidden">
+                        <label for="inp-token-reveal-radius" class="flex justify-between text-[10px] font-semibold text-slate-400 mb-1"><span>Automatisch aufdecken im Umkreis von</span><span id="val-token-reveal-radius" class="font-mono text-purple-300">28 m</span></label>
+                        <input id="inp-token-reveal-radius" type="range" min="5" max="150" step="1" value="28" class="w-full accent-purple-500 ui-input">
+                    </div>
                     <button id="btn-reveal-token-now" type="button" class="trainer-only hidden w-full bg-purple-600 hover:bg-purple-500 text-white py-1.5 px-2.5 rounded-lg font-bold flex items-center justify-center gap-1.5 shadow transition">
                         <i data-lucide="eye" class="w-3.5 h-3.5"></i> Jetzt durch Erkundung aufdecken
                     </button>
@@ -2187,6 +2191,11 @@
                   <div id="nm-page2-inspector" class="hidden mt-3 border-t border-slate-800 pt-3">
                     <div class="flex items-center justify-between gap-2"><h4 class="text-xs font-extrabold text-white">Ausgewähltes Zeichen bearbeiten</h4><span id="nm-page2-inspector-type" class="text-[10px] text-slate-500"></span></div>
                     <div class="mt-2 grid sm:grid-cols-2 gap-3"><label class="text-[10px] font-bold text-slate-300">Beschriftung<input id="nm-page2-object-label" type="text" maxlength="120" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white ui-input"></label><label class="text-[10px] font-bold text-slate-300">Beschreibung / Zusatzinfo<textarea id="nm-page2-object-note" maxlength="500" rows="2" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white ui-input resize-y"></textarea></label></div>
+                    <div class="mt-3 grid sm:grid-cols-2 gap-3 items-start">
+                      <label class="flex items-center gap-2 bg-purple-950/40 border border-purple-700/50 rounded-lg px-3 py-2 cursor-pointer select-none"><input id="nm-page2-object-hidden" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-purple-600"><span class="text-[11px] font-bold text-purple-200">Zunächst verdeckt</span></label>
+                      <label id="nm-page2-reveal-field" class="text-[10px] font-bold text-slate-300">Aufdeckung<select id="nm-page2-reveal-mode" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white ui-input"><option value="auto">Bei Annäherung automatisch aufdecken</option><option value="manual">Nur manuell durch Übungsleitung freigeben</option></select></label>
+                      <div id="nm-page2-radius-field" class="sm:col-span-2"><label for="nm-page2-reveal-radius" class="flex justify-between text-[10px] font-bold text-slate-300 mb-1"><span>Automatisch aufdecken im Umkreis von</span><span id="nm-page2-reveal-radius-value" class="font-mono text-purple-300">28 m</span></label><input id="nm-page2-reveal-radius" type="range" min="5" max="150" step="1" value="28" class="w-full accent-purple-500 ui-input"></div>
+                    </div>
                     <p class="mt-2 text-[10px] text-slate-500">Änderungen werden unmittelbar in die vorbereitete Lage übernommen.</p>
                   </div>
                 </div>
@@ -3756,6 +3765,8 @@
             const svg=ensure3dDrawingOverlay();if(!svg)return;
             const project=pt=>state.map3d.project([pt.lng,pt.lat]);
             const areas=fromGlZoom(state.map3d.getZoom())>=OUTLINE_ZOOM?visibleLadderAreas().map(item=>drawingShapesSvg(drawingShapes(item,project))):[];
+            const reveal=revealCircleToken();
+            if(reveal)areas.push(drawingShapesSvg(revealRadiusShapes(reveal,revealRadius(reveal),project)));
             svg.replaceChildren(...areas,...state.drawings.map(d=>{
                 const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
                 const group=drawingShapesSvg([...drawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
@@ -4501,6 +4512,7 @@
                 scale: customProps.scale || 1.0,
                 hidden: customProps.hidden || false,
                 revealMode: customProps.revealMode || 'auto',
+                revealRadius: customProps.revealRadius || null,
                 linkedImage: customProps.linkedImage ? JSON.parse(JSON.stringify(customProps.linkedImage)) : null,
                 ownerRole: customProps.ownerRole || (state.isStudentWindow ? 'student' : 'trainer'),
                 ownerName: customProps.ownerName || currentActorName(),
@@ -4706,18 +4718,38 @@
             'vrw', 'elw2', 'mefg', 'mlf', 'tsf', 'tsfw', 'wlf', 'mzf1'
         ]);
 
+        // Umkreis in Metern, in dem ein verdecktes Element durch Erkundung aufgedeckt wird (revealRadius am Zeichen).
+        const REVEAL_RADIUS = { min: 5, max: 150, standard: 28 };
+        function revealRadius(token) {
+            const radius = Number(token?.revealRadius);
+            return radius >= REVEAL_RADIUS.min && radius <= REVEAL_RADIUS.max ? Math.round(radius) : REVEAL_RADIUS.standard;
+        }
+        const revealsByRadius = token => !!token?.hidden && token.revealMode !== 'manual';
+        // Der Umkreis des ausgewählten Elements ist nur im Fenster der Übungsleitung zu sehen, sonst verriete er die Lage.
+        function revealCircleToken() {
+            if (state.isStudentWindow || state.fogStudentView || !state.mapAvailable || ['observer-mode', 'presentation-mode'].some(mode => document.body.classList.contains(mode))) return null;
+            const token = state.selectedTokenId && state.tokens.find(t => t.uid === state.selectedTokenId);
+            return token && revealsByRadius(token) && Number.isFinite(token.lat) && Number.isFinite(token.lng) ? token : null;
+        }
+        const REVEAL_CIRCLE_STYLE = { color: REVEAL_COLOR, weight: 2.5, dashArray: '8 7', fillColor: REVEAL_COLOR, fillOpacity: 0.08, interactive: false };
+        function updateRevealCircle() {
+            const token = state.view3dActive ? null : revealCircleToken();
+            if (!token) { state.revealCircle?.remove(); state.revealCircle = null; return; }
+            if (!state.revealCircle) state.revealCircle = L.circle([token.lat, token.lng], { ...REVEAL_CIRCLE_STYLE, radius: revealRadius(token) }).addTo(state.map);
+            else state.revealCircle.setLatLng([token.lat, token.lng]).setRadius(revealRadius(token));
+        }
+
         function checkProximityReveal(moverToken) {
             // Über Aufdeckungen entscheidet allein das Fenster der Übungsleitung, damit alle dieselbe Lage sehen.
             if (state.isStudentWindow || !moverToken || moverToken.hidden) return false;
             if (!RECON_SYMBOL_IDS.has(moverToken.symbolId)) return false;
 
-            const revealRadiusMeters = 28;
             const revealedItems = [];
 
             state.tokens.forEach(target => {
                 if (!target.hidden || target.uid === moverToken.uid || target.revealMode === 'manual') return;
                 if (typeof moverToken.lat !== 'number' || typeof target.lat !== 'number') return;
-                if (metersBetweenGeo(moverToken.lat, moverToken.lng, target.lat, target.lng) <= revealRadiusMeters) {
+                if (metersBetweenGeo(moverToken.lat, moverToken.lng, target.lat, target.lng) <= revealRadius(target)) {
                     target.hidden = false;
                     revealedItems.push(target);
                 }
@@ -4802,6 +4834,7 @@
         }
         // Der Griff sitzt vor der Front. Er ist ein eigenes Element und bleibt beim Ziehen bestehen, auch wenn die Zeichen neu aufgebaut werden.
         function updateRotateHandle() {
+            updateRevealCircle();
             const handle = document.getElementById('rotate-handle'), token = rotatableToken();
             if (!handle) return;
             handle.classList.toggle('hidden', !token);
@@ -4961,6 +4994,7 @@
                 el.style.left = `${point.x}px`;
                 el.style.top = `${point.y}px`;
                 if (hasHose(uid) || hasLadderArea(token)) redrawCanvas();
+                updateRevealCircle();
                 throttledBroadcastTokenMove(token);
             });
 
@@ -5047,6 +5081,11 @@
             document.getElementById('inp-token-scale').value = token.scale;
             document.getElementById('val-token-scale').textContent = `${Math.round(token.scale * 100)}%`;
             document.getElementById('inp-token-hidden').checked = token.hidden;
+            document.getElementById('token-reveal-radius-field').classList.toggle('hidden', !revealsByRadius(token));
+            document.getElementById('inp-token-reveal-radius').value = revealRadius(token);
+            document.getElementById('val-token-reveal-radius').textContent = `${revealRadius(token)} m`;
+            updateRevealCircle();
+            if (state.view3dActive) refresh3dDrawings();
             const revealBtn = document.getElementById('btn-reveal-token-now');
             if (revealBtn) {
                 revealBtn.classList.toggle('hidden', !token.hidden);
@@ -6519,6 +6558,7 @@
                 scale: 1,
                 hidden: !!draft.hazardHidden,
                 revealMode: draft.hazardRevealMode || 'auto',
+                revealRadius: draft.hazardRevealRadius || null,
                 linkedImage: draft.hazardImage ? JSON.parse(JSON.stringify(draft.hazardImage)) : null,
                 ownerRole: 'trainer'
             };
@@ -6594,7 +6634,14 @@
         function renderNm52Catalog(){const categories=document.getElementById('nm-symbol-categories'),catalog=document.getElementById('nm-symbol-catalog');if(!categories||!catalog)return;categories.innerHTML=Object.entries(NM_CATEGORY_LABELS).map(([id,label])=>`<button type="button" data-nm-category="${id}" class="rounded-lg border px-2 py-1.5 text-[10px] font-bold ${id===missionDraftSelectedCategory?'border-sky-400 bg-sky-950 text-sky-200':'border-slate-700 bg-slate-900 text-slate-400'}">${label}</button>`).join('');categories.querySelectorAll('button').forEach(b=>b.onclick=()=>{missionDraftSelectedCategory=b.dataset.nmCategory;renderNm52Catalog()});const q=(document.getElementById('nm-symbol-search')?.value||'').trim().toLowerCase();const symbols=TACTICAL_SYMBOLS.filter(x=>x.category===missionDraftSelectedCategory&&(!q||`${x.id} ${x.name||''} ${x.defaultLabel||''}`.toLowerCase().includes(q)));catalog.innerHTML=symbols.map(x=>`<button type="button" data-nm-symbol="${escapeHtml(x.id)}" class="rounded-xl border p-2 flex flex-col items-center gap-1 ${x.id===missionDraftSelectedSymbolId?'border-amber-400 bg-amber-950/40':'border-slate-700 bg-slate-900'}"><span class="scale-75">${x.svg||''}</span><span class="text-[10px] font-bold text-slate-200 text-center">${escapeHtml(x.name||x.defaultLabel||x.id)}</span></button>`).join('')||'<p class="col-span-2 text-xs text-slate-500">Keine Zeichen gefunden.</p>';catalog.querySelectorAll('[data-nm-symbol]').forEach(b=>b.onclick=()=>{missionDraftSelectedSymbolId=b.dataset.nmSymbol;state.missionDraft.selectedBoardObjectUid=null;state.missionDraft.placementMode=true;renderNm52Catalog();renderNm52EditorObjects()});}
         function selectedNm52BoardObject(){return state.missionDraft.boardObjects.find(object=>object.uid===state.missionDraft.selectedBoardObjectUid)||null;}
         function refreshNm52ObjectPresentation(){state.missionDraft.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
-        function renderNm52ObjectInspector(){const panel=document.getElementById('nm-page2-inspector'),label=document.getElementById('nm-page2-object-label'),note=document.getElementById('nm-page2-object-note'),type=document.getElementById('nm-page2-inspector-type'),object=selectedNm52BoardObject();if(!panel||!label||!note)return;panel.classList.toggle('hidden',!object);if(!object)return;const def=resolveSymbolDefinition(object.symbolId);type.textContent=def?.name||def?.defaultLabel||object.symbolId||'Lageelement';if(document.activeElement!==label)label.value=object.label||def?.defaultLabel||def?.name||'';if(document.activeElement!==note)note.value=object.note||'';}
+        function renderNm52ObjectInspector(){const panel=document.getElementById('nm-page2-inspector'),label=document.getElementById('nm-page2-object-label'),note=document.getElementById('nm-page2-object-note'),type=document.getElementById('nm-page2-inspector-type'),object=selectedNm52BoardObject();if(!panel||!label||!note)return;panel.classList.toggle('hidden',!object);if(!object)return;const def=resolveSymbolDefinition(object.symbolId);type.textContent=def?.name||def?.defaultLabel||object.symbolId||'Lageelement';if(document.activeElement!==label)label.value=object.label||def?.defaultLabel||def?.name||'';if(document.activeElement!==note)note.value=object.note||'';
+            document.getElementById('nm-page2-object-hidden').checked=!!object.hidden;
+            document.getElementById('nm-page2-reveal-mode').value=object.revealMode==='manual'?'manual':'auto';
+            document.getElementById('nm-page2-reveal-field').classList.toggle('hidden',!object.hidden);
+            document.getElementById('nm-page2-radius-field').classList.toggle('hidden',!revealsByRadius(object));
+            document.getElementById('nm-page2-reveal-radius').value=revealRadius(object);
+            document.getElementById('nm-page2-reveal-radius-value').textContent=`${revealRadius(object)} m`;
+        }
 
         function renderNm52ElementList(){const list=document.getElementById('nm-page2-elements-list'),count=document.getElementById('nm-page2-elements-count');if(!list)return;const objects=missionDraftObjectsWithLegacyHazard(state.missionDraft);if(count)count.textContent=`(${objects.length})`;list.innerHTML=objects.length?objects.map(x=>{const def=resolveSymbolDefinition(x.symbolId);return `<div class="bg-slate-900 border border-slate-700 rounded-lg p-2 flex items-center gap-2"><span class="w-8">${def?.svg||''}</span><span class="flex-1 text-xs font-bold">${escapeHtml(x.label||def?.name||def?.defaultLabel||x.symbolId)}${x.hidden?' · verdeckt':''}</span><button data-select="${x.uid}" class="text-sky-300 text-[10px]">Auswählen</button><button data-delete="${x.uid}" class="text-red-300 text-[10px]">Löschen</button></div>`}).join(''):'<p class="text-xs text-slate-500">Noch keine Lageelemente gesetzt.</p>';list.querySelectorAll('[data-select]').forEach(b=>b.onclick=()=>{state.missionDraft.selectedBoardObjectUid=b.dataset.select;state.missionDraft.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});list.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{state.missionDraft.selectedBoardObjectUid=b.dataset.delete;deleteSelectedDraftHazard();renderNm52EditorObjects();renderNm52ElementList()});renderNm52ObjectInspector();}
         function renderNewMissionElementSummary(){
@@ -6603,10 +6650,10 @@
             const objects=missionDraftObjectsWithLegacyHazard(state.missionDraft);
             if(count)count.textContent=`(${objects.length})`;
             list.innerHTML=objects.length?objects.map(object=>{const symbol=resolveSymbolDefinition(object.symbolId);return `<button type="button" data-nm-object="${escapeHtml(object.uid||'')}" class="flex items-center gap-2 bg-slate-900 border border-slate-700 hover:border-sky-600 rounded-lg p-2 text-left"><span class="w-9 h-7 shrink-0">${symbol?.svg||''}</span><span class="min-w-0 flex-1"><span class="block text-xs font-bold text-white truncate">${escapeHtml(object.label||symbol?.name||symbol?.defaultLabel||object.symbolId||'Lageelement')}</span>${object.hidden?'<span class="text-[9px] text-amber-300">Verdeckt</span>':''}</span><span class="text-[9px] text-sky-300">Auswählen</span></button>`;}).join(''):'<div class="text-xs text-slate-500 italic">Noch keine Lageelemente gesetzt. Elemente können direkt auf der Vorschaukarte platziert werden.</div>';
-            list.querySelectorAll('[data-nm-object]').forEach(button=>button.addEventListener('click',()=>{state.missionDraft.selectedBoardObjectUid=button.dataset.nmObject;state.missionDraft.placementMode=false;renderNewMissionHazardPreviews();}));
+            list.querySelectorAll('[data-nm-object]').forEach(button=>button.addEventListener('click',()=>{state.missionDraft.selectedBoardObjectUid=button.dataset.nmObject;state.missionDraft.placementMode=false;showSelectedHazardInForm();renderNewMissionHazardPreviews();}));
         }
 
-        function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=tokenLeafletIcon(object,{selected:object.uid===d.selectedBoardObjectUid});const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();/* object ist eine Kopie: die Position gehört an das Element im Entwurf */let target=d.boardObjects.find(item=>item.uid===object.uid);if(!target){target=object;d.boardObjects.push(target)}target.lat=pos.lat;target.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});}
+        function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=tokenLeafletIcon(object,{selected:object.uid===d.selectedBoardObjectUid});const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();/* object ist eine Kopie: die Position gehört an das Element im Entwurf */let target=d.boardObjects.find(item=>item.uid===object.uid);if(!target){target=object;d.boardObjects.push(target)}target.lat=pos.lat;target.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});showDraftRevealCircle(d.editorMap,d.editorMarkers);}
         function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
         // Kartenhintergrund des Entwurfs in einer der Dialogkarten (previewMap, editorMap, reviewMap) anzeigen.
         function showMissionDraftMapLayer(mapKey) {
@@ -6688,7 +6735,7 @@
         }
 
         function updateNewMissionSteps(active=1){document.querySelectorAll('#new-mission-modal [data-nm-footer]').forEach(e=>e.classList.toggle('hidden',Number(e.dataset.nmFooter)!==active));document.querySelectorAll('#nm-stepbar .nm-step').forEach(btn=>{const n=Number(btn.dataset.nmStep),current=n===active,done=n<active;btn.className=`nm-step rounded-lg border px-3 py-2 text-left text-[10px] font-bold transition ${current?'border-sky-400 bg-sky-950/70 text-sky-200':done?'border-emerald-700 bg-emerald-950/40 text-emerald-300':'border-slate-700 bg-slate-900 text-slate-500'}`;});}
-        function setNewMissionPage(page){page=Math.max(1,Math.min(3,Number(page)||1));syncMissionDraftFromForm();missionDraftUiPage=page;document.getElementById('nm-page-1')?.classList.toggle('hidden',page!==1);document.getElementById('nm-page-2')?.classList.toggle('hidden',page!==2);document.getElementById('nm-review-view')?.classList.toggle('hidden',page!==3);document.getElementById('nm-elements-summary')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-next')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-save')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-load')?.classList.toggle('hidden',page!==1);if(page===1)setTimeout(()=>{initOrUpdateNewMissionPreviewMap();state.missionDraft.previewMap?.invalidateSize()},50);if(page===2){missionDraftSelectedSymbolId=missionDraftSelectedSymbolId||state.missionDraft.hazardId;renderNm52Catalog();renderNm52ElementList();setTimeout(initOrUpdateNm52EditorMap,30)}if(page===3)renderNewMissionReview();updateNewMissionSteps(page);document.getElementById('nm-modal-scroll')?.scrollTo({top:0});if(typeof lucide!=='undefined')lucide.createIcons();}
+        function setNewMissionPage(page){page=Math.max(1,Math.min(3,Number(page)||1));syncMissionDraftFromForm();missionDraftUiPage=page;document.getElementById('nm-page-1')?.classList.toggle('hidden',page!==1);document.getElementById('nm-page-2')?.classList.toggle('hidden',page!==2);document.getElementById('nm-review-view')?.classList.toggle('hidden',page!==3);document.getElementById('nm-elements-summary')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-next')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-save')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-load')?.classList.toggle('hidden',page!==1);if(page===1)showSelectedHazardInForm();if(page===1)setTimeout(()=>{initOrUpdateNewMissionPreviewMap();state.missionDraft.previewMap?.invalidateSize()},50);if(page===2){missionDraftSelectedSymbolId=missionDraftSelectedSymbolId||state.missionDraft.hazardId;renderNm52Catalog();renderNm52ElementList();setTimeout(initOrUpdateNm52EditorMap,30)}if(page===3)renderNewMissionReview();updateNewMissionSteps(page);document.getElementById('nm-modal-scroll')?.scrollTo({top:0});if(typeof lucide!=='undefined')lucide.createIcons();}
         function setNewMissionReview(active){setNewMissionPage(active?3:1);}
 
         function openNewMissionModal() {
@@ -6698,6 +6745,8 @@
             state.missionDraftMode = openRequest?.mode === 'edit' ? 'edit' : 'new';
             d.hazardImage = null;
             d.hazardHidden = false;
+            d.hazardRevealRadius = null;
+            d.hazardFormUid = null;
             d.sourceMapExtras = null;
             d.sourceSymbolCatalogSnapshot = null;
             d.keyword = state.dispatch.keyword || '';
@@ -6955,25 +7004,50 @@
         function syncSelectedDraftHazardFromLegacy() {
             const d = state.missionDraft;
             const object = selectedDraftHazard();
-            if (!object) return;
+            // In Schritt 2 gewählte Elemente stehen nicht im Formular von Schritt 1 und behalten ihre eigenen Angaben.
+            if (!object || d.hazardFormUid !== object.uid) return;
             object.hidden = !!d.hazardHidden;
             object.revealMode = d.hazardRevealMode || object.revealMode || 'auto';
+            object.revealRadius = d.hazardRevealRadius || null;
             object.linkedImage = d.hazardImage ? JSON.parse(JSON.stringify(d.hazardImage)) : null;
         }
 
         function syncLegacyDraftFromSelectedHazard(object) {
             const d = state.missionDraft;
             if (!object) return;
+            d.hazardFormUid = object.uid;
             d.hazardId = object.symbolId;
             d.hazardHidden = !!object.hidden;
             d.hazardRevealMode = object.revealMode || 'auto';
+            d.hazardRevealRadius = object.revealRadius || null;
             d.hazardImage = object.linkedImage ? JSON.parse(JSON.stringify(object.linkedImage)) : null;
             if (Number.isFinite(Number(object.lat))) d.lat = Number(object.lat);
             if (Number.isFinite(Number(object.lng))) d.lng = Number(object.lng);
             const hidden = document.getElementById('nm-hazard-hidden');
             if (hidden) hidden.checked = d.hazardHidden;
-            const reveal = document.getElementById('nm-hazard-reveal-mode');
-            if (reveal) reveal.value = d.hazardRevealMode;
+            renderNmRevealFields();
+        }
+
+        // Aufdeckung in Schritt 1: gilt für das gewählte und für das nächste gesetzte Gefahrensymbol.
+        function renderNmRevealFields() {
+            const d = state.missionDraft, mode = document.getElementById('nm-reveal-mode'), field = document.getElementById('nm-reveal-radius-field');
+            if (!mode || !field) return;
+            mode.value = d.hazardRevealMode || 'auto';
+            const radius = revealRadius({ revealRadius: d.hazardRevealRadius });
+            field.classList.toggle('hidden', !revealsByRadius({ hidden: d.hazardHidden, revealMode: d.hazardRevealMode }));
+            document.getElementById('nm-reveal-radius').value = radius;
+            document.getElementById('nm-reveal-radius-value').textContent = `${radius} m`;
+        }
+        // Umkreis des gewählten Elements auf einer Dialogkarte; markers räumt ihn beim nächsten Zeichnen mit weg.
+        function showDraftRevealCircle(map, markers) {
+            const object = selectedDraftHazard();
+            if (map && object && revealsByRadius(object) && hasGeoPosition(object)) markers.set('reveal-circle', L.circle([Number(object.lat), Number(object.lng)], { ...REVEAL_CIRCLE_STYLE, radius: revealRadius(object) }).addTo(map));
+        }
+
+        // Das Formular in Schritt 1 zeigt immer die Angaben der gewählten Gefahr, auch nach einer Auswahl in Liste oder Schritt 2.
+        function showSelectedHazardInForm() {
+            const object = selectedDraftHazard();
+            if (object && resolveSymbolDefinition(object.symbolId)?.category === 'hazards') syncLegacyDraftFromSelectedHazard(object);
         }
 
         function selectDraftHazard(uid) {
@@ -6983,7 +7057,7 @@
             if (!object) return;
             d.selectedBoardObjectUid = uid;
             d.placementMode = false;
-            if (resolveSymbolDefinition(object.symbolId)?.category === 'hazards') syncLegacyDraftFromSelectedHazard(object);
+            showSelectedHazardInForm();
             renderNewMissionHazardSelector();
             renderNewMissionHazardPreviews();
         }
@@ -7002,6 +7076,7 @@
                 note: d.address || '', rotation: 0, scale: 1,
                 hidden: !!d.hazardHidden,
                 revealMode: d.hazardRevealMode || 'auto',
+                revealRadius: d.hazardRevealRadius || null,
                 linkedImage: d.hazardImage ? JSON.parse(JSON.stringify(d.hazardImage)) : null,
                 ownerRole: 'trainer'
             };
@@ -7045,6 +7120,7 @@
                     d.previewMarkers.set(object.uid, marker);
                 });
             }
+            showDraftRevealCircle(d.previewMap, d.previewMarkers);
             const count = document.getElementById('nm-hazard-count'); if (count) count.textContent=`${hazards.length} Lageelement${hazards.length===1?'':'e'} gesetzt`; renderNm52ElementList();
             const del = document.getElementById('btn-nm-delete-hazard'); if (del) del.disabled=!d.selectedBoardObjectUid;
             if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();
@@ -7200,6 +7276,7 @@
                 note: hazardLoc.address || '',
                 hidden: !!hazardLoc.hidden,
                 revealMode: hazardLoc.revealMode || 'auto',
+                revealRadius: hazardLoc.revealRadius || null,
                 linkedImage: hazardLoc.linkedImage || null,
                 ownerRole: 'trainer'
             });
@@ -7511,6 +7588,7 @@
                     d.hazardId = foundHaz.symbolId;
                     d.hazardHidden = !!foundHaz.hidden;
                     d.hazardRevealMode = foundHaz.revealMode || 'auto';
+                    d.hazardRevealRadius = foundHaz.revealRadius || null;
                     d.hazardImage = foundHaz.linkedImage ? JSON.parse(JSON.stringify(foundHaz.linkedImage)) : null;
                     d.lat = Number.isFinite(Number(foundHaz.lat)) ? Number(foundHaz.lat) : d.lat;
                     d.lng = Number.isFinite(Number(foundHaz.lng)) ? Number(foundHaz.lng) : d.lng;
@@ -7519,6 +7597,7 @@
                 d.hazardId = scen.hazardLocation.hazardId || 'vollbrand';
                 d.hazardHidden = !!scen.hazardLocation.hidden;
                 d.hazardRevealMode = scen.hazardLocation.revealMode || 'auto';
+                d.hazardRevealRadius = scen.hazardLocation.revealRadius || null;
                 d.hazardImage = scen.hazardLocation.linkedImage ? JSON.parse(JSON.stringify(scen.hazardLocation.linkedImage)) : null;
                 d.lat = scen.hazardLocation.lat ?? d.lat;
                 d.lng = scen.hazardLocation.lng ?? d.lng;
@@ -10118,6 +10197,16 @@
                     broadcastTokenChange(tok, ['hidden']);
                 }
             });
+            // Kreis und Zahl folgen dem Regler sofort, übertragen wird erst beim Loslassen.
+            ['input', 'change'].forEach(type => document.getElementById('inp-token-reveal-radius').addEventListener(type, (e) => {
+                const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
+                if (!tok) return;
+                tok.revealRadius = Number(e.target.value);
+                document.getElementById('val-token-reveal-radius').textContent = `${revealRadius(tok)} m`;
+                updateRevealCircle();
+                if (state.view3dActive) refresh3dDrawings();
+                if (type === 'change') broadcastTokenChange(tok, ['revealRadius']);
+            }));
             document.getElementById('btn-reveal-token-now').addEventListener('click', () => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (tok && tok.hidden) {
@@ -10139,6 +10228,7 @@
                         scale: tok.scale,
                         hidden: tok.hidden,
                         revealMode: tok.revealMode || 'auto',
+                        revealRadius: tok.revealRadius || null,
                         linkedImage: tok.linkedImage || null
                     });
                 }
@@ -10294,6 +10384,13 @@
             document.getElementById('btn-nm-page2-save').addEventListener('click', saveMissionFromNewMissionModal);
             document.getElementById('nm-symbol-search').addEventListener('input', renderNm52Catalog);
             document.getElementById('nm-page2-object-label').addEventListener('input', event=>{const object=selectedNm52BoardObject();if(!object)return;object.label=event.target.value;refreshNm52ObjectPresentation();});
+            [['nm-page2-object-hidden', 'change', (object, el) => { object.hidden = el.checked; }], ['nm-page2-reveal-mode', 'change', (object, el) => { object.revealMode = el.value; }], ['nm-page2-reveal-radius', 'input', (object, el) => { object.revealRadius = Number(el.value); }]].forEach(([id, type, apply]) => document.getElementById(id).addEventListener(type, event => {
+                const object = selectedNm52BoardObject();
+                if (!object) return;
+                apply(object, event.target);
+                showSelectedHazardInForm();
+                refreshNm52ObjectPresentation();
+            }));
             document.getElementById('nm-page2-object-note').addEventListener('input', event=>{const object=selectedNm52BoardObject();if(!object)return;object.note=event.target.value;state.missionDraft.boardObjectsTouched=true;renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();});
             document.getElementById('btn-nm-review-back').addEventListener('click', () => setNewMissionPage(2));
             document.getElementById('btn-nm-review-save').addEventListener('click', saveMissionFromNewMissionModal);
@@ -10321,7 +10418,7 @@
                     searchAddressInNewMissionModal(true);
                 }
             });
-            document.getElementById('nm-hazard-hidden').addEventListener('change', (e) => { state.missionDraft.hazardHidden = e.target.checked; const selected=selectedDraftHazard(); if(selected){selected.hidden=e.target.checked;state.missionDraft.boardObjectsTouched=true;} renderNewMissionHazardPreviews(); });
+            document.getElementById('nm-hazard-hidden').addEventListener('change', (e) => { state.missionDraft.hazardHidden = e.target.checked; const selected=selectedDraftHazard(); if(selected){selected.hidden=e.target.checked;state.missionDraft.boardObjectsTouched=true;} renderNmRevealFields(); renderNewMissionHazardPreviews(); });
             document.getElementById('btn-nm-pick-location').addEventListener('click', () => {
                 const d = state.missionDraft;
                 d.locationPickerActive = !d.locationPickerActive;

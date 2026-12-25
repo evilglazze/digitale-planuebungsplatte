@@ -112,7 +112,7 @@ Die Übungsleitung erfasst:
 ## 7. Verdeckte Lageelemente, POI & Erkundung
 
 Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezielle **POI – Erkundungspunkte** zunächst verborgen vorbereitet werden:
-- **Aufdeckungsmodus „Automatisch bei Annäherung“:** Sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit (z. B. Trupp, AGT, Gruppenführer, Löschfahrzeug, ELW) auf ca. **28 m** (bzw. 90 px im Offline-Brett) heranführen, wird das Objekt automatisch für alle sichtbar.
+- **Aufdeckungsmodus „Automatisch bei Annäherung“:** Sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit (z. B. Trupp, AGT, Gruppenführer, Löschfahrzeug, ELW) in den Umkreis des Objekts bringen (je Element **5 bis 150 m**, Vorgabe 28 m), wird das Objekt automatisch für alle sichtbar.
 - **Aufdeckungsmodus „Nur manuell durch Übungsleitung“:** Das Objekt bleibt verborgen, bis die Übungsleitung es nach entsprechender Erkundungsmeldung manuell freigibt.
 - **Erkundungsbilder:** Gefahren- und POI-Symbole können mit Fotos (PNG, JPG, WebP bis 8 MB aus Upload oder dauerhafter Bildbibliothek) verknüpft werden. Nach dem Aufdecken öffnet ein Bild-Badge am Symbol die Großansicht.
 

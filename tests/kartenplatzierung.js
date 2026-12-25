@@ -904,6 +904,66 @@ async function leiterpark(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Erkundungsradius je Element: Aufdeckung nach eigenem Umkreis, Kreis nur bei der Übungsleitung, Einstellung im Einsatzdialog.
+async function erkundungsradius(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
+  const fenster = async (rolle, zusatz) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Radius: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Radius');
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 18, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    const z = (uid, symbolId, o, mehr) => ({ uid, symbolId, label: uid, note: '', lat, lng: lng + o / 70080, rotation: 0, scale: 1, hidden: true, revealMode: 'auto', ownerRole: 'trainer', ...mehr });
+    // Von Westen kommend: Rauch 100 m, Standard 28 m, Person 10 m, nur manuell; ungültiger Wert zählt als Standard
+    state.tokens = [z('rauch', 'vollbrand', 0), z('standard', 'vu', 0), z('person', 'verletzt', 0, { revealRadius: 10 }), z('hand', 'gefahrgut', 0, { revealMode: 'manual', revealRadius: 150 }), z('krumm', 'uhydrant', 0, { revealRadius: 9999 })];
+    renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
+    window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Radius', address: '' } }, 'Übungsleitung');
+  }, ORT);
+  await tn.waitForFunction(() => state.tokens.length === 5, null, { timeout: 8000 });
+  await tn.evaluate(o => { document.querySelectorAll('[id$="-modal"]').forEach(e => e.classList.add('hidden')); state.map.setView(o, 18, { animate: false }); }, ORT);
+  // 1. Regler: Kreis folgt sofort, übertragen wird beim Loslassen
+  const kreis = s => s.evaluate(() => state.revealCircle ? Math.round(state.revealCircle.getRadius()) : null);
+  erg.kreis = [await kreis(ul)]; await ul.evaluate(() => selectToken('rauch')); erg.kreis.push(await kreis(ul));
+  await ul.locator('#inp-token-reveal-radius').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); }); erg.kreis.push(await kreis(ul), await tn.evaluate(() => state.tokens.find(t => t.uid === 'rauch').revealRadius ?? null));
+  await ul.locator('#inp-token-reveal-radius').evaluate(e => e.dispatchEvent(new Event('change', { bubbles: true })));
+  await tn.waitForFunction(() => state.tokens.find(t => t.uid === 'rauch').revealRadius === 100, null, { timeout: 4000 }).catch(() => {});
+  erg.anzeige = await ul.textContent('#val-token-reveal-radius'); erg.tnWert = await tn.evaluate(() => state.tokens.find(t => t.uid === 'rauch').revealRadius);
+  if (bild) await ul.screenshot({ path: bild });
+  await tn.evaluate(() => { state.selectedTokenId = 'rauch'; updateRevealCircle(); }); erg.kreis.push(await kreis(tn)); await tn.evaluate(() => { state.selectedTokenId = null; });
+  await ul.evaluate(() => selectToken('hand')); erg.kreis.push(await kreis(ul)); erg.reglerHand = await ul.isVisible('#inp-token-reveal-radius');
+  await ul.evaluate(() => { selectToken('person'); state.fogStudentView = true; updateRevealCircle(); }); erg.kreis.push(await kreis(ul)); await ul.evaluate(() => { state.fogStudentView = false; updateRevealCircle(); }); erg.kreis.push(await kreis(ul));
+  // 2. Kreis in 3D
+  await ul.evaluate(() => document.getElementById('btn-map-view-3d').click()); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size >= 3, null, { timeout: 60000 }).catch(() => {});
+  await ul.evaluate(() => select3dItem('token', 'rauch')); await pause(800); const kreise3d = () => ul.evaluate(() => document.querySelectorAll('#map3d-drawings-overlay [stroke="#A855F7"]').length);
+  erg.dreiD = [await kreise3d(), await kreis(ul)]; if (bild) await ul.screenshot({ path: bild.replace('.png', '_3d.png') });
+  await ul.evaluate(() => { select3dItem(null, null); document.getElementById('btn-map-view-2d').click(); selectToken(null); }); await pause(300); erg.kreis.push(await kreis(ul));
+  // 3. Annäherung durch den Teilnehmer: jedes Element erst in seinem Umkreis
+  const verdeckt = async () => { await pause(350); const v = s => s.evaluate(() => state.tokens.filter(t => t.hidden).map(t => t.uid).join()); const [a, b] = [await v(ul), await v(tn)]; return a === b ? a : `UNGLEICH ${a} | ${b}`; };
+  await tn.evaluate(([lat, lng]) => addTokenToBoard('trupp', 0, 0, { lat, lng: lng - 140 / 70080 }), ORT); erg.naeher = [await verdeckt()];
+  for (const abstand of [95, 40, 25, 12, 8]) { await tn.evaluate(([[lat, lng], m]) => { const t = state.tokens.find(t => t.symbolId === 'trupp'); Object.assign(t, { lat, lng: lng - m / 70080 }); finishTokenMove(t, true); }, [ORT, abstand]); erg.naeher.push(await verdeckt()); }
+  erg.debrief = await ul.evaluate(() => state.debrief.events.map(e => e.label || '').filter(l => /Erkundungsradius/.test(l)));
+  // 4. Einsatzdialog: Schritt 2 stellt Verdeckung, Art und Umkreis je Element ein, andere Elemente bleiben unverändert
+  await ul.evaluate(([lat, lng]) => { const z = (uid, symbolId, o, hidden, mehr) => ({ uid, symbolId, label: uid, note: '', lat, lng: lng + o / 70080, rotation: 0, scale: 1, hidden, revealMode: 'auto', ownerRole: 'trainer', ...mehr }); state.tokens = [z('gefahr', 'vollbrand', 0, true, { revealMode: 'manual' }), z('hydrant', 'ohydrant', 40, false), z('opfer', 'verletzt', -40, true, { revealRadius: 12 })]; state.drawings = []; const x = buildCurrentScenarioObject('R', 'Radius'); openScenarioInMissionModal(x, 'edit'); }, ORT); await pause(700);
+  const entwurf = () => ul.evaluate(() => state.missionDraft.boardObjects.map(o => [o.uid, o.hidden ? 'v' : 's', o.revealMode, o.revealRadius ?? '-'].join('/')).join(' ')), regler = (id, wert) => ul.locator(id).evaluate((e, w) => { e.value = w; e.dispatchEvent(new Event('input', { bubbles: true })); }, wert);
+  erg.dialog = [await entwurf()]; erg.felder1 = [await ul.isVisible('#nm-reveal-radius')]; await ul.selectOption('#nm-reveal-mode', 'auto'); erg.felder1.push(await ul.isVisible('#nm-reveal-radius')); await regler('#nm-reveal-radius', 60); erg.dialog.push(await entwurf());
+  await ul.evaluate(() => setNewMissionPage(2)); await pause(500); await ul.click('#nm-page2-elements-list [data-select="hydrant"]'); erg.felder2 = [await ul.isVisible('#nm-page2-reveal-radius'), await ul.isVisible('#nm-page2-reveal-mode')];
+  await ul.evaluate(() => syncSelectedDraftHazardFromLegacy()); erg.dialog.push(await entwurf());
+  await ul.check('#nm-page2-object-hidden'); erg.felder2.push(await ul.isVisible('#nm-page2-reveal-radius')); await regler('#nm-page2-reveal-radius', 75); erg.dialog.push(await entwurf());
+  erg.kreisDialog = await ul.evaluate(() => Math.round(state.missionDraft.editorMarkers.get('reveal-circle')?.getRadius() || 0));
+  if (bild) { await ul.locator('#nm-page2-inspector').scrollIntoViewIfNeeded(); await ul.screenshot({ path: bild.replace('.png', '_dialog.png') }); }
+  await ul.click('#nm-page2-elements-list [data-select="opfer"]'); await ul.evaluate(() => setNewMissionPage(1)); await pause(300); erg.formular = [await ul.textContent('#nm-reveal-radius-value'), await ul.isChecked('#nm-hazard-hidden')];
+  await ul.evaluate(() => syncSelectedDraftHazardFromLegacy()); erg.dialog.push(await entwurf());
+  // 5. Der Umkreis übersteht Speichern und Laden auf dem Server
+  erg.gespeichert = await ul.evaluate(async () => { const s = buildCurrentScenarioObject('radius_test', 'Radius'); s.boardObjects = cloneMissionDraftItems(state.missionDraft.boardObjects); const lesen = async () => { const a = await (await fetch('/api/scenarios', { cache: 'no-store' })).json(); return Array.isArray(a) ? a : a.scenarios; }, r = await fetch('/api/scenarios', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenarios: [...await lesen(), s] }) }); return [r.status, (await lesen()).find(x => x.id === 'radius_test')?.boardObjects.map(o => o.revealRadius).join()]; });
+  await ul.context().close(); await tn.context().close();
+  return erg;
+}
+
 // Zeichnungen nachträglich bearbeiten: Griffe mit Maus und Finger, Einrasten, Radius, Notiztext, Rechte und Rückgängig.
 // Dazu das Aussehen der Schläuche: eine Kupplung an jedem Ende und nach jeder Schlauchlänge.
 async function zeichnungenBearbeiten(browser, basis, fehlerImBrowser, bild) {
@@ -1584,6 +1644,9 @@ async function hauptprogramm() {
     pruefung('K-104', 'Zeichnungen bearbeiten: Knick, Leitungsende an- und abkuppeln, Radius, Pfeil und Notiz ändern sich in beiden Fenstern, die Karte bleibt stehen', !zb.abbruch && zb.griffeB === 'point,bend,point' && zb.laengeLive[1] > zb.laengeLive[0] + 5 && zb.laengeLive[2] === zb.laengeLive[1] && /b_hyd","b_hlf/.test(zb.b) && zb.markiert === 'b_vt' && /"","b_vt"/.test(zb.cAn) && /"",""/.test(zb.cAb) && zb.radiusLive === 'Radius 20 m' && zb.zone.every(z => /,20\]$/.test(z)) && zb.zone[0] !== zb.zone[1] && /\[13,-30\],\[33,-25\]/.test(zb.pfeil[1]) && zb.vorbelegt === 'Alt' && /"Neu",\[45,-/.test(zb.notiz) && zb.karteStill && zb.debrief.length === 9, zb);
     pruefung('K-105', 'Bearbeitete Zeichnungen: Rückgängig stellt jeden Schritt wieder her, Änderungen anderer bleiben stehen', !zb.abbruch && alle(zb.zurueck) && zb.fingerZurueck && zb.ueberholt && zb.besitzer === 'Griff', zb);
     pruefung('K-106', 'Teilnehmer bearbeitet nur eigene Zeichnungen, auch per Finger; keine Griffe beim Zeichnen, in 3D und in der Präsentation', !zb.abbruch && zb.fremd === 0 && /\[30,-10\]/.test(zb.finger) && zb.fingerKarte && alle(zb.sichtbar), zb);
+    const er = await erkundungsradius(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-107', 'Verdeckte Elemente werden erst im eigenen Umkreis aufgedeckt, der Kreis folgt dem Regler in 2D und 3D und ist nur bei der Übungsleitung zu sehen', !er.abbruch && JSON.stringify(er.kreis) === '[null,28,100,null,null,null,null,10,null]' && er.anzeige === '100 m' && er.tnWert === 100 && !er.reglerHand && JSON.stringify(er.dreiD) === '[1,null]' && er.naeher.join('|') === 'rauch,standard,person,hand,krumm|standard,person,hand,krumm|standard,person,hand,krumm|person,hand|person,hand|hand' && er.debrief.length === 1, er);
+    pruefung('K-108', 'Einsatzdialog: Verdeckung und Umkreis gelten nur für das gewählte Element und bleiben im Szenario gespeichert', !er.abbruch && er.dialog.join('|') === 'gefahr/v/manual/- hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12' && er.felder1.join() === 'false,true' && er.felder2.join() === 'false,false,true' && er.kreisDialog === 75 && er.formular.join() === '12 m,true' && er.gespeichert.join() === '200,60,75,12', er);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });

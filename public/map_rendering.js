@@ -396,6 +396,13 @@ function alignHoseEnds(drawings, tokens) {
     }
 }
 
+// Umkreis, in dem ein verdecktes Element aufgedeckt wird (3D; in 2D und im Einsatzdialog zeichnet ihn Leaflet).
+const REVEAL_COLOR = '#A855F7';
+function revealRadiusShapes(token, radiusMeters, project) {
+    const points = drawingZoneRing({ points: [token], radiusMeters }).map(project).filter(Boolean);
+    return points.length ? [{ kind: 'path', points, closed: true, stroke: REVEAL_COLOR, width: 2.5, dash: [8, 7], fill: 'rgba(168,85,247,0.08)' }] : [];
+}
+
 function drawingGeoPoints(item) {
     return (item?.type === 'note' ? [item] : (item?.points || []))
         .filter(pt => pt && pt.lat != null && pt.lng != null)

@@ -250,7 +250,7 @@
   <li><b>Zeit &amp; Einsatzadresse:</b> Datum/Uhrzeit festlegen (<span class="ui">Jetzt</span> übernimmt die aktuelle Zeit) und die Einsatzadresse über <span class="ui">Suchen</span> oder „Einsatzort wählen“ auf der Vorschaukarte ansteuern.</li>
   <li><b>Einsatzmeldung / Lage:</b> Optional eine initiale Lagemeldung erfassen. Sie erscheint im Alarm-Popup der Teilnehmenden und in der rechten Seitenleiste.</li>
   <li><b>Umweltbedingungen &amp; Kartenebene:</b> Wetterlage, Temperatur, Windrichtung und Windstärke sowie die Kartenebene festlegen.</li>
-  <li><b>Gefahrensymbol &amp; Erkundung:</b> Auf der Vorschaukarte das Gefahrensymbol setzen, optional „Gefahrensymbol zunächst verdeckt“ aktivieren, den Aufdeckungsmodus wählen und bei Bedarf ein Erkundungsbild verknüpfen.</li>
+  <li><b>Gefahrensymbol &amp; Erkundung:</b> Auf der Vorschaukarte das Gefahrensymbol setzen, optional „Gefahrensymbol zunächst verdeckt“ aktivieren, den Aufdeckungsmodus und den Umkreis wählen und bei Bedarf ein Erkundungsbild verknüpfen.</li>
   <li><b>Kräfte auswählen:</b> Ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten auswählen.</li>
 </ol>
 <div class="paar">
@@ -304,7 +304,7 @@
   <tr><td>Auftrag / Zusatzinfo</td><td>Blendet einen hervorgehobenen Auftragshinweis direkt unter dem Zeichen ein.</td></tr>
   <tr><td>Drehung &amp; Größe</td><td>Stufenlose Drehung (oder ±45°-Schnellschritte) und Skalierung zwischen 60 % und 180 %. Fahrzeuge haben eine einheitliche Größe, dort entfällt der Regler. Fahrzeuge drehen Sie auch direkt auf der Karte am orangefarbenen Drehgriff vor der Front, mit Maus oder Finger, in 2D und 3D.</td></tr>
   <tr><td>Platzbedarf der Drehleiter</td><td>Nur bei Drehleitern: Anleitern nach links oder rechts und Abstandskreise einblenden, siehe Abschnitt 8.3. Leiterpark ausfahren und schwenken, siehe Abschnitt 8.4.</td></tr>
-  <tr><td>Verdeckt &amp; Aufdeckung</td><td>Blendet das Zeichen für Teilnehmende aus (die Übungsleitung sieht es halbtransparent mit „VERDECKT“) und legt den Aufdeckungsmodus fest.</td></tr>
+  <tr><td>Verdeckt &amp; Aufdeckung</td><td>Blendet das Zeichen für Teilnehmende aus (die Übungsleitung sieht es halbtransparent mit „VERDECKT“) und legt Aufdeckungsmodus und Umkreis fest.</td></tr>
   <tr><td>Duplizieren / Entfernen</td><td>Erzeugt eine Kopie oder löscht das ausgewählte Zeichen.</td></tr>
 </table>
 
@@ -344,7 +344,8 @@
 <h2 class="neu">9. Verdeckte Informationen, POI und Erkundungsbilder</h2>
 <ul>
   <li><b>POI – Erkundungspunkt:</b> In der Kategorie „Gefahren“ steht der spezielle POI – Erkundungspunkt zur Verfügung, um beliebige Erkundungsobjekte (z. B. Anfahrtsansicht, Rückseite, Einsatzabschnitte) vorzubereiten.</li>
-  <li><b>Aufdeckungsmodi:</b> Verdeckte Objekte werden entweder „Automatisch bei Annäherung“ (sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit auf ca. 28 m heranführen) oder „Nur manuell durch Übungsleitung“ über <span class="ui">Jetzt durch Erkundung aufdecken</span> freigegeben. Jede Aufdeckung wird im Debriefing protokolliert.</li>
+  <li><b>Aufdeckungsmodi:</b> Verdeckte Objekte werden entweder „Automatisch bei Annäherung“ (sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit in den eingestellten Umkreis bringen, Vorgabe 28 m) oder „Nur manuell durch Übungsleitung“ über <span class="ui">Jetzt durch Erkundung aufdecken</span> freigegeben. Jede Aufdeckung wird im Debriefing protokolliert.</li>
+  <li><b>Umkreis je Element:</b> Bei automatischer Aufdeckung stellen Sie den Umkreis zwischen 5 und 150 m ein, im Objekt-Inspektor oder im Einsatzdialog. Weithin sichtbarer Rauch lässt sich so früher entdecken als eine Person im Gebäude. Ist das Element ausgewählt, zeigt ein violetter Kreis den Umkreis; Teilnehmende sehen ihn nicht. Geprüft wird, sobald eine Einheit bewegt oder aufgestellt wird. Eine Einheit, die schon im Kreis steht, deckt das Element erst bei ihrer nächsten Bewegung auf.</li>
   <li><b>Erkundungsbilder:</b> Jedem Gefahren- oder POI-Symbol kann ein Foto aus dem dauerhaften Bildbestand (<span class="ui">Bildbestand</span>) oder ein Upload (<span class="ui">Bild hochladen</span>; PNG, JPG, WebP bis 8 MB) hinterlegt werden. Sobald das Objekt sichtbar ist, erscheint oben rechts am Symbol das Bild-Badge (▣) zur Großansicht.</li>
 </ul>
 <div class="paar">
