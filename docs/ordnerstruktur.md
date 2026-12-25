@@ -40,6 +40,7 @@ Digitale Planübungsplatte/
 │   ├── organization.js                 # Stammdaten-UI, Rollenzuweisung & Rechteprüfung
 │   ├── map_layers.js                   # Kartenhintergründe (basemap.de, Ersatzkarte OpenFreeMap)
 │   ├── map_rendering.js                # Gemeinsame Darstellung von Zeichen & Zeichnungen (2D, 3D, Einsatzdialog, Debriefing)
+│   ├── drawing_edit.js                 # Griffe zum nachträglichen Bearbeiten von Zeichnungen (2D)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
 │   ├── dialogs.js                      # Einheitliches Schließen der Dialoge (×, Esc) & Rückfragen
 │   ├── vehicle_top_views.js            # Draufsichten der Fahrzeugtypen für den maßstäblichen Umriss
@@ -87,6 +88,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`communication.js`:** Abbildung der Befehlskette (Aufträge von oben nach unten, Meldungen auf dem Dienstweg nach oben).
 * **`map_layers.js`:** Kartenquellen, Ersatzkarte und Quellenangaben an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog und Debriefing.
 * **`map_rendering.js`:** Aussehen von taktischen Zeichen und Zeichnungen an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog, Debriefing-Wiedergabe und HTML-Export.
+* **`drawing_edit.js`:** Nachträgliches Bearbeiten ausgewählter Zeichnungen in 2D (Griffe für Punkte, Knicke, Radius und Verschieben, Notiztext).
 * **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
 * **`dialogs.js`:** Gleiches ×, Esc-Taste und Rückfrage bei ungespeicherten Eingaben für alle Dialoge.
 * **`debriefing.js`:** Chronologische Aufzeichnung aller Übungsereignisse, 2D/3D-Replay, Live-Übertragung an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Exporte.

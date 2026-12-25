@@ -86,7 +86,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ### 1c. Bedienung
 
-- [ ] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Radius)
+- [x] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Knicke, Radius, Notiztext, Leitungsenden), Schläuche mit Kupplungen im Abstand der Schlauchlängen (K-103 bis K-106); manueller Test steht aus
 - [x] Rückgängig auch für Zeichen (aufstellen, verschieben, drehen, löschen), gemeinsam mit Zeichnungen, auch in 3D (K-99 bis K-102, P-20, N-39); manuell getestet und bestätigt
 - [ ] Ebenen ein- und ausblenden, Beschriftungen ohne Überdeckung
 

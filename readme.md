@@ -43,6 +43,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - Platzbedarf der Drehleiter nach HAUS-Regel einblenden (Abstützung, Drehbereich, Freiraum, Abstandskreise)
 - Leiterpark der Drehleiter ausfahren und schwenken (12 m Nennausladung)
 - Rückgängig für Zeichen und Zeichnungen (letzte eigene Schritte)
+- Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen im Abstand der Schlauchlängen
 - Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
 - B- und C-Schlauchleitungen mit Länge und Anzahl der Schläuche; die Enden rasten an Fahrzeugen, Hydranten und Verteilern ein, angeschlossene Fahrzeuge bleiben stehen
 - Messwerkzeug für Entfernungen und Schlauchbedarf, nur im eigenen Fenster sichtbar

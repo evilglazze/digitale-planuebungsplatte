@@ -310,6 +310,53 @@
         }
         #rotate-handle:not(.is-turning) #rotate-handle-angle { display: none; }
         body.presentation-mode #rotate-handle, body.observer-mode #rotate-handle { display: none !important; }
+        /* Griffe an der ausgewählten Zeichnung, siehe drawing_edit.js. Die Berührungsfläche ist größer als der sichtbare Knopf. */
+        #drawing-handles { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 22; }
+        body.presentation-mode #drawing-handles, body.observer-mode #drawing-handles { display: none !important; }
+        .drawing-handle {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            margin: -20px 0 0 -20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .drawing-handle > * { pointer-events: none; }
+        .drawing-handle-knob {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #F8FAFC;
+            border: 3px solid #F59E0B;
+            box-shadow: 0 0 0 1.5px #0F172A;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .drawing-handle[data-role="bend"] { width: 32px; height: 32px; margin: -16px 0 0 -16px; }
+        .drawing-handle[data-role="bend"] .drawing-handle-knob { width: 13px; height: 13px; background: #F59E0B; border: 2px solid #F8FAFC; }
+        .drawing-handle[data-role="move"] .drawing-handle-knob { width: 28px; height: 28px; background: #F59E0B; border: 2px solid #0F172A; box-shadow: none; color: #0F172A; }
+        #drawing-handles.is-dragging .drawing-handle:not(.is-active) { visibility: hidden; }
+        .drawing-handle.is-active { cursor: grabbing; }
+        .drawing-handle[data-value]::after {
+            content: attr(data-value);
+            position: absolute;
+            bottom: 100%;
+            white-space: nowrap;
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid #F59E0B;
+            border-radius: 6px;
+            padding: 1px 7px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #F8FAFC;
+        }
         .token-texts {
             position: absolute;
             left: 50%;
@@ -1559,6 +1606,7 @@
             <div id="tokens-layer"></div>
 
             <!-- Drehgriff am ausgewählten Fahrzeug -->
+            <div id="drawing-handles" data-html2canvas-ignore></div>
             <div id="rotate-handle" class="hidden" data-html2canvas-ignore title="Ziehen, um das Fahrzeug zu drehen">
                 <span id="rotate-handle-line"></span>
                 <span id="rotate-handle-knob"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg></span>
@@ -1621,7 +1669,7 @@
 
             <!-- Schwebende Eingabebox für Textnotizen -->
             <div id="inline-note-box" class="hidden absolute z-40 bg-slate-900/95 border border-amber-500 rounded-xl p-2.5 shadow-2xl w-64">
-                <label class="block text-[10px] font-bold uppercase text-amber-300 mb-1">Taktische Textnotiz platzieren:</label>
+                <label id="inline-note-title" for="inp-inline-note" class="block text-[10px] font-bold uppercase text-amber-300 mb-1">Taktische Textnotiz platzieren:</label>
                 <input id="inp-inline-note" type="text" placeholder="z.B. Riegelstellung, EA 2..." class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400 mb-2">
                 <div class="flex justify-end gap-1.5">
                     <button id="btn-cancel-inline-note" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Abbrechen</button>
@@ -1632,6 +1680,7 @@
             <!-- Kontextleiste für ausgewählte Zeichnungen -->
             <div id="drawing-selection-toolbar" class="hidden absolute z-[75] bg-slate-950/95 border border-amber-400/80 rounded-xl px-2.5 py-2 shadow-2xl items-center gap-2 pointer-events-auto">
                 <span id="drawing-selection-label" class="text-[11px] font-extrabold text-amber-200 whitespace-nowrap">Zeichnung</span>
+                <button id="btn-edit-selected-note" type="button" title="Text der Notiz ändern" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-100 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ui-btn"><i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Text</span></button>
                 <button id="btn-delete-selected-drawing" type="button" title="Ausgewählte Zeichnung löschen" class="bg-red-700 hover:bg-red-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ui-btn ui-btn-danger"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Löschen</span></button>
                 <button id="btn-close-drawing-selection" type="button" title="Auswahl aufheben" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-1.5 rounded-lg"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
             </div>
@@ -2502,6 +2551,7 @@
     <script src="map_layers.js"></script>
     <script src="vehicle_top_views.js"></script>
     <script src="map_rendering.js"></script>
+    <script src="drawing_edit.js"></script>
     <script>
         // =========================================================================
         // 1. BIBLIOTHEK DER TAKTISCHEN ZEICHEN (AUTHENTISCHE SVGs)
@@ -3763,6 +3813,7 @@
             map3d.jumpTo({ center: [center.lng, center.lat], zoom: toGlZoom(state.map.getZoom()), pitch: 45, bearing: 0 });
             state.view3dActive = true;
             setActiveTool('select');
+            updateDrawingSelectionToolbar();
             updateDrawingToolbarForMapMode();
             document.getElementById('map-3d').classList.remove('hidden');
             document.getElementById('map-3d-controls').classList.remove('hidden');
@@ -3803,6 +3854,7 @@
             state.selected3dKind=null; state.selected3dId=null;
             setPrototypeOverlayVisibility(false);
             updateGeoAnchoredOverlays();
+            updateDrawingSelectionToolbar();
             renderTacticalGrid();
             sendParticipantViewState(true);
         }
@@ -3856,9 +3908,9 @@
                 state.map.on('move zoom', updateHomeStationOverlayPosition);
                 state.map.on('move zoom', scheduleDrawingOverlayRedraw);
                 // Während der animierten Zoomstufe stehen Zeichen und Griff an verschiedenen Orten, deshalb blendet er kurz aus.
-                state.map.on('zoomstart', () => { state.mapZooming = true; updateRotateHandle(); });
+                state.map.on('zoomstart', () => { state.mapZooming = true; updateRotateHandle(); updateDrawingHandles(); });
                 state.map.on('zoomend', () => { state.mapZooming = false; });
-                state.map.on('move zoomend', () => updateRotateHandle());
+                state.map.on('move zoomend', () => { updateRotateHandle(); updateDrawingHandles(); });
                 state.map.on('moveend viewreset', updateGeoAnchoredOverlays);
                 state.map.on('zoomend',()=>{resizeDrawCanvas();updateGeoAnchoredOverlays();renderAllTokens();});
                 state.mapAvailable = true;
@@ -4516,7 +4568,7 @@
         const copyOf = value => JSON.parse(JSON.stringify(value));
 
         function undoLastStep() {
-            if (isEffectiveObserver() || state.activeDraggingUid || state.activeRotation || state.isDrawing) return;
+            if (isEffectiveObserver() || state.activeDraggingUid || state.activeRotation || state.isDrawing || isEditingDrawing()) return;
             const step = undoSteps.at(-1);
             if (!step) { showToast('Nichts zum Rückgängigmachen.', 'info'); return; }
             const token = step.uid && state.tokens.find(t => t.uid === step.uid), name = `„${(token || step.token)?.label || resolveTokenSymbolDefinition(token || step.token)?.name || 'Zeichen'}“`;
@@ -4557,6 +4609,13 @@
                 if (state.selected3dKind === 'drawing' && state.selected3dId === step.id) select3dItem(null, null);
                 broadcastDrawingRemoval([step.id]);
                 showToast(`${drawingTypeLabel(drawing.type)} zurückgenommen.`, 'info');
+            } else if (step.kind === 'edit') {
+                const index = state.drawings.findIndex(d => d.id === step.id), drawing = state.drawings[index];
+                if (!drawing || !isOwnDrawing(drawing) || drawingSignature(drawing) !== drawingSignature(step.to)) return outdated();
+                state.drawings[index] = { ...copyOf(step.from), id: step.id };
+                alignHoseEnds([state.drawings[index]], state.tokens);
+                broadcastDrawingChange([state.drawings[index]]);
+                showToast(`Änderung zurückgenommen: ${drawingTypeLabel(drawing.type)}.`, 'info');
             } else if (step.kind === 'erase') {
                 // Gelöschte Kennungen bleiben auf dem Server gesperrt, deshalb kommen die Zeichnungen unter neuen zurück.
                 const back = step.drawings.map(old => {
@@ -5180,8 +5239,12 @@
             redrawCanvas();
         }
 
-        function openInlineNoteInput(x, y) {
+        // Mit note wird der Text einer vorhandenen Notiz geändert, sonst entsteht eine neue.
+        function openInlineNoteInput(x, y, note = null) {
             state.pendingNotePos = { x, y };
+            editingNoteId = note?.id || null;
+            document.getElementById('inline-note-title').textContent = note ? 'Text der Notiz ändern:' : 'Taktische Textnotiz platzieren:';
+            document.getElementById('btn-confirm-inline-note').textContent = note ? 'Übernehmen' : 'Setzen';
             const box = document.getElementById('inline-note-box');
             const inp = document.getElementById('inp-inline-note');
             const boardRect = document.getElementById('board-container').getBoundingClientRect();
@@ -5191,7 +5254,8 @@
             box.style.left = `${safeLeft}px`;
             box.style.top = `${safeTop}px`;
             box.classList.remove('hidden');
-            inp.value = '';
+            inp.value = note?.text || '';
+            if (note) inp.select();
             setTimeout(() => inp.focus(), 30);
         }
 
@@ -5272,7 +5336,28 @@
         function isOwnDrawing(i){return !!i&&(!state.isStudentWindow||(i.ownerRole==='student'&&i.ownerName===currentActorName()));}
         // Wer ein Fahrzeug bewegen darf, darf auch fremde Leitungen an diesem Fahrzeug entfernen.
         function canDeleteDrawing(i){return isOwnDrawing(i)||(isHoseTool(i?.type)&&state.tokens.some(t=>t.vehicleId&&(t.uid===i.startUid||t.uid===i.endUid)&&canOperateToken(t)));}
-        function updateDrawingSelectionToolbar(){const t=document.getElementById('drawing-selection-toolbar'),i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!t||!i){if(t){t.classList.add('hidden');t.classList.remove('flex');}return;}document.getElementById('drawing-selection-label').textContent=drawingTitle(i);const deleteBtn=document.getElementById('btn-delete-selected-drawing');if(deleteBtn)deleteBtn.classList.toggle('hidden',!canDeleteDrawing(i));const b=document.getElementById('board-container'),a=drawingAnchor(i);t.style.left=`${Math.max(8,Math.min((b.clientWidth||500)-190,a.x+12))}px`;t.style.top=`${Math.max(60,Math.min((b.clientHeight||400)-62,a.y-22))}px`;t.classList.remove('hidden');t.classList.add('flex');if(typeof lucide!=='undefined')lucide.createIcons();}
+        // Kontextleiste über oder unter der ausgewählten Zeichnung, damit sie deren Griffe nicht verdeckt.
+        function updateDrawingSelectionToolbar() {
+            updateDrawingHandles();
+            const toolbar = document.getElementById('drawing-selection-toolbar'), item = shownDrawing(state.drawings.find(d => d.id === state.selectedDrawingId));
+            if (!toolbar) return;
+            // In 3D zeigt die Leiste oben rechts die Auswahl.
+            const visible = !!item && !state.view3dActive;
+            toolbar.classList.toggle('hidden', !visible);
+            toolbar.classList.toggle('flex', visible);
+            if (!visible) return;
+            document.getElementById('drawing-selection-label').textContent = drawingTitle(item);
+            document.getElementById('btn-delete-selected-drawing').classList.toggle('hidden', !canDeleteDrawing(item));
+            document.getElementById('btn-edit-selected-note').classList.toggle('hidden', item.type !== 'note' || !editableDrawing());
+            if (isEditingDrawing()) return;
+            const board = document.getElementById('board-container'), points = ['work_zone', 'cordon', 'outer_zone'].includes(item.type) ? drawingZoneRing(item).map(pt => geoToScreen(pt.lat, pt.lng)).filter(Boolean) : drawingScreenPoints(item);
+            if (!points.length) return;
+            const xs = points.map(p => p.x), ys = points.map(p => p.y), above = Math.min(...ys) - 84, lowest = board.clientHeight - 62;
+            const top = above >= 60 ? above : Math.max(...ys) + 40 <= lowest - 80 ? Math.max(...ys) + 40 : 60;
+            toolbar.style.left = `${Math.max(8, Math.min(board.clientWidth - toolbar.offsetWidth - 8, (Math.min(...xs) + Math.max(...xs) - toolbar.offsetWidth) / 2))}px`;
+            toolbar.style.top = `${Math.max(60, Math.min(lowest, top))}px`;
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
         function selectDrawing(id){state.selectedDrawingId=id||null;if(id){state.selectedTokenId=null;renderAllTokens();updateInspectorPanel();}redrawCanvas();updateDrawingSelectionToolbar();}
         function selectDrawingAt(x,y){const h=drawingsAtPosition(x,y);if(!h.length){selectDrawing(null);return false;}const ids=h.map(i=>i.id),same=state.drawingHitCycle.x!==null&&Math.hypot(x-state.drawingHitCycle.x,y-state.drawingHitCycle.y)<=14&&ids.join('|')===state.drawingHitCycle.ids.join('|'),index=same?(state.drawingHitCycle.index+1)%h.length:0;state.drawingHitCycle={x,y,ids,index};selectDrawing(h[index].id);if(h.length>1)showToast(`${drawingTypeLabel(h[index].type)} ausgewählt (${index+1}/${h.length}). Erneut klicken zum Wechseln.`,'info');return true;}
         function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}if(isOwnDrawing(i))rememberStep({kind:'erase',drawings:[copyOf(i)]});state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastDrawingRemoval([i.id]);showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
@@ -5280,7 +5365,12 @@
         function confirmInlineNote() {
             const box = document.getElementById('inline-note-box');
             const text = document.getElementById('inp-inline-note').value.trim();
-            if (text && state.pendingNotePos) {
+            if (editingNoteId) {
+                const note = state.drawings.find(d => d.id === editingNoteId);
+                if (note && text && text !== note.text) changeDrawing(note.id, copyOf(note), { ...copyOf(note), text });
+                editingNoteId = null;
+                redrawCanvas();
+            } else if (text && state.pendingNotePos) {
                 const geo = screenToGeo(state.pendingNotePos.x, state.pendingNotePos.y);
                 if (geo) state.drawings.push({
                     id: createDrawingId(),
@@ -5416,9 +5506,9 @@
             ensureDrawingIds();
             alignHoseEnds(state.drawings, state.tokens);
             if (state.map?.getZoom() >= OUTLINE_ZOOM) visibleLadderAreas().forEach(item => drawSingleItem(ctx, item));
-            state.drawings.forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
+            state.drawings.map(shownDrawing).forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
-            if (selected) drawDrawingSelection(ctx, selected);
+            if (selected) drawDrawingSelection(ctx, shownDrawing(selected));
             if (state.isDrawing && state.currentPath) drawSingleItem(ctx, isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath);
             updateDrawingSelectionToolbar();
             if (state.activeTool === 'measure') renderMeasure();
@@ -9859,7 +9949,7 @@
                 if (state.view3dActive) return;
                 // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
                 // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
-                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle')) return;
+                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle, #drawing-handles')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -9880,6 +9970,7 @@
                 }
             });
 
+            setupDrawingEdit();
             document.getElementById('btn-delete-selected-drawing').addEventListener('click', deleteSelectedDrawing);
             document.getElementById('btn-close-drawing-selection').addEventListener('click', () => selectDrawing(null));
             document.addEventListener('keydown', (e) => {

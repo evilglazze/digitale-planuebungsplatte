@@ -287,8 +287,8 @@ const DRAWING_ZONES = {
     outer_zone: { color: '#22C55E', label: 'ÄUSSERER BEREICH', dash: [14, 7] }
 };
 const DRAWING_LINES = {
-    hose_b: { width: 6, dash: [14, 5] },
-    hose_c: { width: 4, dash: [8, 4] },
+    hose_b: { width: 8 },
+    hose_c: { width: 5.5 },
     hose:   { width: 3.5 },
     pen:    { width: 3.5 },
     arrow:  { width: 4 }
@@ -313,7 +313,7 @@ function hoseMeasure(item) {
     const type = HOSE_TYPES[item?.type], points = type ? drawingGeoPoints(item) : [];
     if (points.length < 2) return null;
     const cache = hoseMeasure.cache ||= new WeakMap(), first = points[0], last = points[points.length - 1];
-    const key = [item.type, points.length, first.lat, first.lng, last.lat, last.lng].join();
+    const key = [item.type, points.length, first.lat, first.lng, last.lat, last.lng, ...['lat', 'lng'].map(axis => points.reduce((sum, p, i) => sum + p[axis] * (i + 1), 0))].join();
     if (cache.get(item)?.key === key) return cache.get(item).result;
     const degree = 6371000 * Math.PI / 180, shrink = Math.cos(first.lat * Math.PI / 180);
     const path = points.map(p => ({ x: (p.lng - first.lng) * degree * shrink, y: (p.lat - first.lat) * degree }));
@@ -328,10 +328,22 @@ function hoseMeasure(item) {
         }
         if (farthest >= 1) { keep.add(at); open.push([from, at], [at, to]); }
     }
-    const corners = [...keep].sort((a, b) => a - b).map(i => path[i]);
+    const kept = [...keep].sort((a, b) => a - b), corners = kept.map(i => path[i]);
     const meters = Math.round(corners.reduce((sum, p, i) => i ? sum + Math.hypot(p.x - corners[i - 1].x, p.y - corners[i - 1].y) : 0, 0));
     const count = type.length ? Math.max(1, Math.ceil(meters / type.length)) : 0;
     const result = { meters, count, text: `${meters} m${count ? ` · ${count} ${count === 1 ? 'Schlauch' : 'Schläuche'}` : ''}` };
+    // Kupplungen: an beiden Enden und nach jeder Schlauchlänge. Sie sitzen auf dem gezeichneten Verlauf; from und to geben die Richtung an.
+    const gap = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), lengths = corners.slice(1).map((p, i) => gap(corners[i], p)), total = lengths.reduce((a, b) => a + b, 0);
+    const between = (a, b, t) => ({ lat: first.lat + (a.y + (b.y - a.y) * t) / degree, lng: first.lng + (a.x + (b.x - a.x) * t) / degree / shrink });
+    const at = distance => {
+        let part = 0, rest = Math.max(0, Math.min(total, distance));
+        while (part < lengths.length - 1 && rest > lengths[part]) rest -= lengths[part++];
+        const raw = path.slice(kept[part], kept[part + 1] + 1), steps = raw.slice(1).map((p, i) => gap(raw[i], p));
+        let way = lengths[part] ? rest / lengths[part] * steps.reduce((a, b) => a + b, 0) : 0, i = 0;
+        while (i < steps.length - 1 && way > steps[i]) way -= steps[i++];
+        return between(raw[i], raw[i + 1], steps[i] ? Math.min(1, way / steps[i]) : 0);
+    };
+    result.couplings = count && total > 1 ? Array.from({ length: count + 1 }, (_, i) => i < count ? i * type.length : total).map(d => ({ ...at(d), from: at(d - 0.5), to: at(d + 0.5) })) : [];
     cache.set(item, { key, result });
     return result;
 }
@@ -363,7 +375,7 @@ function pathMiddle(points) {
     for (let i = 1; i < points.length; i++) {
         if (rest <= lengths[i] && lengths[i] > 0) {
             const t = rest / lengths[i], a = points[i - 1], b = points[i];
-            return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, total };
+            return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, total, along: { x: (b.x - a.x) / lengths[i], y: (b.y - a.y) / lengths[i] } };
         }
         rest -= lengths[i];
     }
@@ -406,8 +418,35 @@ function drawingZoneRing(item, steps = 72) {
 }
 
 /*
+ * B- und C-Leitung als Schlauch: gewebter Mantel mit Kupplungen im Abstand der Schlauchlängen. Die Breite ist zur
+ * Lesbarkeit überhöht. detail kennzeichnet Formen, die der Auswahlrahmen auslässt.
+ */
+function hoseShapes(item, points, hose, project) {
+    const color = item.color || '#EF4444', dark = '#0F172A', pixelsPerMeter = pathMiddle(points).total / Math.max(1, hose.meters);
+    const scale = Math.max(0.8, Math.min(1.5, pixelsPerMeter / 8)), width = DRAWING_LINES[item.type].width * scale;
+    const shapes = [
+        { kind: 'path', points, stroke: dark, width: width + 2.5 },
+        { kind: 'path', points, stroke: color, width, detail: true },
+        { kind: 'path', points, stroke: 'rgba(255,255,255,0.28)', width: width - 1, dash: [1.2, 2.6], cap: 'butt', detail: true },
+        { kind: 'path', points, stroke: 'rgba(255,255,255,0.6)', width: Math.max(1, width * 0.16), detail: true }
+    ];
+    // Weit herausgezoomt lägen die Kupplungen zu dicht beieinander.
+    if (HOSE_TYPES[item.type].length * pixelsPerMeter < 22) return shapes;
+    hose.couplings.forEach(coupling => {
+        const at = project(coupling), from = project(coupling.from), to = project(coupling.to), length = at && from && to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
+        if (!length) return;
+        const x = (to.x - from.x) / length * scale, y = (to.y - from.y) / length * scale;
+        const band = (half, stroke, thickness) => shapes.push({ kind: 'path', points: [{ x: at.x - x * half, y: at.y - y * half }, { x: at.x + x * half, y: at.y + y * half }], stroke, width: thickness, cap: 'butt', detail: true });
+        // Einband, darüber die beiden Kupplungshälften mit der Trennfuge
+        band(9, dark, width + 3.5); band(8, '#94A3B8', width + 1);
+        band(5, dark, width + 7.5); band(3.8, '#E2E8F0', width + 5); band(0.7, dark, width + 5);
+    });
+    return shapes;
+}
+
+/*
  * Wandelt eine Zeichnung in Formen um. project({lat, lng}) liefert den Anzeigepunkt {x, y} oder null.
- * Formen: { kind: 'path', points, closed, stroke, width, dash, fill }
+ * Formen: { kind: 'path', points, closed, stroke, width, dash, fill, cap, detail }
  *         { kind: 'dot', x, y, radius, fill }
  *         { kind: 'badge', x, y, width, height, radius, text, size, stroke, strokeWidth, color, fill }
  */
@@ -438,12 +477,20 @@ function drawingShapes(item, project) {
     }
     if (points.length < 2) return [];
     const line = DRAWING_LINES[item.type] || DRAWING_LINES.pen;
-    const shapes = [{ kind: 'path', points, stroke: color, width: line.width, dash: line.dash }];
     const hose = hoseMeasure(item);
+    const shapes = hose?.count ? hoseShapes(item, points, hose, project) : [{ kind: 'path', points, stroke: color, width: line.width }];
     if (hose) {
-        // Beschriftung in der Mitte der Leitung, sofern diese auf dem Bildschirm lang genug ist
+        // Beschriftung neben der Mitte der Leitung, sofern diese auf dem Bildschirm lang genug ist
         const text = `${HOSE_TYPES[item.type].name ? `${HOSE_TYPES[item.type].name} · ` : ''}${hose.text}`, width = drawingTextWidth(text, 11) + 12, middle = pathMiddle(points);
-        if (middle.total >= width + 24) shapes.push({ kind: 'badge', x: middle.x - width / 2, y: middle.y - 9, width, height: 18, radius: 5, text, size: 11, stroke: color, strokeWidth: 1.5, color: '#F8FAFC', fill: 'rgba(15,23,42,0.92)' });
+        const across = middle.along ? { x: middle.along.y, y: -middle.along.x } : { x: 0, y: -1 }, side = across.y > 0.01 || (Math.abs(across.y) <= 0.01 && across.x < 0) ? -1 : 1;
+        const away = Math.abs(across.x) * width / 2 + Math.abs(across.y) * 9 + 14, places = [side, -side].map(s => ({ x: middle.x + across.x * away * s, y: middle.y + across.y * away * s }));
+        // Bevorzugt oberhalb; knickt die Leitung dorthin ab, auf der anderen Seite.
+        const covers = place => points.some((b, i) => {
+            const a = points[i - 1] || b, steps = Math.min(200, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6)) || 1;
+            return Array.from({ length: steps + 1 }, (_, n) => n / steps).some(t => Math.abs(a.x + (b.x - a.x) * t - place.x) < width / 2 + 6 && Math.abs(a.y + (b.y - a.y) * t - place.y) < 15);
+        });
+        const place = covers(places[0]) && !covers(places[1]) ? places[1] : places[0];
+        if (middle.total >= width + 24) shapes.push({ kind: 'badge', x: place.x - width / 2, y: place.y - 9, width, height: 18, radius: 5, text, size: 11, stroke: color, strokeWidth: 1.5, color: '#F8FAFC', fill: 'rgba(15,23,42,0.92)' });
     }
     if (item.type === 'arrow') {
         const from = points[points.length - 2], to = points[points.length - 1];
@@ -457,7 +504,10 @@ function drawingShapes(item, project) {
 // Auswahlrahmen: gestrichelte Linie über den Umrissen der Zeichnung.
 function drawingSelectionShapes(item, project) {
     const outline = { closed: true, stroke: DRAWING_SELECTION.color, width: DRAWING_SELECTION.width, dash: DRAWING_SELECTION.dash };
+    // Schläuche bleiben unter einer schmaleren Linie mit ihren Kupplungen erkennbar.
+    if (HOSE_TYPES[item?.type]?.length) outline.width = 3;
     return drawingShapes(item, project).flatMap(shape => {
+        if (shape.detail) return [];
         if (shape.kind === 'path' && shape.stroke) return [{ ...outline, kind: 'path', points: shape.points, closed: !!shape.closed }];
         if (shape.kind !== 'badge' || item.type !== 'note') return [];
         const l = shape.x - 5, t = shape.y - 5, r = shape.x + shape.width + 5, b = shape.y + shape.height + 5;
@@ -471,6 +521,7 @@ function paintDrawingShapes(ctx, shapes) {
     ctx.lineJoin = 'round';
     shapes.forEach(shape => {
         ctx.setLineDash(shape.dash || []);
+        ctx.lineCap = shape.cap || 'round';
         ctx.beginPath();
         if (shape.kind === 'dot') ctx.arc(shape.x, shape.y, shape.radius, 0, Math.PI * 2);
         else if (shape.kind === 'badge') {
@@ -510,7 +561,7 @@ function drawingShapesSvg(shapes) {
             group.appendChild(text);
         } else group.appendChild(make('path', {
             d: shape.points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + (shape.closed ? ' Z' : ''),
-            fill: shape.fill || 'none', stroke: shape.stroke, 'stroke-width': shape.stroke ? shape.width : undefined, 'stroke-dasharray': shape.dash?.join(' ')
+            fill: shape.fill || 'none', stroke: shape.stroke, 'stroke-width': shape.stroke ? shape.width : undefined, 'stroke-dasharray': shape.dash?.join(' '), 'stroke-linecap': shape.cap
         }));
     });
     return group;
@@ -541,5 +592,5 @@ function drawingsLeafletLayer(drawings) {
 function drawingExportSource() {
     const values = { OUTLINE_ZOOM, LADDER_AREAS, DRAWING_ZONES, DRAWING_LINES, DRAWING_FONT, HOSE_TYPES };
     return 'const state={};' + Object.entries(values).map(([name, value]) => `const ${name}=${JSON.stringify(value)};`).join('')
-        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, vehiclePoint, ladderShapes, drawingShapes, drawingShapesSvg, drawingsLeafletLayer, updateTokenOutline, attachTokenOutlines].map(String).join('\n');
+        + [metersBetweenGeo, drawingTextWidth, hoseMeasure, pathMiddle, drawingGeoPoints, drawingZoneRing, vehiclePoint, ladderShapes, hoseShapes, drawingShapes, drawingShapesSvg, drawingsLeafletLayer, updateTokenOutline, attachTokenOutlines].map(String).join('\n');
 }
