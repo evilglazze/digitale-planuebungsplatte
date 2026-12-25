@@ -3944,9 +3944,10 @@
             if (!overlay) return;
             const ghSym = resolveSymbolDefinition('geraetehaus');
             const svgHtml = ghSym ? ghSym.svg : '';
+            // Eigene Grafikebene und Schatten ohne Filter: Safari lässt sonst beim schnellen Verschieben der Karte Abbilder stehen.
             overlay.innerHTML = `
-                <div id="home-station-pin" class="absolute flex flex-col items-center pointer-events-none select-none" style="transform: translate(-50%, -50%); filter: drop-shadow(0 4px 8px rgba(0,0,0,0.85));">
-                    <div class="bg-slate-900/95 border-2 border-red-500 rounded-xl p-1.5 shadow-lg">
+                <div id="home-station-pin" class="absolute left-0 top-0 flex flex-col items-center pointer-events-none select-none" style="will-change: transform;">
+                    <div class="bg-slate-900/95 border-2 border-red-500 rounded-xl p-1.5" style="box-shadow: 0 4px 10px rgba(0,0,0,0.7);">
                         ${svgHtml}
                     </div>
                     <span class="mt-1 bg-red-800/95 text-white border border-red-300/70 text-[10px] font-extrabold px-2 py-0.5 rounded shadow whitespace-nowrap">
@@ -3961,20 +3962,17 @@
             const pin = document.getElementById('home-station-pin');
             const board = document.getElementById('board-container');
             if (!pin || !board) return;
+            const place = (x, y) => { pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`; pin.style.display = 'flex'; };
 
             if (isGeoAnchoredMode()) {
                 const pt = geoToScreen(state.homeStation.lat, state.homeStation.lng);
                 if (pt) {
-                    pin.style.left = `${pt.x}px`;
-                    pin.style.top = `${pt.y}px`;
-                    pin.style.display = 'flex';
+                    place(pt.x, pt.y);
                     return;
                 }
             }
             const rect = board.getBoundingClientRect();
-            pin.style.left = `${(rect.width || 600) / 2}px`;
-            pin.style.top = `${(rect.height || 450) / 2}px`;
-            pin.style.display = 'flex';
+            place((rect.width || 600) / 2, (rect.height || 450) / 2);
         }
 
         function updateHomeStationUI() {

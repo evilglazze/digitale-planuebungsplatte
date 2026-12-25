@@ -235,6 +235,28 @@ async function neuladen(browser, basis, fehlerImBrowser) {
   return erg;
 }
 
+// Gerätehaus: folgt der Karte beim schnellen Verschieben auf eigener Grafikebene und ohne Filter. Safari ließ sonst Abbilder stehen; das ist nur am iPad selbst zu sehen.
+async function geraetehausFolgt(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+  const seite = await (await browser.newContext({ viewport: { width: 1366, height: 1024 } })).newPage();
+  seite.on('pageerror', e => fehlerImBrowser.push(`Gerätehaus: ${e.message}`));
+  await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+  await seite.goto(`${basis}/index.html?sync=network&role=trainer&session=${sessionCode}`, { waitUntil: 'domcontentloaded' });
+  await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 60000 });
+  await seite.evaluate(() => { const c = state.map.getCenter(); state.homeStation = { ...state.homeStation, lat: c.lat, lng: c.lng }; updateHomeStationOverlayPosition(); });
+  const messen = drei => seite.evaluate(drei => {
+    const el = drei ? document.querySelector('#map-3d .map3d-home-station') : document.getElementById('home-station-pin'), h = state.homeStation, b = (drei ? el.firstElementChild : el).getBoundingClientRect(), k = document.getElementById('board-container').getBoundingClientRect(), p = drei ? state.map3d.project([h.lng, h.lat]) : geoToScreen(h.lat, h.lng);
+    return { versatz: Math.round(Math.hypot(b.x + b.width / 2 - k.x - p.x, b.y + b.height / 2 - k.y - p.y) * 10) / 10, filter: [el, ...el.querySelectorAll('*')].some(e => !(e instanceof SVGElement) && getComputedStyle(e).filter !== 'none'), ebene: getComputedStyle(el).willChange };
+  }, drei);
+  const erg = { schritte: [] };
+  for (const [x, y] of [[420, 0], [-700, 160], [350, -220]]) { await seite.evaluate(([x, y]) => state.map.panBy([x, y], { animate: false }), [x, y]); erg.schritte.push(await messen(false)); }
+  await seite.evaluate(() => enterPrototype3d()); await seite.waitForSelector('#map-3d .map3d-home-station', { state: 'attached', timeout: 60000 }); await seite.waitForFunction(() => state.map3d.isStyleLoaded(), null, { timeout: 60000 }); await pause(500);
+  erg.drei = await messen(true);
+  if (process.env.PLAN_BILDER) await seite.screenshot({ path: path.join(process.env.PLAN_BILDER, 'geraetehaus3d.png') });
+  await seite.context().close();
+  return erg;
+}
+
 // Einzelne Kacheln: Nach abgebrochenen Abrufen schließt sich die Lücke von selbst, ohne die Karte zu bewegen und ohne Dauerabfragen.
 async function kachelNachladen(browser, basis, fehlerImBrowser) {
   const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, KACHEL = /bm_web_de_3857\/.*\.pbf/;
@@ -1677,6 +1699,8 @@ async function hauptprogramm() {
     pruefung('K-108', 'Einsatzdialog: Verdeckung und Umkreis gelten nur für das gewählte Element und bleiben im Szenario gespeichert', !er.abbruch && er.dialog.join('|') === 'gefahr/v/manual/- hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12' && er.felder1.join() === 'false,true' && er.felder2.join() === 'false,false,true' && er.kreisDialog === 75 && er.formular.join() === '12 m,true' && er.gespeichert.join() === '200,60,75,12', er);
     const kn = await kachelPruefung;
     pruefung('K-109', 'Eine Kachel mit abgebrochenem Abruf lädt sich in 2D und 3D von selbst nach, verweigerte gar nicht, dauerhaft gestörte in wachsenden Abständen', !kn.abbruch && kn.luecke === 1 && kn.danach.fehlt === 0 && kn.danach.amtlich && kn.abrufe === 3 && kn.verweigert === 1 && kn.dauerhaft[0] >= 2 && kn.dauerhaft[0] <= 4 && kn.dauerhaft[1] && kn.luecke3d === 1 && kn.danach3d.fehlt === 0 && kn.danach3d.amtlich, kn);
+    const gh = await geraetehausFolgt(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-110', 'Gerätehaus bleibt beim Verschieben der Karte auf seiner Koordinate, auf eigener Grafikebene und ohne Filter (2D und 3D)', !gh.abbruch && [...gh.schritte, gh.drei].every(m => m.versatz <= 1.5 && !m.filter && m.ebene === 'transform'), gh);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });

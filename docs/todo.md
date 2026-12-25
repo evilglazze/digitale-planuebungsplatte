@@ -82,6 +82,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Leiterpark der Drehleiter ausfahren (12 m Nennausladung) und in 45°-Schritten schwenken, Fahrzeug so lange gesperrt (K-95 bis K-98, P-18, P-19, N-36 bis N-38, Plan: `docs/plan-leiterpark.md`); manuell getestet
 - [x] Leiterpark als Release 0.13 vorbereitet (`v0.13`)
 - [x] Einzelne Kachel nach abgerissenem Abruf von selbst erneut laden, höchstens fünf Versuche (K-109)
+- [x] iPad: Beim schnellen Verschieben der Karte blieben in Safari Abbilder des Gerätehauses stehen. Schattenfilter entfernt, eigene Grafikebene (K-110); Bestätigung am iPad steht aus
 - [x] Erkundungsradius je Element einstellbar, 5 bis 150 m, im Inspektor und im Einsatzdialog (K-107, K-108); manuell getestet und bestätigt
 
 ### 1c. Bedienung

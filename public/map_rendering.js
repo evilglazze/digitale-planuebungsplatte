@@ -204,8 +204,8 @@ function tokenLeafletIcon(token, options) {
 function homeStationElement() {
     const el = document.createElement('div');
     el.className = 'map3d-home-station';
-    el.style.cssText = 'width:58px;height:48px;display:block;pointer-events:none;overflow:visible;filter:drop-shadow(0 4px 8px rgba(0,0,0,.85));';
-    el.innerHTML = `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center"><div style="width:54px;height:42px;background:rgba(15,23,42,.96);border:2px solid #ef4444;border-radius:10px;padding:4px;box-sizing:border-box">${resolveSymbolDefinition('geraetehaus')?.svg || ''}</div><div style="margin-top:4px;background:rgba(153,27,27,.96);color:white;border:1px solid rgba(252,165,165,.8);border-radius:5px;padding:2px 7px;font:bold 10px Arial;white-space:nowrap">Feuerwehrgerätehaus</div></div>`;
+    el.style.cssText = 'width:58px;height:48px;display:block;pointer-events:none;overflow:visible;will-change:transform;';
+    el.innerHTML = `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center"><div style="width:54px;height:42px;background:rgba(15,23,42,.96);border:2px solid #ef4444;border-radius:10px;padding:4px;box-sizing:border-box;box-shadow:0 4px 10px rgba(0,0,0,.7)">${resolveSymbolDefinition('geraetehaus')?.svg || ''}</div><div style="margin-top:4px;background:rgba(153,27,27,.96);color:white;border:1px solid rgba(252,165,165,.8);border-radius:5px;padding:2px 7px;font:bold 10px Arial;white-space:nowrap">Feuerwehrgerätehaus</div></div>`;
     return el;
 }
 
