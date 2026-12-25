@@ -76,7 +76,7 @@
     <div class="unter">Funktionen, Führungsorganisation, Befehlskette und Praxisbetrieb für Übungsleitung, Teilnehmende und Observer – mit Bildschirmansichten zu jedem Arbeitsschritt.</div>
   </div>
   <img src="bilder/hauptansicht.jpg" alt="Hauptansicht der Übungsleitung mit Lagekarte, Fahrzeugen und Zeichnungen">
-  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 25.12.2026</div>
+  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 26.12.2026</div>
 </section>
 
 <main class="seite">
@@ -154,6 +154,7 @@
   <tr><td>Netzwerkadresse</td><td>Zeigt automatisch alle erreichbaren IPv4-Adressen des Servers im lokalen Netz (z. B. http://192.168.x.x:8080) für Teilnehmergeräte an.</td></tr>
   <tr><td>Hilfe &amp; Handbuch (oben rechts)</td><td><span class="ui">? Hilfe</span> öffnet die Hilfe zur Startseite; <span class="ui">Handbuch</span> öffnet dieses Benutzerhandbuch als PDF in einem neuen Browsertab.</td></tr>
   <tr><td>Übungsleitung</td><td>Erstellt über <span class="ui">Netzwerkübung starten</span> eine neue Sitzung mit 6-stelligem Übungscode und öffnet über <span class="ui">Übungsleitung öffnen</span> die Ausbilderansicht.</td></tr>
+  <tr><td>Laufende Übungen</td><td>Erscheint, wenn in diesem Browser erstellte Übungen auf dem Server noch vorhanden sind. <span class="ui">Übung … fortsetzen</span> öffnet die Übungsleitung mit dem gespeicherten Stand, darunter stehen Einsatzstichwort und Zeitpunkt der letzten Änderung.</td></tr>
   <tr><td>Teilnehmende</td><td>Eingabefelder für eindeutigen Benutzernamen und 6-stelligen Übungscode; <span class="ui">Beitreten</span> verbindet das Gerät mit der laufenden Sitzung.</td></tr>
 </table>
 <div class="paar">
@@ -451,7 +452,10 @@
   <tr><td>Leitstellen-, Erkundungs- oder SVG-Bild wird abgelehnt</td><td>Für Fotos nur PNG, JPG/JPEG oder WebP bis maximal 8 MB verwenden; für eigene SVGs max. 256 KiB und keine Skripte/externen Verweise einsetzen.</td></tr>
   <tr><td>Seite versehentlich neu geladen (F5)</td><td>Unproblematisch, solange der Server läuft: Die Übungsleitung erhält Lage, Einsatzdaten, Protokoll, Timer und das laufende Debriefing zurück; Teilnehmende erhalten Rolle, Lage und ihren offenen Auftrag zurück. Die Übungsleitung im selben Browser-Tab neu laden.</td></tr>
   <tr><td>Hinweis „Verbindung zum Server unterbrochen“</td><td>Netzwerk bzw. Server prüfen. Die Seite verbindet sich automatisch neu und übernimmt danach den aktuellen Stand.</td></tr>
-  <tr><td>Hinweis „Übung nicht mehr vorhanden“</td><td>Der Server wurde neu gestartet. Laufende Übungen werden nur im Arbeitsspeicher gehalten; über die Startseite eine neue Netzwerkübung anlegen und erneut beitreten. Gespeicherte Stammdaten, Szenarien, Bilder und Debriefings bleiben erhalten.</td></tr>
+  <tr><td>Server beendet, neu gestartet oder abgestürzt</td><td>Fenster geöffnet lassen und den Server wieder starten. Der Server speichert die laufende Übung nach jeder Änderung. Wird er beendet, neu gestartet oder stürzt er ab, verbinden sich alle geöffneten Fenster danach von selbst wieder, und die Übung geht mit Lage, Protokoll, Rollen und offenen Aufträgen weiter. Bis 10 Minuten Unterbrechung läuft die Übungszeit weiter, danach steht sie und wird von der Übungsleitung wieder gestartet.</td></tr>
+  <tr><td>Fenster der Übungsleitung geschlossen</td><td>Wurde das Fenster der Übungsleitung geschlossen, bietet die Startseite unter <span class="ui">Laufende Übungen</span> die Schaltfläche <span class="ui">Übung … fortsetzen</span> an, im selben Browser und unter derselben Adresse wie beim Erstellen. 24 Stunden nach der letzten Änderung wird eine Übung gelöscht; gespeicherte Debriefings, Szenarien und Bilder bleiben.</td></tr>
+  <tr><td>Hinweis „Übung nicht mehr vorhanden“</td><td>Übungen werden 24 Stunden nach der letzten Änderung gelöscht. Über die Startseite eine neue Netzwerkübung anlegen und erneut beitreten. Gespeicherte Stammdaten, Szenarien, Bilder und Debriefings bleiben erhalten.</td></tr>
+  <tr><td>Hinweis „Die Übung kann auf dem Server nicht gespeichert werden“</td><td>Die Übung läuft weiter, ginge bei einem Neustart aber verloren. Freien Speicherplatz und Schreibrechte des Ordners <code>data</code> prüfen; danach speichert der Server von selbst wieder.</td></tr>
   <tr><td>Hinweis „Beitritt nicht möglich“</td><td>Übungscode prüfen bzw. einen anderen Benutzernamen wählen – jeder Name darf in einer Übung nur einmal verbunden sein, auch nicht in einem zweiten Tab desselben Browsers.</td></tr>
   <tr><td>Hinweis „Verbindung übernommen“</td><td>Der Tab der Übungsleitung wurde dupliziert, oder die Verbindung eines Teilnehmers war unterbrochen und wurde in einem anderen Tab neu aufgebaut. Nur mit dem neueren Tab weiterarbeiten.</td></tr>
   <tr><td>Karte oder Hydranten werden nicht geladen</td><td>Kartenebenen und die OSM-Hydrantenabfrage benötigen Internetzugang. Fällt nur der Kartenserver aus, erscheint ein Hinweis; Zeichen und Positionen bleiben erhalten. Internetverbindung prüfen oder eine andere Kartenebene wählen.</td></tr>

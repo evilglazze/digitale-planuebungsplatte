@@ -27,6 +27,8 @@ Sie überträgt das klassische analoge Planübungskonzept (Lagekarte, Modellfahr
 
 **Internetverbindung:** Karten, Kartentechnik und Gestaltung werden online geladen. Fällt während einer Übung nur der Kartenserver aus, bleiben Zeichen, Zeichnungen und Positionen erhalten.
 
+**Neustart des Servers:** Der Server speichert die laufende Übung nach jeder Änderung. Wird er beendet, neu gestartet oder stürzt er ab, verbinden sich alle geöffneten Fenster danach von selbst wieder, und die Übung geht mit Lage, Protokoll, Rollen und offenen Aufträgen weiter. Bis 10 Minuten Unterbrechung läuft die Übungszeit weiter, danach steht sie und wird von der Übungsleitung wieder gestartet. Wurde das Fenster der Übungsleitung geschlossen, bietet die Startseite unter „Laufende Übungen“ die Schaltfläche „Übung … fortsetzen“ an, im selben Browser und unter derselben Adresse wie beim Erstellen. 24 Stunden nach der letzten Änderung wird eine Übung gelöscht; gespeicherte Debriefings, Szenarien und Bilder bleiben.
+
 ---
 
 ## 3. Rollenmodell & Führungsstruktur (DV 100)

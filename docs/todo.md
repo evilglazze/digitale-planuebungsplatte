@@ -1,8 +1,8 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 25.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
-## Fahrplan (Vorschlag vom 24.12.2026, ab 0.15 noch nicht freigegeben)
+## Fahrplan (Vorschlag vom 24.12.2026, ab 0.15 Etappe B noch nicht freigegeben)
 
 | Schritt | Inhalt | Begründung |
 |---|---|---|
@@ -96,7 +96,7 @@ Stand: 25.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ## 2. Schrittweise Modernisierung (Option B)
 
-- [ ] Laufende Übungen dauerhaft speichern, damit sie einen Server-Neustart überstehen (Plan: `docs/plan-ausfallsicherheit.md`, Etappe A)
+- [x] Laufende Übungen dauerhaft speichern, damit sie einen Server-Neustart überstehen, „Übung fortsetzen“ auf der Startseite, Aufbewahrung 24 Stunden (Plan: `docs/plan-ausfallsicherheit.md`, Etappe A; S-50 bis S-60, K-112, K-113); Test von Hand steht aus
 - [ ] `public/index.html` in Module aufteilen, TypeScript einführen
 - [ ] Langfristig: MapLibre als einzige Kartenbibliothek für 2D und 3D
 

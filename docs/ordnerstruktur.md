@@ -14,7 +14,7 @@ Digitale Planübungsplatte/
 │   │   ├── permanent/                  # Dauerhaft gespeicherte Bilder (PNG/JPG/WebP)
 │   │   └── library.json                # Metadaten-Index der dauerhaften Bildbibliothek
 │   ├── logs/                           # Strukturierte JSONL-Serverlogs (mit Rotation) – zur Laufzeit angelegt
-│   ├── sessions/                       # Sitzungsbezogene temporäre Dateien (z. B. LOCAL/images/) – zur Laufzeit angelegt
+│   ├── sessions/                       # Laufende Übungen (<CODE>/uebung.json) und Übungsbilder (<CODE>/images/) – zur Laufzeit angelegt
 │   ├── organization.json               # Stammdaten: Fahrzeuginstanzen, Einheiten & Einsatzleitung
 │   ├── scenarios.json                  # Dauerhaft gespeicherte Übungsszenarien
 │   ├── tactical-symbol-types.json      # Katalog der Nicht-Fahrzeugzeichen (inkl. eigener SVGs)
@@ -46,7 +46,8 @@ Digitale Planübungsplatte/
 │   ├── vehicle_top_views.js            # Draufsichten der Fahrzeugtypen für den maßstäblichen Umriss
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
 ├── server/                             # Node.js-Backend
-│   └── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
+│   ├── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
+│   └── session_storage.js              # Laufende Übungen speichern, laden und nach 24 Stunden löschen
 ├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
 │   ├── dev-abgleich/                   # Hält einen Testserver (Windows) auf dem Stand des Entwicklungsbranches, nicht Teil des Release
 │   ├── feuerwehr_fahrzeuge_svg/        # Einzelne SVG-Grafiken der Feuerwehrfahrzeuge & Sammeldatei
@@ -106,7 +107,7 @@ Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
 * **`scenarios.json`:** Gespeicherte Übungsszenarien inklusive Kartenausschnitt, Einsatzdaten, gesetzten Zeichen, Zeichnungen und Symbol-Snapshot.
 * **`images/`:** Enthält unter `permanent/` dauerhaft gespeicherte Lage- und Erkundungsbilder samt Indexdatei `library.json`.
 * **`debriefings/`:** Archiv aller abgeschlossenen und gespeicherten Debriefings im JSON-Format.
-* **`sessions/` & `logs/`:** Sitzungsspezifische Uploads (z. B. `LOCAL/images/`) sowie rotierende Server-Diagnoseprotokolle.
+* **`sessions/` & `logs/`:** Laufende Übungen (`<CODE>/uebung.json`, 24 Stunden nach der letzten Änderung gelöscht) und sitzungsspezifische Uploads (z. B. `LOCAL/images/`) sowie rotierende Server-Diagnoseprotokolle.
 * **Hinweis:** `debriefings/`, `logs/` und `sessions/` sind nicht im Repository enthalten, sondern werden vom Server beim Start bzw. bei Bedarf angelegt.
 
 ### 5. `Support/`, `legacy/` & `node_modules/`

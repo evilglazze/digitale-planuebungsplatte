@@ -7743,7 +7743,7 @@
             const replaced = /ersetzt/.test(message);
             const title = lostSession ? 'Übung nicht mehr vorhanden' : replaced ? 'Verbindung übernommen' : 'Beitritt nicht möglich';
             const text = lostSession
-                ? 'Die Übung ist auf dem Server nicht mehr vorhanden – vermutlich wurde der Server neu gestartet. Laufende Übungen werden nur im Arbeitsspeicher des Servers gehalten. Bitte über die Startseite neu beitreten bzw. eine neue Übung anlegen.'
+                ? 'Die Übung ist auf dem Server nicht mehr vorhanden. Übungen werden 24 Stunden nach der letzten Änderung gelöscht. Bitte über die Startseite einer anderen Übung beitreten bzw. eine neue Übung anlegen.'
                 : message;
             let overlay = document.getElementById('network-fatal-overlay');
             if (!overlay) {

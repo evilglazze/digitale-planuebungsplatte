@@ -88,7 +88,7 @@ class Client {
 async function serverStarten(vorbereiten) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-sync-'));
   for (const d of ['server', 'public', 'data']) fs.mkdirSync(path.join(tmp, d));
-  fs.copyFileSync(path.join(PROJEKT, 'server', 'server.js'), path.join(tmp, 'server', 'server.js'));
+  for (const f of ['server.js', 'session_storage.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
   for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
     const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
   }
@@ -97,15 +97,121 @@ async function serverStarten(vorbereiten) {
   fs.symlinkSync(path.join(PROJEKT, 'node_modules'), path.join(tmp, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const stub = path.join(tmp, 'kein-browser.js');
   fs.writeFileSync(stub, "const cp=require('child_process');const orig=cp.spawn;cp.spawn=function(cmd,...a){if(['xdg-open','open','cmd'].includes(cmd)){const {EventEmitter}=require('events');const e=new EventEmitter();e.unref=()=>{};return e;}return orig.call(this,cmd,...a);};");
-  const port = await freierPort();
+  return prozessStarten(tmp, await freierPort());
+}
+// Startet den Server in einem vorhandenen Ordner, auch wiederholt (Neustart).
+async function prozessStarten(tmp, port) {
+  const stub = path.join(tmp, 'kein-browser.js');
   const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = ''; proc.stdout.on('data', d => { ausgabe += d; }); proc.stderr.on('data', d => { ausgabe += d; });
   const basis = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
-    try { const r = await anfrage(basis, 'GET', '/api/health'); if (r.status === 200) return { tmp, proc, basis, basisWs: `ws://127.0.0.1:${port}/ws` }; } catch (_) {}
+    try { const r = await anfrage(basis, 'GET', '/api/health'); if (r.status === 200) return { tmp, proc, port, basis, basisWs: `ws://127.0.0.1:${port}/ws`, ausgabe: () => ausgabe }; } catch (_) {}
     if (proc.exitCode !== null) break; await pause(100);
   }
   proc.kill(); throw new Error(`Server startete nicht.\n${ausgabe}`);
+}
+
+/* ------------------------------------------------------------- Neustart */
+async function beenden(srv, signal) { const ende = new Promise(ok => srv.proc.once('exit', ok)); srv.proc.kill(signal); await ende; }
+const uebungsdatei = (srv, code) => path.join(srv.tmp, 'data', 'sessions', code, 'uebung.json');
+const lesen = datei => JSON.parse(fs.readFileSync(datei, 'utf8'));
+
+// Laufende Übungen überstehen einen Neustart des Servers (eigener Server, hart beendet und wieder gestartet).
+async function neustartPruefungen() {
+  console.log('── Neustart des Servers');
+  let srv = await serverStarten(); const { tmp, port } = srv, offen = [];
+  const neu = async (name, senderId) => { const c = new Client(name, srv.basisWs, senderId); await c.verbinden(); offen.push(c); return c; };
+  const neustart = async (signal, vorher) => { offen.splice(0).forEach(c => c.abbrechen()); await beenden(srv, signal); vorher?.(); srv = await prozessStarten(tmp, port); };
+  try {
+    const { sessionCode, trainerToken } = (await anfrage(srv.basis, 'POST', '/api/sessions')).json, datei = uebungsdatei(srv, sessionCode);
+    const v = id => ({ id, symbolId: 'hlf20', callSign: id, leaderEnabled: true, defaultStrength: { leaders: 1, crew: 5, pa: 2 } });
+    await anfrage(srv.basis, 'PUT', '/api/organization', { organization: { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: null }, vehicles: [v('n_v1'), v('n_v2')], units: [{ id: 'n_u1', name: 'Neustart-Zug', type: 'zug', vehicleIds: ['n_v1'], leaderEnabled: true }] } }, trainerToken);
+    const anmelden = async (seq) => {
+      const ul = await neu('UL', 'n_ul'), el = await neu('EL', 'n_el'), ef = await neu('EF', 'n_ef'); let ab = 0;
+      Object.assign(ul, { sessionCode, rolle: 'trainer' }); ul.roh({ kind: 'JOIN', sessionCode, role: 'trainer', senderId: 'n_ul', trainerToken, lastSeq: seq });
+      const ulAck = await ul.warteAuf(m => m.kind === 'JOIN_ACK' || m.kind === 'ERROR', WARTEZEIT_MS, ab);
+      return { ul, el, ef, ulAck, elAck: await el.beitreten(sessionCode, 'student', 'N-EL'), efAck: await ef.beitreten(sessionCode, 'student', 'N-EF') };
+    };
+    let g = await anmelden();
+    for (const [c, role, targetId] of [[g.el, 'incident_commander', null], [g.ef, 'unit_leader', 'n_u1']]) { const ab = c.nachrichten.length; g.ul.roh({ kind: 'ROLE_ASSIGN', participantId: c.senderId, role, targetId }); await c.warteAuf(m => m.kind === 'ROLE_ASSIGNED', WARTEZEIT_MS, ab); }
+    const dispatch = { keyword: 'B2 – Neustart', address: 'Prüfweg 2', unitIds: ['n_u1'], vehicleIds: [], units: {} };
+    const zeichen = (uid, mehr) => ({ uid, symbolId: 'vu', lat: 50, lng: 8, hidden: false, label: uid, ownerRole: 'trainer', ...mehr }), strich = id => ({ id, type: 'bline', points: [[50, 8], [50.001, 8.001]], owner: 'trainer' });
+    g.ul.paket('FULL_SYNC', { dispatch, tokens: [zeichen('n_a'), zeichen('n_b', { hidden: true })], drawings: [strich('n_d1'), strich('n_d2')], vehicleStatuses: {}, incidentLog: [], windDirection: 90, timer: { seconds: 100, running: true, speed: 5 }, homeStation: { lat: 50, lng: 8, label: 'Wache' } });
+    let ab = g.el.nachrichten.length; g.ul.paket('ALARM_RECEIVED', { dispatch, timerSpeed: 5 }); await g.el.sync('ALARM_RECEIVED', ab);
+    ab = g.ef.nachrichten.length;
+    g.ul.paket('DRAWINGS_SYNC', { removed: ['n_d2'] });
+    g.ul.paket('CAMERA_SYNC', { lat: 50.1, lng: 8.1, zoom: 17 });
+    g.el.paket('REALARM_REQUESTED', { vehicleIds: ['n_v2'], unitIds: [], units: {}, seconds: 300, endsAt: Date.now() + 300000, incidentLog: [{ type: 'realarm', time: '10:06:00', actor: 'N-EL', vehicleIds: ['n_v2'], unitIds: [], units: {} }] });
+    g.el.paket('ASSIGNMENT_CREATED', { id: 'n_auftrag', text: 'Wasserversorgung', recipientId: 'n_ef', requiresAck: true });
+    await g.ef.sync('ASSIGNMENT_CREATED', ab);
+    const seqVorher = Math.max(...g.ul.nachrichten.map(m => Number(m.seq) || 0));
+    g.ul.abbrechen(); await pause(100); // Störung der Übungsleitung: Das nächste Ereignis bleibt im Journal
+    g.el.paket('STATUS_REPORT_ADDED', { incidentLog: [{ type: 'status', time: '10:07:00', actor: 'N-EL', text: 'Kurz vor dem Ausfall' }] });
+    await pause(500);
+    const vorher = lesen(datei);
+    await neustart('SIGKILL');
+    const auskunft = async token => (await anfrage(srv.basis, 'GET', `/api/sessions/${sessionCode}`, undefined, token));
+    const ok = await auskunft(trainerToken), falsch = [await auskunft(), await auskunft('0'.repeat(48)), await auskunft(vorher.session.trainerTokenHash), await anfrage(srv.basis, 'GET', '/api/sessions/ZZZZZZ', undefined, trainerToken)];
+    const fremd = await neu('Fremd'), fremdAck = await fremd.beitreten(sessionCode, 'trainer', '', 'f'.repeat(48));
+    g = await anmelden(seqVorher);
+    const r = g.ulAck?.restore?.payload || {}, spaet = (await g.el.sync('FULL_SYNC', 0))?.packet?.payload || {}, sekunden = r.timer?.seconds;
+    const texte = (p, t) => (p.incidentLog || []).filter(e => e.text === t).length;
+    pruefung('S-50', 'AT-10.05', 'Übung übersteht hartes Beenden: Zeichen, Zeichnungen, Einsatz, Wind, Karte und Protokoll wie zuvor', r.tokens?.map(t => t.uid + t.hidden).sort().join() === 'n_afalse,n_btrue' && r.drawings?.map(d => d.id).join() === 'n_d1' && r.dispatch?.keyword === dispatch.keyword && r.windDirection === 90 && r.camera?.zoom === 17 && r.homeStation?.label === 'Wache' && texte(r, 'Kurz vor dem Ausfall') === 1 && r.incidentLog.some(e => e.type === 'realarm') && JSON.stringify(spaet.incidentLog) === JSON.stringify(r.incidentLog), JSON.stringify(r).slice(0, 900));
+    const rollen = (await g.el.warteAuf(m => m.kind === 'ROLE_ASSIGNMENTS'))?.assignments || [];
+    ab = g.el.nachrichten.length; g.ef.paket('ASSIGNMENT_ACK', { id: 'n_auftrag', communicationMessage: g.efAck?.communicationMessages?.find(m => m.id === 'n_auftrag') }); const quittung = await g.el.sync('ASSIGNMENT_ACK', ab);
+    ab = g.el.nachrichten.length; g.ul.paket('REALARM_ARRIVED', { addedVehicleIds: ['n_v2'], addedUnitIds: [], dispatch: { ...dispatch, vehicleIds: ['n_v2'] } }); const eingetroffen = await g.el.sync('REALARM_ARRIVED', ab);
+    pruefung('S-51', 'AT-10.05', 'Nach dem Neustart gelten die Rollen weiter, der offene Auftrag lässt sich bestätigen, der Nachalarm trifft ein', rollen.length === 2 && !!quittung && !!eingetroffen, JSON.stringify([rollen, !!quittung, !!eingetroffen, g.efAck?.communicationMessages]));
+    pruefung('S-52', 'AT-10.05', 'Übungszeit läuft bei kurzer Unterbrechung mit Zeitfaktor weiter', r.timer?.running === true && sekunden >= 100 && sekunden <= 180, JSON.stringify(r.timer));
+    const verpasst = (g.ulAck?.missed || []).map(e => e.packet.type);
+    ab = g.ul.nachrichten.length; g.el.paket('STATUS_REPORT_ADDED', { incidentLog: [{ type: 'status', time: '10:08:00', actor: 'N-EL', text: 'Nach dem Ausfall' }] });
+    const neuEreignis = await g.ul.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'STATUS_REPORT_ADDED', WARTEZEIT_MS, ab);
+    pruefung('S-53', 'AT-10.05', 'Ereignis vor dem Ausfall wird der Übungsleitung genau einmal nachgeliefert, spätere tragen höhere Nummern', verpasst.filter(t => t === 'STATUS_REPORT_ADDED').length === 1 && neuEreignis?.seq > seqVorher + 100, JSON.stringify([verpasst, seqVorher, neuEreignis?.seq]));
+    pruefung('S-54', '–', 'Auskunft und Beitritt als Übungsleitung nur mit dem richtigen Schlüssel, der nicht in der Datei steht', ok.status === 200 && ok.json.keyword === dispatch.keyword && !JSON.stringify(ok.json).includes('oken') && falsch.every(a => a.status === 404) && fremdAck?.kind === 'ERROR' && g.ulAck?.kind === 'JOIN_ACK' && !fs.readFileSync(datei, 'utf8').includes(trainerToken), JSON.stringify([ok.status, ok.json, falsch.map(a => a.status), fremdAck?.kind]));
+
+    // Geordnetes Beenden sichert auch, was unmittelbar davor geschah; Zwischenschritte beim Ziehen lösen kein Speichern aus.
+    ab = g.el.nachrichten.length; g.ul.paket('TOKENS_SYNC', { changed: [{ ...zeichen('n_a'), label: 'Letzte Änderung' }] }); await g.el.sync('TOKENS_SYNC', ab);
+    await neustart('SIGTERM');
+    const nachStop = lesen(datei).session.tokens.find(([uid]) => uid === 'n_a')?.[1].label;
+    await pause(600); const standZiehen = fs.statSync(datei).mtimeMs; const ul2 = await neu('UL', 'n_ul'); await ul2.beitreten(sessionCode, 'trainer', '', trainerToken); await pause(600); const vorZiehen = fs.statSync(datei).mtimeMs;
+    ul2.paket('TOKEN_MOVED', { uid: 'n_a', lat: 50.2, lng: 8.2, final: false }); await pause(500); const beimZiehen = fs.statSync(datei).mtimeMs;
+    ul2.paket('TOKEN_MOVED', { uid: 'n_a', lat: 50.3, lng: 8.3, final: true }); await pause(600); const danach = lesen(datei).session.tokens.find(([uid]) => uid === 'n_a')?.[1].lat;
+    pruefung('S-55', '–', 'Geordnetes Beenden sichert die letzte Änderung; beim Ziehen wird erst das Loslassen gespeichert', nachStop === 'Letzte Änderung' && beimZiehen === vorZiehen && danach === 50.3, JSON.stringify([nachStop, standZiehen, vorZiehen, beimZiehen, danach]));
+
+    // Beim Start: lange Unterbrechung, abgelaufene, beschädigte, fremde und neuere Dateien; Bilder bleiben.
+    const STUNDE = 3600000, gut = lesen(datei), ordner = path.join(tmp, 'data', 'sessions');
+    const anlegen = (code, inhalt) => { fs.mkdirSync(path.join(ordner, code), { recursive: true }); fs.writeFileSync(path.join(ordner, code, 'uebung.json'), typeof inhalt === 'string' ? inhalt : JSON.stringify(inhalt)); };
+    await neustart('SIGKILL', () => {
+      const jetzt = Date.now(), alt = h => ({ ...gut, changedAt: jetzt - h * STUNDE, aliveAt: jetzt - h * STUNDE }), timer = { ...gut.session.timer, seconds: 100, running: true, speed: 5, snapshotAt: jetzt - 23 * STUNDE - 10000 };
+      anlegen('LANGE2', { ...alt(23), sessionCode: 'LANGE2', session: { ...gut.session, timer, lastSnapshot: { ...gut.session.lastSnapshot, payload: { ...gut.session.lastSnapshot.payload, timer } } } });
+      anlegen('ALT222', { ...alt(24.1), sessionCode: 'ALT222' }); anlegen('ALTB22', { ...alt(24.1), sessionCode: 'ALTB22' });
+      fs.mkdirSync(path.join(ordner, 'ALTB22', 'images')); fs.writeFileSync(path.join(ordner, 'ALTB22', 'images', 'bild.png'), 'x');
+      anlegen('KAPUTT', '{"formatVersion":1,"sess'); anlegen('LEER22', { formatVersion: 1, sessionCode: 'LEER22', changedAt: jetzt, aliveAt: jetzt, session: {} });
+      anlegen('FREMD2', { ...gut, changedAt: jetzt }); anlegen('NEUER2', { ...gut, formatVersion: 99, sessionCode: 'NEUER2' });
+      fs.writeFileSync(path.join(ordner, 'KAPUTT', 'uebung.json.1.1.tmp'), 'rest'); fs.utimesSync(path.join(ordner, 'KAPUTT', 'uebung.json.1.1.tmp'), new Date(jetzt - 25 * STUNDE), new Date(jetzt - 25 * STUNDE));
+    });
+    const kennt = {}; for (const c of [sessionCode, 'LANGE2', 'ALT222', 'ALTB22', 'KAPUTT', 'LEER22', 'FREMD2', 'NEUER2']) kennt[c] = (await anfrage(srv.basis, 'GET', `/api/sessions/${c}`, undefined, trainerToken)).status === 200;
+    const liste = c => { try { return fs.readdirSync(path.join(ordner, c)).join(); } catch (_) { return null; } };
+    pruefung('S-56', '–', '24 Stunden nach der letzten Änderung ist eine Übung gelöscht, ihre Bilder bleiben, jüngere werden geladen', kennt[sessionCode] && kennt.LANGE2 && !kennt.ALT222 && !kennt.ALTB22 && liste('ALT222') === null && liste('ALTB22') === 'images' && fs.existsSync(path.join(ordner, 'ALTB22', 'images', 'bild.png')), JSON.stringify([kennt, liste('ALT222'), liste('ALTB22')]));
+    pruefung('S-57', '–', 'Beschädigte Dateien werden beiseitegelegt, neuere Formate nicht angetastet, der Start gelingt trotzdem', !kennt.KAPUTT && !kennt.LEER22 && !kennt.FREMD2 && !kennt.NEUER2 && ['KAPUTT', 'LEER22', 'FREMD2'].every(c => liste(c) === 'uebung.json.defekt') && liste('NEUER2') === 'uebung.json', JSON.stringify(['KAPUTT', 'LEER22', 'FREMD2', 'NEUER2'].map(liste)));
+    const lang = await neu('UL-Lang'), zeit = (await lang.beitreten('LANGE2', 'trainer', '', trainerToken))?.restore?.payload?.timer;
+    pruefung('S-58', '–', 'Nach langer Unterbrechung steht die Übungszeit beim zuletzt gespeicherten Wert', zeit?.running === false && zeit.seconds === 150, JSON.stringify(zeit));
+
+    // Ein versehentlich doppelt gestarteter Server fasst die Dateien des laufenden nicht an.
+    const stand = fs.readFileSync(datei, 'utf8'); let zweiterLief = true; try { const zweiter = spawn(process.execPath, ['--require', path.join(tmp, 'kein-browser.js'), path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' }); await Promise.race([new Promise(ende => zweiter.once('exit', () => { zweiterLief = false; ende(); })), pause(5000)]); zweiter.kill(); } catch (_) {}
+    // Nicht beschreibbar: Ein Ordner anstelle der Zieldatei lässt jedes Umbenennen scheitern (auch mit Administratorrechten).
+    const s2 = (await anfrage(srv.basis, 'POST', '/api/sessions')).json, d2 = uebungsdatei(srv, s2.sessionCode); await pause(500); fs.rmSync(d2); fs.mkdirSync(path.join(d2, 'sperre'), { recursive: true });
+    const u2 = await neu('UL-2', 'n_ul2'), t2 = await neu('TN-2', 'n_tn2'); await u2.beitreten(s2.sessionCode, 'trainer', '', s2.trainerToken); await t2.beitreten(s2.sessionCode, 'student', 'N-TN');
+    u2.paket('FULL_SYNC', { dispatch, tokens: [zeichen('n_x')], drawings: [], vehicleStatuses: {}, incidentLog: [] });
+    const meldungen = c => c.nachrichten.filter(m => m.kind === 'ERROR' && /nicht gespeichert/.test(m.message)).length;
+    for (let i = 0; i < 90 && !meldungen(u2); i++) await pause(100); await pause(2500);
+    ab = t2.nachrichten.length; u2.paket('TOKENS_SYNC', { changed: [{ ...zeichen('n_x'), label: 'Weiter' }] }); const laeuft = await t2.sync('TOKENS_SYNC', ab), einmal = meldungen(u2), tnSieht = meldungen(t2);
+    fs.rmSync(d2, { recursive: true }); let geheilt = false; for (let i = 0; i < 40 && !geheilt; i++) { await pause(100); try { geheilt = lesen(d2).session.tokens[0][1].label === 'Weiter'; } catch (_) {} }
+    pruefung('S-59', '–', 'Lässt sich nicht speichern, läuft die Übung weiter, die Übungsleitung erfährt es einmal, danach wird wieder gespeichert', !!laeuft && einmal === 1 && tnSieht === 0 && geheilt, JSON.stringify([!!laeuft, einmal, tnSieht, geheilt]));
+    pruefung('S-60', '–', 'Ein versehentlich doppelt gestarteter Server beendet sich, ohne die gespeicherte Übung anzufassen', !zweiterLief && fs.readFileSync(datei, 'utf8').length === stand.length && lesen(datei).session.tokens.length === 2, JSON.stringify([zweiterLief]));
+  } finally {
+    offen.forEach(c => c.abbrechen()); srv.proc.kill('SIGKILL'); await pause(200); fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 /* ------------------------------------------------------------- Prüfungen */
@@ -480,6 +586,7 @@ async function hauptprogramm() {
       const typen = (await anfrage(srvAlt3.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.map(t => JSON.stringify(t.dimensions)).join('|'), ordner = path.join(srvAlt3.tmp, 'data'), kopien = fs.readdirSync(ordner).filter(f => f.endsWith('.bak'));
       pruefung('S-49', '–', 'Fahrzeugtypen der Formatversion 3 behalten ihre Maße, die DLK erhält den Richtwert der Abstützung, die alte Datei bleibt als Kopie', typen === '{"length":9.8,"width":2.45,"support":1.5}|{"length":8,"width":2.5,"support":null}|null' && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen3, JSON.stringify([typen, kopien]));
     } finally { srvAlt3.proc.kill(); await pause(200); fs.rmSync(srvAlt3.tmp, { recursive: true, force: true }); }
+    await neustartPruefungen();
     pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {
     clients.forEach(c => c.schliessen());

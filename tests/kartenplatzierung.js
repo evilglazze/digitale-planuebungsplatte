@@ -49,10 +49,13 @@ async function serverStarten() {
   fs.symlinkSync(path.join(PROJEKT, 'node_modules'), path.join(tmp, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const stub = path.join(tmp, 'kein-browser.js');
   fs.writeFileSync(stub, "const cp=require('child_process');const orig=cp.spawn;cp.spawn=function(cmd,...a){if(['xdg-open','open','cmd'].includes(cmd)){const {EventEmitter}=require('events');const e=new EventEmitter();e.unref=()=>{};return e;}return orig.call(this,cmd,...a);};");
-  const port = await freierPort();
-  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: 'ignore' });
+  return prozessStarten(tmp, await freierPort());
+}
+// Startet den Server in einem vorhandenen Ordner, auch wiederholt (Neustart).
+async function prozessStarten(tmp, port) {
+  const proc = spawn(process.execPath, ['--require', path.join(tmp, 'kein-browser.js'), path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: 'ignore' });
   const basis = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(basis + '/api/health')).ok) return { tmp, proc, basis }; } catch (_) {} await pause(100); }
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(basis + '/api/health')).ok) return { tmp, proc, port, basis }; } catch (_) {} await pause(100); }
   proc.kill(); throw new Error('Server startete nicht.');
 }
 
@@ -1109,6 +1112,50 @@ async function zeichnungenBearbeiten(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Neustart des Servers mitten in der Übung (eigener Server): Beide Fenster machen ohne Zutun weiter, die Startseite bietet die Übung an.
+async function serverNeustart(browser, fehlerImBrowser, bild) {
+  let srv = await serverStarten(); const erg = {}, { tmp, port, basis } = srv;
+  try {
+    const ul = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), tn = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    for (const s of [ul, tn]) s.on('pageerror', e => fehlerImBrowser.push(`Neustart: ${e.message}`));
+    await ul.goto(basis + '/start.html'); erg.leer = await ul.locator('#resume').isHidden();
+    await ul.click('text=Netzwerkübung starten'); await ul.click('text=Übungsleitung öffnen');
+    const bereit = s => s.waitForFunction(() => typeof networkJoined !== 'undefined' && networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    await bereit(ul); const code = new URL(ul.url()).searchParams.get('session');
+    await tn.goto(`${basis}/index.html?sync=network&role=student&session=${code}&username=Dauer`, { waitUntil: 'domcontentloaded' }); await bereit(tn);
+    await ul.evaluate(() => {
+      state.dispatch = canonicalDispatch({ ...state.dispatch, keyword: 'B3 Dauerbrand', address: 'Prüfweg 3' });
+      state.tokens = [['d_a', false], ['d_b', true]].map(([uid, hidden], i) => ({ uid, symbolId: 'vu', label: uid, lat: 52.376 + i / 5000, lng: 9.732, rotation: 0, scale: 1, hidden, ownerRole: 'trainer' })); renderAllTokens();
+      window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'B3 Dauerbrand', address: 'Prüfweg 3' } }, 'Übungsleitung');
+      broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+    });
+    await tn.waitForFunction(() => state.tokens.length === 2, null, { timeout: 8000 });
+    const aufstellen = uid => tn.evaluate(uid => { const token = { uid, symbolId: 'trupp', label: uid, lat: 52.3765, lng: 9.7325, rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Dauer', source: 'palette' }; state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token }); }, uid);
+    await aufstellen('d_vorher'); await ul.waitForFunction(() => state.tokens.some(t => t.uid === 'd_vorher'), null, { timeout: 8000 }); await pause(700);
+    const ende = new Promise(ok => srv.proc.once('exit', ok)); srv.proc.kill('SIGKILL'); await ende;
+    await Promise.all([ul, tn].map(s => s.waitForFunction(() => !networkJoined, null, { timeout: 8000 })));
+    await aufstellen('d_waehrend'); await pause(500);
+    srv = await prozessStarten(tmp, port);
+    await Promise.all([bereit(ul), bereit(tn)]); await ul.waitForFunction(() => state.tokens.some(t => t.uid === 'd_waehrend'), null, { timeout: 15000 }).catch(() => {}); await pause(800);
+    const lage = s => s.evaluate(() => state.tokens.map(t => t.uid).sort().join());
+    erg.lage = [await lage(ul), await lage(tn)];
+    const debriefing = () => ul.evaluate(() => ['d_vorher', 'd_waehrend'].map(uid => state.debrief.events.filter(e => e.type === 'TOKEN_ADDED' && JSON.stringify(e).includes(uid)).length).join());
+    erg.debriefing = await debriefing();
+    // Zurück zur Startseite und von dort fortsetzen
+    await ul.goto(basis + '/start.html'); const knopf = ul.locator('#resume button'); await knopf.waitFor(); erg.knopf = await knopf.innerText();
+    if (bild) await ul.screenshot({ path: bild });
+    await tn.goto(basis + '/start.html'); await pause(500); erg.fremd = await tn.locator('#resume').isHidden();
+    await knopf.click(); await bereit(ul); await pause(800);
+    erg.fortgesetzt = await lage(ul); erg.debriefing2 = await debriefing(); erg.stichwort = await ul.evaluate(() => state.dispatch.keyword);
+    // Übung ist nicht mehr da: verständliche Meldung, die Startseite vergisst sie
+    const weg = new Promise(ok => srv.proc.once('exit', ok)); srv.proc.kill('SIGKILL'); await weg; fs.rmSync(path.join(tmp, 'data', 'sessions', code), { recursive: true }); srv = await prozessStarten(tmp, port);
+    await ul.waitForFunction(() => /24 Stunden/.test(document.body.innerText), null, { timeout: 15000 }).then(() => { erg.meldung = true; }, () => { erg.meldung = false; });
+    await ul.goto(basis + '/start.html'); await pause(500); erg.vergessen = await ul.locator('#resume').isHidden() && await ul.evaluate(c => localStorage.getItem('ffw_trainer_token_v1_' + c) === null, code);
+    await ul.context().close(); await tn.context().close();
+    return { ...erg, code };
+  } finally { srv.proc.kill('SIGKILL'); await pause(200); fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
 // Rückgängig: letzter eigener Schritt an Zeichen und Zeichnungen.
 async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
@@ -1705,6 +1752,9 @@ async function hauptprogramm() {
     pruefung('K-109', 'Eine Kachel mit abgebrochenem Abruf lädt sich in 2D und 3D von selbst nach, verweigerte gar nicht, dauerhaft gestörte in wachsenden Abständen', !kn.abbruch && kn.luecke === 1 && kn.danach.fehlt === 0 && kn.danach.amtlich && kn.abrufe === 3 && kn.verweigert === 1 && kn.dauerhaft[0] >= 2 && kn.dauerhaft[0] <= 4 && kn.dauerhaft[1] && kn.dauerhaft[2] && kn.wechsel === 0 && kn.luecke3d === 1 && kn.danach3d.fehlt === 0 && kn.danach3d.amtlich, kn);
     const gh = await geraetehausFolgt(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-110', 'Gerätehaus bleibt beim Verschieben der Karte auf seiner Koordinate, auf eigener Grafikebene und ohne Filter (2D und 3D)', !gh.abbruch && [...gh.schritte, gh.drei].every(m => m.versatz <= 1.5 && !m.filter && m.ebene === 'transform'), gh);
+    const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
+    pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.every(l => l === alleVier) && nst.debriefing === '1,1', nst.abbruch || nst);
+    pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);
     pruefung('K-111', 'Debriefing hebt die gewählte Ansicht (2D oder 3D) hervor', !w.abbruch && w.hervorgehoben.join() === '2d,3d', w.abbruch || w.hervorgehoben);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);

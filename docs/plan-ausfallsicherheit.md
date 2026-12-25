@@ -1,6 +1,6 @@
 # Plan: Ausfallsicherheit (Version 0.15)
 
-Stand: 26.12.2026. Status: Vorschlag, noch nicht freigegeben.
+Stand: 26.12.2026. Status: Etappe A umgesetzt (Aufbewahrung auf Wunsch 24 Stunden), Test von Hand steht aus. Etappe B noch nicht freigegeben.
 
 ## Ziel
 
@@ -45,7 +45,7 @@ Stand: 26.12.2026. Status: Vorschlag, noch nicht freigegeben.
 
 ### Aufräumen
 
-- Gelöscht wird `uebung.json`, wenn 7 Tage nichts geändert wurde und niemand verbunden ist. Übungsbilder, Szenarien und Debriefings rührt das Aufräumen nicht an.
+- Gelöscht wird `uebung.json`, wenn 24 Stunden nichts geändert wurde und niemand verbunden ist. Übungsbilder, Szenarien und Debriefings rührt das Aufräumen nicht an.
 
 ### Startseite
 
@@ -86,11 +86,11 @@ Stand: 26.12.2026. Status: Vorschlag, noch nicht freigegeben.
 
 ## Entscheidungen
 
-| Frage | Vorschlag |
+| Frage | Entscheidung |
 |---|---|
 | Speicherform | JSON-Datei je Übung statt SQLite |
 | Übungszeit während des Ausfalls | Bis 10 Minuten weiterlaufen, danach anhalten |
-| Aufbewahrung | 7 Tage nach der letzten Änderung |
+| Aufbewahrung | 24 Stunden nach der letzten Änderung |
 | „Übung fortsetzen“ auf der Startseite | Mit aufnehmen |
 | Reihenfolge | Erst A, dann B, jeweils mit eigenem Test |
 

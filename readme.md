@@ -167,6 +167,8 @@ Die Übungsleitungsansicht zeigt Sitzungscode, Verbindungsstatus und verbundene 
 
 **Schutz der Übungsleitung:** Die Übungsleitung kann nur aus dem Browser geöffnet bzw. fortgesetzt werden, in dem die Netzwerkübung gestartet wurde (geheimer Schlüssel im Browser), oder direkt am Server-Rechner. Stammdaten, Kataloge, Szenarien, Bildbibliothek und Debriefings sind für andere Geräte im Netz gesperrt.
 
+**Neustart des Servers:** Der Server speichert die laufende Übung nach jeder Änderung. Wird er beendet, neu gestartet oder stürzt er ab, verbinden sich alle geöffneten Fenster danach von selbst wieder, und die Übung geht mit Lage, Protokoll, Rollen und offenen Aufträgen weiter. Bis 10 Minuten Unterbrechung läuft die Übungszeit weiter, danach steht sie und wird von der Übungsleitung wieder gestartet. Wurde das Fenster der Übungsleitung geschlossen, bietet die Startseite unter **Laufende Übungen** die Schaltfläche **Übung … fortsetzen** an, im selben Browser und unter derselben Adresse wie beim Erstellen. 24 Stunden nach der letzten Änderung wird eine Übung gelöscht; gespeicherte Debriefings, Szenarien und Bilder bleiben.
+
 ---
 
 ## 🧭 Typischer Übungsablauf

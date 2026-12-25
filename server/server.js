@@ -5,6 +5,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn } = require('node:child_process');
 const { WebSocketServer, WebSocket } = require('ws');
+const { createSessionStorage, newSession } = require('./session_storage');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -12,6 +13,8 @@ const DATA=path.join(ROOT,'data'), PERMANENT_IMAGES=path.join(DATA,'images','per
 [PERMANENT_IMAGES,SESSION_IMAGES,DEBRIEFINGS_DIR].forEach(d=>fs.mkdirSync(d,{recursive:true}));
 const PORT = Number(process.env.PORT || 8080);
 const sessions = new Map();
+// Laufende Übungen überstehen einen Neustart des Servers, siehe session_storage.js.
+const sessionStorage = createSessionStorage({ dir: SESSION_IMAGES, sessions, log: entry => writeServerLog(entry), onFailure: session => [...session.clients].filter(client => client.meta?.role === 'trainer' && send(client, { kind: 'ERROR', message: 'Die Übung kann auf dem Server nicht gespeichert werden (Datenträger voll oder Ordner „data“ schreibgeschützt). Sie läuft weiter, ginge bei einem Neustart des Servers aber verloren.' })).length > 0 });
 
 // ---------------------------------------------------------------------------
 // Zugriffsschutz für die Übungsleitung
@@ -39,7 +42,9 @@ function tokenMatches(expected, given) {
   const a = Buffer.from(expected), b = Buffer.from(given);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-function isValidTrainerToken(token) { for (const session of sessions.values()) if (tokenMatches(session.trainerToken, token)) return true; return false; }
+// Gespeichert wird nur der Prüfwert: data/ wird beim Aktualisieren kopiert und soll keine Zugangsdaten enthalten.
+function trainerTokenHash(token) { return token ? crypto.createHash('sha256').update(token).digest('hex') : ''; }
+function isValidTrainerToken(token) { const hash = trainerTokenHash(token); for (const session of sessions.values()) if (tokenMatches(session.trainerTokenHash, hash)) return true; return false; }
 function isTrainerRequest(req) { return isLocalRequest(req) || isValidTrainerToken(String(req.headers[TRAINER_TOKEN_HEADER] || '')); }
 function requiresTrainer(method, pathname) {
   if (!pathname.startsWith('/api/')) return false;
@@ -1142,8 +1147,15 @@ const server = http.createServer((req, res) => {
     let sessionCode;
     do sessionCode = code(); while (sessions.has(sessionCode));
     const trainerToken = crypto.randomBytes(24).toString('hex');
-    sessions.set(sessionCode, { clients: new Set(), trainerId: null, trainerToken, lastSnapshot: null, dispatchUnits: {}, unitIds: [], vehicleIds: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [], drawings: [], pendingVehicleIds: [], pendingUntil: 0, tokens: new Map(), roleAssignments: new Map(), messages: new Map(), controlCenterMessages: new Map(), observerSubscriptions: new Map(), observerStateSubscriptions: new Map(), createdAt: Date.now() });
+    sessions.set(sessionCode, newSession(trainerTokenHash(trainerToken)));
+    sessionStorage.markChanged(sessionCode);
     return sendJson(res, 201, { sessionCode, trainerToken });
+  }
+  // „Übung fortsetzen“ auf der Startseite: Auskunft nur mit dem Schlüssel genau dieser Übung.
+  if (req.method === 'GET' && url.pathname.startsWith('/api/sessions/')) {
+    const sessionCode = url.pathname.slice('/api/sessions/'.length), session = sessions.get(sessionCode);
+    if (!session || !tokenMatches(session.trainerTokenHash, trainerTokenHash(String(req.headers[TRAINER_TOKEN_HEADER] || '')))) return sendJson(res, 404, { error: 'Übung nicht gefunden.' });
+    return sendJson(res, 200, { sessionCode, keyword: cleanText(session.dispatchState?.keyword, 200), changedAt: sessionStorage.changedAt(sessionCode), trainerConnected: !!session.trainerId });
   }
   if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, sessions: sessions.size });
   if (req.method === 'GET' && url.pathname === '/api/network-info') {
@@ -1199,7 +1211,10 @@ function journalForTrainer(session, packet) {
   return entry.seq;
 }
 function confirmTrainerJournal(session, seq) {
-  if (session?.trainerJournal?.length && Number.isFinite(seq)) session.trainerJournal = session.trainerJournal.filter(entry => entry.seq > seq);
+  if (!session?.trainerJournal?.length || !Number.isFinite(seq)) return false;
+  const before = session.trainerJournal.length;
+  session.trainerJournal = session.trainerJournal.filter(entry => entry.seq > seq);
+  return session.trainerJournal.length !== before;
 }
 wss.on('connection', (ws, req) => {
   ws.meta = null;
@@ -1230,16 +1245,18 @@ wss.on('connection', (ws, req) => {
     // Lebenszeichen des Browsers: Die Antwort bestätigt zugleich alles, was er vorher gesendet hat.
     if (msg?.kind === 'PING') {
       if (!ws.meta) return;
-      if (ws.meta.role === 'trainer') confirmTrainerJournal(sessions.get(ws.meta.sessionCode), Number(msg.seq));
+      if (ws.meta.role === 'trainer' && confirmTrainerJournal(sessions.get(ws.meta.sessionCode), Number(msg.seq))) sessionStorage.markChanged(ws.meta.sessionCode);
       send(ws, { kind: 'PONG', id: Number(msg.id) || 0 });
       return;
     }
+    // Nach der Verarbeitung speichern. Zwischenschritte beim Ziehen und Beobachtungsdaten ändern nichts Dauerhaftes.
+    if (!String(msg?.kind).startsWith('PARTICIPANT_') && !(msg?.packet?.type === 'TOKEN_MOVED' && msg.packet.payload?.final !== true)) queueMicrotask(() => { if (ws.meta) sessionStorage.markChanged(ws.meta.sessionCode); });
     if (msg.kind === 'JOIN') {
       const sessionCode = String(msg.sessionCode || '').toUpperCase();
       const session = sessions.get(sessionCode);
       if (!['trainer', 'student', 'observer'].includes(msg.role)) return send(ws, { kind: 'ERROR', message: 'Ungültiger Verbindungstyp.' });
       if (!session) return ws.send(JSON.stringify({ kind: 'ERROR', message: 'Übungscode nicht gefunden.' }));
-      if (msg.role === 'trainer' && !ws.isLocal && !tokenMatches(session.trainerToken, String(msg.trainerToken || ''))) return send(ws, { kind: 'ERROR', message: 'Anmeldung als Übungsleitung ist nur aus dem Browser möglich, in dem die Übung erstellt wurde.' });
+      if (msg.role === 'trainer' && !ws.isLocal && !tokenMatches(session.trainerTokenHash, trainerTokenHash(String(msg.trainerToken || '')))) return send(ws, { kind: 'ERROR', message: 'Anmeldung als Übungsleitung ist nur aus dem Browser möglich, in dem die Übung erstellt wurde.' });
       if (msg.role === 'trainer' && session.trainerId && session.trainerId !== msg.senderId) return ws.send(JSON.stringify({ kind: 'ERROR', message: 'Diese Übung hat bereits eine Übungsleitung.' }));
       const username = msg.role === 'student' ? safeUsername(msg.username) : '';
       if (msg.role === 'student' && !username) return send(ws, { kind: 'ERROR', message: 'Bitte einen Benutzernamen eingeben.' });
@@ -1597,7 +1614,12 @@ wss.on('connection', (ws, req) => {
 });
 
 if(require.main!==module){module.exports={messageSenderContext,resolveMessageRecipients,directSuperior,directSubordinates,canSendMessage,canSendOrder,canSendReport,canAcknowledgeMessage,canCompleteOrder,canAcknowledgeCompletion,authorizeAssignmentEvent,authorizeCommunicationReport,validateVehicleTypes,validateVehicleTypeStrength,validateVehicleTypeSvg,validateVehicleTypeCreate,mergeAndValidateVehicleTypeUpdate,validateVehicleTypesV3,validateVehicleTypes,readVehicleTypes,writeVehicleTypesAtomic,initializeVehicleTypes,getVehicleTypeIds,findVehicleTypeReferences,validateTacticalSymbolTypeCreate,mergeAndValidateTacticalSymbolTypeUpdate,validateTacticalSymbolTypesV1,readTacticalSymbolTypes,writeTacticalSymbolTypesAtomic,initializeTacticalSymbolTypes,getTacticalSymbolTypeIds,getTacticalSymbolCategory,findTacticalSymbolTypeReferences,isParticipantFreeTacticalSymbol,ensureGlobalSymbolIdSeparation};}
-if(require.main===module)initializeVehicleTypes().then(()=>initializeTacticalSymbolTypes()).then(()=>server.listen(PORT, '0.0.0.0', () => {
+if(require.main===module)initializeVehicleTypes().then(()=>initializeTacticalSymbolTypes()).then(()=>{
+  // Erst die gespeicherten Übungen laden, dann Verbindungen annehmen: Sonst hieße es beim Wiederverbinden „nicht gefunden“.
+  const count = sessionStorage.loadAll();
+  if (count) console.log(count === 1 ? '1 laufende Übung wiederhergestellt.' : `${count} laufende Übungen wiederhergestellt.`);
+}).then(()=>server.listen(PORT, '0.0.0.0', () => {
+  sessionStorage.start();
   const addresses = [];
   for (const values of Object.values(os.networkInterfaces())) for (const item of values || []) if (item.family === 'IPv4' && !item.internal) addresses.push(`http://${item.address}:${PORT}`);
   const localUrl = `http://localhost:${PORT}`;
