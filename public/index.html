@@ -1702,7 +1702,7 @@
 
                 <span class="drawing-toolbar-separator" aria-hidden="true"></span>
 
-                <button id="btn-undo-draw" type="button" title="Letzte Zeichnung rückgängig" class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 shrink-0 transition ui-btn ui-btn-compact">
+                <button id="btn-undo-draw" type="button" title="Letzten eigenen Schritt rückgängig machen (Strg+Z)" aria-label="Rückgängig" class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 shrink-0 transition ui-btn ui-btn-compact">
                     <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                 </button>
                 <button id="btn-clear-draw" type="button" title="Alle Zeichnungen löschen" class="p-1.5 rounded-lg text-red-400 hover:bg-red-950/70 shrink-0 transition ui-btn ui-btn-compact">
@@ -3525,7 +3525,7 @@
                     const symDef=resolveSymbolDefinition(pending.symbolId);
                     if(!symDef)return;
                     const token={uid:'tok_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),symbolId:symDef.id,lat:lngLat.lat,lng:lngLat.lng,label:pending.customProps.label!==undefined?pending.customProps.label:symDef.defaultLabel,note:pending.customProps.note||'',rotation:pending.customProps.rotation||0,scale:pending.customProps.scale||1,hidden:!!pending.customProps.hidden,revealMode:pending.customProps.revealMode||'auto',linkedImage:pending.customProps.linkedImage?JSON.parse(JSON.stringify(pending.customProps.linkedImage)):null,ownerRole:pending.customProps.ownerRole||(state.isStudentWindow?'student':'trainer'),ownerName:pending.customProps.ownerName||currentActorName(),source:pending.customProps.source||null,osmId:pending.customProps.osmId||null,vehicleId:pending.customProps.vehicleId||null};
-                    state.tokens.push(token);renderAllTokens();updateDispatchHudBanner();broadcastLiveSync('TOKEN_ADDED',{token});refresh3dTacticalContent();state.map3d.triggerRepaint();select3dItem('token',token.uid);
+                    state.tokens.push(token);rememberStep({kind:'add',uid:token.uid});renderAllTokens();updateDispatchHudBanner();broadcastLiveSync('TOKEN_ADDED',{token});refresh3dTacticalContent();state.map3d.triggerRepaint();select3dItem('token',token.uid);
                     showToast(`${sym?.name||'Taktisches Zeichen'} in der 3D-Karte platziert.`,'success');
                     return;
                 }
@@ -3675,6 +3675,7 @@
                         followMarker(current);
                         endActiveDrag();
                         renderAllTokens();
+                        rememberStep({ kind: 'move', uid, from: { lat: orig.lat, lng: orig.lng }, to: { lat: current.lat, lng: current.lng } });
                         finishTokenMove(current, true, { fromLat: orig.lat, fromLng: orig.lng });
                         orig = null;
                         refresh3dTacticalContent();
@@ -3739,7 +3740,7 @@
             if(state.selected3dKind==='token'){
                 const tok=state.tokens.find(t=>t.uid===state.selected3dId);
                 if(!canEdit3dToken(tok)){showToast('Dieses Zeichen wurde von der Übungsleitung gesetzt und kann nicht gelöscht werden.','info');return;}
-                state.tokens=state.tokens.filter(t=>t.uid!==state.selected3dId);state.selectedTokenId=null;renderAllTokens();broadcastTokenRemoval([tok.uid]);
+                rememberStep({kind:'delete',uid:tok.uid,token:copyOf(tok)});state.tokens=state.tokens.filter(t=>t.uid!==state.selected3dId);state.selectedTokenId=null;renderAllTokens();broadcastTokenRemoval([tok.uid]);
             }
             else if(state.selected3dKind==='drawing'){
                 const drawing=state.drawings.find(d=>d.id===state.selected3dId);
@@ -4457,6 +4458,7 @@
             };
 
             state.tokens.push(token);
+            if (token.source !== 'osm_hydrant') rememberStep({ kind: 'add', uid: token.uid });
             broadcastLiveSync('TOKEN_ADDED', { token });
             // Beim Aufstellen kann die Erkundung bereits sofort auslösen.
             const revealed = checkProximityReveal(token);
@@ -4496,6 +4498,85 @@
         function broadcastDrawingRemoval(ids) {
             if (ids.length) broadcastLiveSync('DRAWINGS_SYNC', { changed: [], removed: ids });
         }
+        // ---- Rückgängig: die letzten eigenen Schritte dieses Fensters an Zeichen und Zeichnungen.
+        // Zurückgenommen wird nur, was noch so ist, wie man es hinterlassen hat; Änderungen anderer bleiben stehen.
+        const UNDO_LIMIT = 30;
+        let undoSteps = [];
+        function rememberStep(step) {
+            if (state.suppressSyncBroadcast || isEffectiveObserver()) return;
+            const last = undoSteps.at(-1);
+            // Der Drehregler meldet viele Zwischenwerte: Sie zählen als ein Schritt.
+            if (step.slider && last?.slider && last.uid === step.uid && Date.now() - last.time < 1000) Object.assign(last, { to: step.to, time: Date.now() });
+            else undoSteps = [...undoSteps, { ...step, time: Date.now() }].slice(-UNDO_LIMIT);
+        }
+        // Nach dem Ersetzen der ganzen Lage (neuer Einsatz, Szenario, Platte leeren) gibt es nichts mehr zurückzunehmen.
+        // Die Kennung der Lage (Nachricht, mit der sie zuletzt ersetzt wurde) zeigt nach einer Störung, ob es noch dieselbe ist.
+        let undoBaseId = null;
+        function forgetSteps(baseId = null) { undoSteps = []; undoBaseId = baseId; }
+        const copyOf = value => JSON.parse(JSON.stringify(value));
+
+        function undoLastStep() {
+            if (isEffectiveObserver() || state.activeDraggingUid || state.activeRotation || state.isDrawing) return;
+            const step = undoSteps.at(-1);
+            if (!step) { showToast('Nichts zum Rückgängigmachen.', 'info'); return; }
+            const token = step.uid && state.tokens.find(t => t.uid === step.uid), name = `„${(token || step.token)?.label || resolveTokenSymbolDefinition(token || step.token)?.name || 'Zeichen'}“`;
+            // Vorübergehend gesperrt: Der Schritt bleibt gemerkt und lässt sich nach dem Einfahren oder Abkuppeln zurücknehmen.
+            if (token && ((step.kind === 'move' && isMoveLocked(token)) || (step.kind === 'rotate' && isLadderOut(token)))) { showMoveLockHint(token); return; }
+            undoSteps.pop();
+            const outdated = () => showToast('Der letzte Schritt lässt sich nicht mehr zurücknehmen, weil er inzwischen überholt ist.', 'info');
+            if (['add', 'move', 'rotate'].includes(step.kind) && (!token || !canOperateToken(token))) return outdated();
+            if (step.kind === 'add') {
+                state.tokens = state.tokens.filter(t => t.uid !== step.uid);
+                if (state.selectedTokenId === step.uid) state.selectedTokenId = null;
+                if (state.selected3dKind === 'token' && state.selected3dId === step.uid) select3dItem(null, null);
+                broadcastTokenRemoval([step.uid]);
+                showToast(`Aufstellen von ${name} zurückgenommen.`, 'info');
+            } else if (step.kind === 'move') {
+                if (Math.abs(token.lat - step.to.lat) > 1e-9 || Math.abs(token.lng - step.to.lng) > 1e-9) return outdated();
+                Object.assign(token, step.from);
+                finishTokenMove(token, true, { fromLat: step.to.lat, fromLng: step.to.lng });
+                showToast(`Verschieben von ${name} zurückgenommen.`, 'info');
+            } else if (step.kind === 'rotate') {
+                if (Number(token.rotation) !== step.to) return outdated();
+                token.rotation = step.from;
+                broadcastTokenChange(token, ['rotation']);
+                showToast(`Drehen von ${name} zurückgenommen.`, 'info');
+            } else if (step.kind === 'delete') {
+                const back = copyOf(step.token);
+                // Der Server führt von Teilnehmenden aufgestellte Zeichen unter ihrem Namen, Fahrzeuge kommen dabei aus der Einsatzleiste.
+                if (state.isStudentWindow) Object.assign(back, { ownerRole: 'student', ownerName: currentActorName() }, back.vehicleId ? { source: 'dispatch_hud' } : {});
+                if (token || !canOperateToken(back) || (back.vehicleId && state.tokens.some(t => t.vehicleId === back.vehicleId))) return outdated();
+                state.tokens.push(back);
+                broadcastLiveSync('TOKEN_ADDED', { token: back });
+                showToast(`Löschen von ${name} zurückgenommen.`, 'info');
+            } else if (step.kind === 'draw') {
+                const drawing = state.drawings.find(d => d.id === step.id);
+                if (!drawing || !canDeleteDrawing(drawing)) return outdated();
+                state.drawings = state.drawings.filter(d => d.id !== step.id);
+                if (state.selectedDrawingId === step.id) state.selectedDrawingId = null;
+                if (state.selected3dKind === 'drawing' && state.selected3dId === step.id) select3dItem(null, null);
+                broadcastDrawingRemoval([step.id]);
+                showToast(`${drawingTypeLabel(drawing.type)} zurückgenommen.`, 'info');
+            } else if (step.kind === 'erase') {
+                // Gelöschte Kennungen bleiben auf dem Server gesperrt, deshalb kommen die Zeichnungen unter neuen zurück.
+                const back = step.drawings.map(old => {
+                    const drawing = { ...copyOf(old), id: createDrawingId() };
+                    undoSteps.forEach(other => { if (other.id === old.id) other.id = drawing.id; });
+                    return drawing;
+                });
+                state.drawings.push(...back);
+                broadcastDrawingChange(back);
+                showToast(back.length === 1 ? `Löschen zurückgenommen: ${drawingTypeLabel(back[0].type)}.` : `Löschen von ${back.length} Zeichnungen zurückgenommen.`, 'info');
+            }
+            updateGeoAnchoredOverlays();
+            renderAllTokens();
+            redrawCanvas();
+            updateDrawingSelectionToolbar();
+            updateInspectorPanel();
+            updateDispatchHudBanner();
+            refresh3dTacticalContent();
+        }
+
         function applyDrawingChanges(payload) {
             const removed = new Set(Array.isArray(payload.removed) ? payload.removed : []);
             state.drawings = state.drawings.filter(item => !removed.has(item.id));
@@ -4710,7 +4791,7 @@
                 pointer = event.pointerId;
                 offset = rotation - angle;
                 sent = 0;
-                state.activeRotation = { uid: token.uid, rotation };
+                state.activeRotation = { uid: token.uid, rotation, from: rotation };
                 handle.classList.add('is-turning');
                 try { handle.setPointerCapture(pointer); } catch (_) {}
             });
@@ -4727,12 +4808,15 @@
             });
             const finish = event => {
                 if (pointer === null || event.pointerId !== pointer) return;
-                const token = currentToken();
+                const token = currentToken(), from = state.activeRotation?.from;
                 pointer = null;
                 state.activeRotation = null;
                 handle.classList.remove('is-turning');
                 // Den Endwert immer senden: Ein Stand des Servers, der während des Ziehens eintraf, gilt sonst nur in den anderen Fenstern.
-                if (token && sent) send(token);
+                if (token && sent) {
+                    if (token.rotation !== from) rememberStep({ kind: 'rotate', uid: token.uid, from, to: token.rotation });
+                    send(token);
+                }
                 updateRotateHandle();
             };
             ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => handle.addEventListener(name, finish));
@@ -4831,6 +4915,7 @@
                     try { el.releasePointerCapture(e.pointerId); } catch (_) {}
                 }
                 if (!token) return;
+                if (leftClickRange) rememberStep({ kind: 'move', uid, from: { lat: orig.lat, lng: orig.lng }, to: { lat: token.lat, lng: token.lng } });
                 finishTokenMove(token, leftClickRange, { fromLat: orig.lat, fromLng: orig.lng });
                 if (e.type === 'pointerup' && !leftClickRange) peekInspector();
             };
@@ -4955,12 +5040,13 @@
                 sw.classList.toggle('cursor-not-allowed', in3d);
                 sw.title = in3d ? 'Farbauswahl ist nur zum Zeichnen in 2D verfügbar.' : 'Zeichenfarbe auswählen';
             });
-            ['btn-undo-draw','btn-clear-draw'].forEach(id => {
+            // Rückgängig gilt auch für Zeichen und bleibt deshalb in 3D bedienbar.
+            ['btn-clear-draw'].forEach(id => {
                 const btn=document.getElementById(id); if(!btn)return;
                 btn.disabled=in3d;
                 btn.classList.toggle('opacity-30',in3d);
                 btn.classList.toggle('cursor-not-allowed',in3d);
-                btn.title=in3d?'Zeichnungsbearbeitung ist nur in der 2D-Ansicht möglich.':(id==='btn-undo-draw'?'Letzte Zeichnung rückgängig':'Alle Zeichnungen löschen');
+                btn.title=in3d?'Zeichnungsbearbeitung ist nur in der 2D-Ansicht möglich.':'Alle Zeichnungen löschen';
             });
             if (in3d && state.activeTool !== 'select') setActiveTool('select');
         }
@@ -5189,7 +5275,7 @@
         function updateDrawingSelectionToolbar(){const t=document.getElementById('drawing-selection-toolbar'),i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!t||!i){if(t){t.classList.add('hidden');t.classList.remove('flex');}return;}document.getElementById('drawing-selection-label').textContent=drawingTitle(i);const deleteBtn=document.getElementById('btn-delete-selected-drawing');if(deleteBtn)deleteBtn.classList.toggle('hidden',!canDeleteDrawing(i));const b=document.getElementById('board-container'),a=drawingAnchor(i);t.style.left=`${Math.max(8,Math.min((b.clientWidth||500)-190,a.x+12))}px`;t.style.top=`${Math.max(60,Math.min((b.clientHeight||400)-62,a.y-22))}px`;t.classList.remove('hidden');t.classList.add('flex');if(typeof lucide!=='undefined')lucide.createIcons();}
         function selectDrawing(id){state.selectedDrawingId=id||null;if(id){state.selectedTokenId=null;renderAllTokens();updateInspectorPanel();}redrawCanvas();updateDrawingSelectionToolbar();}
         function selectDrawingAt(x,y){const h=drawingsAtPosition(x,y);if(!h.length){selectDrawing(null);return false;}const ids=h.map(i=>i.id),same=state.drawingHitCycle.x!==null&&Math.hypot(x-state.drawingHitCycle.x,y-state.drawingHitCycle.y)<=14&&ids.join('|')===state.drawingHitCycle.ids.join('|'),index=same?(state.drawingHitCycle.index+1)%h.length:0;state.drawingHitCycle={x,y,ids,index};selectDrawing(h[index].id);if(h.length>1)showToast(`${drawingTypeLabel(h[index].type)} ausgewählt (${index+1}/${h.length}). Erneut klicken zum Wechseln.`,'info');return true;}
-        function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastDrawingRemoval([i.id]);showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
+        function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}if(isOwnDrawing(i))rememberStep({kind:'erase',drawings:[copyOf(i)]});state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastDrawingRemoval([i.id]);showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
 
         function confirmInlineNote() {
             const box = document.getElementById('inline-note-box');
@@ -5207,7 +5293,10 @@
                     ownerName: currentActorName()
                 });
                 redrawCanvas();
-                if (geo) broadcastDrawingChange([state.drawings.at(-1)]);
+                if (geo) {
+                    rememberStep({ kind: 'draw', id: state.drawings.at(-1).id });
+                    broadcastDrawingChange([state.drawings.at(-1)]);
+                }
             }
             state.pendingNotePos = null;
             box.classList.add('hidden');
@@ -5301,6 +5390,7 @@
                 const finished = isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath;
                 if (finished.points.length >= 2) {
                     state.drawings.push(finished);
+                    rememberStep({ kind: 'draw', id: finished.id });
                     broadcastDrawingChange([finished]);
                 }
                 state.currentPath = null;
@@ -8237,6 +8327,7 @@
                             return;
                         }
                         if (envelope.kind === 'JOIN_ACK') {
+                            if ('tokenBaseId' in envelope && (envelope.tokenBaseId || null) !== undoBaseId) forgetSteps(envelope.tokenBaseId || null);
                             networkJoined = true;
                             networkHeartbeat = envelope.heartbeat === true;
                             networkPingSentAt = 0;
@@ -8620,6 +8711,7 @@
                 payload,
                 ts: Date.now()
             };
+            if (type === 'FULL_SYNC' && payload.keepTokens !== true) forgetSteps(packet.messageId);
             trackOwnTokenPacket(packet);
             syncDiagnostic('CLIENT_SEND', packet, { localState: getSyncDiagnosticState() });
             if (SYNC_MODE === 'network') {
@@ -9181,6 +9273,8 @@
                     showToast('Teilnehmer verbunden und synchronisiert.', 'success');
                 } else if (msg.type === 'FULL_SYNC' && msg.payload) {
                     const snap = msg.payload;
+                    const baseId = 'tokenBaseId' in snap ? snap.tokenBaseId : msg.messageId;
+                    if (snap.keepTokens !== true && baseId !== undoBaseId) forgetSteps(baseId);
                     if (snap.missionReset === true) resetMissionRuntimeState();
                     if (snap.homeStation) {
                         state.homeStation = snap.homeStation;
@@ -9805,17 +9899,21 @@
             });
             document.getElementById('btn-undo-draw').addEventListener('click', () => {
                 if (state.activeTool === 'measure') { undoMeasurePoint(); return; } // beim Messen keine Zeichnung löschen
-                let removed=null;
-                if(state.isStudentWindow){const idx=state.drawings.findLastIndex(d=>isOwnDrawing(d));if(idx>=0)removed=state.drawings.splice(idx,1)[0];else{showToast('Keine eigene Zeichnung zum Rückgängigmachen.','info');return;}}
-                else removed=state.drawings.pop();
-                if (removed?.id === state.selectedDrawingId) state.selectedDrawingId = null;
-                redrawCanvas();
-                if (removed) broadcastDrawingRemoval([removed.id]);
+                undoLastStep();
+            });
+            document.addEventListener('keydown', e => {
+                if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+                // In Textfeldern gilt das Rückgängig des Browsers, in Dialogen keines für die Platte.
+                const field = document.activeElement;
+                if (field?.matches('textarea, select, [contenteditable], input:not([type=range]):not([type=checkbox])') || [...document.querySelectorAll('.fixed.inset-0')].some(el => el.getClientRects().length)) return;
+                e.preventDefault();
+                document.getElementById('btn-undo-draw').click();
             });
             document.getElementById('btn-clear-draw').addEventListener('click', async () => {
                 if (state.activeTool === 'measure') { resetMeasure(); renderMeasure(); return; }
                 if (!state.drawings.some(isOwnDrawing)) { showToast('Keine eigenen Zeichnungen vorhanden.', 'info'); return; }
                 if (!await window.planDialogs.ask({ title: 'Alle Zeichnungen löschen?', text: state.isStudentWindow ? 'Alle eigenen Zeichnungen werden für alle Teilnehmenden entfernt.' : 'Alle Zeichnungen werden für alle Teilnehmenden entfernt.', confirm: 'Alle löschen' })) return;
+                rememberStep({ kind: 'erase', drawings: copyOf(state.drawings.filter(isOwnDrawing)) });
                 const removedIds=state.drawings.filter(isOwnDrawing).map(d=>d.id);
                 state.drawings=state.drawings.filter(d=>!isOwnDrawing(d));
                 state.selectedDrawingId = null;
@@ -9855,7 +9953,9 @@
             document.getElementById('inp-token-rotation').addEventListener('input', (e) => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (tok) {
+                    const from = Number(tok.rotation) || 0;
                     tok.rotation = parseInt(e.target.value, 10) || 0;
+                    rememberStep({ kind: 'rotate', uid: tok.uid, from, to: tok.rotation, slider: true });
                     document.getElementById('val-token-rotation').textContent = `${tok.rotation}°`;
                     renderAllTokens();
                     broadcastTokenChange(tok, ['rotation']);
@@ -9864,7 +9964,9 @@
             document.getElementById('btn-rot-left').addEventListener('click', () => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (tok) {
-                    tok.rotation = (tok.rotation - 45 + 360) % 360;
+                    const from = Number(tok.rotation) || 0;
+                    tok.rotation = (from - 45 + 360) % 360;
+                    rememberStep({ kind: 'rotate', uid: tok.uid, from, to: tok.rotation });
                     updateInspectorPanel();
                     renderAllTokens();
                     broadcastTokenChange(tok, ['rotation']);
@@ -9873,7 +9975,9 @@
             document.getElementById('btn-rot-right').addEventListener('click', () => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (tok) {
-                    tok.rotation = (tok.rotation + 45) % 360;
+                    const from = Number(tok.rotation) || 0;
+                    tok.rotation = (from + 45) % 360;
+                    rememberStep({ kind: 'rotate', uid: tok.uid, from, to: tok.rotation });
                     updateInspectorPanel();
                     renderAllTokens();
                     broadcastTokenChange(tok, ['rotation']);
@@ -9951,6 +10055,7 @@
             document.getElementById('btn-delete-token').addEventListener('click', () => {
                 const selected=state.tokens.find(t=>t.uid===state.selectedTokenId);if(state.isStudentWindow&&!canOperateToken(selected)){showToast('Dieses Fahrzeug gehört nicht zum eigenen alarmierten Bereich.','error');return;}
                 if (!selected) return;
+                rememberStep({ kind: 'delete', uid: selected.uid, token: copyOf(selected) });
                 state.tokens = state.tokens.filter(t => t.uid !== selected.uid);
                 state.selectedTokenId = null;
                 renderAllTokens();

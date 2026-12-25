@@ -42,6 +42,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - Zeichen platzieren, verschieben, drehen und skalieren, Fahrzeuge direkt am Drehgriff
 - Platzbedarf der Drehleiter nach HAUS-Regel einblenden (Abstützung, Drehbereich, Freiraum, Abstandskreise)
 - Leiterpark der Drehleiter ausfahren und schwenken (12 m Nennausladung)
+- Rückgängig für Zeichen und Zeichnungen (letzte eigene Schritte)
 - Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
 - B- und C-Schlauchleitungen mit Länge und Anzahl der Schläuche; die Enden rasten an Fahrzeugen, Hydranten und Verteilern ein, angeschlossene Fahrzeuge bleiben stehen
 - Messwerkzeug für Entfernungen und Schlauchbedarf, nur im eigenen Fenster sichtbar

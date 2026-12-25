@@ -251,6 +251,12 @@ async function hauptprogramm() {
     await abgelehnt('N-38', 'Fahrzeugführer C fährt den Leiterpark eines fremden Fahrzeugs ein', tn.fzc, { changed: [{ uid: 'p_tok_v1', ladderAngle: null }], removed: [] }, 'p_tok_v1');
     const ein = await leiter(tn.fza, { ladderAngle: null, rotation: 10 });
     pruefung('P-19', 'AT-06.03', 'Leiterpark einfahren und Fahrzeug im selben Paket drehen (Nachlieferung nach einer Störung)', 'Beides wird verteilt', ein?.ladderAngle === null && ein?.rotation === 10 ? 'OK' : 'FEHLER', JSON.stringify(ein));
+    // Rückgängig nach dem Löschen: Das Fahrzeug kommt mit derselben Kennung zurück, fremde Fahrzeuge weiterhin nicht
+    const eigenes = { uid: 'p_tok_v1', symbolId: fz(3), vehicleId: 'p_v1', source: 'dispatch_hud', lat: 50.01, lng: 8.01, label: 'Zurückgeholt' };
+    tn.fza.paket('TOKENS_SYNC', { changed: [], removed: ['p_tok_v1'] }); await pause(200);
+    await negativ({ id: 'N-39', bezug: 'AT-09.02', titel: 'Fahrzeugführer C stellt das gelöschte Fahrzeug von A wieder auf', absender: tn.fzc, typ: 'TOKEN_ADDED', payload: { token: eigenes }, pred: p => p.payload?.token?.uid === 'p_tok_v1' });
+    ab = ul.nachrichten.length; tn.fza.paket('TOKEN_ADDED', { token: eigenes });
+    pruefung('P-20', 'AT-06.03', 'Fahrzeugführer A holt das eigene gelöschte Fahrzeug zurück', 'Wird verteilt', (await empfangen(ul, 'TOKEN_ADDED', ab, p => p.payload?.token?.uid === 'p_tok_v1', WARTEZEIT_POSITIV_MS)) ? 'OK' : 'FEHLER', '');
 
     console.log('\n── Funktionen der Übungsleitung (AT-09.03)');
     await negativ({ id: 'N-08', bezug: 'AT-09.03', titel: 'Teilnehmer sendet Meldung der Leitstelle', absender: tn.el, typ: 'CONTROL_CENTER_MESSAGE', beobachter: tn.fza, payload: { id: 'p_cc_tn', text: 'Gefälschte Leitstellenmeldung', recipientMode: 'broadcast' } });

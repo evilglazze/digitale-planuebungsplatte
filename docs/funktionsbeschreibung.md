@@ -98,6 +98,7 @@ Die Übungsleitung erfasst:
 2. **Taktische Zeichen:**
    - Alarmierte Fahrzeuge werden über Schnellzugriff-Chips im Einsatz-HUD auf der Platte positioniert (jeweils einmalig).
    - Freie taktische Zeichen werden per Klick oder Drag & Drop aus der linken Palette gesetzt und im **Objekt-Inspektor** bearbeitet (Funkrufname/Bezeichnung, Auftrag/Zusatzinfo, Drehung, Größe außer bei Fahrzeugen, Verdeckt-Status). Fahrzeuge lassen sich auch auf der Karte am Drehgriff drehen. Für Drehleitern der 30-m-Klasse zeigt die Karte auf Wunsch den Platzbedarf nach der HAUS-Regel (Abstützung, Drehbereich, Freiraum, Abstandskreise 7 m und 9 m). Der Leiterpark lässt sich mit 12 m Nennausladung ausfahren und in 45°-Schritten schwenken; das Fahrzeug steht so lange fest.
+   - Der letzte eigene Schritt (Aufstellen, Verschieben, Drehen, Löschen, Zeichnen) lässt sich zurücknehmen, auch mehrmals nacheinander.
 3. **Taktische Zeichnungen (in 2D):**
    - *B-Leitung* (blau gestrichelt), *C-Leitung* (rot gestrichelt), *Angriffs-/Vornahmepfeil*, *Bereich* mit *Arbeitsbereich* (rot), *Absperrbereich* (gelb), *Äußerer Bereich* (grün), *Freihand-Stift* und *Textnotiz*.
    - **Schlauchlängen:** An jeder B- und C-Leitung stehen Länge und Anzahl der Schläuche, z. B. „B · 87 m · 5 Schläuche“ (B 20 m, C 15 m, aufgerundet). Gemessen wird in der Ebene, ohne Reserve, Höhenunterschiede und Stockwerke. Sehr kurze Leitungen zeigen die Angabe erst beim Antippen.

@@ -585,6 +585,8 @@ function updateAuthoritativeState(session, packet) {
       session.removedDrawingIds = new Set();
     }
     delete payload.keepTokens;
+    // Kennung der Lage: Daran erkennen die Fenster, ob sie ersetzt wurde oder nur abgeglichen wird (Rückgängig).
+    payload.tokenBaseId = session.tokenBaseId || null;
     if (payload.dispatch && typeof payload.dispatch === 'object') session.dispatchState = JSON.parse(JSON.stringify(payload.dispatch));
     const timer = cleanSessionTimer(payload.timer);
     if (timer) session.timer = timer;

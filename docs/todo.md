@@ -87,7 +87,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 ### 1c. Bedienung
 
 - [ ] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Radius)
-- [ ] Rückgängig auch für Zeichen (setzen, verschieben, löschen)
+- [x] Rückgängig auch für Zeichen (aufstellen, verschieben, drehen, löschen), gemeinsam mit Zeichnungen, auch in 3D (K-99 bis K-102, P-20, N-39); manueller Test steht aus
 - [ ] Ebenen ein- und ausblenden, Beschriftungen ohne Überdeckung
 
 ## 2. Schrittweise Modernisierung (Option B)

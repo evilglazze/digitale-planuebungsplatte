@@ -904,6 +904,73 @@ async function leiterpark(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Rückgängig: letzter eigener Schritt an Zeichen und Zeichnungen.
+async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Rückgängig: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Zurueck', { hasTouch: true });
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 20, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    const z = (uid, symbolId, n, o, mehr) => ({ uid, symbolId, label: uid, note: 'Notiz', lat: lat + n / 111195, lng: lng + o / 70080, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', ...mehr });
+    state.tokens = [z('r_dlk', 'dlk', 12, 0), z('r_hlf', 'hlf20', -12, 0)]; renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
+    window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Zurück', address: '' } }, 'Übungsleitung');
+  }, ORT);
+  await tn.waitForFunction(() => state.tokens.length === 2, null, { timeout: 8000 }); await tn.evaluate(o => state.map.setView(o, 20, { animate: false }), ORT);
+  // Kurzfassung der Lage: Zeichen mit Ort (cm), Drehung, Notiz sowie Zeichnungen mit angeschlossenem Zeichen
+  const lage = s => s.evaluate(([lat, lng]) => [...state.tokens.map(t => [t.label, Math.round((t.lat - lat) * 111195e2), Math.round((t.lng - lng) * 70080e2), t.rotation, t.note, t.ladderAngle ?? '-'].join('/')), ...state.drawings.map(d => [d.type, d.startUid || '-', d.ownerName || '-', d.points?.length].join('/'))].sort().join(' '), ORT);
+  const beide = async () => { let a, b; for (let i = 0; i < 40; i++) { [a, b] = [await lage(ul), await lage(tn)]; if (a === b) break; await pause(100); } await pause(150); [a, b] = [await lage(ul), await lage(tn)]; return a === b ? a : `UNGLEICH ${a} | ${b}`; };
+  const meldung = s => s.evaluate(() => [...document.getElementById('toast-container').children].at(-1)?.textContent.trim() || '');
+  const mitte = (s, uid) => s.evaluate(uid => { const t = state.tokens.find(t => t.uid === uid), p = geoToScreen(t.lat, t.lng), r = document.getElementById('board-container').getBoundingClientRect(); return [p.x + r.x, p.y + r.y]; }, uid);
+  const ziehen = async (s, von, dx, dy) => { await s.mouse.move(...von); await s.mouse.down(); await s.mouse.move(von[0] + dx, von[1] + dy, { steps: 5 }); await s.mouse.up(); await pause(120); };
+  const zurueck = async s => { await s.keyboard.press('Control+z'); return meldung(s); };
+  // Kette: aufstellen, verschieben, drehen (Knopf, Regler), zeichnen, löschen – und alles einzeln zurück
+  const kette = [await beide()]; const neu = await ul.evaluate(() => { const r = document.getElementById('board-container').getBoundingClientRect(); addTokenToBoard('trupp', r.width / 2 + 90, r.height / 2); return state.tokens.at(-1).uid; }); kette.push(await beide());
+  await ziehen(ul, await mitte(ul, 'r_hlf'), 60, 25); kette.push(await beide());
+  await ul.evaluate(() => { selectToken('r_hlf'); document.getElementById('btn-rot-right').click(); }); kette.push(await beide());
+  await ul.evaluate(() => { const e = document.getElementById('inp-token-rotation'); e.focus(); for (const w of [60, 90, 120]) { e.value = w; e.dispatchEvent(new Event('input', { bubbles: true })); } }); kette.push(await beide());
+  await ul.evaluate(() => setActiveTool('hose_b')); const hlf = await mitte(ul, 'r_hlf'); await ziehen(ul, hlf, 150, -90); await ul.evaluate(() => setActiveTool('select')); kette.push(await beide());
+  await ul.evaluate(() => { selectToken('r_hlf'); document.getElementById('btn-delete-token').click(); }); kette.push(await beide());
+  erg.verschieden = new Set(kette).size === kette.length; erg.angeschlossen = kette[5].includes('hose_b/r_hlf');
+  erg.zurueck = []; erg.meldungen = []; for (let i = kette.length - 2; i >= 0; i--) { erg.meldungen.push(await zurueck(ul)); const jetzt = await beide(); erg.zurueck.push(jetzt === kette[i] ? true : [i, jetzt, kette[i]]); }
+  erg.leer = await zurueck(ul);
+  // Teilnehmer tippt auf den Knopf: eigenes Zeichen löschen und zurückholen, danach bleibt es seines
+  await tn.evaluate(() => { const r = document.getElementById('board-container').getBoundingClientRect(); addTokenToBoard('trupp', r.width / 2 + 90, r.height / 2, { label: 'tn_trupp', note: 'eigen' }); }); const mitTrupp = await beide();
+  await tn.evaluate(() => { selectToken(state.tokens.find(t => t.label === 'tn_trupp').uid); document.getElementById('btn-delete-token').click(); }); const ohne = await beide(); await tn.locator('#btn-undo-draw').tap();
+  erg.tn = [ohne !== mitTrupp, await beide() === mitTrupp, await tn.evaluate(() => canOperateToken(state.tokens.find(t => t.label === 'tn_trupp')))]; if (bild) await tn.screenshot({ path: `${bild}/rtn.png` });
+  // Inzwischen von jemand anderem bewegt: bleibt stehen
+  const trupp = await tn.evaluate(() => state.tokens.find(t => t.label === 'tn_trupp').uid); await ziehen(tn, await mitte(tn, trupp), 40, 0); await beide(); await ziehen(ul, await mitte(ul, trupp), 0, 50); const fremd = await beide(); await tn.locator('#btn-undo-draw').tap(); erg.fremd = [await beide() === fremd, await meldung(tn)];
+  // Nach einem Timerstart und einer Störung lässt sich der letzte Schritt weiter zurücknehmen
+  await ziehen(tn, await mitte(tn, trupp), 30, 10); await ul.evaluate(() => { startScenarioTimer(); }); await pause(400); await tn.evaluate(() => networkSocket.close()); await tn.waitForFunction(() => !networkJoined); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await pause(600); await tn.locator('#btn-undo-draw').tap(); erg.stoerung = await beide() === fremd;
+  // Ausgefahrener Leiterpark: erst einfahren, der Schritt bleibt gemerkt
+  const vorDlk = await beide(); await ziehen(ul, await mitte(ul, 'r_dlk'), -50, 0); await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); const aus = await beide(); const hinweis = await zurueck(ul), gesperrt = await beide() === aus;
+  await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); await beide(); await zurueck(ul); erg.leiter = [gesperrt, /Zuerst einfahren/.test(hinweis), await beide() === vorDlk];
+  // Alle Zeichnungen löschen und zurückholen; danach lässt sich auch das Zeichnen selbst zurücknehmen
+  const zeichne = async (s, art, dy) => { await s.evaluate(a => setActiveTool(a), art); const b = await s.locator('#board-container').boundingBox(); await ziehen(s, [b.x + 120, b.y + dy], 90, 20); await s.evaluate(() => setActiveTool('select')); };
+  const ohneStriche = await beide(); await zeichne(ul, 'arrow', 300); const einStrich = await beide(); await zeichne(ul, 'pen', 380); await zeichne(tn, 'arrow', 420); const drei = await beide();
+  await ul.evaluate(() => document.getElementById('btn-clear-draw').click()); await ul.click('#confirm-dialog-ok'); const weg = await beide(); await zurueck(ul); const wieder = await beide(); await zurueck(ul); const ohneStift = await beide(); await zurueck(ul); const nurTn = await beide();
+  erg.striche = [weg === ohneStriche, wieder === drei, !ohneStift.includes('pen/') && ohneStift.includes('arrow/-/Zurueck'), (nurTn.match(/arrow/g) || []).length === 1 && nurTn.includes('arrow/-/Zurueck'), einStrich !== ohneStriche];
+  // Textfeld behält sein eigenes Rückgängig, offener Dialog sperrt
+  await ul.evaluate(() => { selectToken('r_hlf'); document.getElementById('btn-rot-right').click(); document.getElementById('inp-token-label').focus(); }); const gedreht = await beide(); await ul.keyboard.press('Control+z'); erg.textfeld = await beide() === gedreht;
+  // 3D: verschieben und mit dem Knopf zurück
+  await ul.evaluate(() => { document.activeElement.blur(); document.getElementById('btn-map-view-3d').click(); }); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.has('r_hlf'), null, { timeout: 30000 }).catch(() => {}); await pause(600); const vor3d = await beide();
+  const p3 = await ul.evaluate(() => { const r = document.querySelector('#map-3d [data-uid=r_hlf] .token-outline').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ziehen(ul, p3, 50, 30); const nach3d = await beide(); if (bild) await ul.screenshot({ path: `${bild}/r3d.png` });
+  await ul.click('#btn-undo-draw'); erg.dreiD = [nach3d !== vor3d, await beide() === vor3d, await ul.evaluate(() => { const p = state.map3dMarkers.get('r_hlf').getLngLat(), t = state.tokens.find(t => t.uid === 'r_hlf'); return Math.abs(p.lat - t.lat) + Math.abs(p.lng - t.lng) < 1e-9; }), await ul.locator('#btn-clear-draw').isDisabled()];
+  await pause(1300); erg.verlauf = await ul.evaluate(() => state.debrief.events.map(e => e.label));
+  // Neue Lage: nichts mehr zurückzunehmen
+  // auch dann nicht, wenn die Lage ersetzt wurde, während der Teilnehmer keine Verbindung hatte
+  await tn.evaluate(() => { selectToken(state.tokens.find(t => t.label === 'tn_trupp').uid); document.getElementById('btn-delete-token').click(); }); await beide(); await tn.evaluate(() => networkSocket.close());
+  await ul.evaluate(() => { document.getElementById('btn-map-view-2d').click(); document.getElementById('btn-clear-all-board').click(); }); await tn.waitForFunction(() => !networkJoined, null, { timeout: 5000 }).catch(() => {}); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); erg.neueLage = [await beide(), await zurueck(ul), await beide()]; await tn.locator('#btn-undo-draw').tap(); await pause(200); erg.neueLage.push(await meldung(tn), await beide());
+  for (const s of [ul, tn]) await s.context().close();
+  return erg;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -1415,6 +1482,11 @@ async function hauptprogramm() {
     pruefung('K-96', 'Leiterpark und Platzbedarf erscheinen gemeinsam ab Zoomstufe 20, auch in der geneigten 3D-Karte; Zeichen darunter bleiben anwählbar', !lp.abbruch && lp.stufen.join('|') === 'true,true,true|false,false,false|true,true,true' && reicht(lp.dreiD, 315) && lp.weit3d === null && lp.darunter === 'l_trupp', lp.abbruch || lp);
     pruefung('K-97', 'Ausgefahren lässt sich die Drehleiter weder verschieben noch drehen (Maus, Finger, 3D, Server), eingefahren wieder normal', !lp.abbruch && [...lp.maus, lp.finger, ...lp.server, ...lp.maus3d].every(Boolean) && lp.griff === 'true,true,true' && lp.danach.slice(0, 4).map(String).join() === 'null,true,true,null' && lp.danach[5] === false, lp.abbruch || lp);
     pruefung('K-98', 'Lagebild, Szenario, Wiedergabe und HTML-Export zeigen den Leiterpark, der Verlauf nennt Aus- und Einfahren', !lp.abbruch && lp.lagebild && lp.szenario === 315 && /Leiterpark ausgefahren/.test(lp.eintraege[0]) && /Leiterpark (ausgefahren|geschwenkt) schräg nach vorn links/.test(lp.eintraege.at(-1)) && lp.wiedergabe.every(Boolean) && lp.export_.join() === 'true,absolute,false' && lp.danach[4], lp.abbruch || lp);
+    const rg = await rueckgaengig(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alle = liste => Array.isArray(liste) && liste.every(x => x === true);
+    pruefung('K-99', 'Rückgängig nimmt Aufstellen, Verschieben, Drehen, Zeichnen und Löschen einzeln in beiden Fenstern zurück, angeschlossene Leitungen eingeschlossen', !rg.abbruch && rg.verschieden && rg.angeschlossen && rg.zurueck.length === 6 && alle(rg.zurueck) && rg.leer === 'Nichts zum Rückgängigmachen.', rg.abbruch || rg);
+    pruefung('K-100', 'Rückgängig beim Teilnehmer per Finger: eigenes Zeichen bleibt eigenes, fremde Änderungen bleiben stehen, auch nach einer Störung', !rg.abbruch && alle(rg.tn) && rg.fremd[0] && /überholt/.test(rg.fremd[1]) && rg.stoerung, rg.abbruch || rg);
+    pruefung('K-101', 'Rückgängig in 3D, bei Zeichnungen und ausgefahrenem Leiterpark; Textfelder bleiben unberührt', !rg.abbruch && alle(rg.dreiD) && alle(rg.striche) && alle(rg.leiter) && rg.textfeld, rg.abbruch || rg);
+    pruefung('K-102', 'Nach dem Ersetzen der Lage gibt es nichts mehr zurückzunehmen, auch wenn der Teilnehmer dabei keine Verbindung hatte', !rg.abbruch && rg.neueLage.join('|') === '|Nichts zum Rückgängigmachen.||Nichts zum Rückgängigmachen.|', rg.abbruch || rg.neueLage);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
