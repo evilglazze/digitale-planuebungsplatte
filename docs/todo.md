@@ -96,13 +96,13 @@ Stand: 25.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ## 2. Schrittweise Modernisierung (Option B)
 
-- [ ] Laufende Übungen dauerhaft speichern (z. B. SQLite), damit sie einen Server-Neustart überstehen
+- [ ] Laufende Übungen dauerhaft speichern, damit sie einen Server-Neustart überstehen (Plan: `docs/plan-ausfallsicherheit.md`, Etappe A)
 - [ ] `public/index.html` in Module aufteilen, TypeScript einführen
 - [ ] Langfristig: MapLibre als einzige Kartenbibliothek für 2D und 3D
 
 ## 3. Weitere offene Punkte
 
-- [ ] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C, bekannte Befunde N-22/N-23 in `npm run test:rechte`)
+- [ ] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C, bekannte Befunde N-22/N-23 in `npm run test:rechte`; Plan: `docs/plan-ausfallsicherheit.md`, Etappe B)
 - [ ] `Quick-Start.html` aktualisieren oder entfernen (veraltete Einzeldatei-Kopie)
 
 ## Mögliche Weiterentwicklungen
