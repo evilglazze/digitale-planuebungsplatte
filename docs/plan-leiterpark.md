@@ -1,6 +1,6 @@
 # Plan: Leiterpark der Drehleiter ausfahren
 
-Stand: 24.12.2026. Status: umgesetzt (K-95 bis K-98, P-18, P-19, N-36 bis N-38), manueller Test steht aus.
+Stand: 24.12.2026. Status: umgesetzt (K-95 bis K-98, P-18, P-19, N-36 bis N-38), manuell getestet.
 
 ## Ziel
 
