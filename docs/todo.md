@@ -1,14 +1,14 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 25.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
-## Fahrplan (Vorschlag vom 24.12.2026, ab 0.14 noch nicht freigegeben)
+## Fahrplan (Vorschlag vom 24.12.2026, ab 0.15 noch nicht freigegeben)
 
 | Schritt | Inhalt | Begründung |
 |---|---|---|
 | Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt und getestet, als `v0.12` vorbereitet |
 | Release 0.13 | Leiterpark der Drehleiter ausfahren und schwenken | Umgesetzt und getestet, als `v0.13` vorbereitet |
-| 0.14 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen | Hilft in jeder Übung |
+| Release 0.14 | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen, Erkundungsradius je Element, einzelne Kachel nachladen | Umgesetzt und getestet, als `v0.14` vorbereitet |
 | 0.15 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Ebenen ein- und ausblenden, `Quick-Start.html` klären, Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
@@ -82,13 +82,16 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Leiterpark der Drehleiter ausfahren (12 m Nennausladung) und in 45°-Schritten schwenken, Fahrzeug so lange gesperrt (K-95 bis K-98, P-18, P-19, N-36 bis N-38, Plan: `docs/plan-leiterpark.md`); manuell getestet
 - [x] Leiterpark als Release 0.13 vorbereitet (`v0.13`)
 - [x] Einzelne Kachel nach abgerissenem Abruf von selbst erneut laden, höchstens fünf Versuche (K-109)
-- [x] iPad: Beim schnellen Verschieben der Karte blieben in Safari Abbilder des Gerätehauses stehen. Schattenfilter entfernt, eigene Grafikebene (K-110); Bestätigung am iPad steht aus
+- [x] Debriefing: gewählte Ansicht (2D oder 3D) richtig hervorgehoben (K-111)
+- [x] Einzelne fehlgeschlagene Kachel schaltet bei langsamem Netz nicht mehr die ganze Karte auf die Ersatzkarte um (K-109)
+- [x] iPad: Beim schnellen Verschieben der Karte blieben in Safari Abbilder des Gerätehauses stehen. Schattenfilter entfernt, eigene Grafikebene (K-110); am iPad getestet und bestätigt
 - [x] Erkundungsradius je Element einstellbar, 5 bis 150 m, im Inspektor und im Einsatzdialog (K-107, K-108); manuell getestet und bestätigt
 
 ### 1c. Bedienung
 
 - [x] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Knicke, Radius, Notiztext, Leitungsenden), Schläuche mit Kupplungen im Abstand der Schlauchlängen (K-103 bis K-106); manuell getestet und bestätigt
 - [x] Rückgängig auch für Zeichen (aufstellen, verschieben, drehen, löschen), gemeinsam mit Zeichnungen, auch in 3D (K-99 bis K-102, P-20, N-39); manuell getestet und bestätigt
+- [x] Rückgängig, Zeichnungen bearbeiten, Schläuche mit Kupplungen, Erkundungsradius und Kachelnachladen als Release 0.14 vorbereitet (`v0.14`)
 - [ ] Ebenen ein- und ausblenden, Beschriftungen ohne Überdeckung
 
 ## 2. Schrittweise Modernisierung (Option B)

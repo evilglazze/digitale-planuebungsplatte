@@ -31,7 +31,7 @@ function normalizeMapLayer(id) { return Object.hasOwn(MAP_LAYER_NAMES, id) ? id 
  * darf deshalb nichts außerhalb ihrer selbst verwenden.
  */
 function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
-    const FIRST_RETRY = 5000, LAST_RETRY = 30000;
+    const FIRST_RETRY = 5000, LAST_RETRY = 30000, failedTiles = new WeakSet();
     let fallback = false, loaded = false, errors = 0, probedAt = '', moveTimer = null, retryTimer = null, retryDelay = FIRST_RETRY, checkTimer = null, checkDelay = FIRST_RETRY;
     const use = on => {
         fallback = on; loaded = false; errors = 0;
@@ -83,8 +83,10 @@ function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
         }, checkDelay);
     };
     gl.on('style.load', () => { loaded = true; errors = 0; });
-    gl.on('error', () => {
+    gl.on('error', ({ tile }) => {
         checkLater();
+        // Jede Kachel zählt nur einmal, auch wenn attachTileRetry() sie mehrmals vergeblich anfordert.
+        if (loaded && tile) { if (failedTiles.has(tile)) return; failedTiles.add(tile); }
         // Einzelne fehlende Kacheln sind unkritisch, ein nicht ladbarer Kartenstil nicht.
         if (loaded && ++errors < 3) return;
         if (fallback) { errors = 0; onOutage?.(); } else { probedAt = centerKey(); use(true); retryLater(); }
@@ -97,7 +99,8 @@ function attachFallbackMap(gl, style, fallbackStyle, onChange, onOutage) {
     gl.on('idle', () => {
         const disturbed = errors > 0;
         errors = 0;
-        if (!loaded || fallback) return;
+        // Nach einem Kachelfehler meldet MapLibre 'idle' schon, während andere Kacheln noch laden; dann sieht checkLater() nach.
+        if (!loaded || fallback || !gl.areTilesLoaded()) return;
         const canvas = gl.getCanvas(), w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return;
         if (gl.queryRenderedFeatures([w / 2, h / 2]).length || gl.queryRenderedFeatures().length) {

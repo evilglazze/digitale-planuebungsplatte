@@ -11,7 +11,7 @@ const os = require('os');
 
 const QUELLE = path.join(__dirname, 'Benutzerhandbuch.html');
 const ZIEL = path.join(__dirname, '..', '..', 'public', 'Benutzerhandbuch Digitale Planübungsplatte.pdf');
-const STAND = '24.12.2026';
+const STAND = '25.12.2026';
 
 (async () => {
   const browser = await chromium.launch();
