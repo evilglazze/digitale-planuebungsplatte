@@ -2,13 +2,14 @@
 
 Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
-## Fahrplan (Vorschlag vom 24.12.2026, ab 0.13 noch nicht freigegeben)
+## Fahrplan (Vorschlag vom 24.12.2026, ab 0.14 noch nicht freigegeben)
 
 | Schritt | Inhalt | Begründung |
 |---|---|---|
 | Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt und getestet, als `v0.12` vorbereitet |
-| 0.13 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen, Leiterpark der Drehleiter ausfahren | Hilft in jeder Übung |
-| 0.14 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
+| Release 0.13 | Leiterpark der Drehleiter ausfahren und schwenken | Umgesetzt und getestet, als `v0.13` vorbereitet |
+| 0.14 Bedienung | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Erkundungsradius je Element, einzelne Kachel nachladen | Hilft in jeder Übung |
+| 0.15 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Ebenen ein- und ausblenden, `Quick-Start.html` klären, Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
@@ -79,6 +80,7 @@ Stand: 24.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Debriefing: Selbst gewählter Kartenausschnitt bleibt beim Wechsel der Ereignisse stehen (K-94); manuell getestet und bestätigt
 - [x] Drehgriff, Platzbedarf der Drehleiter und fester Kartenausschnitt im Debriefing als Release 0.12 vorbereitet (`v0.12`)
 - [x] Leiterpark der Drehleiter ausfahren (12 m Nennausladung) und in 45°-Schritten schwenken, Fahrzeug so lange gesperrt (K-95 bis K-98, P-18, P-19, N-36 bis N-38, Plan: `docs/plan-leiterpark.md`); manuell getestet
+- [x] Leiterpark als Release 0.13 vorbereitet (`v0.13`)
 - [ ] Einzelne Kachel nach abgerissenem Abruf erneut laden (bisher bleibt eine Lücke, bis die Karte bewegt wird)
 - [ ] Erkundungsradius je Element einstellbar (bisher fest 28 m Luftlinie)
 
