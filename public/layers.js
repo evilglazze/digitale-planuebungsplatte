@@ -13,6 +13,7 @@ const MAP_LAYERS = [
     { id: 'labels', name: 'Beschriftungen' }
 ];
 const hiddenLayers = new Set();
+const layerNews = new Set(); // Kennungen, die andere in einer ausgeblendeten Ebene ergänzt haben
 let layerCapture = false; // Für Bilder der Lage ist vorübergehend alles eingeblendet
 
 // Zeichen ohne bekannte Kategorie zählen zum Material, damit jede Ebene ihren Schalter hat.
@@ -44,6 +45,23 @@ function revealLayers(ids) {
     showToast(`Wieder eingeblendet: ${back.map(id => MAP_LAYERS.find(layer => layer.id === id).name).join(', ')}.`, 'info');
 }
 
+// Vorhandene Zeichen und Zeichnungen mit ihrer Ebene, solange etwas ausgeblendet ist (sonst null).
+function layerItems() {
+    return hiddenLayers.size ? new Map([...state.tokens.map(t => [t.uid, tokenLayer(t)]), ...state.drawings.map(d => [d.id, drawingLayer(d)])]) : null;
+}
+// Merkt sich, was andere seit dem Stand „before“ in ausgeblendeten Ebenen ergänzt haben. Der Filter bleibt bestehen.
+function noteLayerNews(before) {
+    if (!before) return;
+    layerItems()?.forEach((layer, id) => { if (!before.has(id) && hiddenLayers.has(layer)) layerNews.add(id); });
+    if (layerNews.size) updateLayerControl();
+}
+// Ebenen mit ungesehenen Neuerungen. Wieder Eingeblendetes und inzwischen Gelöschtes zählt nicht mehr.
+function layersWithNews() {
+    const items = layerItems();
+    layerNews.forEach(id => { if (!hiddenLayers.has(items?.get(id))) layerNews.delete(id); });
+    return new Set([...layerNews].map(id => items.get(id)));
+}
+
 function updateLayers() {
     // Unsichtbares darf nicht ausgewählt bleiben, sonst träfe es zum Beispiel die Entf-Taste.
     const token = state.tokens.find(t => t.uid === state.selectedTokenId), drawing = state.drawings.find(d => d.id === state.selectedDrawingId);
@@ -62,12 +80,14 @@ function paintLayers() {
     refresh3dTacticalContent();
 }
 function updateLayerControl() {
-    const count = hiddenLayers.size, button = document.getElementById('btn-map-layers');
+    const count = hiddenLayers.size, news = layersWithNews(), button = document.getElementById('btn-map-layers');
     button.classList.toggle('layers-active', count > 0);
-    button.setAttribute('aria-label', count ? `Ebenen, ${count} ausgeblendet` : 'Ebenen');
+    button.classList.toggle('layers-news', news.size > 0);
+    button.setAttribute('aria-label', (count ? `Ebenen, ${count} ausgeblendet` : 'Ebenen') + (news.size ? ', Neues vorhanden' : ''));
     button.title = count ? `${count} ${count === 1 ? 'Ebene' : 'Ebenen'} ausgeblendet (nur in diesem Fenster)` : 'Ebenen ein- und ausblenden (nur in diesem Fenster)';
+    if (news.size) button.title += `. Neu: ${MAP_LAYERS.filter(layer => news.has(layer.id)).map(layer => layer.name).join(', ')}`;
     document.getElementById('map-layers-count').textContent = count ? `−${count}` : '';
-    document.querySelectorAll('#map-layers-panel input').forEach(input => { input.checked = !hiddenLayers.has(input.dataset.layer); });
+    document.querySelectorAll('#map-layers-panel input').forEach(input => { input.checked = !hiddenLayers.has(input.dataset.layer); input.parentElement.classList.toggle('layers-news', news.has(input.dataset.layer)); });
     document.getElementById('btn-map-layers-all').disabled = !count;
 }
 // Lagebilder für Export und Debriefing enthalten immer alles. Liefert die Funktion zum Zurücksetzen.

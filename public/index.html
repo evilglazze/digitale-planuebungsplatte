@@ -880,6 +880,13 @@
         /* Ebenen gelten nur im eigenen Fenster, deshalb auch für Beobachtende bedienbar. */
         body.observer-mode #map-layer-control button, body.observer-mode #map-layer-control input { pointer-events: auto !important; }
         #btn-map-layers { display: flex; align-items: center; gap: .4rem; min-height: 2.25rem; padding: .4rem .75rem; border: 1px solid rgba(6,182,212,.6); border-radius: .75rem; background: rgba(2,6,23,.92); color: #E2E8F0; font-size: .75rem; font-weight: 700; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+        /* Neues von anderen in einer ausgeblendeten Ebene */
+        .layers-news::after { content: ''; width: .7rem; height: .7rem; flex: none; border: 2px solid #FFFFFF; border-radius: 50%; background: #22D3EE; animation: layers-news 1.4s ease-out infinite; }
+        #map-layers-list .layers-news::after { margin-left: auto; margin-right: .3rem; }
+        #btn-map-layers { position: relative; }
+        #btn-map-layers.layers-news::after { position: absolute; top: -.3rem; right: -.3rem; width: .9rem; height: .9rem; }
+        @keyframes layers-news { 0% { box-shadow: 0 0 0 0 rgba(34,211,238,.85); } 100% { box-shadow: 0 0 0 .7rem rgba(34,211,238,0); } }
+        @media (prefers-reduced-motion: reduce) { .layers-news::after { animation: none; } }
         #btn-map-layers:hover { background: #1E293B; }
         #btn-map-layers.layers-active { border-color: #FB923C; background: #9A3412; color: #FFFFFF; }
         #map-layer-control { position: relative; flex: none; }
@@ -8147,8 +8154,10 @@
                 state.vehicleStatuses = { ...(snapshot.vehicleStatuses || {}) };
                 state.vehicleStrengths = { ...(snapshot.vehicleStrengths || {}) };
                 state.homeStation = { ...state.homeStation, ...(snapshot.homeStation || {}) };
+                const knownItems = observerState.lastContentParticipantId === envelope.participantId ? layerItems() : null;
                 state.tokens = snapshot.tokens;
                 state.drawings = snapshot.drawings;
+                noteLayerNews(knownItems);
                 const gridToggle = document.getElementById('toggle-grid'); if (gridToggle) gridToggle.checked = snapshot.display.gridEnabled === true;
                 const gridSize = document.getElementById('grid-size-select'); if (gridSize && Number.isFinite(Number(snapshot.display.gridSize))) gridSize.value = String(snapshot.display.gridSize);
                 pauseScenarioTimer();
@@ -9480,6 +9489,7 @@
             const ownPacket = msg.senderId === WINDOW_INSTANCE_ID;
             if (ownPacket && !unconfirmedTokenPackets.delete(msg.messageId)) return;
             if (msg.payload?.correction === true) unconfirmedTokenPackets.delete(msg.payload.rejectedMessageId);
+            const knownItems = ownPacket || msg.payload?.correction === true ? null : layerItems();
 
             state.suppressSyncBroadcast = true;
             try {
@@ -9730,6 +9740,7 @@
                     }
                 }
             } finally {
+                noteLayerNews(knownItems);
                 syncDiagnostic('CLIENT_APPLIED', msg, { localStateBefore: syncDiagnosticBefore, localStateAfter: getSyncDiagnosticState() });
                 state.suppressSyncBroadcast = false;
                 const observerReason = participantObserverReasonForSyncType(msg.type, msg.payload || {});
