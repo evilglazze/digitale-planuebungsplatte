@@ -1,6 +1,6 @@
 # Plan: Ebenen ein- und ausblenden
 
-Stand: 26.12.2026. Status: Vorschlag, noch nicht freigegeben.
+Stand: 26.12.2026. Status: Etappe A umgesetzt (`public/layers.js`, K-116 bis K-118), manueller Test offen. Etappe B noch nicht freigegeben.
 
 ## Ziel
 

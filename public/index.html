@@ -877,6 +877,26 @@
         body.observer-mode #drawing-canvas,
         body.observer-mode .tactical-token, body.observer-mode .tactical-token * { pointer-events: none !important; }
         body.observer-mode #wind-widget { pointer-events: none !important; cursor: default !important; }
+        /* Ebenen gelten nur im eigenen Fenster, deshalb auch für Beobachtende bedienbar. */
+        body.observer-mode #map-layer-control button, body.observer-mode #map-layer-control input { pointer-events: auto !important; }
+        #btn-map-layers { display: flex; align-items: center; gap: .4rem; min-height: 2.25rem; padding: .4rem .75rem; border: 1px solid rgba(6,182,212,.6); border-radius: .75rem; background: rgba(2,6,23,.92); color: #E2E8F0; font-size: .75rem; font-weight: 700; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+        #btn-map-layers:hover { background: #1E293B; }
+        #btn-map-layers.layers-active { border-color: #FB923C; background: #9A3412; color: #FFFFFF; }
+        #map-layer-control { position: relative; flex: none; }
+        #map-layers-panel { position: absolute; top: 100%; right: 0; width: 14rem; max-height: min(24rem, calc(100vh - 16rem)); overflow-y: auto; margin-top: .4rem; padding: .5rem; border: 1px solid #475569; border-radius: .75rem; background: rgba(2,6,23,.96); box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+        #map-layers-list label { display: flex; align-items: center; gap: .6rem; min-height: 2.25rem; padding: 0 .5rem; border-radius: .5rem; color: #E2E8F0; font-size: .8rem; font-weight: 600; cursor: pointer; }
+        #map-layers-list label:hover { background: #1E293B; }
+        #map-layers-list input { width: 1.1rem; height: 1.1rem; accent-color: #0891B2; }
+        #btn-map-layers-all { width: 100%; min-height: 2.25rem; margin-top: .3rem; border: 1px solid #475569; border-radius: .5rem; background: #1E293B; color: #E2E8F0; font-size: .75rem; font-weight: 700; }
+        #btn-map-layers-all:disabled { opacity: .45; cursor: default; }
+        /* Schmale Ansicht: nur das Symbol, neben 2D/3D statt über der Einsatzleiste. */
+        @media (max-width: 1023px) {
+            #map-corner { flex-direction: row-reverse; align-items: flex-start; }
+            #btn-map-layers { min-height: 2.9rem; }
+            #map-hud > div:first-child { min-height: 3.1rem; padding-right: 11.5rem; align-content: flex-start; }
+            #btn-map-layers .layers-title { display: none; }
+        }
+        #board-container.labels-hidden :is(#tokens-layer, #map-3d) :is(.token-label, .token-note) { display: none; }
 
         /* Responsive Mobile/Tablet-Ansicht (< 1024px) */
         @media (max-width: 1023px) {
@@ -1573,7 +1593,8 @@
             <!-- Leaflet Kartenebene -->
             <div id="map" class="w-full h-full"></div>
             <div id="map-3d" class="hidden absolute inset-0 z-[11]"></div>
-            <div id="map-3d-controls" class="absolute top-3 right-3 z-[32] flex flex-col gap-2 pointer-events-auto">
+            <div id="map-corner" class="absolute top-3 right-3 z-[32] flex flex-col items-end gap-2 pointer-events-none">
+            <div id="map-3d-controls" class="flex flex-col gap-2 pointer-events-auto">
                 <div class="self-end bg-slate-950/90 border border-cyan-500/60 rounded-xl p-2 shadow-xl backdrop-blur flex gap-1">
                     <button id="btn-map-view-2d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-700 text-white ui-btn ui-btn-compact" aria-pressed="true">2D</button>
                     <button id="btn-map-view-3d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="false">3D</button>
@@ -1590,6 +1611,18 @@
                         <button id="btn-map-3d-delete" type="button" class="bg-red-700 hover:bg-red-600 text-white px-2 py-1.5 rounded text-[10px] font-bold">Löschen</button>
                     </div>
                 </div>
+            </div>
+            <!-- Ebenen: nur für dieses Fenster (layers.js) -->
+            <div id="map-layer-control" class="flex flex-col items-end pointer-events-auto">
+                <button id="btn-map-layers" type="button" aria-expanded="false" aria-controls="map-layers-panel">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                    <span class="layers-title">Ebenen</span><span id="map-layers-count"></span>
+                </button>
+                <div id="map-layers-panel" class="hidden">
+                    <div id="map-layers-list"></div>
+                    <button id="btn-map-layers-all" type="button">Alles einblenden</button>
+                </div>
+            </div>
             </div>
 
             <!-- Taktisches Planquadrat-Overlay -->
@@ -2560,6 +2593,7 @@
     <script src="vehicle_top_views.js"></script>
     <script src="map_rendering.js"></script>
     <script src="drawing_edit.js"></script>
+    <script src="layers.js"></script>
     <script>
         // =========================================================================
         // 1. BIBLIOTHEK DER TAKTISCHEN ZEICHEN (AUTHENTISCHE SVGs)
@@ -3600,7 +3634,7 @@
         }
 
         function tokenVisibleIn3d(token) {
-            return !(token.hidden && (state.isStudentWindow || state.fogStudentView));
+            return tokenShown(token) && !(token.hidden && (state.isStudentWindow || state.fogStudentView));
         }
 
         function tokenGeoFor3d(token) {
@@ -3766,9 +3800,9 @@
             const areas=fromGlZoom(state.map3d.getZoom())>=OUTLINE_ZOOM?visibleLadderAreas().map(item=>drawingShapesSvg(drawingShapes(item,project))):[];
             const reveal=revealCircleToken();
             if(reveal)areas.push(drawingShapesSvg(revealRadiusShapes(reveal,revealRadius(reveal),project)));
-            svg.replaceChildren(...areas,...state.drawings.map(d=>{
+            svg.replaceChildren(...areas,...state.drawings.filter(drawingShown).map(d=>{
                 const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
-                const group=drawingShapesSvg([...drawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
+                const group=drawingShapesSvg([...shownDrawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
                 if(!state.isStudentWindow){
                     group.style.pointerEvents='visiblePainted';
                     group.addEventListener('click',ev=>{ev.stopPropagation();select3dItem('drawing',d.id);});
@@ -4534,7 +4568,9 @@
             const patch = { uid: token.uid };
             fields.forEach(field => { patch[field] = token[field] === undefined ? null : token[field]; });
             broadcastLiveSync('TOKENS_SYNC', { changed: [patch], removed: [], ...meta });
-            if (fields.includes('hidden')) redrawCanvas(); // angeschlossene Leitungen und Platzbedarf
+            if (!fields.includes('hidden')) return;
+            redrawCanvas(); // angeschlossene Leitungen und Platzbedarf
+            if (!token.hidden) revealLayers([tokenLayer(token)]);
         }
         function broadcastTokenRemoval(uids) {
             if (uids.length) broadcastLiveSync('TOKENS_SYNC', { changed: [], removed: uids });
@@ -4543,6 +4579,7 @@
             if (!revealed.length) return;
             broadcastLiveSync('TOKENS_SYNC', { changed: revealed.map(item => ({ uid: item.uid, hidden: false })), removed: [], autoReveal: true, revealed, explorer: { uid: explorer.uid, label: explorer.label || 'Einheit' } });
             redrawCanvas();
+            revealLayers(revealed.map(item => state.tokens.find(t => t.uid === item.uid)).filter(Boolean).map(tokenLayer));
         }
         // Zeichen, die durch eine Bewegung anderer aufgedeckt werden: Verteilt wird erst nach Abschluss
         // der Empfangsverarbeitung, weil währenddessen keine eigenen Pakete gesendet werden.
@@ -4586,6 +4623,7 @@
             // Vorübergehend gesperrt: Der Schritt bleibt gemerkt und lässt sich nach dem Einfahren oder Abkuppeln zurücknehmen.
             if (token && ((step.kind === 'move' && isMoveLocked(token)) || (step.kind === 'rotate' && isLadderOut(token)))) { showMoveLockHint(token); return; }
             undoSteps.pop();
+            const touchedLayers = step.uid ? [tokenLayer(token || step.token)] : step.kind === 'erase' ? step.drawings.map(drawingLayer) : state.drawings.filter(d => d.id === step.id).map(drawingLayer);
             const outdated = () => showToast('Der letzte Schritt lässt sich nicht mehr zurücknehmen, weil er inzwischen überholt ist.', 'info');
             if (['add', 'move', 'rotate'].includes(step.kind) && (!token || !canOperateToken(token))) return outdated();
             if (step.kind === 'add') {
@@ -4645,6 +4683,7 @@
             updateInspectorPanel();
             updateDispatchHudBanner();
             refresh3dTacticalContent();
+            revealLayers(touchedLayers);
         }
 
         function applyDrawingChanges(payload) {
@@ -4781,6 +4820,7 @@
                 const isDraggedEl = !!draggedEl && token.uid === state.activeDraggingUid;
                 // Das gezogene Element nur versetzen: Ein neuer Inhalt würde das berührte Kindelement entfernen.
                 if (isDraggedEl) { positionTokenNode(draggedEl, token); draggedPlaced = true; return; }
+                if (!tokenShown(token)) return;
                 const el = document.createElement('div');
                 fillTokenElement(el, token, { selected: token.uid === state.selectedTokenId, fogStudent: state.fogStudentView });
                 const creatorName = token.ownerName || (token.ownerRole === 'student' ? 'Teilnehmer' : 'Übungsleitung');
@@ -5028,6 +5068,8 @@
         function selectToken(uid, skipRender = false) {
             const changed = state.selectedTokenId !== uid;
             state.selectedTokenId = uid;
+            const selected = uid && state.tokens.find(t => t.uid === uid);
+            if (selected) revealLayers([tokenLayer(selected)]); // nur Sichtbares ist ausgewählt
 
             if (!skipRender) {
                 renderAllTokens();
@@ -5332,7 +5374,7 @@
         function hoseDockAt(pos, touch, exceptUid = null) {
             let best = null, nearest = Infinity;
             state.tokens.forEach(token => {
-                if (token.hidden || token.uid === exceptUid) return;
+                if (token.hidden || !tokenShown(token) || token.uid === exceptUid) return;
                 if (!['vehicles', 'water'].includes(resolveTokenSymbolDefinition(token)?.category) && !HOSE_DOCK_SYMBOL_IDS.has(token.symbolId)) return;
                 const distance = hoseDockDistance(token, pos, touch);
                 if (distance !== null && distance < nearest) { nearest = distance; best = token; }
@@ -5369,7 +5411,7 @@
             if(['work_zone','cordon','outer_zone'].includes(item.type)){const r=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y),d=Math.hypot(x-pts[0].x,y-pts[0].y);return Math.abs(d-r)<=12||d<=10;}
             for(let i=1;i<pts.length;i++)if(pointSegmentDistance(x,y,pts[i-1],pts[i])<=12)return true;return false;
         }
-        function drawingsAtPosition(x,y){ensureDrawingIds();return state.drawings.filter(i=>isDrawingHit(i,x,y)).reverse();}
+        function drawingsAtPosition(x,y){ensureDrawingIds();return state.drawings.filter(i=>drawingShown(i)&&isDrawingHit(i,x,y)).reverse();}
         function drawingAnchor(item){const p=drawingScreenPoints(item);if(!p.length)return{x:20,y:80};if(item.type==='note')return{x:p[0].x,y:p[0].y+18};if(['work_zone','cordon','outer_zone'].includes(item.type)&&p[1])return{x:p[0].x,y:p[0].y-Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)};if(hoseMeasure(item))return pathMiddle(p);return p[Math.floor(p.length/2)];}
         function isOwnDrawing(i){return !!i&&(!state.isStudentWindow||(i.ownerRole==='student'&&i.ownerName===currentActorName()));}
         // Wer ein Fahrzeug bewegen darf, darf auch fremde Leitungen an diesem Fahrzeug entfernen.
@@ -5423,6 +5465,7 @@
                 redrawCanvas();
                 if (geo) {
                     rememberStep({ kind: 'draw', id: state.drawings.at(-1).id });
+                    revealLayers(['drawings']);
                     broadcastDrawingChange([state.drawings.at(-1)]);
                 }
             }
@@ -5520,6 +5563,7 @@
                     state.drawings.push(finished);
                     rememberStep({ kind: 'draw', id: finished.id });
                     broadcastDrawingChange([finished]);
+                    revealLayers([drawingLayer(finished)]);
                 }
                 state.currentPath = null;
                 redrawCanvas();
@@ -5544,7 +5588,7 @@
             ensureDrawingIds();
             alignHoseEnds(state.drawings, state.tokens);
             if (state.map?.getZoom() >= OUTLINE_ZOOM) visibleLadderAreas().forEach(item => drawSingleItem(ctx, item));
-            state.drawings.map(shownDrawing).forEach(item=>{drawSingleItem(ctx,item);const a=drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
+            state.drawings.filter(drawingShown).map(shownDrawing).forEach(item=>{paintDrawingShapes(ctx,shownDrawingShapes(item,projectDrawingPoint));const a=layerShown('labels')&&drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
             if (selected) drawDrawingSelection(ctx, shownDrawing(selected));
             if (state.isDrawing && state.currentPath) drawSingleItem(ctx, isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath);
@@ -5553,7 +5597,7 @@
         }
 
         // Platzbedarf eingeblendeter Drehleitern; verdeckte Zeichen verraten sich dadurch nicht.
-        function visibleLadderAreas() { return ladderAreas(state.tokens, { fogStudent: state.isStudentWindow || state.fogStudentView }); }
+        function visibleLadderAreas() { return ladderAreas(state.tokens.filter(tokenShown), { fogStudent: state.isStudentWindow || state.fogStudentView }); }
         const projectDrawingPoint = pt => geoToScreen(pt.lat, pt.lng);
         function drawDrawingSelection(ctx, item) { paintDrawingShapes(ctx, drawingSelectionShapes(item, projectDrawingPoint)); }
         function drawSingleItem(ctx, item) { paintDrawingShapes(ctx, drawingShapes(item, projectDrawingPoint)); }
@@ -8349,7 +8393,10 @@
             apply();
             refit();
             const controls = document.getElementById('map-3d-controls');
-            new ResizeObserver(() => document.getElementById('board-container').style.setProperty('--map-switch-width', `${controls.firstElementChild.offsetWidth}px`)).observe(controls.firstElementChild);
+            // Platz neben der Einsatzleiste: die breitere Bedienung oben rechts, 2D/3D oder Ebenen
+            const corner = [controls.firstElementChild, document.getElementById('btn-map-layers')];
+            const cornerWidth = new ResizeObserver(() => document.getElementById('board-container').style.setProperty('--map-switch-width', `${Math.max(...corner.map(el => el.offsetWidth))}px`));
+            corner.forEach(el => cornerWidth.observe(el));
         }
         // Angetipptes Zeichen bei eingeklappter Leiste: Eigenschaften über der Karte zeigen, bis nichts mehr ausgewählt ist.
         // Erst nach dem Loslassen, sonst läge die Leiste beim Ziehen im Weg.
@@ -8722,6 +8769,7 @@
                 if (state.isStudentWindow && networkJoined) broadcastLiveSync('STUDENT_HELLO', {});
             }
             document.querySelectorAll('button, input, select, textarea').forEach(element => {
+                if (element.closest('#map-layer-control')) return; // wirkt nur auf die eigene Anzeige
                 if (active && element.id !== 'observer-participant-select') {
                     if (!element.disabled) element.dataset.observerForcedDisabled = 'true';
                     element.disabled = true;
@@ -9563,6 +9611,8 @@
                         if (touched.has(selectedUid)) updateInspectorPanel();
                         updateDispatchHudBanner();
                     }
+                    // Aufgedecktes soll niemand übersehen, weil die Ebene gerade ausgeblendet ist.
+                    if (!ownPacket && Array.isArray(msg.payload.changed)) revealLayers(msg.payload.changed.filter(item => item?.hidden === false).map(item => state.tokens.find(t => t.uid === item.uid)).filter(Boolean).map(tokenLayer));
                     if (msg.payload.autoReveal && state.isStudentWindow && Array.isArray(msg.payload.revealed)) {
                         const explorer = state.tokens.find(t => t.uid === msg.payload.explorer?.uid);
                         if (explorer && canOperateToken(explorer)) showToast(`Erkundung (${explorer.label || 'Einheit'}): „${msg.payload.revealed.map(item => item?.label || 'Verdecktes Objekt').join(', ')}“ entdeckt & aufgedeckt!`, 'success');
@@ -10027,7 +10077,7 @@
                 if (state.view3dActive) return;
                 // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
                 // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
-                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle, #drawing-handles')) return;
+                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #map-layer-control, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle, #drawing-handles')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -10081,7 +10131,7 @@
             document.getElementById('btn-clear-draw').addEventListener('click', async () => {
                 if (state.activeTool === 'measure') { resetMeasure(); renderMeasure(); return; }
                 if (!state.drawings.some(isOwnDrawing)) { showToast('Keine eigenen Zeichnungen vorhanden.', 'info'); return; }
-                if (!await window.planDialogs.ask({ title: 'Alle Zeichnungen löschen?', text: state.isStudentWindow ? 'Alle eigenen Zeichnungen werden für alle Teilnehmenden entfernt.' : 'Alle Zeichnungen werden für alle Teilnehmenden entfernt.', confirm: 'Alle löschen' })) return;
+                if (!await window.planDialogs.ask({ title: 'Alle Zeichnungen löschen?', text: (state.isStudentWindow ? 'Alle eigenen Zeichnungen werden für alle Teilnehmenden entfernt.' : 'Alle Zeichnungen werden für alle Teilnehmenden entfernt.') + hiddenLayersNote(), confirm: 'Alle löschen' })) return;
                 rememberStep({ kind: 'erase', drawings: copyOf(state.drawings.filter(isOwnDrawing)) });
                 const removedIds=state.drawings.filter(isOwnDrawing).map(d=>d.id);
                 state.drawings=state.drawings.filter(d=>!isOwnDrawing(d));
@@ -10277,8 +10327,9 @@
                 renderDispatchUnitSelector();
                 broadcastLiveSync('DISPATCH_UPDATED', { dispatch: state.dispatch });
             });
-            document.getElementById('btn-clear-all-board').addEventListener('click', () => {
+            document.getElementById('btn-clear-all-board').addEventListener('click', async () => {
                 if (state.isStudentWindow) return;
+                if (hiddenLayers.size && !await window.planDialogs.ask({ title: 'Platte leeren?', text: `Alle Zeichen und Zeichnungen werden entfernt.${hiddenLayersNote()}`, confirm: 'Alles entfernen' })) return;
                 resetScenarioTimer();
                 state.tokens = [];
                 state.drawings = [];

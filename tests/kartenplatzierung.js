@@ -1161,6 +1161,78 @@ async function verdeckteZeichen(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Ebenen: blenden nur im eigenen Fenster aus, Ausgeblendetes ist nicht zu treffen, Neues und Aufgedecktes erscheint von selbst wieder.
+async function ebenenSchalter(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 850 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Ebenen: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Sicht', { viewport: { width: 834, height: 1100 }, hasTouch: true, isMobile: true }), beob = await fenster('observer', '');
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 18, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    const o = (x, y) => ({ lat: lat + y / 111195, lng: lng + x / 70080 }), z = (uid, symbolId, x, y, mehr) => ({ uid, symbolId, label: uid, note: '', ...o(x, y), rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', revealMode: 'manual', ...mehr });
+    state.tokens = [z('fz', 'hlf20', -45, 0), z('trupp', 'trupp', 0, 30), z('el', 'einsatzleiter', 30, 30), z('brand', 'vollbrand', 0, 0), z('hyd', 'ohydrant', 45, 0), z('geheim', 'vu', 45, 30, { hidden: true })];
+    const l = (id, type, a, b, mehr) => ({ id, type, color: '#3B82F6', points: [o(...a), o(...b)], ownerRole: 'trainer', ownerName: 'Übungsleitung', ...mehr });
+    state.drawings = [l('b', 'hose_b', [-45, -25], [45, -25]), l('pfeil', 'arrow', [-30, 45], [10, 45])];
+    renderAllTokens(); redrawCanvas(); broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+  }, ORT);
+  const waehlen = () => { const s = document.getElementById('observer-participant-select'), o = [...s.options].find(o => o.textContent.includes('Sicht')); if (o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } return !!o; };
+  await beob.waitForFunction(waehlen, null, { timeout: 8000, polling: 500 });
+  for (const s of [tn, beob]) { await s.waitForFunction(() => state.tokens.length === 5, null, { timeout: 8000 }); await s.evaluate(o => state.map.setView(o, 18, { animate: false }), ORT); }
+  // Was zu sehen ist: Zeichen, Zeichnungen (gemalte Punkte auf der Leinwand entlang der Linie), Beschriftungen
+  const sicht = s => s.evaluate(() => {
+    const c = document.getElementById('drawing-canvas'), x = c.getContext('2d'), gemalt = id => { const d = state.drawings.find(d => d.id === id), [a, b] = d.points.map(p => geoToScreen(p.lat, p.lng)); return x.getImageData(a.x + (b.x - a.x) * 0.3, a.y + (b.y - a.y) * 0.3, 1, 1).data[3] > 0; };
+    return [[...document.querySelectorAll('#tokens-layer .tactical-token')].map(n => n.dataset.uid).sort().join(), ['b', 'pfeil'].filter(gemalt).join(), [...document.querySelectorAll('#tokens-layer .token-label')].filter(n => n.offsetParent).length].join('|');
+  });
+  const auf = s => s.evaluate(() => document.getElementById('map-layers-panel').classList.contains('hidden')).then(zu => zu && s.click('#btn-map-layers')), schalte = async (s, id) => { await auf(s); await s.click(`#map-layers-list label:has([data-layer=${id}])`); await pause(120); };
+  const ALLE = ['vehicles', 'units', 'hazards', 'supplies', 'hoses', 'drawings', 'labels'];
+  const durchgang = async s => { const liste = [await sicht(s)]; for (const id of ALLE) { await schalte(s, id); liste.push(await sicht(s)); await schalte(s, id); } liste.push(await sicht(s)); return liste; };
+  await tn.tap('#btn-map-layers'); erg.ul = await durchgang(ul); erg.tn = await durchgang(tn); erg.beob = await durchgang(beob);
+  // Alles aus: Zähler am Knopf, andere Fenster unverändert, Lage unverändert, Lagebild enthält weiter alles
+  for (const id of ALLE) await schalte(ul, id);
+  erg.aus = [await sicht(ul), await ul.textContent('#map-layers-count'), await sicht(tn), await ul.evaluate(() => [state.tokens.length, state.drawings.length, document.getElementById('token-count-badge').textContent].join())];
+  if (bild) await ul.screenshot({ path: bild });
+  erg.aufnahme = await ul.evaluate(() => { const zurueck = showAllLayersForCapture(), n = document.querySelectorAll('#tokens-layer .tactical-token').length; zurueck(); return [n, document.querySelectorAll('#tokens-layer .tactical-token').length].join(); });
+  // Rückfrage vor dem Leeren, Abbrechen lässt alles stehen
+  await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await pause(200); erg.rueckfrage = await ul.evaluate(() => /ausgeblendete Ebenen/.test(document.getElementById('confirm-dialog').textContent)); await ul.click('#confirm-dialog-cancel'); await pause(200); erg.nichtGeleert = await ul.evaluate(() => state.tokens.length);
+  await ul.click('#btn-map-layers-all'); await pause(150); erg.wiederAlles = await sicht(ul);
+  // Treffer: Auswahl wird aufgehoben, Klick und Einrasten gehen durch Ausgeblendetes hindurch
+  const ort = (s, uid) => s.evaluate(uid => { const t = state.tokens.find(t => t.uid === uid), p = geoToScreen(t.lat, t.lng), r = document.getElementById('board-container').getBoundingClientRect(); return [r.x + p.x, r.y + p.y]; }, uid);
+  await ul.evaluate(() => { document.getElementById('map-layers-panel').classList.add('hidden'); selectToken('fz'); }); await ul.evaluate(() => setLayerShown('vehicles', false));
+  erg.auswahl = [await ul.evaluate(() => state.selectedTokenId)]; await ul.mouse.click(...await ort(ul, 'fz')); await pause(150); erg.auswahl.push(await ul.evaluate(() => state.selectedTokenId));
+  erg.einrasten = await ul.evaluate(() => { const p = u => { const t = state.tokens.find(t => t.uid === u); return geoToScreen(t.lat, t.lng); }; return [hoseDockAt(p('fz'), false)?.uid || null, hoseDockAt(p('hyd'), false)?.uid || null].join(); });
+  const linie = () => ul.evaluate(() => { const [a, b] = state.drawings.find(d => d.id === 'b').points.map(p => geoToScreen(p.lat, p.lng)); return drawingsAtPosition((a.x + b.x) / 2, (a.y + b.y) / 2).map(d => d.id).join(); });
+  erg.leitung = [await linie()]; await ul.evaluate(() => { selectDrawing('b'); setLayerShown('hoses', false); }); erg.leitung.push(await linie(), await ul.evaluate(() => state.selectedDrawingId));
+  // Neues blendet seine Ebene wieder ein: aufstellen, zeichnen, zurücknehmen
+  const zu = () => ul.evaluate(() => [...hiddenLayers].sort().join()); erg.zurueck = [await zu()];
+  await ul.evaluate(() => addTokenToBoard('mtw', 300, 500)); erg.zurueck.push(await zu());
+  await ul.evaluate(() => { setLayerShown('vehicles', false); undoLastStep(); }); erg.zurueck.push(await zu());
+  await ul.evaluate(() => setActiveTool('hose_c')); const [hx, hy] = await ort(ul, 'trupp'); await ul.mouse.move(hx - 120, hy + 230); await ul.mouse.down(); await ul.mouse.move(hx - 20, hy + 230, { steps: 6 }); await ul.mouse.up(); await pause(150); erg.zurueck.push(await zu()); await ul.evaluate(() => setActiveTool('select'));
+  // Aufdecken: bei Teilnehmenden und Übungsleitung erscheint die Ebene; fremdes Verschieben ändert nichts
+  await tn.evaluate(() => { setLayerShown('hazards', false); setLayerShown('units', false); }); await ul.evaluate(() => { setLayerShown('hazards', false); const t = state.tokens.find(t => t.uid === 'trupp'); t.lng += 0.00005; finishTokenMove(t, true); }); await pause(400);
+  erg.aufdecken = [await tn.evaluate(() => [...hiddenLayers].sort().join())]; await ul.evaluate(() => { const t = state.tokens.find(t => t.uid === 'geheim'); t.hidden = false; broadcastTokenChange(t, ['hidden'], { manualReveal: true, revealed: [{ uid: 'geheim', label: 'geheim' }] }); }); await pause(500);
+  erg.aufdecken.push(await tn.evaluate(() => [...hiddenLayers].sort().join()), await zu(), await tn.evaluate(() => !!document.querySelector('#tokens-layer [data-uid=geheim]')));
+  // Annäherung wirkt auch, wenn die Einheit in keinem Fenster zu sehen ist
+  await ul.evaluate(() => { const b = state.tokens.find(t => t.uid === 'geheim'); b.hidden = true; b.revealMode = 'auto'; broadcastTokenChange(b, ['hidden', 'revealMode']); setLayerShown('units', false); }); await pause(300);
+  await ul.evaluate(() => { const t = state.tokens.find(t => t.uid === 'trupp'), b = state.tokens.find(t => t.uid === 'geheim'); t.lat = b.lat; t.lng = b.lng - 0.00005; finishTokenMove(t, true); }); await pause(500); erg.annaeherung = await tn.evaluate(() => state.tokens.some(t => t.uid === 'geheim'));
+  // 3D, Präsentation, topografische Karte, schmale Ansicht: Knopf frei erreichbar
+  await ul.evaluate(() => { hiddenLayers.clear(); updateLayers(); document.getElementById('btn-map-view-3d').click(); }); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size >= 6 && document.querySelectorAll('#map3d-drawings-overlay g').length >= 3, null, { timeout: 60000 }).catch(() => {});
+  const drei = () => ul.evaluate(() => [[...state.map3dMarkers.keys()].sort().join(), document.querySelectorAll('#map3d-drawings-overlay g').length, [...document.querySelectorAll('#map-3d .token-label')].filter(n => n.getClientRects().length).length].join('|'));
+  erg.drei = [await drei()]; for (const id of ['vehicles', 'hoses', 'labels']) { await schalte(ul, id); await pause(150); erg.drei.push(await drei()); } await ul.click('#btn-map-layers-all'); await ul.click('#btn-map-view-2d'); await pause(300);
+  const frei = s => s.evaluate(() => { const b = document.getElementById('btn-map-layers'), r = b.getBoundingClientRect(), h = document.getElementById('dispatch-hud-banner').getBoundingClientRect(), k = document.getElementById('map-3d-controls').firstElementChild.getBoundingClientRect(), ueber = (a, c) => c.width > 0 && a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom; return r.width > 0 && !ueber(r, h) && !ueber(r, k) && !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#btn-map-layers'); });
+  await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'Wohnungsbrand mit Menschenrettung', address: 'Lange Beispielstraße 119, 34117 Musterstadt-Mitte', isRealAlarm: true }; updateDispatchHudBanner(); setLayerShown('labels', false); });
+  erg.frei = []; for (const width of [420, 820, 1024, 1280, 1829]) { await ul.setViewportSize({ width, height: 900 }); await pause(250); erg.frei.push(await frei(ul)); }
+  await ul.evaluate(() => document.body.classList.add('presentation-mode')); await pause(200); erg.frei.push(await frei(ul)); await ul.evaluate(() => { document.body.classList.remove('presentation-mode'); const s = document.getElementById('map-layer-select'); s.value = 'topo'; s.dispatchEvent(new Event('change')); }); await pause(400); erg.frei.push(await frei(ul), await frei(beob), await frei(tn));
+  await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.tokens.length > 0, null, { timeout: 30000 }); erg.neuGeladen = await ul.evaluate(() => hiddenLayers.size);
+  for (const s of [ul, tn, beob]) await s.context().close();
+  return erg;
+}
+
 // Neustart des Servers mitten in der Übung (eigener Server): Beide Fenster machen ohne Zutun weiter, die Startseite bietet die Übung an.
 async function serverNeustart(browser, fehlerImBrowser, bild) {
   let srv = await serverStarten(); const erg = {}, { tmp, port, basis } = srv;
@@ -1806,6 +1878,12 @@ async function hauptprogramm() {
     const vz = await verdeckteZeichen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-114', 'Verdeckte Zeichen sind beim Teilnehmer erst mit dem Aufdecken vorhanden, vollständig samt Bild, und verschwinden beim Verdecken, auch in 3D und nach dem Neuladen', !vz.abbruch && vz.schritte.join('|') === 'offen,vt/2|bild,offen,vt/3|offen,vt/2|offen,vt/2|offen,vt/2|offen,vt/2|offen/1|offen,vt/2|offen,vt/2' && vz.voll && !vz.auswahl && vz.ulHat === true && vz.dreiD.join() === 'false,true,false' && vz.beob === false, vz.abbruch || vz);
     pruefung('K-115', 'Leitung an einem zwischenzeitlich verdeckten Verteiler verrät dessen Bewegung nicht und schließt nach dem Aufdecken wieder an', !vz.abbruch && vz.leitungBleibt && vz.endeVerdeckt === '50.925500,' && vz.ende[0] === vz.ende[1] && vz.ende[0] === '50.925800,50.925800', vz.abbruch || vz);
+    const es = await ebenenSchalter(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const jeEbene = (zeichen, davon) => { const alle = zeichen.join(), ohne = (...weg) => zeichen.filter(z => !weg.includes(z)), n = zeichen.length, zeile = (z, l = 'b,pfeil', t = z.length) => `${z.join()}|${l}|${t}`; return JSON.stringify([zeile(zeichen), zeile(ohne('fz')), zeile(ohne('trupp', 'el')), zeile(ohne('brand', ...davon)), zeile(ohne('hyd')), zeile(zeichen, 'pfeil'), zeile(zeichen, 'b'), `${alle}|b,pfeil|0`, zeile(zeichen)]); };
+    const offene = ['brand', 'el', 'fz', 'hyd', 'trupp'], mitGeheim = ['brand', 'el', 'fz', 'geheim', 'hyd', 'trupp'];
+    pruefung('K-116', 'Jede Ebene lässt sich bei Übungsleitung, Teilnehmenden (Tablet) und Beobachtenden einzeln ausblenden, nur im eigenen Fenster; Lage, Zählung und Lagebild bleiben vollständig', !es.abbruch && JSON.stringify(es.ul) === jeEbene(mitGeheim, ['geheim']) && JSON.stringify(es.tn) === jeEbene(offene, []) && JSON.stringify(es.beob) === jeEbene(offene, []) && es.aus.join('#') === '||0#−7#brand,el,fz,hyd,trupp|b,pfeil|5#6,2,6 Zeichen' && es.aufnahme === '6,0' && es.wiederAlles === es.ul[0] && es.neuGeladen === 0, es.abbruch || es);
+    pruefung('K-117', 'Ausgeblendetes lässt sich nicht auswählen, treffen oder anschließen; Aufstellen, Zeichnen, Rückgängig und Aufdecken blenden die Ebene wieder ein; Rückfrage vor dem Leeren', !es.abbruch && !es.auswahl[0] && !es.auswahl[1] && es.einrasten === ',hyd' && es.leitung[0] === 'b' && es.leitung[1] === '' && !es.leitung[2] && es.zurueck.join('|') === 'hoses,vehicles|hoses|hoses|' && es.aufdecken.join('|') === 'hazards,units|units||true' && es.annaeherung && es.rueckfrage && es.nichtGeleert === 6, es.abbruch || es);
+    pruefung('K-118', 'Ebenen gelten auch in 3D; der Knopf ist in allen Breiten, im Präsentationsmodus, auf der topografischen Karte und für Beobachtende frei erreichbar', !es.abbruch && es.drei[0].startsWith('brand,el,fz,geheim,hyd,trupp|') && es.drei[1].startsWith('brand,el,geheim,hyd,trupp|') && Number(es.drei[2].split('|')[1]) === Number(es.drei[1].split('|')[1]) - 2 && es.drei[3].endsWith('|0') && es.frei.length === 9 && es.frei.every(Boolean), es.abbruch || es);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);

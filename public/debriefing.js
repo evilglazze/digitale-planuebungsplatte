@@ -257,7 +257,7 @@ function drawMapAttribution(canvas,scale,view3d,root=document.getElementById('ma
  const ctx=canvas.getContext('2d');ctx.save();ctx.scale(scale,scale);ctx.font='10px Inter, sans-serif';const w=canvas.width/scale,h=canvas.height/scale,width=Math.min(w-12,ctx.measureText(text).width);ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillRect(w-width-10,h-16,width+10,16);ctx.fillStyle='#1F2937';ctx.fillText(text,w-width-5,h-5,width);ctx.restore();
 }
 async function renderBoardImage(options={}){
- if(captureInProgress)throw new Error('Lagebild wird bereits erstellt.');captureInProgress=true;
+ if(captureInProgress)throw new Error('Lagebild wird bereits erstellt.');captureInProgress=true;const restoreLayers=showAllLayersForCapture();
  try{
   const board=document.getElementById('board-container'),rect=board.getBoundingClientRect(),scale=options.scale||1,view3d=!!(state.view3dActive&&state.map3d),out=document.createElement('canvas');out.width=Math.max(1,Math.round(rect.width*scale));out.height=Math.max(1,Math.round(rect.height*scale));
   const ctx=out.getContext('2d');ctx.fillStyle='#0f172a';ctx.fillRect(0,0,out.width,out.height);
@@ -265,7 +265,7 @@ async function renderBoardImage(options={}){
   const overlay=await html2canvas(board,{backgroundColor:null,useCORS:true,allowTaint:false,logging:false,scale,imageTimeout:12000,onclone:prepareBoardClone});ctx.drawImage(overlay,0,0);
   if(mapPainted)drawMapAttribution(out,scale,view3d);if(options.caption)drawBoardCaption(out,scale);
   return out;
- }finally{captureInProgress=false;}
+ }finally{captureInProgress=false;restoreLayers();}
 }
 async function exportCurrentBoardPNG(){try{const c=await renderBoardImage({scale:1.5,caption:true}),a=document.createElement('a');a.download=`Lagekarte_${new Date().toISOString().slice(0,10)}.png`;a.href=c.toDataURL('image/png');a.click();showToast('Lagekarte einschließlich der sichtbaren Kartenansicht exportiert.','success');}catch(e){console.error(e);showToast(`PNG-Export fehlgeschlagen: ${e.message}`,'error');}}
 function fmt(sec){sec=Math.max(0,Math.round(Number(sec)||0));return`${String(Math.floor(sec/3600)).padStart(2,'0')}:${String(Math.floor(sec%3600/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;}
