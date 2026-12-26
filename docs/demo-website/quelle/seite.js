@@ -28,7 +28,7 @@ knopf.addEventListener('click', async () => {
   knopf.disabled = true; knopf.textContent = 'Wird geladen …';
   const kanal = `start${Date.now()}`, [notebook, tablet] = document.querySelectorAll('.buehne .geraet');
   await setzeEin(notebook, 1240, 775, `?kanal=${kanal}`, 'Notebook der Übungsleitung');
-  await setzeEin(tablet, 834, 1100, `?role=student&username=Einsatzleitung&kanal=${kanal}`, 'Tablet des Einsatzleiters');
+  await setzeEin(tablet, 834, 1100, `?role=student&username=Kim%20Berger&kanal=${kanal}`, 'Tablet des Einsatzleiters');
   knopf.remove();
   document.getElementById('probier').hidden = false;
 });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Demo: Digitale Planübungsplatte</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#b5121b">
+  <meta name="theme-color" content="#8c0e15">
   <link rel="icon" href="bilder/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="demo.css">
   <script src="demo.js" defer></script>
@@ -13,20 +13,29 @@
 <body>
   <header>
     <a class="zurueck" href="index.html" aria-label="Zurück zur Übersicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Übersicht</span></a>
-    <div class="wer" role="group" aria-label="Ansicht">
-      <button type="button" data-wer="teilnehmer">Einsatzleiter</button>
+    <div class="wer" id="wer" hidden role="group" aria-label="Ansicht">
+      <button type="button" data-wer="teilnehmer" id="k-rolle"></button>
       <button type="button" data-wer="leitung">Übungsleitung</button>
       <button type="button" data-wer="beide">Beide</button>
     </div>
-    <span class="rechts"><a href="https://github.com/evilglazze/digitale-planuebungsplatte">GitHub</a><button type="button" id="neu">Zurücksetzen</button></span>
+    <span class="rechts"><a href="https://github.com/evilglazze/digitale-planuebungsplatte">GitHub</a><button type="button" id="andere" hidden>Rolle wechseln</button></span>
   </header>
-  <main>
+  <section class="wahl" id="wahl">
+    <h1>In welcher Rolle willst du führen?</h1>
+    <p>Wohnungsbrand, eine Person wird vermisst. Du übernimmst eine Funktion, die anderen Führungskräfte spielt die Demo. In die Übungsleitung kannst du jederzeit wechseln.</p>
+    <div class="karten">
+      <button type="button" data-rolle="einsatzleiter"><b>Einsatzleiter</b><span>Du führst den ganzen Einsatz: Aufträge an den Löschzug, Lagemeldung an die Leitstelle, Kräfte nachfordern.</span></button>
+      <button type="button" data-rolle="einheitsfuehrer"><b>Einheitsführer</b><span>Du führst den Löschzug: Auftrag vom Einsatzleiter annehmen, Fahrzeuge einsetzen, Ergebnis melden.</span></button>
+      <button type="button" data-rolle="fahrzeugfuehrer"><b>Fahrzeugführer</b><span>Du führst das Tanklöschfahrzeug 2-23-1: aufstellen, Leitung legen, erkunden, zurückmelden.</span></button>
+    </div>
+  </section>
+  <main id="spiel" hidden>
     <aside>
-      <h1 id="name"></h1>
+      <h2 id="name"></h2>
       <p id="rolle"></p>
       <p class="hinweis">Am Tablet oder Rechner hast du mehr Karte im Blick.</p>
       <details id="mehr" open><summary>Probier zum Beispiel</summary><ol id="ideen"></ol></details>
-      <p class="leise">Alles ist erfunden und läuft nur in deinem Browser. Nach dem Neuladen ist es wie vorher. Aufträge an weitere Führungskräfte, Übungen über mehrere Geräte und das Speichern gibt es in der heruntergeladenen Version.</p>
+      <p class="leise">Alles ist erfunden und läuft nur in deinem Browser. In der echten Übung sitzt an jedem Gerät ein Mensch.<button type="button" id="neu">Von vorn beginnen</button></p>
     </aside>
     <div class="flaeche" id="flaeche">
       <p id="stand" role="status">Demo wird gestartet …</p>
