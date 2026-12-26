@@ -1,6 +1,6 @@
 # Plan: Ausfallsicherheit (Version 0.15)
 
-Stand: 26.12.2026. Status: Etappe A umgesetzt (Aufbewahrung auf Wunsch 24 Stunden) und am 26.12.2026 auf dem Windows-Server mit hartem Beenden bestätigt; der Durchgang mit Notebook und iPad steht aus. Etappe B noch nicht freigegeben.
+Stand: 26.12.2026. Status: Etappe A umgesetzt (Aufbewahrung auf Wunsch 24 Stunden) und am 26.12.2026 auf dem Windows-Server mit hartem Beenden bestätigt; der Durchgang mit Notebook und iPad steht aus. Etappe B umgesetzt, Test von Hand steht aus.
 
 ## Ziel
 

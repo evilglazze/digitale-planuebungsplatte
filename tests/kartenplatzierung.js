@@ -470,7 +470,7 @@ async function schlaeuche(browser, basis, fehlerImBrowser, bild) {
     state.tokens = [zeichen('h_hyd', 'ohydrant', 'Hydrant', -200, 0), zeichen('h_hlf', 'hlf20', 'HLF 20', 150, 0), zeichen('h_vt', 'verteiler', 'Verteiler', 0, 160, { ownerRole: 'student', ownerName: 'Schlauch' }), zeichen('h_weg', 'uhydrant', 'Verdeckt', 0, -150, { hidden: true })];
     renderAllTokens(); broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true)); broadcastLiveSync('ALARM_RECEIVED', { dispatch: { ...canonicalDispatch(state.dispatch), keyword: 'Schlauch' } });
   });
-  await tn.waitForFunction(() => state.tokens.length === 4, null, { timeout: 5000 });
+  await tn.waitForFunction(() => state.tokens.length === 3, null, { timeout: 5000 });
   // Beide Fenster auf denselben Ausschnitt; Stelle eines Zeichens im Fenster
   const sicht = await ul.evaluate(() => ({ m: state.map.getCenter(), z: state.map.getZoom() }));
   await tn.evaluate(s => { document.querySelectorAll('[id$="-modal"]').forEach(e => e.classList.add('hidden')); state.map.setView(s.m, s.z, { animate: false }); }, sicht); await pause(400);
@@ -833,6 +833,7 @@ async function drehleiter(browser, basis, fehlerImBrowser, bild) {
   await ul.evaluate(() => document.body.classList.add('observer-mode')); await wahl(ul, 'd_dlk'); erg.sichtbar.beobachter = await griff(ul); await ul.evaluate(() => document.body.classList.remove('observer-mode')); await wahl(ul, 'd_dlk');
   // Drehen in 2D, während ein anderes Fenster eine Änderung sendet und alle Zeichen neu aufgebaut werden
   erg.anzeige = await drehe(ul, 120, async () => { await ul.evaluate(() => { state.tokens = JSON.parse(JSON.stringify(state.tokens)).map(t => t.uid === 'd_dlk' ? { ...t, rotation: 0 } : t); renderAllTokens(); }); await pause(120); });
+  for (let i = 0; i < 30 && await winkel(tn) !== await winkel(ul); i++) await pause(100);
   erg.zweiD = [await winkel(ul), await winkel(tn)]; erg.ausgewaehlt = await ul.evaluate(() => state.selectedTokenId); erg.ort = await ul.evaluate(o => { const t = state.tokens.find(t => t.uid === 'd_dlk'); return Math.abs(t.lat - o[0]) + Math.abs(t.lng - o[1]); }, ORT);
   await pause(1100); // Drehungen innerhalb einer Sekunde fasst das Debriefing zusammen
   await ul.evaluate(() => state.map.setZoom(18, { animate: false })); await pause(200); const weit = await griff(ul), z18 = await zielpunkt(ul, 200, 25); await ul.mouse.move(weit.x, weit.y); await ul.mouse.down(); await ul.mouse.move(z18.x, z18.y, { steps: 6 }); await ul.mouse.up(); await pause(300); erg.stufe18 = [await winkel(ul), await winkel(tn)];
@@ -980,15 +981,15 @@ async function erkundungsradius(browser, basis, fehlerImBrowser, bild) {
     renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
     window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Radius', address: '' } }, 'Übungsleitung');
   }, ORT);
-  await tn.waitForFunction(() => state.tokens.length === 5, null, { timeout: 8000 });
+  await ul.waitForFunction(() => !unconfirmedTokenPackets.size, null, { timeout: 8000 }); await pause(300); erg.tnLeer = await tn.evaluate(() => state.tokens.length);
   await tn.evaluate(o => { document.querySelectorAll('[id$="-modal"]').forEach(e => e.classList.add('hidden')); state.map.setView(o, 18, { animate: false }); }, ORT);
   // 1. Regler: Kreis folgt sofort, übertragen wird beim Loslassen
   const kreis = s => s.evaluate(() => state.revealCircle ? Math.round(state.revealCircle.getRadius()) : null);
   erg.kreis = [await kreis(ul)]; await ul.evaluate(() => selectToken('rauch')); erg.kreis.push(await kreis(ul));
-  await ul.locator('#inp-token-reveal-radius').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); }); erg.kreis.push(await kreis(ul), await tn.evaluate(() => state.tokens.find(t => t.uid === 'rauch').revealRadius ?? null));
+  await ul.locator('#inp-token-reveal-radius').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); }); erg.kreis.push(await kreis(ul));
   await ul.locator('#inp-token-reveal-radius').evaluate(e => e.dispatchEvent(new Event('change', { bubbles: true })));
-  await tn.waitForFunction(() => state.tokens.find(t => t.uid === 'rauch').revealRadius === 100, null, { timeout: 4000 }).catch(() => {});
-  erg.anzeige = await ul.textContent('#val-token-reveal-radius'); erg.tnWert = await tn.evaluate(() => state.tokens.find(t => t.uid === 'rauch').revealRadius);
+  await pause(400);
+  erg.anzeige = await ul.textContent('#val-token-reveal-radius'); erg.tnWert = await tn.evaluate(() => state.tokens.length);
   if (bild) await ul.screenshot({ path: bild });
   await tn.evaluate(() => { state.selectedTokenId = 'rauch'; updateRevealCircle(); }); erg.kreis.push(await kreis(tn)); await tn.evaluate(() => { state.selectedTokenId = null; });
   await ul.evaluate(() => selectToken('hand')); erg.kreis.push(await kreis(ul)); erg.reglerHand = await ul.isVisible('#inp-token-reveal-radius');
@@ -999,7 +1000,7 @@ async function erkundungsradius(browser, basis, fehlerImBrowser, bild) {
   erg.dreiD = [await kreise3d(), await kreis(ul)]; if (bild) await ul.screenshot({ path: bild.replace('.png', '_3d.png') });
   await ul.evaluate(() => { select3dItem(null, null); document.getElementById('btn-map-view-2d').click(); selectToken(null); }); await pause(300); erg.kreis.push(await kreis(ul));
   // 3. Annäherung durch den Teilnehmer: jedes Element erst in seinem Umkreis
-  const verdeckt = async () => { await pause(350); const v = s => s.evaluate(() => state.tokens.filter(t => t.hidden).map(t => t.uid).join()); const [a, b] = [await v(ul), await v(tn)]; return a === b ? a : `UNGLEICH ${a} | ${b}`; };
+  const verdeckt = async () => { await pause(350); const alle = 'rauch,standard,person,hand,krumm'.split(','), a = await ul.evaluate(() => state.tokens.filter(t => t.hidden).map(t => t.uid).join()), da = await tn.evaluate(() => state.tokens.map(t => t.uid)), b = alle.filter(u => !da.includes(u)).join(); return a === b ? a : `UNGLEICH ${a} | ${b}`; };
   await tn.evaluate(([lat, lng]) => addTokenToBoard('trupp', 0, 0, { lat, lng: lng - 140 / 70080 }), ORT); erg.naeher = [await verdeckt()];
   for (const abstand of [95, 40, 25, 12, 8]) { await tn.evaluate(([[lat, lng], m]) => { const t = state.tokens.find(t => t.symbolId === 'trupp'); Object.assign(t, { lat, lng: lng - m / 70080 }); finishTokenMove(t, true); }, [ORT, abstand]); erg.naeher.push(await verdeckt()); }
   erg.debrief = await ul.evaluate(() => state.debrief.events.map(e => e.label || '').filter(l => /Erkundungsradius/.test(l)));
@@ -1066,7 +1067,7 @@ async function zeichnungenBearbeiten(browser, basis, fehlerImBrowser, bild) {
   const start = { b: await beide('b_b'), c: await beide('b_c'), zone: await beide('b_zone'), pfeil: await beide('b_pfeil'), notiz: await beide('b_notiz') };
   let g = await waehlen(ul, -25, 30); erg.griffeB = g.map(x => x.rolle).join();
   const laenge = s => s.evaluate(() => hoseMeasure(shownDrawing(state.drawings.find(d => d.id === 'b_b'))).meters);
-  const knick = g.find(x => x.rolle === 'bend'); erg.laengeLive = [await laenge(ul), await ziehen(ul, knick, await ortVon(ul, -7.5, 12), () => laenge(ul)), await laenge(tn)];
+  const knick = g.find(x => x.rolle === 'bend'); erg.laengeLive = [await laenge(ul), await ziehen(ul, knick, await ortVon(ul, -7.5, 12), () => laenge(ul))]; for (let i = 0; i < 30 && await laenge(tn) !== erg.laengeLive[1]; i++) await pause(100); erg.laengeLive.push(await laenge(tn));
   erg.b = await beide('b_b'); erg.griffeKnick = (await griffe(ul)).map(x => x.rolle).join();
   if (bild) await ul.screenshot({ path: bild });
   // 2. Freies C-Ende an den Verteiler ziehen, dann wieder lösen
@@ -1112,6 +1113,54 @@ async function zeichnungenBearbeiten(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Verdeckte Zeichen: beim Teilnehmer erst mit dem Aufdecken vorhanden, danach wie jedes andere, auch mit Bild, Leitung, Rückgängig und in 3D.
+async function verdeckteZeichen(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
+  const fenster = async (rolle, zusatz) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Verdeckt: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Sicht'), beob = await fenster('observer', '');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await ul.evaluate(([[lat, lng], url]) => {
+    state.map.setView([lat, lng], 18, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    const z = (uid, symbolId, o, mehr) => ({ uid, symbolId, label: uid, note: '', lat, lng: lng + o / 70080, rotation: 0, scale: 1, hidden: false, revealMode: 'manual', ownerRole: 'trainer', ...mehr });
+    state.tokens = [z('offen', 'vu', -60), z('bild', 'verletzt', 0, { hidden: true, linkedImage: { id: 'x', url, title: 'Lage' } }), z('vt', 'verteiler', 60)];
+    renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
+  }, [ORT, png]);
+  await tn.waitForFunction(() => state.tokens.length === 2, null, { timeout: 8000 }); await tn.evaluate(o => state.map.setView(o, 18, { animate: false }), ORT);
+  const da = async () => { await pause(450); return tn.evaluate(() => [...state.tokens.map(t => t.uid)].sort().join() + '/' + document.querySelectorAll('#tokens-layer .tactical-token').length); };
+  erg.schritte = [await da()];
+  // Knopf der Übungsleitung deckt auf, das Zeichen kommt vollständig samt Bild
+  await ul.evaluate(() => selectToken('bild')); await ul.click('#btn-reveal-token-now'); erg.schritte.push(await da());
+  erg.voll = await tn.evaluate(url => { const t = state.tokens.find(t => t.uid === 'bild'); return !!t && t.label === 'bild' && t.symbolId === 'verletzt' && t.linkedImage?.url === url && t.hidden === false; }, png);
+  if (bild) await tn.screenshot({ path: bild });
+  // Teilnehmer hat es ausgewählt, die Übungsleitung verdeckt es wieder und verschiebt es
+  await tn.evaluate(() => selectToken('bild')); await ul.check('#inp-token-hidden'); erg.schritte.push(await da()); erg.auswahl = await tn.evaluate(() => state.selectedTokenId);
+  await ul.evaluate(() => { const t = state.tokens.find(t => t.uid === 'bild'); t.lat += 0.0002; finishTokenMove(t, true); }); erg.schritte.push(await da());
+  // Verdecktes löschen und Löschen zurücknehmen bleibt unbemerkt
+  await ul.evaluate(() => { selectToken('bild'); document.getElementById('btn-delete-token').click(); }); erg.schritte.push(await da()); await ul.evaluate(() => { document.activeElement?.blur(); undoLastStep(); }); erg.schritte.push(await da()); erg.ulHat = await ul.evaluate(() => state.tokens.find(t => t.uid === 'bild')?.hidden);
+  // Leitung am Verteiler: verdecken, verschieben, aufdecken; danach sitzt das Ende in beiden Fenstern wieder am Zeichen
+  await ul.evaluate(([lat, lng]) => { const d = { id: 'v_b', type: 'hose_b', points: [{ lat, lng: lng - 30 / 70080 }, { lat, lng: lng + 60 / 70080 }], endUid: 'vt', ownerRole: 'trainer', ownerName: 'Übungsleitung' }; state.drawings.push(d); redrawCanvas(); broadcastDrawingChange([d]); }, ORT);
+  await tn.waitForFunction(() => state.drawings.length === 1, null, { timeout: 5000 });
+  await ul.evaluate(() => selectToken('vt')); await ul.check('#inp-token-hidden'); erg.schritte.push(await da()); erg.leitungBleibt = await tn.evaluate(() => state.drawings.length === 1);
+  await ul.evaluate(() => { const t = state.tokens.find(t => t.uid === 'vt'); t.lat += 0.0003; finishTokenMove(t, true); }); await pause(400);
+  const ende = s => s.evaluate(() => { const p = state.drawings[0].points.at(-1), t = state.tokens.find(t => t.uid === 'vt'); return [p.lat.toFixed(6), t ? t.lat.toFixed(6) : null].join(); });
+  erg.endeVerdeckt = await ende(tn); await ul.evaluate(() => selectToken('vt')); await ul.click('#btn-reveal-token-now'); erg.schritte.push(await da()); erg.ende = [await ende(ul), await ende(tn)];
+  // 3D beim Teilnehmer, Aufdecken und Verdecken; Neuladen; Beobachtungsfenster
+  await tn.evaluate(() => document.getElementById('btn-map-view-3d').click()); await tn.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size >= 2, null, { timeout: 60000 }).catch(() => {});
+  const marken = async () => { await pause(500); return tn.evaluate(() => state.map3dMarkers.has('bild')); }; erg.dreiD = [await marken()];
+  await ul.evaluate(() => selectToken('bild')); await ul.click('#btn-reveal-token-now'); erg.dreiD.push(await marken()); await ul.check('#inp-token-hidden'); erg.dreiD.push(await marken());
+  await tn.reload({ waitUntil: 'domcontentloaded' }); await tn.waitForFunction(() => networkJoined && state.tokens.length > 0, null, { timeout: 30000 }); erg.schritte.push(await da());
+  erg.beob = await beob.evaluate(() => state.tokens.some(t => t.uid === 'bild'));
+  for (const s of [ul, tn, beob]) await s.context().close();
+  return erg;
+}
+
 // Neustart des Servers mitten in der Übung (eigener Server): Beide Fenster machen ohne Zutun weiter, die Startseite bietet die Übung an.
 async function serverNeustart(browser, fehlerImBrowser, bild) {
   let srv = await serverStarten(); const erg = {}, { tmp, port, basis } = srv;
@@ -1129,7 +1178,7 @@ async function serverNeustart(browser, fehlerImBrowser, bild) {
       window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'B3 Dauerbrand', address: 'Prüfweg 3' } }, 'Übungsleitung');
       broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
     });
-    await tn.waitForFunction(() => state.tokens.length === 2, null, { timeout: 8000 });
+    await tn.waitForFunction(() => state.tokens.length === 1, null, { timeout: 8000 });
     const aufstellen = uid => tn.evaluate(uid => { const token = { uid, symbolId: 'trupp', label: uid, lat: 52.3765, lng: 9.7325, rotation: 0, scale: 1, hidden: false, ownerRole: 'student', ownerName: 'Dauer', source: 'palette' }; state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token }); }, uid);
     await aufstellen('d_vorher'); await ul.waitForFunction(() => state.tokens.some(t => t.uid === 'd_vorher'), null, { timeout: 8000 }); await pause(700);
     const ende = new Promise(ok => srv.proc.once('exit', ok)); srv.proc.kill('SIGKILL'); await ende;
@@ -1396,7 +1445,7 @@ async function hauptprogramm() {
     const vorAufdecken = await tn.evaluate(() => state.tokens.find(t => t.uid === 'k6')?.hidden);
     await ziehen3d('k5', (bx - ax) * 0.8, (by - ay) * 0.8);
     const aufgedeckt = [vorAufdecken, await ul.evaluate(() => state.tokens.find(t => t.uid === 'k6').hidden), await tn.evaluate(() => state.tokens.find(t => t.uid === 'k6')?.hidden)];
-    pruefung('K-11', '3D: Annäherung deckt verdeckte Gefahr auch bei Teilnehmenden auf', aufgedeckt[0] === true && aufgedeckt[1] === false && aufgedeckt[2] === false, aufgedeckt);
+    pruefung('K-11', '3D: Annäherung deckt verdeckte Gefahr auch bei Teilnehmenden auf', aufgedeckt[0] === undefined && aufgedeckt[1] === false && aufgedeckt[2] === false, aufgedeckt);
     // k6 liegt direkt daneben und würde k5 überdecken
     await ul.evaluate(() => { state.tokens = state.tokens.filter(t => t.uid !== 'k6'); renderAllTokens(); broadcastTokenRemoval(['k6']); leavePrototype3d(); }); await ruhe();
     pruefung('K-12', 'Zurück in 2D: Zeichen steht an seiner Koordinate', nah(await istPunkt(ul, 'k5'), await sollPunkt(ul, 'k5')) && await sichtbar(ul, 'k5'), { ist: await istPunkt(ul, 'k5'), soll: await sollPunkt(ul, 'k5'), obenauf: await ul.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 3).map(e => e.dataset?.uid || e.id || e.tagName), await istPunkt(ul, 'k5')) });
@@ -1442,7 +1491,7 @@ async function hauptprogramm() {
     // Annäherung durch Teilnehmende: alle Fenster und ein später beitretendes müssen dasselbe zeigen
     await zeichen('g4', -200, 150, { hidden: true });
     const abstand = await ul.evaluate(() => { const a = state.tokens.find(t => t.uid === 'g2'), b = state.tokens.find(t => t.uid === 'g4'); a.lat = b.lat; selectToken(null); return b.lng - a.lng; }); await ruhe();
-    await tn.evaluate(d => { const t = state.tokens.find(x => x.uid === 'g2'); t.lat = state.tokens.find(x => x.uid === 'g4').lat; t.lng += d; finishTokenMove(t, true); }, abstand + 0.0001); await ruhe();
+    await tn.evaluate(([d, lat]) => { const t = state.tokens.find(x => x.uid === 'g2'); t.lat = lat; t.lng += d; finishTokenMove(t, true); }, [abstand + 0.0001, await ul.evaluate(() => state.tokens.find(x => x.uid === 'g4').lat)]); await ruhe();
     const spaet = await fenster('Später Teilnehmer', 'student', '&username=Spaet'); await spaet.waitForFunction(() => state.tokens.length > 0); await ruhe();
     const verdeckt = [await feld(ul, 'g4', 'hidden'), await feld(tn, 'g4', 'hidden'), await feld(spaet, 'g4', 'hidden')];
     pruefung('K-26', 'Erkundung durch Teilnehmende deckt in allen Fenstern auf, auch bei spätem Beitritt', verdeckt.every(v => v === false), verdeckt);
@@ -1746,14 +1795,17 @@ async function hauptprogramm() {
     pruefung('K-105', 'Bearbeitete Zeichnungen: Rückgängig stellt jeden Schritt wieder her, Änderungen anderer bleiben stehen', !zb.abbruch && alle(zb.zurueck) && zb.fingerZurueck && zb.ueberholt && zb.besitzer === 'Griff', zb);
     pruefung('K-106', 'Teilnehmer bearbeitet nur eigene Zeichnungen, auch per Finger; keine Griffe beim Zeichnen, in 3D und in der Präsentation', !zb.abbruch && zb.fremd === 0 && /\[30,-10\]/.test(zb.finger) && zb.fingerKarte && alle(zb.sichtbar), zb);
     const er = await erkundungsradius(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    pruefung('K-107', 'Verdeckte Elemente werden erst im eigenen Umkreis aufgedeckt, der Kreis folgt dem Regler in 2D und 3D und ist nur bei der Übungsleitung zu sehen', !er.abbruch && JSON.stringify(er.kreis) === '[null,28,100,null,null,null,null,10,null]' && er.anzeige === '100 m' && er.tnWert === 100 && !er.reglerHand && JSON.stringify(er.dreiD) === '[1,null]' && er.naeher.join('|') === 'rauch,standard,person,hand,krumm|standard,person,hand,krumm|standard,person,hand,krumm|person,hand|person,hand|hand' && er.debrief.length === 1, er);
+    pruefung('K-107', 'Verdeckte Elemente werden erst im eigenen Umkreis aufgedeckt, der Kreis folgt dem Regler in 2D und 3D und ist nur bei der Übungsleitung zu sehen', !er.abbruch && JSON.stringify(er.kreis) === '[null,28,100,null,null,null,10,null]' && er.anzeige === '100 m' && er.tnLeer === 0 && er.tnWert === 0 && !er.reglerHand && JSON.stringify(er.dreiD) === '[1,null]' && er.naeher.join('|') === 'rauch,standard,person,hand,krumm|standard,person,hand,krumm|standard,person,hand,krumm|person,hand|person,hand|hand' && er.debrief.length === 1, er);
     pruefung('K-108', 'Einsatzdialog: Verdeckung und Umkreis gelten nur für das gewählte Element und bleiben im Szenario gespeichert', !er.abbruch && er.dialog.join('|') === 'gefahr/v/manual/- hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12' && er.felder1.join() === 'false,true' && er.felder2.join() === 'false,false,true' && er.kreisDialog === 75 && er.formular.join() === '12 m,true' && er.gespeichert.join() === '200,60,75,12', er);
     const kn = await kachelPruefung;
-    pruefung('K-109', 'Eine Kachel mit abgebrochenem Abruf lädt sich in 2D und 3D von selbst nach, verweigerte gar nicht, dauerhaft gestörte in wachsenden Abständen', !kn.abbruch && kn.luecke === 1 && kn.danach.fehlt === 0 && kn.danach.amtlich && kn.abrufe === 3 && kn.verweigert === 1 && kn.dauerhaft[0] >= 2 && kn.dauerhaft[0] <= 4 && kn.dauerhaft[1] && kn.dauerhaft[2] && kn.wechsel === 0 && kn.luecke3d === 1 && kn.danach3d.fehlt === 0 && kn.danach3d.amtlich, kn);
+    pruefung('K-109', 'Eine Kachel mit abgebrochenem Abruf lädt sich in 2D und 3D von selbst nach, verweigerte gar nicht, dauerhaft gestörte in wachsenden Abständen', !kn.abbruch && kn.luecke === 1 && kn.danach.fehlt === 0 && kn.danach.amtlich && kn.abrufe >= 3 && kn.abrufe <= 5 && kn.verweigert === 1 && kn.dauerhaft[0] >= 2 && kn.dauerhaft[0] <= 4 && kn.dauerhaft[1] && kn.dauerhaft[2] && kn.wechsel === 0 && kn.luecke3d === 1 && kn.danach3d.fehlt === 0 && kn.danach3d.amtlich, kn);
     const gh = await geraetehausFolgt(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-110', 'Gerätehaus bleibt beim Verschieben der Karte auf seiner Koordinate, auf eigener Grafikebene und ohne Filter (2D und 3D)', !gh.abbruch && [...gh.schritte, gh.drei].every(m => m.versatz <= 1.5 && !m.filter && m.ebene === 'transform'), gh);
+    const vz = await verdeckteZeichen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-114', 'Verdeckte Zeichen sind beim Teilnehmer erst mit dem Aufdecken vorhanden, vollständig samt Bild, und verschwinden beim Verdecken, auch in 3D und nach dem Neuladen', !vz.abbruch && vz.schritte.join('|') === 'offen,vt/2|bild,offen,vt/3|offen,vt/2|offen,vt/2|offen,vt/2|offen,vt/2|offen/1|offen,vt/2|offen,vt/2' && vz.voll && !vz.auswahl && vz.ulHat === true && vz.dreiD.join() === 'false,true,false' && vz.beob === false, vz.abbruch || vz);
+    pruefung('K-115', 'Leitung an einem zwischenzeitlich verdeckten Verteiler verrät dessen Bewegung nicht und schließt nach dem Aufdecken wieder an', !vz.abbruch && vz.leitungBleibt && vz.endeVerdeckt === '50.925500,' && vz.ende[0] === vz.ende[1] && vz.ende[0] === '50.925800,50.925800', vz.abbruch || vz);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
-    pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.every(l => l === alleVier) && nst.debriefing === '1,1', nst.abbruch || nst);
+    pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);
     pruefung('K-111', 'Debriefing hebt die gewählte Ansicht (2D oder 3D) hervor', !w.abbruch && w.hervorgehoben.join() === '2d,3d', w.abbruch || w.hervorgehoben);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});

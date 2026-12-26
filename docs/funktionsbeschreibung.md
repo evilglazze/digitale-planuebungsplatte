@@ -113,6 +113,8 @@ Die Übungsleitung erfasst:
 
 ## 7. Verdeckte Lageelemente, POI & Erkundung
 
+Verdeckte Elemente überträgt der Server erst mit dem Aufdecken an die Geräte der Teilnehmenden, vorher sind sie dort auch mit technischen Hilfsmitteln nicht auffindbar.
+
 Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezielle **POI – Erkundungspunkte** zunächst verborgen vorbereitet werden:
 - **Aufdeckungsmodus „Automatisch bei Annäherung“:** Sobald Teilnehmende ein erkundungsfähiges Fahrzeug oder eine Einheit (z. B. Trupp, AGT, Gruppenführer, Löschfahrzeug, ELW) in den Umkreis des Objekts bringen (je Element **5 bis 150 m**, Vorgabe 28 m), wird das Objekt automatisch für alle sichtbar.
 - **Aufdeckungsmodus „Nur manuell durch Übungsleitung“:** Das Objekt bleibt verborgen, bis die Übungsleitung es nach entsprechender Erkundungsmeldung manuell freigibt.

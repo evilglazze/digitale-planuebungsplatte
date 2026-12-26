@@ -339,12 +339,43 @@ async function hauptprogramm() {
 
     console.log('\n── Verdeckte Lage (AT-08.01)');
     const verdecktImFullSync = !!fullSyncAnFza?.packet?.payload?.tokens?.some(t => t.uid === 'p_haz_verdeckt');
-    pruefung('N-22', 'AT-08.01', 'Verdecktes Zeichen wird nicht an Teilnehmer übertragen', 'Teilnehmer erhalten verdeckte Zeichen nicht', fullSyncAnFza ? (verdecktImFullSync ? 'BEFUND' : 'OK') : 'FEHLER',
-      !fullSyncAnFza ? 'Kein FULL_SYNC beim Teilnehmer angekommen.' : verdecktImFullSync ? 'Das verdeckte Zeichen (inkl. Position und Beschriftung) steht im Datenstrom des Teilnehmers; es wird nur im Browser ausgeblendet und ist z. B. über die Entwicklerwerkzeuge (F12) sichtbar.' : '');
+    pruefung('N-22', 'AT-08.01', 'Verdecktes Zeichen wird nicht an Teilnehmer übertragen', 'Teilnehmer erhalten verdeckte Zeichen nicht', fullSyncAnFza ? (verdecktImFullSync ? 'BEFUND' : 'OK') : 'FEHLER', fullSyncAnFza ? '' : 'Kein FULL_SYNC beim Teilnehmer angekommen.');
     const spaet = await neu('spaet'); await spaet.beitreten(sessionCode, 'student', 'Prüf-Spät');
     const spaetSync = await spaet.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === 'FULL_SYNC', WARTEZEIT_POSITIV_MS);
     const spaetVerdeckt = !!spaetSync?.packet?.payload?.tokens?.some(t => t.uid === 'p_haz_verdeckt');
-    pruefung('N-23', 'AT-10.04', 'Verdecktes Zeichen beim späten Beitritt nicht übertragen', 'Teilnehmer erhalten verdeckte Zeichen nicht', spaetSync ? (spaetVerdeckt ? 'BEFUND' : 'OK') : 'FEHLER', spaetVerdeckt ? 'Auch der Startstand für spät beitretende Teilnehmer enthält das verdeckte Zeichen.' : '');
+    pruefung('N-23', 'AT-10.04', 'Verdecktes Zeichen beim späten Beitritt nicht übertragen', 'Teilnehmer erhalten verdeckte Zeichen nicht', spaetSync ? (spaetVerdeckt ? 'BEFUND' : 'OK') : 'FEHLER');
+    // Über alle Pakettypen: Kennung, Beschriftung und Ort eines verdeckten Zeichens dürfen in keiner Nachricht stehen.
+    const andere = [...Object.values(tn), obs, spaet], sendet = async (typ, payload) => { ul.paket(typ, payload); await pause(120); };
+    const verraten = muster => andere.filter(c => muster.test(JSON.stringify(c.nachrichten.map(m => m.packet?.payload?.correction ? m.packet.payload.changed : m)))).map(c => c.name); // Korrekturen nennen nur selbst gesendete Kennungen
+    const g = (mehr) => ({ uid: 'p_geheim', symbolId: 'vu', lat: 50.77123, lng: 8.77123, hidden: true, revealMode: 'manual', label: 'GEHEIM', note: 'GEHEIM', ownerRole: 'trainer', linkedImage: { url: '/GEHEIM.png' }, ...mehr });
+    const zuletzt = (c, typ) => c.nachrichten.filter(m => m.kind === 'SYNC' && m.packet?.type === typ).at(-1)?.packet.payload;
+    await sendet('TOKEN_ADDED', { token: g() }); await sendet('TOKEN_MOVED', { uid: 'p_geheim', lat: 50.77456, lng: 8.77456, final: false }); await sendet('TOKEN_MOVED', { uid: 'p_geheim', lat: 50.77457, lng: 8.77457, final: true });
+    await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', label: 'GEHEIM 2', revealRadius: 40 }] });
+    const abSicht = tn.fza.nachrichten.length; await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', rotation: 90 }, { uid: 'p_haz_sichtbar', note: 'Beides zugleich' }] });
+    const sichtbarAn = tn.fza.nachrichten.slice(abSicht).find(m => m.packet?.type === 'TOKENS_SYNC')?.packet.payload.changed;
+    await sendet('FULL_SYNC', { dispatch, tokens: [], drawings: [], incidentLog: [], keepTokens: true });
+    const spaet2 = await neu('spaet2'); await spaet2.beitreten(sessionCode, 'student', 'Prüf-Spät-2'); await spaet2.warteAuf(m => m.packet?.type === 'FULL_SYNC', WARTEZEIT_POSITIV_MS); andere.push(spaet2);
+    const lecks = verraten(/GEHEIM|p_geheim|p_haz_verdeckt|50\.77|Verdeckter Brand/), ulHat = ul.nachrichten.length && (await (async () => { const a = ul.nachrichten.length; await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', label: 'GEHEIM 3' }] }); return ul.nachrichten.slice(a).some(m => m.packet?.payload?.changed?.[0]?.label === 'GEHEIM 3'); })());
+    pruefung('N-40', 'AT-08.01', 'Verdecktes Zeichen aufstellen, bewegen, ändern, abgleichen und später beitreten', 'In keiner Nachricht an Teilnehmende und Beobachtende', lecks.length ? 'BEFUND' : ulHat && sichtbarAn?.length === 1 && sichtbarAn[0].note === 'Beides zugleich' ? 'OK' : 'FEHLER', lecks.length ? `Enthalten bei: ${lecks.join(', ')}` : '');
+    // Erraten der Kennung: Anfragen zu einem verdeckten Zeichen werden wie zu einem unbekannten beantwortet.
+    const abRaten = tn.fza.nachrichten.length;
+    tn.fza.paket('TOKEN_MOVED', { uid: 'p_geheim', lat: 50, lng: 8, final: true }); tn.fza.paket('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', hidden: false }], removed: ['p_haz_verdeckt'] }); tn.fza.paket('TOKEN_ADDED', { token: { uid: 'p_geheim', symbolId: 'trupp', lat: 50, lng: 8 } }); await pause(400);
+    const geraten = tn.fza.nachrichten.slice(abRaten), korrekturen = geraten.filter(m => m.packet?.payload?.correction);
+    pruefung('N-41', 'AT-08.01', 'Teilnehmer errät die Kennung eines verdeckten Zeichens', 'Antwort enthält keine Angaben zum Zeichen', /GEHEIM|50\.77|Verdeckter Brand/.test(JSON.stringify(geraten)) ? 'BEFUND' : korrekturen.length === 3 && korrekturen.every(m => !m.packet.payload.changed.length) ? 'OK' : 'FEHLER', '');
+    // Aufdecken liefert das ganze Zeichen, erneutes Verdecken entfernt es.
+    await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', hidden: false }], manualReveal: true, revealed: [{ uid: 'p_geheim', label: 'GEHEIM 3' }, { uid: 'p_haz_verdeckt', label: 'Verdeckter Brand' }] });
+    const auf = andere.map(c => zuletzt(c, 'TOKENS_SYNC')), voll = auf.every(p => p?.changed?.[0]?.label === 'GEHEIM 3' && p.changed[0].symbolId === 'vu' && p.changed[0].lat === 50.77457 && p.changed[0].linkedImage && p.changed[0].hidden === false && p.revealed.length === 1);
+    pruefung('P-21', 'AT-08.03', 'Aufgedecktes Zeichen erscheint bei allen vollständig', 'Zeichen mit Ort, Beschriftung und Bild', voll ? 'OK' : 'FEHLER', voll ? '' : JSON.stringify(auf[0]));
+    await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', hidden: true }] }); const zu = andere.every(c => { const p = zuletzt(c, 'TOKENS_SYNC'); return p?.removed?.join() === 'p_geheim' && !p.changed.length; }), abZu = andere.map(c => c.nachrichten.length);
+    await sendet('TOKEN_MOVED', { uid: 'p_geheim', lat: 50.77999, lng: 8.7, final: true }); await sendet('TOKENS_SYNC', { removed: ['p_geheim'] });
+    const still = andere.every((c, i) => !/p_geheim|50\.77999/.test(JSON.stringify(c.nachrichten.slice(abZu[i]))));
+    pruefung('P-22', 'AT-08.03', 'Erneut verdecktes Zeichen verschwindet bei allen, Bewegen und Löschen danach bleiben unbemerkt', 'Zeichen wird entfernt', zu && still ? 'OK' : 'FEHLER', zu && still ? '' : JSON.stringify([zu, still]));
+    // Eigenes Zeichen, von der Übungsleitung verdeckt: Der Teilnehmer kann es nicht selbst aufdecken und auch keine verdeckten anlegen.
+    tn.fza.paket('TOKEN_ADDED', { token: { uid: 'p_eigen', symbolId: 'trupp', lat: 50.1, lng: 8.1, hidden: true } }); const abE = ul.nachrichten.length; await ul.warteAuf(m => m.packet?.type === 'TOKEN_ADDED' && m.packet.payload.token.uid === 'p_eigen', WARTEZEIT_POSITIV_MS);
+    const angelegt = ul.nachrichten.find(m => m.packet?.payload?.token?.uid === 'p_eigen')?.packet.payload.token.hidden;
+    await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_eigen', hidden: true }] }); const abSelbst = ul.nachrichten.length; tn.fza.paket('TOKENS_SYNC', { changed: [{ uid: 'p_eigen', hidden: false }] }); await pause(300);
+    const selbst = ul.nachrichten.slice(abSelbst).some(m => m.packet?.type === 'TOKENS_SYNC'); await sendet('TOKENS_SYNC', { removed: ['p_eigen'] });
+    pruefung('N-42', 'AT-08.01', 'Teilnehmer deckt ein von der Übungsleitung verdecktes eigenes Zeichen selbst auf', 'Server lehnt ab', selbst || angelegt !== false ? 'BEFUND' : 'OK', '');
 
     console.log('\n── Übernahme der Übungsleitung');
     const mitgelesen = tn.fza.nachrichten.find(m => m.kind === 'SYNC' && m.packet?.senderRole === 'trainer')?.packet?.senderId;

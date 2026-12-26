@@ -2,7 +2,7 @@
 
 Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
-## Fahrplan (Vorschlag vom 24.12.2026, ab 0.15 Etappe B noch nicht freigegeben)
+## Fahrplan (Vorschlag vom 24.12.2026, ab „Test mit mehreren Geräten“ noch nicht freigegeben)
 
 | Schritt | Inhalt | Begründung |
 |---|---|---|
@@ -102,7 +102,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ## 3. Weitere offene Punkte
 
-- [ ] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C, bekannte Befunde N-22/N-23 in `npm run test:rechte`; Plan: `docs/plan-ausfallsicherheit.md`, Etappe B)
+- [x] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C; Plan: `docs/plan-ausfallsicherheit.md`, Etappe B; N-22, N-23, N-40 bis N-42, P-21, P-22, K-114, K-115); Test von Hand steht aus
 - [ ] `Quick-Start.html` aktualisieren oder entfernen (veraltete Einzeldatei-Kopie)
 
 ## Mögliche Weiterentwicklungen

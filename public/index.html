@@ -4534,6 +4534,7 @@
             const patch = { uid: token.uid };
             fields.forEach(field => { patch[field] = token[field] === undefined ? null : token[field]; });
             broadcastLiveSync('TOKENS_SYNC', { changed: [patch], removed: [], ...meta });
+            if (fields.includes('hidden')) redrawCanvas(); // angeschlossene Leitungen und Platzbedarf
         }
         function broadcastTokenRemoval(uids) {
             if (uids.length) broadcastLiveSync('TOKENS_SYNC', { changed: [], removed: uids });
@@ -4541,6 +4542,7 @@
         function broadcastAutoReveal(explorer, revealed = []) {
             if (!revealed.length) return;
             broadcastLiveSync('TOKENS_SYNC', { changed: revealed.map(item => ({ uid: item.uid, hidden: false })), removed: [], autoReveal: true, revealed, explorer: { uid: explorer.uid, label: explorer.label || 'Einheit' } });
+            redrawCanvas();
         }
         // Zeichen, die durch eine Bewegung anderer aufgedeckt werden: Verteilt wird erst nach Abschluss
         // der Empfangsverarbeitung, weil währenddessen keine eigenen Pakete gesendet werden.

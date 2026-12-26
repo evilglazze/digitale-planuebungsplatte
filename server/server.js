@@ -351,7 +351,7 @@ function normalizeStudentToken(token, ws) {
   if (!token || typeof token !== 'object' || typeof token.uid !== 'string' || !token.uid || token.uid.length > 100) return null;
   const symbolId = tokenId(token);
   if (!isParticipantFreeTacticalSymbol(symbolId) && !getVehicleTypeIds().has(symbolId)) return null;
-  return { ...token, symbolId, ownerRole: 'student', ownerName: ws.meta.username };
+  return { ...token, symbolId, hidden: false, ownerRole: 'student', ownerName: ws.meta.username };
 }
 // Gespeichert und verteilt werden nur Koordinaten (lat/lng). Bildschirmpunkte x/y gelten allein im
 // Fenster des Absenders und werden aus Zeichen und Zeichnungen entfernt (verändert die übergebene Liste).
@@ -437,7 +437,7 @@ function applyDrawingPacket(session, ws, packet) {
 }
 const TOKEN_PACKET_TYPES = new Set(['TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC']);
 // Merkmale, die Teilnehmende an vorhandenen Zeichen nicht ändern dürfen.
-const STUDENT_LOCKED_TOKEN_FIELDS = new Set(['symbolId', 'vehicleId', 'ownerRole', 'ownerName', 'source', 'osmId']);
+const STUDENT_LOCKED_TOKEN_FIELDS = new Set(['symbolId', 'vehicleId', 'ownerRole', 'ownerName', 'source', 'osmId', 'hidden']);
 const LADDER_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 // Drehleiter: Seite, zu der angeleitert wird, Abstandskreise und Winkel des ausgefahrenen Leiterparks. Andere Werte gelten als „aus“ bzw. eingefahren.
 function cleanLadderFields(token) {
@@ -449,8 +449,31 @@ function cleanLadderFields(token) {
 function isLadderOut(token) { return LADDER_ANGLES.includes(token.ladderAngle) && getVehicleTypeIds().has(token.symbolId); }
 function mayEditToken(session, ws, token) {
   if (ws.meta.role === 'trainer') return true;
+  if (token.hidden) return false;
   if (getVehicleTypeIds().has(token.symbolId)) return canOperateVehicle(session, ws.meta.senderId, token.vehicleId);
   return token.ownerRole === 'student' && token.ownerName === ws.meta.username;
+}
+// Verdeckte Zeichen erhält nur die Übungsleitung. Diese Fassung geht an alle anderen; null = für sie ist nichts geschehen.
+// hiddenBefore: Kennungen der Zeichen, die vor der Änderung verdeckt waren. Das übergebene Paket bleibt unverändert.
+function hiddenTokenIds(session) { return new Set([...session.tokens.values()].filter(token => token.hidden).map(token => token.uid)); }
+function packetForParticipants(session, packet, hiddenBefore = new Set()) {
+  const payload = packet.payload, isHidden = uid => !!session.tokens.get(uid)?.hidden;
+  if (packet.type === 'TOKEN_ADDED') return payload.token.hidden ? null : packet;
+  if (packet.type === 'TOKEN_MOVED') return isHidden(payload.uid) ? null : packet;
+  if (packet.type === 'TOKENS_SYNC') {
+    const changed = [], removed = payload.removed.filter(uid => !hiddenBefore.has(uid));
+    for (const patch of payload.changed) {
+      if (isHidden(patch.uid)) { if (!hiddenBefore.has(patch.uid)) removed.push(patch.uid); }
+      // Aufgedeckt: Die Empfänger kennen das Zeichen noch nicht und brauchen es vollständig.
+      else changed.push(hiddenBefore.has(patch.uid) && session.tokens.has(patch.uid) ? session.tokens.get(patch.uid) : patch);
+    }
+    if (!changed.length && !removed.length && payload.catalogRefresh !== true) return null;
+    const result = { ...payload, changed, removed };
+    if (Array.isArray(result.revealed)) result.revealed = result.revealed.filter(item => session.tokens.has(item?.uid) && !isHidden(item.uid));
+    return { ...packet, payload: result };
+  }
+  if (packet.type === 'FULL_SYNC' && Array.isArray(payload?.tokens)) return { ...packet, payload: { ...payload, tokens: payload.tokens.filter(token => !token?.hidden) } };
+  return packet;
 }
 function tokenIdList(value) { return (Array.isArray(value) ? value : []).filter(uid => typeof uid === 'string' && uid && uid.length <= 100); }
 function tokenIdsOfPacket(packet) {
@@ -465,9 +488,11 @@ function tokenIdsOfPacket(packet) {
 function sendTokenCorrection(session, ws, packet, uids = tokenIdsOfPacket(packet)) {
   if (packet?.type === 'DRAWINGS_SYNC') return sendDrawingCorrection(session, ws, packet);
   if (!TOKEN_PACKET_TYPES.has(packet?.type) || (packet.type === 'TOKEN_MOVED' && packet.payload?.final !== true)) return;
+  // Verdeckte Zeichen gelten für Teilnehmende als nicht vorhanden.
+  const known = uid => session.tokens.has(uid) && (ws.meta.role === 'trainer' || !session.tokens.get(uid).hidden);
   const payload = {
-    changed: uids.filter(uid => session.tokens.has(uid)).map(uid => session.tokens.get(uid)),
-    removed: uids.filter(uid => !session.tokens.has(uid)),
+    changed: uids.filter(known).map(uid => session.tokens.get(uid)),
+    removed: uids.filter(uid => !known(uid)),
     correction: true,
     rejectedMessageId: packet.messageId || null
   };
@@ -1319,7 +1344,7 @@ wss.on('connection', (ws, req) => {
         broadcastRoleAssignments(session);
         if (isAuthorizedObserver(session, ws)) send(ws, { kind: 'PRESENCE_LIST', participants: participantList(session) });
         const snapshot = currentSessionSnapshot(session);
-        if (snapshot) send(ws, { kind: 'SYNC', packet: snapshot });
+        if (snapshot) send(ws, { kind: 'SYNC', packet: packetForParticipants(session, snapshot) });
       }
       return;
     }
@@ -1494,6 +1519,7 @@ wss.on('connection', (ws, req) => {
         packet.payload={...(packet.payload||{}),addedUnitIds:add.unitIds,addedVehicleIds:add.vehicleIds,dispatch:{...(packet.payload?.dispatch||{}),units:{...(session.dispatchUnits||{})},unitIds:[...(session.unitIds||[])],vehicleIds:[...(session.vehicleIds||[])]}};
       }
     }
+    const hiddenBefore = hiddenTokenIds(session);
     if (TOKEN_PACKET_TYPES.has(packet.type) && !applyTokenPacket(session, ws, packet)) return;
     if (packet.type === 'DRAWINGS_SYNC' && !applyDrawingPacket(session, ws, packet)) return;
     if (ws.meta.role === 'trainer') {
@@ -1569,6 +1595,7 @@ wss.on('connection', (ws, req) => {
     if (packet.logCorrection) send(ws, { kind: 'SYNC', packet: { senderId: 'server', senderRole: 'server', senderName: 'Server', messageId: `incident_log_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, type: 'INCIDENT_LOG_SYNC', payload: { incidentLog: [...session.incidentLog] }, ts: Date.now() } });
     delete packet.logCorrection;
     const trainerSeq = journalForTrainer(session, packet);
+    const participantPacket = packetForParticipants(session, packet, hiddenBefore);
     const confirmToSender = packet.type === 'DRAWINGS_SYNC' || TOKEN_PACKET_TYPES.has(packet.type) && (packet.type !== 'TOKEN_MOVED' || packet.payload?.final === true);
     for (const client of session.clients) {
       if (client.readyState !== WebSocket.OPEN || (client === ws && !confirmToSender && !selectiveCommunication)) continue;
@@ -1577,8 +1604,10 @@ wss.on('connection', (ws, req) => {
       if (client.meta?.role === 'student' && packet.type === 'ALARM_RECEIVED' && !isRelevantForParticipant(session, client.meta.senderId, packet.payload)) continue;
       if (selectiveCommunication && client.meta?.role === 'student' && !communicationRecipients.has(client.meta.senderId)) continue;
       if (packet.type === 'CONTROL_CENTER_ACK' && client.meta?.role !== 'trainer') continue;
-      logSyncDiagnostic('SERVER_SEND',session,client,packet,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});
-      send(client,{ kind: 'SYNC', packet, seq: client.meta?.role === 'trainer' ? trainerSeq : undefined });
+      const outgoing = client === ws || client.meta?.role === 'trainer' ? packet : participantPacket;
+      if (!outgoing) continue;
+      logSyncDiagnostic('SERVER_SEND',session,client,outgoing,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});
+      send(client,{ kind: 'SYNC', packet: outgoing, seq: client.meta?.role === 'trainer' ? trainerSeq : undefined });
     }
   });
   ws.on('close', () => {
