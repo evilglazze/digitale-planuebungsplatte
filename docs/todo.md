@@ -93,7 +93,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Rückgängig auch für Zeichen (aufstellen, verschieben, drehen, löschen), gemeinsam mit Zeichnungen, auch in 3D (K-99 bis K-102, P-20, N-39); manuell getestet und bestätigt
 - [x] Rückgängig, Zeichnungen bearbeiten, Schläuche mit Kupplungen, Erkundungsradius und Kachelnachladen als Release 0.14 vorbereitet (`v0.14`)
 - [x] Ebenen ein- und ausblenden (Plan: `docs/plan-ebenen.md`, Etappe A; K-116 bis K-118); manuell getestet und bestätigt
-- [x] Hinweispunkt am Knopf „Ebenen“, wenn andere in einer ausgeblendeten Ebene etwas ergänzen (K-119); manueller Test offen
+- [x] Hinweispunkt am Knopf „Ebenen“, wenn andere in einer ausgeblendeten Ebene etwas ergänzen (K-119); manuell getestet und bestätigt
 - [ ] Beschriftungen ohne Überdeckung (Etappe B)
 
 ## 2. Schrittweise Modernisierung (Option B)
