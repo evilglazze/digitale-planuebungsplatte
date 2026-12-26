@@ -366,6 +366,10 @@
             align-items: center;
             width: max-content;
         }
+        /* Ausweichen und Zurücktreten, siehe label_placement.js. Unter dem Mauszeiger und beim Ziehen erscheint alles wieder. */
+        .tactical-token:not(:hover, .is-dragging) .token-texts.is-away { visibility: hidden; }
+        .tactical-token:not(:hover, .is-dragging) .token-texts.note-away .token-note { visibility: hidden; }
+        .tactical-token:hover:has(.is-away, .note-away) { z-index: 20; }
         .tactical-token.is-dragging {
             cursor: grabbing;
             z-index: 50;
@@ -2601,6 +2605,7 @@
     <script src="map_rendering.js"></script>
     <script src="drawing_edit.js"></script>
     <script src="layers.js"></script>
+    <script src="label_placement.js"></script>
     <script>
         // =========================================================================
         // 1. BIBLIOTHEK DER TAKTISCHEN ZEICHEN (AUTHENTISCHE SVGs)
@@ -3511,7 +3516,7 @@
         // Plattenpunkte (ab linker oberer Ecke der sichtbaren Karte) und Zeichenpunkte unterscheiden
         // sich deshalb um diese Verschiebung.
         function boardToTokenPoint(x,y){if(!state.mapAvailable||!state.map)return{x,y};const pt=state.map.containerPointToLayerPoint([x,y]);return{x:pt.x,y:pt.y}}
-        function positionTokenNode(node,token){const pt=geoToTokenScreen(token.lat,token.lng);if(!pt)return;node.style.left=`${pt.x}px`;node.style.top=`${pt.y}px`;updateTokenOutline(node,token,p=>state.map.project([p.lat,p.lng]),state.map.getZoom())}
+        function positionTokenNode(node,token){const pt=geoToTokenScreen(token.lat,token.lng);if(!pt)return;node.style.left=`${pt.x}px`;node.style.top=`${pt.y}px`;updateTokenOutline(node,token,p=>state.map.project([p.lat,p.lng]),state.map.getZoom());placeLabelsSoon()}
 
         function metersBetweenGeo(lat1, lng1, lat2, lng2) {
             if (state.map && typeof state.map.distance === 'function') {
@@ -4842,6 +4847,7 @@
             if (state.view3dActive) refresh3dTokens();
             redrawLadderAreas();
             updateRotateHandle();
+            placeLabelsNextFrame();
         }
 
         // Während des Ziehens gilt die Position unter dem Zeiger, auch wenn inzwischen eine
@@ -4860,6 +4866,7 @@
             state.activeDraggingUid = null;
             state.activeDragPosition = null;
             updateRotateHandle();
+            placeLabelsSoon();
         }
 
         // ---- Drehgriff ----
@@ -4949,6 +4956,7 @@
                 const token = currentToken(), from = state.activeRotation?.from;
                 pointer = null;
                 state.activeRotation = null;
+                placeLabelsSoon();
                 handle.classList.remove('is-turning');
                 // Den Endwert immer senden: Ein Stand des Servers, der während des Ziehens eintraf, gilt sonst nur in den anderen Fenstern.
                 if (token && sent) {
@@ -5595,7 +5603,25 @@
             ensureDrawingIds();
             alignHoseEnds(state.drawings, state.tokens);
             if (state.map?.getZoom() >= OUTLINE_ZOOM) visibleLadderAreas().forEach(item => drawSingleItem(ctx, item));
-            state.drawings.filter(drawingShown).map(shownDrawing).forEach(item=>{paintDrawingShapes(ctx,shownDrawingShapes(item,projectDrawingPoint));const a=layerShown('labels')&&drawingAnchor(item),who=item.ownerName||(item.ownerRole==='trainer'?'Übungsleitung':'Teilnehmer');if(a&&who){ctx.save();ctx.font='bold 9px Inter, sans-serif';const text=`gesetzt von ${who}`,w=ctx.measureText(text).width+8,down=hoseMeasure(item)?4:0;ctx.fillStyle='rgba(15,23,42,.88)';ctx.fillRect(a.x+8,a.y+8+down,w,15);ctx.fillStyle='#CBD5E1';ctx.fillText(text,a.x+12,a.y+19+down);ctx.restore()}});
+            const labelled = state.drawings.filter(drawingShown).map(shownDrawing).map(item => {
+                const a = layerShown('labels') && drawingAnchor(item), who = item.ownerName || (item.ownerRole === 'trainer' ? 'Übungsleitung' : 'Teilnehmer'), entry = { item, shapes: shownDrawingShapes(item, projectDrawingPoint), tag: null };
+                if (!a || !who) return entry;
+                ctx.font = 'bold 9px Inter, sans-serif';
+                const text = `gesetzt von ${who}`;
+                entry.tag = { text, x: a.x + 8, y: a.y + 8 + (hoseMeasure(item) ? 4 : 0), width: ctx.measureText(text).width + 8, height: 15 };
+                return entry;
+            });
+            arrangeDrawingLabels(labelled).forEach(({ shapes, tag }) => {
+                paintDrawingShapes(ctx, shapes);
+                if (!tag) return;
+                ctx.save();
+                ctx.font = 'bold 9px Inter, sans-serif';
+                ctx.fillStyle = 'rgba(15,23,42,.88)';
+                ctx.fillRect(tag.x, tag.y, tag.width, tag.height);
+                ctx.fillStyle = '#CBD5E1';
+                ctx.fillText(tag.text, tag.x + 4, tag.y + 11);
+                ctx.restore();
+            });
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
             if (selected) drawDrawingSelection(ctx, shownDrawing(selected));
             if (state.isDrawing && state.currentPath) drawSingleItem(ctx, isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath);

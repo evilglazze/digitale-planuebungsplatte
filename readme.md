@@ -36,6 +36,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - fixierbarer Kartenausschnitt
 - Planquadrate A1–H8
 - Ebenen (Fahrzeuge, Leitungen, Beschriftungen usw.) im eigenen Fenster ein- und ausblendbar
+- Beschriftungen weichen auf der 2D-Karte einander aus, statt sich zu überdecken
 
 ### Taktische Zeichen und Zeichnungen
 - Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren

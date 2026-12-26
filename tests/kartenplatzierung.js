@@ -1355,6 +1355,91 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Beschriftungen weichen einander aus. Gemessen wird an den Kanten im Browser, nicht an der Rechnung der Anwendung.
+async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ORT = [50.9255, 6.9455];
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1280, height: 850 }, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Beschriftungen: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Dicht', { viewport: { width: 834, height: 1100 }, hasTouch: true, isMobile: true });
+  // Überdeckungen sichtbarer Beschriftungen untereinander und mit fremden, ungedrehten Symbolen; dazu Anzahl und Plätze
+  const messe = seite => seite.evaluate(() => {
+    const marken = [...document.querySelectorAll('#tokens-layer .token-texts')].filter(t => getComputedStyle(t).visibility !== 'hidden' && t.offsetHeight).map(t => {
+      const teile = [...t.children].filter(k => getComputedStyle(k).visibility !== 'hidden').map(k => k.getBoundingClientRect());
+      return { uid: t.parentElement.dataset.uid, l: Math.min(...teile.map(r => r.left)), r: Math.max(...teile.map(r => r.right)), o: Math.min(...teile.map(r => r.top)), u: Math.max(...teile.map(r => r.bottom)) };
+    });
+    const platte = document.getElementById('drawing-canvas').getBoundingClientRect(), fest = drawingLabelRects.map(d => { const o = L.DomUtil.getPosition(document.getElementById('drawing-canvas')); return { l: d.x - o.x + platte.left, r: d.x - o.x + d.width + platte.left, o: d.y - o.y + platte.top, u: d.y - o.y + d.height + platte.top }; });
+    const symbole = [...document.querySelectorAll('#tokens-layer .tactical-token')].filter(e => !Number(e.dataset.rotation) && !e.classList.contains('as-outline')).map(e => { const r = e.querySelector('.token-box').getBoundingClientRect(); return { uid: e.dataset.uid, l: r.left + 5, r: r.right - 5, o: r.top + 5, u: r.bottom - 5 }; });
+    const trifft = (a, b) => a.l < b.r - .5 && b.l < a.r - .5 && a.o < b.u - .5 && b.o < a.u - .5;
+    let paare = 0, zeichnung = 0, aufSymbol = 0;
+    marken.forEach((a, i) => { marken.slice(i + 1).forEach(b => { if (trifft(a, b)) paare++; }); fest.forEach(b => { if (trifft(a, b)) zeichnung++; }); symbole.forEach(b => { if (a.uid !== b.uid && trifft(a, b)) aufSymbol++; }); });
+    return { sichtbar: marken.length, paare, zeichnung, aufSymbol, wer: marken.map(m => m.uid).sort().join(), platz: marken.map(m => `${m.uid}:${Math.round(m.l)},${Math.round(m.o)}`).sort().join(' ') };
+  });
+  const kurz = m => [m.sichtbar, m.paare, m.zeichnung, m.aufSymbol].join('/');
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 18, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
+    const o = (x, y) => ({ lat: lat + y / 111195, lng: lng + x / 70080 }), art = ['hlf20', 'trupp', 'vollbrand', 'ohydrant', 'dlk', 'einsatzleiter', 'vermisst', 'tlf3000'];
+    state.tokens = Array.from({ length: 40 }, (_, i) => ({ uid: `z${String(i).padStart(2, '0')}`, symbolId: art[i % 8], label: `Zeichen ${i}`, note: i % 5 ? '' : 'Innenangriff 1. OG', ...o((i % 8) * 20 - 70, Math.floor(i / 8) * 18 - 36), rotation: i % 8 === 0 ? i * 9 : 0, scale: 1, hidden: false, ownerRole: 'student', revealMode: 'manual' }));
+    const l = (id, type, a, b) => ({ id, type, color: '#3B82F6', points: [o(...a), o(...b)], ownerRole: 'trainer', ownerName: 'Übungsleitung' });
+    state.drawings = [l('s1', 'hose_b', [-60, 45], [60, 45]), l('s2', 'hose_c', [-60, 46], [60, 46]), { id: 'n1', type: 'note', color: '#F59E0B', ...o(0, -62), text: 'Sammelstelle', ownerRole: 'trainer', ownerName: 'Übungsleitung' }];
+    renderAllTokens(); redrawCanvas(); broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
+  }, ORT);
+  await tn.waitForFunction(() => state.tokens.length === 40);
+  await tn.evaluate(([lat, lng]) => state.map.setView([lat, lng], 18, { animate: false }), ORT);
+  await ul.waitForTimeout(600);
+  if (bild) await ul.screenshot({ path: `${bild}/beschriftung.png` });
+  const dicht = await messe(ul);
+  erg.dicht = kurz(dicht); erg.tn = kurz(await messe(tn));
+  // Vergleich: ohne Ausweichen
+  erg.vorher = await ul.evaluate(() => { const alle = [...document.querySelectorAll('#tokens-layer .token-texts')], r = alle.map(t => { t.style.translate = ''; t.classList.remove('is-away', 'note-away'); return t.getBoundingClientRect(); }); let n = 0; r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) n++; })); return n; });
+  erg.dauer = await ul.evaluate(() => { const zeiten = Array.from({ length: 15 }, () => { renderAllTokens(); const t = performance.now(); placeTokenLabels(); return performance.now() - t; }).sort((a, b) => a - b); return Math.round(zeiten[7] * 10) / 10; });
+  // Zurückgetretenes erscheint beim Auswählen und beim Heranzoomen
+  const weg = await ul.evaluate(() => state.tokens.map(t => t.uid).find(uid => document.querySelector(`#tokens-layer [data-uid="${uid}"] .is-away`)));
+  await ul.evaluate(uid => selectToken(uid), weg); await ul.waitForTimeout(250);
+  const gewaehlt = await messe(ul);
+  erg.auswahl = [!!weg, !dicht.wer.includes(weg), gewaehlt.wer.includes(weg), gewaehlt.paare];
+  await ul.evaluate(() => { selectToken(null); state.map.setZoom(20, { animate: false }); }); await ul.waitForTimeout(500);
+  const nah = await messe(ul); erg.nah = kurz(nah);
+  if (bild) await ul.screenshot({ path: `${bild}/beschriftung_nah.png` });
+  await ul.evaluate(() => state.map.setZoom(18, { animate: false })); await ul.waitForTimeout(500);
+  erg.wiederGleich = (await messe(ul)).platz === dicht.platz;
+  // Verschieben der Karte ändert nichts an den Plätzen
+  const plaetze = seite => seite.evaluate(() => [...document.querySelectorAll('#tokens-layer .token-texts')].map(t => `${t.style.translate}|${t.className}`).join());
+  const vorSchub = await plaetze(ul); await ul.evaluate(() => state.map.panBy([37, 23], { animate: false })); await ul.waitForTimeout(400);
+  erg.schub = await plaetze(ul) === vorSchub; await ul.evaluate(() => state.map.panBy([-37, -23], { animate: false })); await ul.waitForTimeout(300);
+  // Beim Ziehen springt keine andere Beschriftung, auch wenn eine Zeichenliste eintrifft; danach ist wieder alles frei
+  const andere = () => ul.evaluate(() => [...document.querySelectorAll('#tokens-layer .tactical-token')].filter(e => e.dataset.uid !== 'z01').map(e => { const t = e.querySelector('.token-texts'), r = t.getBoundingClientRect(); return `${e.dataset.uid}:${t.classList.contains('is-away') ? '-' : `${Math.round(r.left)},${Math.round(r.top)}`}`; }).sort().join(' '));
+  const griff = await ul.evaluate(() => { const r = document.querySelector('#tokens-layer [data-uid="z01"] .token-box').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await ul.mouse.move(...griff); await ul.mouse.down(); await ul.waitForTimeout(250); const vorZug = await andere();
+  await ul.mouse.move(griff[0] + 60, griff[1] + 45, { steps: 8 }); await ul.waitForTimeout(250); const imZug = await andere();
+  await ul.evaluate(() => renderAllTokens()); await ul.waitForTimeout(250); const nachListe = await andere();
+  await ul.mouse.up(); await ul.mouse.move(600, 740); await ul.waitForTimeout(500);
+  erg.ziehen = [vorZug === imZug, imZug === nachListe, kurz(await messe(ul)).split('/').slice(1).join('/')];
+  await tn.waitForTimeout(400); erg.tnDanach = kurz(await messe(tn)).split('/').slice(1).join('/');
+  // „gesetzt von …“ tritt zurück, erscheint an der ausgewählten Zeichnung aber wieder; die zweite Länge an derselben Stelle ebenso
+  erg.vermerk = await ul.evaluate(() => { selectToken(null); const lies = () => creatorTags.map(t => `${t.id}${t.shown ? '+' : '-'}`).join(' '); redrawCanvas(); const ohne = lies(); state.selectedDrawingId = 's2'; redrawCanvas(); const mit = lies(); state.selectedDrawingId = null; redrawCanvas(); return [ohne, mit, drawingLabelRects.length]; });
+  // Lagebild: alles sichtbar und unter dem Symbol, danach wie zuvor
+  await ul.waitForTimeout(300); const vorBild = (await messe(ul)).platz;
+  erg.lagebild = await ul.evaluate(async () => { const echt = window.html2canvas; let n = null;
+    window.html2canvas = (ziel, wahl) => echt(ziel, { ...wahl, onclone: doc => { wahl.onclone(doc); const t = [...doc.querySelectorAll('#tokens-layer .token-texts')]; n = [t.length, t.filter(x => x.style.translate || doc.defaultView.getComputedStyle(x).visibility === 'hidden').length]; } });
+    try { await window.Debriefing.renderBoardImage({ scale: 1 }); } finally { window.html2canvas = echt; } return n; });
+  await ul.waitForTimeout(400); erg.nachBild = (await messe(ul)).platz === vorBild;
+  // 3D unverändert unter dem Symbol, zurück in 2D wieder frei
+  await ul.evaluate(() => document.getElementById('btn-map-view-3d').click()); await ul.waitForTimeout(1500);
+  erg.drei = await ul.evaluate(() => [...document.querySelectorAll('#map-3d .token-texts')].filter(t => t.style.translate || t.classList.contains('is-away')).length);
+  await ul.evaluate(() => document.getElementById('btn-map-view-2d').click()); await ul.waitForTimeout(700); erg.zurueck2d = kurz(await messe(ul)).split('/').slice(1).join('/');
+  // Antippen am Tablet: Eine zurückgetretene Beschriftung erscheint
+  const tnWeg = await tn.evaluate(() => { const e = [...document.querySelectorAll('#tokens-layer .tactical-token')].find(n => { const r = n.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return n.querySelector('.is-away') && document.elementFromPoint(x, y)?.closest('.tactical-token') === n; }); if (!e) return null; const r = e.getBoundingClientRect(); return [e.dataset.uid, r.left + r.width / 2, r.top + r.height / 2]; });
+  if (tnWeg) { await tn.touchscreen.tap(tnWeg[1], tnWeg[2]); await tn.waitForTimeout(500); erg.tippen = (await messe(tn)).wer.includes(tnWeg[0]); }
+  await Promise.all([ul, tn].map(s => s.context().close()));
+  return erg;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -1737,12 +1822,14 @@ async function hauptprogramm() {
       const map = { haupt: state.map, '3d': state.map3d, editor: state.missionDraft.editorMap, pruefen: state.missionDraft.reviewMap }[art];
       const flaeche = document.getElementById({ haupt: 'map', '3d': 'map-3d', editor: 'nm-editor-map', pruefen: 'nm-review-map' }[art]), r = flaeche.getBoundingClientRect();
       const punkt = o => { const p = art === '3d' ? map.project([o.lng, o.lat]) : map.latLngToContainerPoint([o.lat, o.lng]); return [r.left + p.x, r.top + p.y]; };
+      // Wohin eine Beschriftung auf der Hauptkarte ausweicht, gehört nicht zum Aussehen (K-120).
+      const ohnePlatz = e => { const k = e.cloneNode(true); resetLabelPlaces(k); return k.innerHTML.replace(/\s+/g, ' '); };
       const wurzel = art === 'haupt' ? document.getElementById('tokens-layer') : flaeche, ab = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       const knoten = state.tokens.map(t => wurzel.querySelector(`.tactical-token[data-uid="${t.uid}"]`)), mitte = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
       const zeichnungen = art === 'haupt' ? null : [...flaeche.querySelectorAll('#map3d-drawings-overlay > g, .map-drawings-layer > g')];
       const versatz = zeichnungen?.map((g, i) => { const d = state.drawings[i], e = g.querySelector(DRAWING_ZONES[d.type] ? 'circle' : d.type === 'note' ? 'rect' : 'path'); if (!e) return 999; const m = e.getScreenCTM(); if (DRAWING_ZONES[d.type]) return ab(mitte(e), punkt(d.points[0])); const q = d.type === 'note' ? { x: Number(e.getAttribute('x')) + 4, y: Number(e.getAttribute('y')) + 16 } : e.getPointAtLength(0); return ab([m.a * q.x + m.e, m.d * q.y + m.f], punkt(d.type === 'note' ? d : d.points[0])); });
       return {
-        aussehen: knoten.map(e => e && [e.innerHTML.replace(/\s+/g, ' '), e.offsetWidth, e.offsetHeight, e.querySelector('.token-box > *')?.getBoundingClientRect().width > 20, e.classList.contains('hidden-fog-trainer'), e.style.transform].join('|')),
+        aussehen: knoten.map(e => e && [ohnePlatz(e), e.offsetWidth, e.offsetHeight, e.querySelector('.token-box > *')?.getBoundingClientRect().width > 20, e.classList.contains('hidden-fog-trainer'), e.style.transform].join('|')),
         zeichen: Math.max(...knoten.map((e, i) => e ? ab(mitte(e.querySelector('.token-box')), punkt(state.tokens[i])) : 999)),
         zeichnungen: versatz && Math.max(...versatz), anzahl: zeichnungen?.length,
         formen: zeichnungen?.map(g => [...g.children].map(e => [e.tagName, e.getAttribute('stroke'), e.getAttribute('stroke-width'), e.getAttribute('stroke-dasharray'), e.textContent].join(',')).join(';')).join('|')
@@ -1896,6 +1983,10 @@ async function hauptprogramm() {
     pruefung('K-117', 'Ausgeblendetes lässt sich nicht auswählen, treffen oder anschließen; Aufstellen, Zeichnen, Rückgängig und Aufdecken blenden die Ebene wieder ein; Rückfrage vor dem Leeren', !es.abbruch && !es.auswahl[0] && !es.auswahl[1] && es.einrasten === ',hyd' && es.leitung[0] === 'b' && es.leitung[1] === '' && !es.leitung[2] && es.zurueck.join('|') === 'hoses,vehicles|hoses|hoses|' && es.aufdecken.join('|') === 'hazards,units|units||true' && es.annaeherung && es.rueckfrage && es.nichtGeleert === 6, es.abbruch || es);
     pruefung('K-118', 'Ebenen gelten auch in 3D; der Knopf ist in allen Breiten, im Präsentationsmodus, auf der topografischen Karte und für Beobachtende frei erreichbar', !es.abbruch && es.drei[0].startsWith('brand,el,fz,geheim,hyd,trupp|') && es.drei[1].startsWith('brand,el,geheim,hyd,trupp|') && Number(es.drei[2].split('|')[1]) === Number(es.drei[1].split('|')[1]) - 2 && es.drei[3].endsWith('|0') && es.frei.length === 9 && es.frei.every(Boolean), es.abbruch || es);
     pruefung('K-119', 'Ergänzen andere etwas in einer ausgeblendeten Ebene, pulsiert ein Punkt am Knopf und an der Ebene, bis sie eingeblendet oder das Neue gelöscht ist; der Filter bleibt', !es.abbruch && es.neues.join(' ') === 'false//hoses+vehicles true/hoses/hoses+vehicles true/hoses/hoses+vehicles false// false//hoses+vehicles true/vehicles+hoses/hoses+vehicles true/vehicles/vehicles false//hoses', es.abbruch || es.neues);
+    const bs = await beschriftungen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-120', '40 Zeichen auf engem Raum: Keine zwei sichtbaren Beschriftungen überdecken sich, auch nicht mit Leitungslängen, Notizen und fremden Symbolen; herangezoomt sind alle da', !bs.abbruch && bs.vorher >= 20 && [bs.dicht, bs.tn].every(w => /^([1-9]\d+)\/0\/0\/0$/.test(w)) && bs.nah === '40/0/0/0' && bs.wiederGleich && bs.schub && bs.dauer < 60, bs.abbruch || bs);
+    pruefung('K-121', 'Beim Ziehen bleiben alle anderen Beschriftungen stehen, danach ist wieder alles frei; Zurückgetretenes erscheint beim Auswählen und Antippen', !bs.abbruch && bs.ziehen.join() === 'true,true,0/0/0' && bs.tnDanach === '0/0/0' && bs.auswahl.join() === 'true,true,true,0' && bs.tippen === true, bs.abbruch || bs);
+    pruefung('K-122', 'Lagebild und 3D zeigen alle Beschriftungen unter dem Symbol; doppelte Leitungslängen und „gesetzt von …“ treten zurück, bis die Zeichnung ausgewählt ist', !bs.abbruch && bs.lagebild.join() === '40,0' && bs.nachBild && bs.drei === 0 && bs.zurueck2d === '0/0/0' && bs.vermerk[0].includes('s2-') && bs.vermerk[1].includes('s2+'), bs.abbruch || bs);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);

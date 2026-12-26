@@ -90,12 +90,13 @@ function updateLayerControl() {
     document.querySelectorAll('#map-layers-panel input').forEach(input => { input.checked = !hiddenLayers.has(input.dataset.layer); input.parentElement.classList.toggle('layers-news', news.has(input.dataset.layer)); });
     document.getElementById('btn-map-layers-all').disabled = !count;
 }
-// Lagebilder für Export und Debriefing enthalten immer alles. Liefert die Funktion zum Zurücksetzen.
+// Lagebilder für Export und Debriefing enthalten immer alles, auch Beschriftungen, die sonst zurücktreten (label_placement.js). Liefert die Funktion zum Zurücksetzen.
 function showAllLayersForCapture() {
-    if (!hiddenLayers.size) return () => {};
+    // Ohne ausgeblendete Ebenen genügt die Zeichenfläche. Die Zeichen setzt resetLabelPlaces() nur in der Kopie für das Bild zurück, damit nichts flackert.
+    const paint = hiddenLayers.size ? paintLayers : redrawCanvas;
     layerCapture = true;
-    paintLayers();
-    return () => { layerCapture = false; paintLayers(); };
+    paint();
+    return () => { layerCapture = false; paint(); placeLabelsNextFrame(); };
 }
 // Zusatz für Rückfragen vor dem Löschen, wenn davon auch Ausgeblendetes betroffen ist.
 function hiddenLayersNote() { return hiddenLayers.size ? ' Das gilt auch für ausgeblendete Ebenen.' : ''; }

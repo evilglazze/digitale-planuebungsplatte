@@ -1,6 +1,6 @@
 # Plan: Ebenen ein- und ausblenden
 
-Stand: 26.12.2026. Status: Etappe A umgesetzt (`public/layers.js`, K-116 bis K-118), manuell getestet und bestätigt. Etappe B noch nicht freigegeben.
+Stand: 26.12.2026. Status: Etappe A umgesetzt (`public/layers.js`, K-116 bis K-118), manuell getestet und bestätigt. Etappe B umgesetzt (`public/label_placement.js`, K-120 bis K-122), manueller Test steht aus. Zusätzlich zum Plan stehen Beschriftungen auch nach der Seite versetzt unter oder über dem Symbol; bei wenig Platz entfällt zuerst die Notiz. „gesetzt von …“ und sich überdeckende Leitungslängen treten ebenfalls zurück.
 
 ## Ziel
 

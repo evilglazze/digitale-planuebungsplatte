@@ -244,6 +244,7 @@ function prepareBoardClone(doc){
  const board=doc.getElementById('board-container'),keep=new Set(['map','map-3d','tactical-grid-overlay','drawing-canvas','home-station-overlay','tokens-layer']);if(!board)return;
  [...board.children].forEach(el=>{if(!keep.has(el.id))el.style.setProperty('display','none','important');});
  hideMapLayersInClone(board);
+ resetLabelPlaces(board);
  [board,doc.getElementById('map'),doc.getElementById('map-3d')].forEach(el=>el?.style.setProperty('background','transparent','important'));
 }
 function drawBoardCaption(canvas,scale){

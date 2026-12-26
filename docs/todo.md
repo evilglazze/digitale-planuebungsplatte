@@ -94,7 +94,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Rückgängig, Zeichnungen bearbeiten, Schläuche mit Kupplungen, Erkundungsradius und Kachelnachladen als Release 0.14 vorbereitet (`v0.14`)
 - [x] Ebenen ein- und ausblenden (Plan: `docs/plan-ebenen.md`, Etappe A; K-116 bis K-118); manuell getestet und bestätigt
 - [x] Hinweispunkt am Knopf „Ebenen“, wenn andere in einer ausgeblendeten Ebene etwas ergänzen (K-119); manuell getestet und bestätigt
-- [ ] Beschriftungen ohne Überdeckung (Etappe B)
+- [x] Beschriftungen ohne Überdeckung (Etappe B in `docs/plan-ebenen.md`, K-120 bis K-122); manueller Test steht aus
 
 ## 2. Schrittweise Modernisierung (Option B)
 
