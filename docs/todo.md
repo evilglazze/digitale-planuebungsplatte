@@ -9,7 +9,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.12 | Drehgriff, Platzbedarf der Drehleiter, fester Kartenausschnitt im Debriefing | Umgesetzt und getestet, als `v0.12` vorbereitet |
 | Release 0.13 | Leiterpark der Drehleiter ausfahren und schwenken | Umgesetzt und getestet, als `v0.13` vorbereitet |
 | Release 0.14 | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen, Erkundungsradius je Element, einzelne Kachel nachladen | Umgesetzt und getestet, als `v0.14` vorbereitet |
-| 0.15 Ausfallsicherheit | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern | Schützt vor dem Verlust einer Übung |
+| Release 0.15 | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern, fehlerhafte Daten beenden den Server nicht mehr | Umgesetzt und getestet, als `v0.15` vorbereitet |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Ebenen ein- und ausblenden, `Quick-Start.html` klären, Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
@@ -103,6 +103,8 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 ## 3. Weitere offene Punkte
 
 - [x] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C; Plan: `docs/plan-ausfallsicherheit.md`, Etappe B; N-22, N-23, N-40 bis N-42, P-21, P-22, K-114, K-115); manuell getestet und bestätigt
+- [x] Beschädigte Daten oder unverständliche Nachrichten eines Geräts beenden den Server nicht mehr (S-61)
+- [x] Ausfallsicherheit als Release 0.15 vorbereitet (`v0.15`)
 - [ ] `Quick-Start.html` aktualisieren oder entfernen (veraltete Einzeldatei-Kopie)
 
 ## Mögliche Weiterentwicklungen
