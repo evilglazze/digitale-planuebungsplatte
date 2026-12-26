@@ -1530,7 +1530,9 @@ async function hauptprogramm() {
     pruefung('K-30', 'Teilnehmer arbeitet ohne Verbindung weiter: alles kommt genau einmal an', nachher.every(Boolean), nachher);
     // Übungsleitung ersetzt die Lage ohne Verbindung: Das gilt danach für alle, alte Zeichen kehren nicht zurück
     await trennen(ul); await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await zeichen('g6', 0, 0); await verbunden(ul);
-    const geleert = await Promise.all([ul, tn, spaet].map(s => s.evaluate(() => state.tokens.map(t => t.uid).join())));
+    const inhalt = () => Promise.all([ul, tn, spaet].map(s => s.evaluate(() => state.tokens.map(t => t.uid).join())));
+    for (let i = 0; i < 40 && !(await inhalt()).every(x => x === 'g6'); i++) await pause(250);
+    await ruhe(); const geleert = await inhalt();
     pruefung('K-31', 'Übungsleitung leert die Platte ohne Verbindung: gilt danach in allen Fenstern', geleert.every(x => x === 'g6'), geleert);
     pruefung('K-28', 'Alle eigenen Änderungen sind vom Server bestätigt', (await Promise.all([ul, tn].map(s => s.evaluate(() => typeof unconfirmedTokenPackets === 'undefined' ? -1 : unconfirmedTokenPackets.size)))).every(n => n === 0), '');
     await spaet.close();
