@@ -1244,6 +1244,8 @@ function confirmTrainerJournal(session, seq) {
 wss.on('connection', (ws, req) => {
   ws.meta = null;
   ws.on('pong', () => { ws.unansweredPings = 0; });
+  // Beschädigte oder übergroße Daten: nur diese Verbindung endet. Ohne diese Behandlung beendet Node den ganzen Server.
+  ws.on('error', error => writeServerLog({ level: 'warn', category: 'connection', message: `Verbindung wegen fehlerhafter Daten getrennt: ${error.message}`, sessionCode: ws.meta?.sessionCode }));
   ws.isLocal = isLocalRequest(req);
   function notifyParticipantObserverSubscription(session, subscription, active) {
     if(!session||!subscription)return false;
@@ -1263,7 +1265,7 @@ wss.on('connection', (ws, req) => {
     session.observerStateSubscriptions.delete(observerId);
     return true;
   }
-  ws.on('message', raw => {
+  const handleMessage = raw => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     ws.unansweredPings = 0;
@@ -1608,6 +1610,14 @@ wss.on('connection', (ws, req) => {
       if (!outgoing) continue;
       logSyncDiagnostic('SERVER_SEND',session,client,outgoing,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});
       send(client,{ kind: 'SYNC', packet: outgoing, seq: client.meta?.role === 'trainer' ? trainerSeq : undefined });
+    }
+  };
+  // Eine Nachricht, die sich nicht verarbeiten lässt, darf den Server nicht beenden: Der Browser sendet sie nach jeder Wiederverbindung erneut.
+  ws.on('message', raw => {
+    try { handleMessage(raw); }
+    catch (error) {
+      console.error('[NACHRICHT] Verarbeitung fehlgeschlagen:', error);
+      writeServerLog({ level: 'error', category: 'connection', message: `Nachricht konnte nicht verarbeitet werden: ${String(error.stack || error).slice(0, 600)}`, sessionCode: ws.meta?.sessionCode });
     }
   });
   ws.on('close', () => {

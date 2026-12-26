@@ -209,6 +209,11 @@ async function neustartPruefungen() {
     fs.rmSync(d2, { recursive: true }); let geheilt = false; for (let i = 0; i < 40 && !geheilt; i++) { await pause(100); try { geheilt = lesen(d2).session.tokens[0][1].label === 'Weiter'; } catch (_) {} }
     pruefung('S-59', '–', 'Lässt sich nicht speichern, läuft die Übung weiter, die Übungsleitung erfährt es einmal, danach wird wieder gespeichert', !!laeuft && einmal === 1 && tnSieht === 0 && geheilt, JSON.stringify([!!laeuft, einmal, tnSieht, geheilt]));
     pruefung('S-60', '–', 'Ein versehentlich doppelt gestarteter Server beendet sich, ohne die gespeicherte Übung anzufassen', !zweiterLief && fs.readFileSync(datei, 'utf8').length === stand.length && lesen(datei).session.tokens.length === 2, JSON.stringify([zweiterLief]));
+    // Beschädigter Datenrahmen: Nur diese Verbindung endet, der Server und alle anderen laufen weiter.
+    u2.roh(null); t2.paket('TOKENS_SYNC', { changed: [null], removed: null }); await pause(200); const trotzUnsinn = u2.ws.readyState === WebSocket.OPEN && t2.ws.readyState === WebSocket.OPEN;
+    const zu = new Promise(ok => t2.ws.once('close', () => ok(true))); t2.ws.on('error', () => {}); t2.ws._socket.write(Buffer.from([0xff, 0xff, 1, 2, 3, 4, 5, 6]));
+    const getrennt = await Promise.race([zu, pause(3000).then(() => false)]); await pause(300); const wieder = await neu('TN-2b', 'n_tn2').then(c => c.beitreten(s2.sessionCode, 'student', 'N-TN')).catch(() => null);
+    pruefung('S-61', '–', 'Unverständliche Nachrichten beenden den Server nicht, beschädigte Daten trennen nur das betroffene Gerät, der Server läuft weiter und das Gerät kann wieder beitreten', trotzUnsinn && getrennt && srv.proc.exitCode === null && u2.ws.readyState === WebSocket.OPEN && wieder?.kind === 'JOIN_ACK', JSON.stringify([getrennt, srv.proc.exitCode, wieder?.kind]));
   } finally {
     offen.forEach(c => c.abbrechen()); srv.proc.kill('SIGKILL'); await pause(200); fs.rmSync(tmp, { recursive: true, force: true });
   }
