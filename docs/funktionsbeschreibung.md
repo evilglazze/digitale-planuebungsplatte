@@ -22,8 +22,6 @@ Sie überträgt das klassische analoge Planübungskonzept (Lagekarte, Modellfahr
    - Teilnehmende treten über ihren Browser mit eindeutigem **Benutzernamen** und **Übungscode** bei.
 2. **Ein-PC- / Beamer-Betrieb:**
    - Übungsleitung und zusätzliche Teilnehmer- oder Observer-Fenster laufen parallel auf demselben Rechner (über `http://localhost:8080` bzw. die Schaltfläche **Teilnehmer beobachten**).
-3. **Einzeldatei-Variante (Quick-Start):**
-   - Mit `Quick-Start.html` existiert eine eigenständige Einzeldatei-Variante auf älterem Stand.
 
 **Internetverbindung:** Karten, Kartentechnik und Gestaltung werden online geladen. Fällt während einer Übung nur der Kartenserver aus, bleiben Zeichen, Zeichnungen und Positionen erhalten.
 

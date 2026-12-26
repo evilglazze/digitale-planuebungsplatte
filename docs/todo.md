@@ -11,7 +11,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.14 | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen, Erkundungsradius je Element, einzelne Kachel nachladen | Umgesetzt und getestet, als `v0.14` vorbereitet |
 | Release 0.15 | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern, fehlerhafte Daten beenden den Server nicht mehr | Umgesetzt und getestet, als `v0.15` vorbereitet |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
-| 1.0 | Ebenen ein- und ausblenden, `Quick-Start.html` klären, Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
+| 1.0 | Ebenen ein- und ausblenden (Plan: `docs/plan-ebenen.md`), Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
 
 ## 0. Voraussetzung
@@ -92,7 +92,8 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Zeichnungen nachträglich bearbeiten (verschieben, Punkte, Knicke, Radius, Notiztext, Leitungsenden), Schläuche mit Kupplungen im Abstand der Schlauchlängen (K-103 bis K-106); manuell getestet und bestätigt
 - [x] Rückgängig auch für Zeichen (aufstellen, verschieben, drehen, löschen), gemeinsam mit Zeichnungen, auch in 3D (K-99 bis K-102, P-20, N-39); manuell getestet und bestätigt
 - [x] Rückgängig, Zeichnungen bearbeiten, Schläuche mit Kupplungen, Erkundungsradius und Kachelnachladen als Release 0.14 vorbereitet (`v0.14`)
-- [ ] Ebenen ein- und ausblenden, Beschriftungen ohne Überdeckung
+- [ ] Ebenen ein- und ausblenden (Plan: `docs/plan-ebenen.md`, Etappe A)
+- [ ] Beschriftungen ohne Überdeckung (Etappe B)
 
 ## 2. Schrittweise Modernisierung (Option B)
 
@@ -105,7 +106,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Verdeckte Zeichen serverseitig ausfiltern, damit sie Teilnehmende nicht erreichen (Stufe C; Plan: `docs/plan-ausfallsicherheit.md`, Etappe B; N-22, N-23, N-40 bis N-42, P-21, P-22, K-114, K-115); manuell getestet und bestätigt
 - [x] Beschädigte Daten oder unverständliche Nachrichten eines Geräts beenden den Server nicht mehr (S-61)
 - [x] Ausfallsicherheit als Release 0.15 vorbereitet (`v0.15`)
-- [ ] `Quick-Start.html` aktualisieren oder entfernen (veraltete Einzeldatei-Kopie)
+- [x] Schnellstartanleitung `Quick-Start.html` aktualisiert (Bilder, Internetverbindung, Übung fortsetzen, Aktualisieren), alte Einzeldateiversion `legacy/` entfernt
 
 ## Mögliche Weiterentwicklungen
 

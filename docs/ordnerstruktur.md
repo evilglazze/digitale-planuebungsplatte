@@ -26,8 +26,6 @@ Digitale Planübungsplatte/
 │   │   ├── bilder/                     # Bildschirmansichten aus dem Beispielszenario
 │   │   └── pdf-erzeugen.js             # Erzeugt public/Benutzerhandbuch … .pdf (Playwright + pdfunite)
 │   └── ordnerstruktur.md               # Diese Übersicht
-├── legacy/                             # Archivierte frühere Entwicklungsstände
-│   └── V20-original.html               # Ursprüngliche Einzeldatei-Basisversion
 ├── node_modules/                       # Installierte Node.js-Abhängigkeiten (z. B. WebSocket-Bibliothek ws)
 ├── public/                             # Web-Frontend, JavaScript-Module & Anwenderhilfen
 │   ├── Benutzerhandbuch Digitale Planübungsplatte.pdf  # Erzeugt aus docs/handbuch/
@@ -62,7 +60,7 @@ Digitale Planübungsplatte/
 ├── LICENSE                             # Lizenzbedingungen (CC BY-NC-SA 4.0)
 ├── package.json                        # Projektmetadaten, Startskripte und Abhängigkeiten
 ├── package-lock.json                   # Exakte Versionssperre der Node.js-Pakete
-├── Quick-Start.html                    # Eigenständige Offline-/Schnellstart-Anleitung
+├── Quick-Start.html                    # Schnellstartanleitung (Installation, Start, Beitritt, Fehlersuche)
 ├── readme.md                           # Projektbeschreibung für GitHub & Einstieg
 ├── start-linux.sh                      # Startskript für Linux (inkl. Node-/Dependency-Prüfung)
 ├── start-macos.command                 # Startskript für macOS
@@ -77,7 +75,7 @@ Digitale Planübungsplatte/
 Im obersten Verzeichnis liegen die Startskripte, Paketdefinitionen und Einstiegsdokumente:
 * **`start-windows.cmd` / `start-linux.sh` / `start-macos.command`:** Betriebssystemspezifische Startskripte, die die Node.js-Umgebung prüfen und den Server starten.
 * **`package.json` & `package-lock.json`:** Definieren die Projektkonfiguration (`npm start`) und die benötigte WebSocket-Abhängigkeit (`ws`).
-* **`Quick-Start.html`:** Eigenständige Einzeldatei-Variante für den schnellen Offline-Einsatz ohne lokalen Server.
+* **`Quick-Start.html`:** Schnellstartanleitung: Installation, Serverstart, Ansichten, Beitritt, Netzwerk und Fehlersuche. Bilder sind eingebettet, sie lässt sich ohne laufenden Server öffnen.
 * **`readme.md` & `LICENSE`:** Überblick über Funktionsumfang, Installation und die *CC BY-NC-SA 4.0*-Lizenz.
 * **`CLAUDE.md` & `docs/`:** Arbeitsanweisungen für Claude Code sowie Entwickler-Dokumentation (Funktionsbeschreibung, Ordnerstruktur).
 
@@ -110,7 +108,6 @@ Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
 * **`sessions/` & `logs/`:** Laufende Übungen (`<CODE>/uebung.json`, 24 Stunden nach der letzten Änderung gelöscht) und sitzungsspezifische Uploads (z. B. `LOCAL/images/`) sowie rotierende Server-Diagnoseprotokolle.
 * **Hinweis:** `debriefings/`, `logs/` und `sessions/` sind nicht im Repository enthalten, sondern werden vom Server beim Start bzw. bei Bedarf angelegt.
 
-### 5. `Support/`, `legacy/` & `node_modules/`
+### 5. `Support/` & `node_modules/`
 * **`Support/`:** Enthält die technische Dokumentation (`Technische Dokumentation Digitale Planübungsplatte.html`), die Installationsanleitung (`Installationsanleitung Digitale Planübungsplatte.pdf`) sowie unter `feuerwehr_fahrzeuge_svg/` alle einzelnen Fahrzeug-SVGs als Vorlagen. Alle Dateien sind nach der Fahrzeugtyp-ID der App benannt (z. B. `tlf.svg` = TLF 3000/4000, `tlf1625.svg` = TLF 16/25). Die Draufsichten in `draufsicht/` sind die Vorlagen für `public/vehicle_top_views.js`.
-* **`legacy/`:** Bewahrt ältere Referenzstände (`V20-original.html`) zur Nachvollziehbarkeit auf.
 * **`node_modules/`:** Enthält die installierten Node.js-Pakete (insbesondere `ws` für WebSockets), sodass das Release-Archiv direkt ohne erneuten Download gestartet werden kann.

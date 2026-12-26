@@ -222,9 +222,8 @@ digitale-planuebungsplatte/
 │   ├── poi_features.js
 │   └── debriefing.js
 ├── server/                 # Node.js-Server
-├── api/                    # weitere Server-/API-Bestandteile
 ├── data/                   # Szenarien, Fahrzeugtypen, Bilder, Debriefings und Sitzungsdaten
-├── legacy/                 # ältere/originale Entwicklungsstände, falls enthalten
+├── Quick-Start.html        # Schnellstartanleitung
 ├── start-windows.cmd
 ├── start-linux.sh
 ├── start-macos.command
