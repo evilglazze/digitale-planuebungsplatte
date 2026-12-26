@@ -1,0 +1,15 @@
+Digitale Planübungsplatte
+CC BY-NC-SA 4.0, https://github.com/evilglazze/digitale-planuebungsplatte
+
+Mitgelieferte Bausteine
+Leaflet 1.9.4, BSD-2-Clause, https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE
+MapLibre GL JS 4.7.1, BSD-3-Clause, https://github.com/maplibre/maplibre-gl-js/blob/v4.7.1/LICENSE.txt
+MapLibre GL Leaflet 0.0.22, ISC, https://github.com/maplibre/maplibre-gl-leaflet/blob/main/LICENSE
+html2canvas 1.4.1, MIT, https://github.com/niklasvh/html2canvas/blob/v1.4.1/LICENSE
+Tailwind CSS, MIT, https://github.com/tailwindlabs/tailwindcss/blob/v3.4.17/LICENSE
+Lucide, ISC, https://github.com/lucide-icons/lucide/blob/main/LICENSE
+Schriften Barlow, Inter und JetBrains Mono, SIL Open Font License 1.1, https://openfontlicense.org
+
+Kartendaten
+basemap.de: © GeoBasis-DE / BKG (2026) CC BY 4.0
+OpenFreeMap: © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende

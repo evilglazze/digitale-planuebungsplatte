@@ -21,6 +21,9 @@ Digitale Planübungsplatte/
 │   └── vehicle-types.json              # Katalog der Fahrzeugtypen (inkl. Standardstärke & SVGs)
 ├── docs/                               # Entwickler-Dokumentation
 │   ├── funktionsbeschreibung.md        # Fachliche Funktionsbeschreibung
+│   ├── demo-website/                   # Werbeseite mit Demo ohne Server
+│   │   ├── bauen.js                    # Baut die fertige Website: node docs/demo-website/bauen.js <Zielordner>
+│   │   └── quelle/                     # Seiten, Bilder, IIS-Einstellungen, Demo-Schicht
 │   ├── handbuch/                       # Quelle des Benutzerhandbuchs (HTML, Bildschirmfotos, PDF-Skript)
 │   │   ├── Benutzerhandbuch.html
 │   │   ├── bilder/                     # Bildschirmansichten aus dem Beispielszenario

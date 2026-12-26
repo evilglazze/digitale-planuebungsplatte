@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Digitale Planübungsplatte: Führen üben, bevor es ernst wird</title>
+  <meta name="description" content="Planübungen der Feuerwehr im Browser: Die Übungsleitung alarmiert, die Teilnehmenden führen auf einer gemeinsamen Lagekarte. Kostenlos, mit Demo zum Ausprobieren.">
+  <meta property="og:title" content="Digitale Planübungsplatte">
+  <meta property="og:description" content="Führen üben, bevor es ernst wird. Mit Demo zum Ausprobieren.">
+  <!-- Suchmaschinen erst zulassen, wenn Impressum und Datenschutz ergänzt sind (diese Zeile dann entfernen) -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#b5121b">
+  <link rel="icon" href="bilder/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="schrift/halbschmal-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="seite.css">
+  <script src="seite.js" defer></script>
+</head>
+<body>
+  <a class="sprung" href="#abend">Zum Inhalt</a>
+  <header class="auftakt">
+    <div class="innen">
+      <div class="leiste">
+        <p class="marke"><img src="bilder/logo.svg" alt="" width="44" height="44">Digitale Planübungsplatte</p>
+        <a class="git" href="https://github.com/evilglazze/digitale-planuebungsplatte"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.530 15.590c.4.070.55-.17.55-.38v-1.490c-2.010.37-2.530-.49-2.690-.94-.09-.23-.48-.94-.82-1.130-.28-.15-.68-.52-.01-.53.63-.01 1.080.58 1.230.82.72 1.210 1.870.87 2.330.66.07-.52.28-.87.51-1.070-1.780-.2-3.640-.89-3.640-3.950 0-.87.31-1.590.82-2.150-.08-.2-.36-1.020.08-2.120 0 0 .67-.21 2.200.82a7.600 7.600 0 0 1 4 0c1.530-1.040 2.200-.82 2.200-.82.44 1.100.16 1.920.08 2.120.51.56.82 1.270.82 2.150 0 3.070-1.870 3.750-3.650 3.950.29.25.54.73.54 1.480v2.200c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>Projekt auf GitHub</a>
+      </div>
+      <h1>Führen üben, bevor es ernst wird.</h1>
+      <div class="vorspann">
+        <p>Planübungen im Browser: Die Übungsleitung alarmiert, die Teilnehmenden führen auf einer gemeinsamen Lagekarte, jeder am eigenen Gerät.</p>
+        <a class="knopf" href="demo.html">Demo öffnen</a>
+      </div>
+      <p class="probier" id="probier" hidden>Notebook und Tablet sind verbunden: Zieh am Notebook die Drehleiter weiter und schau aufs Tablet.</p>
+    </div>
+    <div class="buehne">
+      <div class="geraet notebook"><img src="bilder/leitung.jpg" width="1240" height="775" alt="Notebook der Übungsleitung: Lagekarte mit Brandwohnung, Drehleiter, Löschfahrzeug und einer verdeckten vermissten Person"></div>
+      <div class="geraet tablet"><img src="bilder/einsatzleiter.jpg" width="834" height="1100" alt="Tablet des Einsatzleiters: dieselbe Lage, die vermisste Person fehlt noch"></div>
+      <button type="button" class="knopf live" id="live" hidden>Hier live ausprobieren</button>
+    </div>
+  </header>
+
+  <main id="abend">
+    <section class="bild anfahrt">
+      <div class="innen">
+        <h2><time>19:02</time> Rauch über der Gartenstraße.</h2>
+        <p>Ein Übungsabend in Musterstadt. Mit dem Alarm bekommen alle Geräte Stichwort, Adresse und den ersten Blick aus der Kabine. Ab jetzt läuft die Zeit.</p>
+      </div>
+    </section>
+
+    <section class="tag gelb">
+      <div class="innen">
+        <div class="text">
+          <h2><time>19:06</time> Passt die Drehleiter da hin?</h2>
+          <p>Geübt wird auf echten Karten, auf Wunsch in eurem eigenen Ausrückebereich. Nah herangezoomt stehen Fahrzeuge maßstäblich auf der Straße.</p>
+          <p>Die Drehleiter zeigt, wie viel Platz sie zum Abstützen und Drehen braucht. Die Richtwerte stammen aus der HAUS-Regel von Jan Ole Unger und Nils Beneke.</p>
+        </div>
+        <img src="bilder/drehleiter.jpg" width="1200" height="900" loading="lazy" alt="Drehleiter von oben mit Platzbedarf und ausgefahrenem Leiterpark">
+      </div>
+    </section>
+
+    <section class="tag weiss">
+      <div class="innen um">
+        <div class="text">
+          <h2><time>19:11</time> Hinter dem Haus wartet noch etwas.</h2>
+          <p>Die Übungsleitung versteckt Gefahren und Personen auf der Karte. Sichtbar werden sie erst, wenn ein Trupp oder Fahrzeug nah genug heran ist.</p>
+          <p>Wer nicht erkundet, erfährt es nicht. So wie draußen.</p>
+        </div>
+        <div class="paar">
+          <figure><img src="bilder/verdeckt.jpg" width="700" height="700" loading="lazy" alt="Lagekarte ohne vermisste Person"><figcaption>vorher</figcaption></figure>
+          <figure><img src="bilder/aufgedeckt.jpg" width="700" height="700" loading="lazy" alt="Der Angriffstrupp ist hinter dem Haus, die vermisste Person ist aufgedeckt"><figcaption>nach der Erkundung</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="tag rot">
+      <div class="innen">
+        <div class="text">
+          <h2><time>19:18</time> „Reicht das bis zum Hydranten?“</h2>
+          <p>Schlauchleitungen rasten an Fahrzeug und Hydrant ein. Länge und Zahl der Schläuche stehen sofort an der Leitung, auch wenn das Fahrzeug noch einmal umzieht.</p>
+          <p>Nebenbei läuft der Funk: Lagemeldung, Nachforderung, Aufträge an die Einheiten und Meldungen zurück.</p>
+        </div>
+        <img src="bilder/schlauch.jpg" width="1200" height="900" loading="lazy" alt="B-Leitung zwischen Hydrant und Löschfahrzeug mit Längenangabe">
+      </div>
+    </section>
+
+    <section class="tag nacht">
+      <div class="innen um">
+        <div class="text">
+          <h2><time>20:10</time> Wo stand die Leiter um kurz nach sieben?</h2>
+          <p>Nach der Übung spult ihr zurück. Das Debriefing kennt jeden Schritt und zeigt die Lage zu jedem Zeitpunkt, in 2D und in 3D.</p>
+          <p>Zum Mitnehmen gibt es das Ergebnis als PDF, Bild oder eigenständige HTML-Datei.</p>
+        </div>
+        <img src="bilder/debriefing.jpg" width="1440" height="900" loading="lazy" alt="Debriefing mit Zeitleiste und Lagekarte">
+      </div>
+    </section>
+
+    <section class="mehr">
+      <div class="innen">
+        <h2>Andere Abende, andere Lagen.</h2>
+        <div class="lagen">
+          <figure><img src="demo/app/medien/img_1795384262203_2ce4542e.jpg" loading="lazy" alt="Gezeichneter Blick aus der Kabine auf einen Verkehrsunfall bei Regen"><figcaption>Verkehrsunfall mit eingeklemmter Person</figcaption></figure>
+          <figure><img src="demo/app/medien/img_1795384252635_c262b3fe.jpg" loading="lazy" alt="Gezeichneter Blick aus der Kabine auf einen Flächenbrand am Ortsrand"><figcaption>Flächenbrand am Ortsrand</figcaption></figure>
+          <figure><img src="demo/app/medien/img_1795392204334_e3652863.jpg" loading="lazy" alt="Gezeichneter Blick aus der Kabine auf einen umgestürzten Baum bei Nacht und Regen"><figcaption>Umgestürzter Baum</figcaption></figure>
+        </div>
+        <p>Neun Szenarien sind dabei, vom Ölspur-Einsatz bis zum Gefahrstoffunfall. Eigene baut ihr mit Adresse, Bildern, Fahrzeugen und versteckten Gefahren.</p>
+        <ul>
+          <li>Jeder übt in seiner Funktion: Einsatzleiter, Einheitsführer, Fahrzeugführer oder als Beobachter.</li>
+          <li>Eure Fahrzeuge, Funkrufnamen und Einheiten lassen sich hinterlegen.</li>
+          <li>Karte wahlweise in 3D mit Gebäuden.</li>
+          <li>Wind, Wetter und eine Übungszeit, die bis zu 15-fach läuft.</li>
+          <li>Ansicht für Beamer oder Smartboard.</li>
+          <li>Eine unterbrochene Übung lässt sich 24 Stunden lang fortsetzen.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wo">
+      <div class="innen">
+        <h2>Und was braucht ihr dafür?</h2>
+        <dl>
+          <div><dt>Einen Rechner im Gerätehaus</dt><dd>Windows, macOS oder Linux mit Node.js 20 oder neuer. Archiv entpacken, Startskript öffnen.</dd></div>
+          <div><dt>Irgendein Gerät je Person</dt><dd>Tablet oder Notebook mit aktuellem Browser im selben Netz. Beitreten mit Name und Übungscode, ohne Installation.</dd></div>
+          <div><dt>Internet</dt><dd>Karten und Teile der Oberfläche werden online geladen.</dd></div>
+          <div><dt>Kein Geld</dt><dd>Kostenlos für nicht-kommerzielle Nutzung, Quelltext offen, ohne Konto und ohne Abo.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="schluss">
+      <div class="innen">
+        <h2>Übernimm die Einsatzleitung.</h2>
+        <p>Die Demo ist die richtige Anwendung mit einer erfundenen Lage. Du kannst alles verschieben, zeichnen und löschen. Nach dem Neuladen ist alles wieder wie vorher.</p>
+        <p class="knoepfe">
+          <a class="knopf" href="demo.html">Demo öffnen</a>
+          <a class="knopf leer" href="https://github.com/evilglazze/digitale-planuebungsplatte">Zum GitHub-Projekt</a>
+          <a class="knopf leer" href="https://github.com/evilglazze/digitale-planuebungsplatte/releases/latest">Neueste Version herunterladen</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="innen">
+      <p>Die Demo läuft in deinem Browser und speichert nichts. Das Kartenbild kommt von basemap.de, ersatzweise von OpenFreeMap; eine Adresssuche in der Demo geht an Photon und OpenStreetMap. Einsatz, Personen und Einheiten sind erfunden.</p>
+      <p>Lizenz: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de">CC BY-NC-SA 4.0</a> · <a href="lizenzen.txt">Verwendete Bausteine</a> · Karten: © GeoBasis-DE / BKG (2026) CC BY 4.0</p>
+      <!-- Hier Impressum und Datenschutz verlinken -->
+    </div>
+  </footer>
+</body>
+</html>
