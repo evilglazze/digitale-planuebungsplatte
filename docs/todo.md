@@ -96,7 +96,7 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 ## 2. Schrittweise Modernisierung (Option B)
 
-- [x] Laufende Übungen dauerhaft speichern, damit sie einen Server-Neustart überstehen, „Übung fortsetzen“ auf der Startseite, Aufbewahrung 24 Stunden (Plan: `docs/plan-ausfallsicherheit.md`, Etappe A; S-50 bis S-60, K-112, K-113); Test von Hand steht aus
+- [x] Laufende Übungen dauerhaft speichern, damit sie einen Server-Neustart überstehen, „Übung fortsetzen“ auf der Startseite, Aufbewahrung 24 Stunden (Plan: `docs/plan-ausfallsicherheit.md`, Etappe A; S-50 bis S-60, K-112, K-113); auf dem Windows-Server mit hartem Beenden bestätigt (26.12.2026), kurzer Durchgang mit Notebook und iPad steht aus
 - [ ] `public/index.html` in Module aufteilen, TypeScript einführen
 - [ ] Langfristig: MapLibre als einzige Kartenbibliothek für 2D und 3D
 
