@@ -135,11 +135,11 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   await ul.evaluate(() => { state.dispatch = canonicalDispatch({ ...state.dispatch, keyword: 'B3', address: 'Testweg', vehicleIds: ['t_v1'], unitIds: ['t_u1'] }); broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true }); broadcastLiveSync('ALARM_RECEIVED', { dispatch: state.dispatch }); });
   await tn.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 10000 });
   await tn.evaluate(() => document.getElementById('student-alarm-modal').classList.add('hidden'));
-  await tn.waitForFunction(() => document.getElementById('btn-student-status-report').offsetParent, null, { timeout: 5000 });
+  await tn.waitForFunction(() => document.querySelector('#phone-nav [data-nav=report]'), null, { timeout: 5000 });
   await tn.evaluate(() => {
     window.__vor = []; let aktiv = false;
     // Die Übungsuhr läuft unabhängig vom Antippen sekündlich weiter und zählt nicht mit.
-    new MutationObserver(l => { if (aktiv) window.__vor.push(...l.map(m => m.target.id || m.target.tagName).filter(id => id !== 'scenario-timer')); }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    new MutationObserver(l => { if (aktiv) window.__vor.push(...l.map(m => m.target.id || m.target.tagName).filter(id => !['scenario-timer', 'phone-time'].includes(id))); }).observe(document.body, { subtree: true, childList: true, attributes: true });
     addEventListener('pointerdown', () => { aktiv = true; }, true); addEventListener('click', () => { aktiv = false; }, true);
   });
   const abgeschnitten = await tn.evaluate(() => { const l = document.getElementById('drawing-toolbar').getBoundingClientRect(), k = document.getElementById('board-container').getBoundingClientRect(); return [...document.querySelectorAll('#drawing-toolbar button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.left < l.left || r.right > l.right || r.right > k.right || r.bottom > k.bottom); }).map(b => b.title); });
@@ -151,10 +151,10 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   const gezeichnet = await ul.evaluate(() => state.drawings.map(d => `${d.type} ${d.ownerName}`).join());
   await tn.locator('[data-tool="select"]').tap();
   await tn.evaluate(() => { window.__vor = []; });
-  await tn.locator('#btn-student-status-report').tap(); await pause(100);
+  await tn.locator('#phone-nav [data-nav=report]').tap(); await pause(100);
   const dialog = await tn.evaluate(() => { const m = document.getElementById('student-status-report-modal'), offen = !m.classList.contains('hidden'); m.classList.add('hidden'); return offen; });
   // Fahrzeug aus der Leiste der alarmierten Kräfte antippen, dann auf die Karte setzen
-  await tn.locator('#hud-alarmed-units-bar button').first().tap();
+  await tn.locator('#phone-forces button').first().tap();
   const aenderungenVorKlick = await tn.evaluate(() => window.__vor);
   await tn.touchscreen.tap(p[0] - 60, p[1] + 60); await pause(300);
   const fahrzeug = await ul.evaluate(() => state.tokens.some(t => t.vehicleId === 't_v0'));
@@ -312,7 +312,7 @@ async function kartenquellen(browser, basis, fehlerImBrowser) {
   await nach(52.3764, 9.7331); erg.start = await zeigt(false); await bild('strasse');
   await nach(47.80, 13.045); erg.ausland = await zeigt(true); await bild('ausland');
   await nach(47.84, 12.94); erg.zurueck = await zeigt(false);
-  await nach(52.3764, 9.7331); await seite.selectOption('#map-layer-select', 'topo'); erg.topo = await zeigt(false, 'topoLayer'); await bild('topo');
+  await nach(52.3764, 9.7331); await seite.click('#btn-map-options'); await seite.selectOption('#map-layer-select', 'topo'); erg.topo = await zeigt(false, 'topoLayer'); await bild('topo');
   await seite.selectOption('#map-layer-select', 'buildings'); await zeigt(false);
   // 3D: gleicher Abstand zweier Punkte in Kartenmitte wie in 2D (Neigung herausgenommen), amtliche Gebäudehöhen sichtbar
   const breite = drei => seite.evaluate(drei => { const c = state.map.getCenter(), p = [c.lng - 0.0005, c.lng + 0.0005].map(lng => drei ? state.map3d.project([lng, c.lat]) : state.map.latLngToContainerPoint([c.lat, lng])); return p[1].x - p[0].x; }, drei);
@@ -710,10 +710,10 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
     return seite;
   };
   const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Leisten', { viewport: { width: 1440, height: 834 }, hasTouch: true, isMobile: true }), ob = await fenster('observer', '', { viewport: { width: 1280, height: 800 } });
-  // Kopfbereich zweizeilig, jeder Menüeintrag frei erreichbar
-  erg.kopf = []; for (const width of [1280, 1366, 1829]) { await ul.setViewportSize({ width, height: 1020 }); await pause(200); erg.kopf.push(await ul.evaluate(() => document.getElementById('top-navbar').offsetHeight)); }
+  // Die Kopfleiste mit Menüs gilt nur noch unter 1024 Bildpunkten: jeder Eintrag frei erreichbar
+  erg.kopf = []; for (const width of [820, 1024, 1829]) { await ul.setViewportSize({ width, height: 1020 }); await pause(300); erg.kopf.push(await ul.evaluate(() => document.getElementById('top-navbar').offsetHeight > 0)); }
   erg.menues = [];
-  for (const width of [820, 1829]) {
+  for (const width of [820, 1000]) {
     await ul.setViewportSize({ width, height: 1020 }); await pause(200);
     for (const menue of ['header-scenario-menu', 'header-admin-menu', 'header-help-menu']) {
       await ul.click(`#${menue} > button`);
@@ -723,14 +723,14 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
     erg.offen = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length); await ul.click('#btn-network-menu'); erg.netzImFenster = await ul.evaluate(() => document.getElementById('network-menu-panel').getBoundingClientRect().right <= innerWidth);
     erg.zu = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length);
   }
-  await ul.click('#header-scenario-menu > button'); erg.netzZu = await ul.evaluate(() => document.getElementById('network-menu-panel').classList.contains('hidden')); await ul.click('#btn-open-load-modal'); erg.dialog = await ul.evaluate(() => !document.getElementById('scenarios-modal').classList.contains('hidden') && !document.querySelector('.header-menu-panel:not(.hidden)')); await ul.click('#btn-close-modal');
+  await ul.click('#header-scenario-menu > button'); erg.netzZu = await ul.evaluate(() => document.getElementById('network-menu-panel').classList.contains('hidden')); await ul.click('#btn-open-load-modal'); erg.dialog = await ul.evaluate(() => !document.getElementById('scenarios-modal').classList.contains('hidden') && !document.querySelector('.header-menu-panel:not(.hidden)')); await ul.click('#btn-close-modal'); await ul.setViewportSize({ width: 1829, height: 1020 }); await pause(400);
   // Leisten einklappen: Karte nutzt die Fläche, Zeichen und Leinwand passen, Zustand übersteht das Neuladen
   await ul.evaluate(() => { const m = state.map.getCenter(); state.tokens.push({ uid: 'l_1', symbolId: 'trupp', label: 'Trupp', note: '', lat: m.lat, lng: m.lng, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token: state.tokens[0] }); });
   const flaeche = s => s.evaluate(() => {
     const b = document.getElementById('board-container').getBoundingClientRect(), g = state.map.getSize(), t = state.tokens[0], k = document.querySelector('#tokens-layer .token-box')?.getBoundingClientRect(), p = t && geoToScreen(t.lat, t.lng);
-    return { breite: Math.round(b.width), karte: Math.abs(g.x - b.width) <= 1, leinwand: Math.abs(document.getElementById('drawing-canvas').getBoundingClientRect().width - b.width) <= 1, zeichen: !k || Math.hypot(k.x + k.width / 2 - b.x - p.x, k.y + k.height / 2 - b.y - p.y) < 2, streifen: [...document.querySelectorAll('.panel-handle')].filter(e => e.offsetParent).length, inspektor: !!document.getElementById('right-inspector').offsetParent };
+    return { breite: Math.round(b.width), karte: Math.abs(g.x - b.width) <= 1, leinwand: Math.abs(document.getElementById('drawing-canvas').getBoundingClientRect().width - b.width) <= 1, zeichen: !k || Math.hypot(k.x + k.width / 2 - b.x - p.x, k.y + k.height / 2 - b.y - p.y) < 2, streifen: [...document.querySelectorAll('#phone-nav :is([data-nav=symbols], [data-nav=log])')].filter(e => e.offsetParent).length, inspektor: !!document.getElementById('right-inspector').offsetParent };
   });
-  const einklappen = async s => { for (const seite of ['left', 'right']) await s.click(`#btn-panel-${seite}`); await pause(400); };
+  const einklappen = async s => { for (const seite of ['symbols', 'log']) await s.click(`#phone-nav [data-nav=${seite}]`); await pause(400); };
   erg.leisten = [await flaeche(ul)]; await einklappen(ul); erg.leisten.push(await flaeche(ul));
   erg.tnVorher = await flaeche(tn); await einklappen(tn); erg.tnNachher = await flaeche(tn); erg.beobachter = await flaeche(ob);
   // Zeichen antippen zeigt die Eigenschaften, ohne dass sich die Karte verschiebt; Ziehen lässt die Leiste zu
@@ -740,9 +740,9 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
   await ul.mouse.click(x - 250, y + 150); await pause(300); erg.abgewaehlt = await flaeche(ul);
   await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); await pause(500); erg.neuGeladen = await flaeche(ul);
   await ul.setViewportSize({ width: 900, height: 1020 }); await pause(300); erg.schmal = await flaeche(ul); await ul.setViewportSize({ width: 1829, height: 1020 });
-  for (const seite of ['left', 'right']) await ul.click(`#btn-panel-${seite}`); await pause(400); erg.leisten.push(await flaeche(ul));
+  await pause(300); await einklappen(ul); erg.leisten.push(await flaeche(ul));
   // Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis verschwindet
-  const frei = () => ul.evaluate(() => { const a = document.getElementById('dispatch-hud-banner').getBoundingClientRect(), b = document.getElementById('map-3d-controls').firstElementChild.getBoundingClientRect(); return a.width > 0 && (a.right <= b.left || a.top >= b.bottom); });
+  const frei = () => ul.evaluate(() => { const a = document.getElementById('phone-mission').getBoundingClientRect(), b = document.getElementById('map-3d-controls').firstElementChild.getBoundingClientRect(); return a.width > 0 && (a.right <= b.left || b.top >= a.bottom); });
   await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'Wohnungsbrand mit Menschenrettung', address: 'Lange Beispielstraße 119, 34117 Musterstadt-Mitte', isRealAlarm: true }; updateDispatchHudBanner(); });
   erg.frei = []; const ansichten = async () => { for (const width of [1024, 1280, 1829]) { await ul.setViewportSize({ width, height: 1020 }); await pause(250); erg.frei.push(await frei()); } };
   await ansichten(); await ul.click('#btn-map-view-3d'); const hinweis = () => ul.evaluate(() => !!document.getElementById('map-3d-help').offsetParent);
@@ -778,10 +778,10 @@ async function dialoge(browser, basis, fehlerImBrowser) {
   await ul.click(`#${dialog} .dialog-close`); await pause(100); erg.rueckfrage.push(await offen(ul, 'confirm-dialog')); await ul.click('#confirm-dialog-ok'); await pause(100); erg.rueckfrage.push(!await offen(ul, dialog));
   await ul.evaluate(() => document.getElementById('btn-open-control-center-message').click()); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(!await offen(ul, dialog) && !await offen(ul, 'confirm-dialog'));
   // Einsatzdialog als Szenario gesichert: keine Rückfrage mehr
-  await ul.click('#btn-new-mission'); await ul.fill('#nm-keyword', 'Probe'); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(await offen(ul, 'confirm-dialog')); await ul.click('#confirm-dialog-cancel');
+  await ul.click('#phone-nav [data-nav=mission]'); await ul.fill('#nm-keyword', 'Probe'); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(await offen(ul, 'confirm-dialog')); await ul.click('#confirm-dialog-cancel');
   await ul.click('#btn-nm-save'); await ul.fill('#inp-scenario-title', 'Dialogprüfung'); await ul.click('#btn-confirm-save'); await pause(500); await ul.keyboard.press('Escape'); await pause(100); erg.rueckfrage.push(!await offen(ul, 'new-mission-modal') && !await offen(ul, 'confirm-dialog'));
   // Einsatzdialog: Knöpfe jedes Schritts stehen in der festen Fußzeile, ohne zu rollen
-  await ul.click('#btn-new-mission'); await pause(300); erg.fuss = [];
+  await ul.click('#phone-nav [data-nav=mission]'); await pause(300); erg.fuss = [];
   const fuss = () => ul.evaluate(() => { const m = document.querySelector('#new-mission-modal .dialog-panel'), u = m.getBoundingClientRect().bottom; return [...m.querySelectorAll('[data-nm-footer] button, #btn-nm-cancel')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return u - r.bottom < 40 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === e ? e.id.replace('btn-nm-', '') : 'verdeckt'; }).join(); });
   for (const weiter of ['#btn-nm-next', '#btn-nm-page2-next', '#btn-nm-review-back', '#btn-nm-page2-back', '']) { erg.fuss.push(await fuss()); if (weiter) { await ul.click(weiter); await pause(200); } }
   await ul.click('#btn-nm-cancel');
@@ -798,7 +798,7 @@ async function dialoge(browser, basis, fehlerImBrowser) {
   await tn.locator('#btn-clear-draw').tap(); await pause(100); await tn.locator('#confirm-dialog-ok').tap(); await pause(200); erg.geloescht = [behalten, await tn.evaluate(() => state.drawings.length)];
   const leiste = s => s.evaluate(() => { const l = document.getElementById('drawing-toolbar'), klein = [...document.querySelectorAll('#drawing-toolbar button, .timer-btn')].filter(e => e.offsetParent).map(e => Math.min(e.offsetWidth, e.offsetHeight)); return { ganz: l.scrollWidth <= l.clientWidth + 1, hoehe: l.offsetHeight, kleinste: Math.min(...klein) }; });
   erg.leisteTn = await leiste(tn); erg.leisteUl = []; for (const width of [1280, 1536, 1829]) { await ul.setViewportSize({ width, height: 900 }); await pause(200); erg.leisteUl.push(await leiste(ul)); }
-  await tn.locator('#header-student-help-menu > button').tap(); erg.hilfe = await tn.evaluate(() => [...document.querySelectorAll('#header-student-help-menu .header-menu-panel button')].filter(e => e.offsetParent).length);
+  await tn.locator('#phone-help').tap(); erg.hilfe = await tn.locator('#phone-sheet .phone-row').count();
   for (const s of [ul, tn]) await s.context().close();
   return erg;
 }
@@ -1679,7 +1679,7 @@ async function tabletQuer(browser, basis, fehlerImBrowser, bild) {
   erg.suche = await ul.evaluate(() => { const c = state.map.getCenter(); return Math.abs(c.lat - 50.94) < 1e-3 && Math.abs(c.lng - 6.96) < 1e-3 && document.getElementById('phone-sheet').classList.contains('hidden'); });
   await nav(ul, 'more'); await blattzeile(ul, 'Zur Einsatzstelle'); await pause(300);
   await nav(ul, 'lock'); erg.fixiert = [await ul.evaluate(() => state.mapLocked), (await leiste(ul)).includes('Lösen')]; await nav(ul, 'lock'); erg.fixiert.push(await ul.evaluate(() => state.mapLocked));
-  await nav(ul, 'more'); await blattzeile(ul, 'Präsentation'); erg.praesentation = [await ansicht(ul)]; await foto(ul, 'tab_ul_praesentation'); await ul.locator('#btn-presentation-mode').tap(); await pause(300); erg.praesentation.push(await ansicht(ul));
+  await nav(ul, 'more'); await blattzeile(ul, 'Präsentation'); erg.praesentation = [await ansicht(ul)]; await foto(ul, 'tab_ul_praesentation'); await ul.locator('#presentation-bar button').tap(); await pause(300); erg.praesentation.push(await ansicht(ul));
   // Dialoge: Bestätigen ohne Rollen erreichbar, Einsatzdialog vollständig im Bild
   await nav(el, 'report'); await schau(el, 'tab_el_meldung'); erg.meldung = await el.evaluate(() => document.getElementById('btn-confirm-status-report').getBoundingClientRect().bottom <= innerHeight); await el.locator('#btn-cancel-status-report').tap();
   await nav(ul, 'mission'); await foto(ul, 'tab_ul_einsatz'); erg.einsatz = await ul.evaluate(() => [...document.querySelectorAll('#new-mission-modal [data-nm-footer] button, #new-mission-modal .dialog-close, #btn-nm-cancel')].filter(e => e.offsetParent).every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === e; })); await ul.evaluate(() => document.getElementById('btn-nm-cancel').click()); await pause(200);
@@ -1689,6 +1689,66 @@ async function tabletQuer(browser, basis, fehlerImBrowser, bild) {
   const maus = await fenster('student', '&username=Notebook', { hasTouch: false, isMobile: false }); erg.maus = await ansicht(maus);
   for (const s of [ul, el, eh, ff, bo, maus]) await s.context().close();
   return erg;
+}
+
+// Große Ansicht (public/phone_view.js, desk-view): Platz, Reiter, Präsentation und der laufende Nachalarm auf allen Geräten.
+async function grosseAnsicht(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [], nachalarm: {} };
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, name, optionen) => {
+    const seite = await (await browser.newContext(optionen)).newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`Große Ansicht: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}&username=${name}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); return seite;
+  };
+  const NOTEBOOK = { viewport: { width: 1366, height: 768 } }, ul = await fenster('trainer', 'UL', NOTEBOOK);
+  const [tn, bo, tab, tel] = await Promise.all([fenster('student', 'Maus', NOTEBOOK), fenster('student', 'Zuschauer', NOTEBOOK), fenster('student', 'Tablet', { viewport: { width: 1194, height: 749 }, hasTouch: true }), fenster('student', 'Handy', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })]);
+  const id = await bo.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(participantId => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role: 'observer', targetId: null })), id);
+  await bo.waitForFunction(() => document.body.dataset.phoneRole === 'observer', null, { timeout: 8000 });
+  await ul.evaluate(() => {
+    const m = state.map.getCenter(), z = (uid, dx, e) => ({ uid, symbolId: 'trupp', label: uid, note: '', lat: m.lat, lng: m.lng + dx, rotation: 0, scale: 1, hidden: false, revealMode: 'manual', ownerRole: 'trainer', ...e });
+    state.tokens = [z('g_frei', 0), z('g_verdeckt', .0004, { hidden: true, symbolId: 'vermisst' })]; renderAllTokens(); state.tokens.forEach(token => broadcastLiveSync('TOKEN_ADDED', { token }));
+    state.dispatch = { ...state.dispatch, keyword: 'B3 – Wohnungsbrand mit Menschenrettung', address: 'Lange Beispielstraße 119, 34117 Musterstadt-Mitte', isRealAlarm: true, unitIds: ['h_u1'], vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'] };
+    startScenarioTimer(false); updateDispatchHudBanner(); broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch), notes: '' });
+  });
+  for (const s of [tn, tab, tel]) { await s.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 8000 }).catch(() => {}); await s.evaluate(() => document.getElementById('btn-confirm-student-alarm').click()); }
+  // Vollständig im Fenster, frei erreichbar, nicht abgeschnitten, lesbar
+  const maengel = s => s.evaluate(() => {
+    const m = [], da = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', name = e => e.id || e.dataset.nav || e.title || e.textContent.trim().slice(0, 25), feste = document.querySelectorAll('#phone-top button, #phone-mission, #phone-nav button, #phone-stack button, #lage-tabs button, #category-tabs button, #btn-map-options, #drawing-toolbar button, #map-3d-controls button, #btn-map-layers, .leaflet-control-zoom a, #presentation-bar button');
+    for (const e of feste) if (da(e)) {
+      const r = e.getBoundingClientRect(), oben = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) m.push('ragt hinaus: ' + name(e)); else if (!(oben && (e.contains(oben) || oben.contains(e) && e.disabled))) m.push(`verdeckt: ${name(e)} von ${oben?.id || oben?.className}`);
+      if (Math.min(r.width, r.height) < (e.matches('.color-swatch, .leaflet-control-zoom a') ? 20 : 32)) m.push(`klein: ${name(e)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      if (e.scrollWidth > e.clientWidth + 1 && !e.matches('#phone-mission')) m.push('abgeschnitten: ' + name(e));
+    }
+    for (const e of document.querySelectorAll('#left-sidebar *, #right-inspector *, #phone-nav *, #phone-top *, #phone-mission *, #drawing-toolbar *')) if (da(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12) m.push(`Schrift ${getComputedStyle(e).fontSize}: ${name(e)}`);
+    const t = document.getElementById('drawing-toolbar'); if (da(t) && t.offsetHeight > 70 && t.parentElement.offsetWidth > 600) m.push('Werkzeugleiste umgebrochen: ' + t.offsetHeight);
+    if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) m.push('Seite rollt');
+    return m;
+  });
+  const schau = async (s, name) => { await pause(350); if (bild) await s.screenshot({ path: `${bild}/gross_${name}.png` }); erg.maengel.push(...(await maengel(s)).map(x => `${name}: ${x}`)); };
+  const alleGroessen = async (s, name) => { for (const [width, height] of [[1024, 640], [1280, 620], [1366, 768], [1920, 1080]]) { await s.setViewportSize({ width, height }); await schau(s, `${name}_${width}`); } await s.setViewportSize(NOTEBOOK.viewport); };
+  await alleGroessen(ul, 'ul');
+  // Reiter: jeder Bereich genau einmal, alles vorhanden
+  const bereich = () => ul.evaluate(() => ['incident-log-list', 'scenario-notes-textarea', 'btn-toggle-dispatch-forces', 'vehicle-status-overview', 'inp-dispatch-keyword', 'btn-clear-all-board', 'btn-end-mission'].map(id => document.getElementById(id)?.getClientRects().length ? 1 : 0).join('')); erg.reiter = [await bereich()];
+  for (const k of ['kraefte', 'einsatz', 'lage']) { await ul.click(`[data-lage-tab=${k}]`); await schau(ul, 'ul_' + k); erg.reiter.push(await bereich()); }
+  await ul.click('#btn-map-options'); await schau(ul, 'ul_karte'); erg.karte = await ul.evaluate(() => document.getElementById('map-layer-select').getClientRects().length > 0 && document.getElementById('symbols-grid').offsetHeight > 60); await ul.click('#btn-map-options');
+  // „Mehr“ vollständig ohne Rollen
+  await ul.click('#phone-nav [data-nav=more]'); await pause(350); if (bild) await ul.screenshot({ path: `${bild}/gross_ul_mehr.png` }); erg.mehr = await ul.evaluate(() => { const p = document.querySelector('#phone-sheet > div'), r = p.getBoundingClientRect(); return p.scrollHeight <= p.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight; });
+  // Präsentation: ohne verdeckte Zeichen, 2D und 3D; danach wieder vollständig
+  const zeichen = () => ul.evaluate(() => [...document.querySelectorAll(state.view3dActive ? '#map-3d .tactical-token' : '#tokens-layer .tactical-token')].filter(e => e.getClientRects().length && getComputedStyle(e).opacity !== '0').map(e => e.dataset.uid).sort().join());
+  await ul.locator('#phone-sheet .phone-row', { hasText: 'Präsentation' }).click(); await schau(ul, 'praesentation'); erg.praes = [await zeichen(), await ul.evaluate(() => /B3.*Lange Beispiel.*\d\d:\d\d/.test(document.getElementById('presentation-bar').textContent) && document.getElementById('board-container').offsetHeight > innerHeight * .88)];
+  await ul.locator('#btn-map-view-3d').click(); await ul.waitForFunction(() => state.view3dActive && state.map3dMarkers.size, null, { timeout: 20000 }).catch(() => {}); await pause(500); erg.praes.push(await zeichen()); await ul.locator('#btn-map-view-2d').click(); await pause(300);
+  await ul.locator('#presentation-bar button').click(); await pause(400); erg.praes.push(await zeichen());
+  // Nachalarm mit offenem Auftrag: überall sichtbar, die Sekunden laufen, ohne dass die Reihe neu entsteht
+  for (const [name, s] of Object.entries({ tn, tab, tel, bo })) await s.evaluate(beob => {
+    if (beob) { const e = document.getElementById('observer-realarm-countdown'); e.classList.remove('hidden'); let n = 40; e.textContent = 'Nachalarm: 40 s'; setInterval(() => { e.textContent = `Nachalarm: ${--n} s`; }, 1000); }
+    else { state.pendingAlarmEndsAt = Date.now() + 40000; startIncomingRealarmCountdown(); for (const [id, text] of [['assignment-current-source', 'Von Kim Berger · Einsatzleiter'], ['assignment-current-text', 'Menschenrettung über die Drehleiter an der Rückseite, danach Riegelstellung zum Nachbarhaus']]) document.getElementById(id).textContent = text; document.getElementById('assignment-current-hud').classList.remove('hidden'); }
+  }, name === 'bo');
+  await pause(700);
+  for (const [name, s] of Object.entries({ tn, tab, tel, bo })) { const stand = () => s.evaluate(() => { const b = document.querySelector('.phone-alarm b'); if (!b) return ''; const gleich = window.__reihe === b; window.__reihe = b; return `${b.textContent}|${gleich}`; }); const a = await stand(); await pause(2300); const b = await stand(); erg.nachalarm[name] = parseInt(a) > parseInt(b) && parseInt(b) > 20 && b.endsWith('|true') || `${a} → ${b}`; if (bild) await s.screenshot({ path: `${bild}/gross_nachalarm_${name}.png` }); }
+  await alleGroessen(tn, 'tn'); await alleGroessen(bo, 'bo');
+  await Promise.all([ul, tn, bo, tab, tel].map(s => s.context().close())); return erg;
 }
 
 // Rundgang durch eine laufende Netzwerkübung in allen Rollen und Größen (public/tour.js).
@@ -1723,9 +1783,9 @@ async function rundgang(browser, basis, fehlerImBrowser, bild) {
   const groesse = async (s, g) => { await s.setViewportSize(g.viewport); await pause(500); };
   // Nicht von selbst gestartet; vor dem Alarm ohne Status, Meldung und Auftrag
   erg.vonSelbst = await Promise.all([ul, tn, bo].map(s => s.evaluate(() => !!document.querySelector('#plan-tour, #plan-practice'))));
-  await tn.locator('#header-student-help-menu > button').click(); await tn.locator('#btn-tour-student').click(); await pause(300); erg.ausHilfe = await tn.evaluate(() => !!document.getElementById('plan-tour'));
+  await tn.locator('#phone-help').click(); await tn.locator('#phone-sheet .phone-row', { hasText: 'Rundgang' }).click(); await pause(300); erg.ausHilfe = await tn.evaluate(() => !!document.getElementById('plan-tour'));
   await tn.keyboard.press('ArrowRight'); await pause(200); erg.tasten = [await tn.locator('#plan-tour small').textContent()]; await tn.keyboard.press('Escape'); erg.tasten.push(await tn.waitForFunction(() => !document.getElementById('plan-tour'), null, { timeout: 5000 }).then(() => true, () => false));
-  await bo.locator('#header-student-help-menu > button').click(); await bo.locator('#btn-tour-student').click(); await pause(300); erg.beobachtung = await bo.evaluate(() => { const da = !!document.getElementById('plan-tour'); planTour.stop(); return da; });
+  await bo.locator('#phone-help').click(); await bo.locator('#phone-sheet .phone-row', { hasText: 'Rundgang' }).click(); await pause(300); erg.beobachtung = await bo.evaluate(() => { const da = !!document.getElementById('plan-tour'); planTour.stop(); return da; });
   await gehe(tn, 'tn_vorher');
   // Der Alarm beendet einen laufenden Rundgang sofort
   await tn.evaluate(() => planTour.start()); await pause(300);
@@ -1735,7 +1795,7 @@ async function rundgang(browser, basis, fehlerImBrowser, bild) {
   await tn.evaluate(() => planTour.start()); erg.beiDialog = await tn.evaluate(() => !document.getElementById('plan-tour')); await tn.locator('#btn-confirm-student-alarm').click(); await pause(300);
   await Promise.all([gehe(ul, 'ul_gross'), gehe(tn, 'tn_gross'), gehe(bo, 'bo_gross')]);
   // Eingeklappte Leisten bleiben eingeklappt, der Schritt zeigt dann den Griff
-  await ul.locator('#btn-panel-left').click(); await ul.locator('#btn-panel-right').click(); await pause(400); await gehe(ul, 'ul_schmal');
+  for (const k of ['symbols', 'log']) await ul.locator(`#phone-nav [data-nav=${k}]`).click(); await pause(400); await gehe(ul, 'ul_schmal');
   await Promise.all([ul, tn, bo].map(s => s.context().close()));
   const [t1, t2, t3] = await Promise.all([fenster('trainer', '', TABLET), fenster('student', '&username=Alex', TABLET), fenster('observer', '&username=Zuschauer', TABLET)]);
   for (const s of [t2]) if (await s.locator('#btn-confirm-student-alarm').isVisible()) await s.locator('#btn-confirm-student-alarm').tap();
@@ -1910,6 +1970,7 @@ async function hauptprogramm() {
     const neu = await platzieren('neu');
     pruefung('K-07', 'Neues Zeichen erscheint sichtbar an der angeklickten Stelle, in beiden Fenstern', nah(await istPunkt(ul, neu.uid), neu.klick) && await sichtbar(ul, neu.uid) && await einig(neu.uid), { ist: await istPunkt(ul, neu.uid), klick: neu.klick });
 
+    await ul.click('#btn-map-options');
     console.log('── Kartenausfall');
     const hinweis = () => ul.waitForFunction(() => document.body.innerText.includes('Kartenhintergrund nicht erreichbar'), null, { timeout: 8000 }).then(() => true, () => false);
     await ul.route(u => ['sgx.geodatenzentrum.de', 'tiles.openfreemap.org'].includes(u.hostname), r => r.abort());
@@ -2145,7 +2206,7 @@ async function hauptprogramm() {
     await zeichen('p1', -100, -120, { symbolId: 'hlf20', label: 'HLF 20 · Probe', note: 'Riegelstellung' });
     await zeichen('p2', 130, -120, { symbolId: 'vollbrand', label: 'Vollbrand', scale: 1.4 }); await zeichen('p3', 20, 60, { symbolId: 'trupp', label: 'Angriffstrupp', rotation: 30 }); await ruhe();
     await ul.evaluate(() => { const c = state.map.getContainer(), g = (x, y) => screenToGeo(c.clientWidth / 2 + x, c.clientHeight / 2 + y); state.drawings = [{ id: 'pl', type: 'hose_b', color: '#ff00ff', points: [g(-200, 0), g(200, 0)] }]; redrawCanvas(); });
-    await ul.locator('#btn-export-png-header').click();
+    await ul.locator('#phone-nav [data-nav=more]').click(); await ul.locator('#phone-sheet .phone-row', { hasText: 'Lagebild' }).click();
     for (let i = 0; i < 40 && !downloads.length; i++) await pause(250);
     await pause(1500);
     if (process.env.PLAN_BILDER && downloads[0]) await downloads[0].saveAs(path.join(process.env.PLAN_BILDER, 'lagebild.png'));
@@ -2298,7 +2359,7 @@ async function hauptprogramm() {
     pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
     pruefung('K-81', 'Zoomknöpfe sind in 2D und 3D frei erreichbar, Zoomanzeige und Hervorhebung passen zur Ansicht', !u.abbruch && u.bedienung.every(b => b.frei.length >= 2 && b.frei.every(Boolean)) && u.bedienung.map(b => b.aktiv).join() === '2d,3d,3d,2d' && u.bedienung.map(b => /^Zoom ([\d,]+) /.exec(b.anzeige)?.[1]).join('|') === '20|20|19|19', u.abbruch || u.bedienung);
     const o = await oberflaechenPruefung, passt = f => f.karte && f.leinwand && f.zeichen;
-    pruefung('K-82', 'Kopfbereich bleibt ab 1280 Bildpunkten zweizeilig, alle Einträge der Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.every(h => h <= 100) && o.menues.map(m => m.length).join() === '2,3,3,2,3,3' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
+    pruefung('K-82', 'Die Kopfleiste gilt nur unter 1024 Bildpunkten, alle Einträge ihrer Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.join() === 'true,false,false' && o.menues.map(m => m.length).join() === '2,3,3,2,3,3' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
     pruefung('K-83', 'Seitenleisten lassen sich einklappen, die Karte nutzt die Fläche; der Zustand übersteht das Neuladen und gilt nicht unter 1024 Bildpunkten', !o.abbruch && [...o.leisten, o.tnVorher, o.tnNachher, o.neuGeladen].every(passt) && o.leisten[1].breite - o.leisten[0].breite > 500 && o.leisten[1].streifen === 2 && o.neuGeladen.breite === o.leisten[1].breite && o.leisten[2].breite === o.leisten[0].breite && o.tnNachher.breite - o.tnVorher.breite > 500 && o.schmal.streifen === 0 && o.beobachter.streifen === 0, o);
     pruefung('K-84', 'Antippen eines Zeichens zeigt bei eingeklappter Leiste die Eigenschaften, ohne die Karte zu verschieben; beim Ziehen bleibt sie zu', !o.abbruch && !o.gezogen.inspektor && o.angetippt.inspektor && o.ruhig && o.angetippt.breite === o.gezogen.breite && !o.abgewaehlt.inspektor, o.abbruch || { gezogen: o.gezogen, angetippt: o.angetippt, ruhig: o.ruhig, abgewaehlt: o.abgewaehlt });
     pruefung('K-85', 'Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis in 3D verschwindet von selbst', !o.abbruch && o.frei.length === 6 && o.frei.every(Boolean) && o.hinweis.join() === 'true,false', o.abbruch || { frei: o.frei, hinweis: o.hinweis });
@@ -2357,9 +2418,14 @@ async function hauptprogramm() {
     const tq = await smartphone(browser, fehlerImBrowser, '', tabletQuer).catch(e => ({ abbruch: e.message }));
     pruefung('K-129', 'Tablet quer (1024, 1194 und 1366 Punkte), alle Rollen: Nichts ragt hinaus, wird verdeckt oder ist zu klein; mindestens 70 % des Fensters sind freie Karte', !tq.abbruch && tq.maengel.length === 0 && tq.frei.every(f => f >= 70) && tq.leisten.bo === 'Teilnehmer,Protokoll,Einsatz' && tq.leisten.ul.startsWith('Neuer Einsatz,Zeichen,Zeichnen,Lage,Teilnehmer,Wetter,Sicht') && tq.leisten.eh.startsWith('Melden,Auftrag,Status,Zeichen,Zeichnen,Lage'), tq.abbruch || tq);
     pruefung('K-130', 'Tablet quer: Zeichenauswahl, Eigenschaften und Lage öffnen und schließen neben der Karte; Aufstellen, Hineinziehen, Zeichnen, Messen und Rückgängig gehen', !tq.abbruch && tq.zeichen.join() === 'true,true,symbols,true,true,symbols,1,true,true,symbols,2' && tq.lage.join() === 'true/true,true/false,false/false' && tq.zeichnen.join() === '1,measure,select/0,0', tq.abbruch || tq);
-    pruefung('K-131', 'Tablet quer: „Mehr“ passt ohne Rollen und enthält alles Übrige; Ortssuche, Fixieren, Präsentation und Dialoge gehen; hochkant, mit Maus und auf großen Bildschirmen gilt die bisherige Ansicht', !tq.abbruch && tq.mehrPasst && ['Ort suchen', 'Szenario', 'Teilnehmer beobachten', 'Kartenausschnitt übertragen', 'Lagebild speichern', 'Präsentation', 'Debriefings', 'Verwaltung', 'Hilfe', 'Einsatz beenden'].every(t => tq.mehr.includes(t)) && tq.suche && tq.fixiert.join() === 'true,true,false' && tq.praesentation.join() === 'false,false,board,true,true,board' && tq.meldung && tq.einsatz && tq.drehen.join() === 'false/false,true,true/true,true,false/false,true' && tq.maus === 'false,false,board', tq.abbruch || tq);
+    pruefung('K-131', 'Tablet quer: „Mehr“ passt ohne Rollen und enthält alles Übrige; Ortssuche, Fixieren, Präsentation und Dialoge gehen; hochkant gilt die bisherige Ansicht, mit Maus und auf großen Bildschirmen die große', !tq.abbruch && tq.mehrPasst && ['Ort suchen', 'Szenario', 'Teilnehmer beobachten', 'Kartenausschnitt übertragen', 'Lagebild speichern', 'Präsentation', 'Debriefings', 'Verwaltung', 'Hilfe', 'Einsatz beenden'].every(t => tq.mehr.includes(t)) && tq.suche && tq.fixiert.join() === 'true,true,false' && tq.praesentation.join() === 'false,false,board,true,true,board' && tq.meldung && tq.einsatz && tq.drehen.join() === 'false/false,true,true/true,true,true/true,true' && tq.maus === 'true,true,board', tq.abbruch || tq);
+    const ga = await smartphone(browser, fehlerImBrowser, '', grosseAnsicht).catch(e => ({ abbruch: e.message }));
+    pruefung('K-136', 'Große Ansicht (1024 bis 1920 Punkte breit, ab 620 Punkten hoch), alle Rollen: Nichts ragt hinaus, wird verdeckt, abgeschnitten oder ist zu klein; „Mehr“ passt ohne Rollen', !ga.abbruch && ga.maengel.length === 0 && ga.mehr && ga.karte, ga.abbruch || { maengel: ga.maengel, mehr: ga.mehr, karte: ga.karte });
+    pruefung('K-137', 'Große Ansicht: Die Reiter „Lage“, „Kräfte“ und „Einsatz“ zeigen zusammen alles, jeden Bereich genau einmal', !ga.abbruch && ga.reiter.join() === '1100000,0011000,0000111,1100000', ga.abbruch || ga.reiter);
+    pruefung('K-138', 'Präsentation: Leiste mit Stichwort, Adresse und Zeit, die Karte füllt das Fenster; verdeckte Zeichen fehlen in 2D und 3D und sind danach wieder da', !ga.abbruch && ga.praes.join() === 'g_frei,true,g_frei,g_frei,g_verdeckt', ga.abbruch || ga.praes);
+    pruefung('K-139', 'Laufender Nachalarm: Teilnehmende und Beobachtende sehen den Countdown auf Notebook, Tablet und Smartphone, ohne dass Knöpfe jede Sekunde neu entstehen', !ga.abbruch && ['tn', 'tab', 'tel', 'bo'].every(k => ga.nachalarm[k] === true), ga.abbruch || ga.nachalarm);
     const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
-    pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 13 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
+    pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 11 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
     const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };
     pruefung('K-134', 'Einweisung zum Mitmachen: von der Startseite aus sind alle Aufgaben mit Maus und Finger lösbar (Teilnehmende auch auf dem Smartphone) und lassen sich überspringen; die Karte verdeckt nie die gefragte Stelle', !ew.abbruch && ['tn_gross', 'tn_telefon', 'tn_weiter'].every(n => einw(n, 10)) && ['ul_gross', 'ul_tablet', 'ul_weiter'].every(n => einw(n, 10)) && ew.tn_telefon.trainerLink === false && ew.tn_telefon.trainerHinweis === true && ew.ul_tablet.trainerLink === true && ew.ul_tablet.trainerHinweis === false, ew.abbruch || ew);
     pruefung('K-135', 'Einweisung: liest vom Server nur die beiden Kataloge, verbindet sich nicht und lässt die gespeicherten Daten des Browsers unberührt', !ew.abbruch && Object.values(ew).every(l => l.anfragen === 'GET /api/tactical-symbol-types,GET /api/vehicle-types' && l.sockel === 0 && l.unberuehrt), ew.abbruch || Object.entries(ew).map(([n, l]) => [n, l.anfragen, l.sockel, l.unberuehrt]));
@@ -2372,7 +2438,7 @@ async function hauptprogramm() {
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
     const [f1, f2, f3] = ['cancel,load,save,next', 'cancel,page2-back,page2-save,page2-next', 'cancel,review-back,review-save,review-alarm'];
     pruefung('K-89', 'Einsatzdialog: In allen drei Schritten stehen die Knöpfe in der Fußzeile, „Zurück“ geht einen Schritt zurück', !dl.abbruch && dl.fuss.join('|') === [f1, f2, f3, f2, f1].join('|'), dl.abbruch || dl.fuss);
-    pruefung('K-88', 'Werkzeug „Bereich“ wählt die Bereichsart, „Alle Zeichnungen löschen“ fragt nach, Werkzeugleiste ist vollständig sichtbar und per Finger bedienbar', !dl.abbruch && dl.bereich === 'cordon,true,true' && dl.gezeichnet === 'cordon' && dl.geloescht.join() === '1,0' && dl.leisteTn.ganz && dl.leisteTn.kleinste >= 36 && dl.leisteUl.every(l => l.ganz && l.kleinste >= 28) && dl.leisteUl[1].hoehe < 50 && dl.hilfe === 3, dl.abbruch || dl);
+    pruefung('K-88', 'Werkzeug „Bereich“ wählt die Bereichsart, „Alle Zeichnungen löschen“ fragt nach, Werkzeugleiste ist vollständig sichtbar und per Finger bedienbar', !dl.abbruch && dl.bereich === 'cordon,true,true' && dl.gezeichnet === 'cordon' && dl.geloescht.join() === '1,0' && dl.leisteTn.ganz && dl.leisteTn.kleinste >= 36 && dl.leisteUl.every(l => l.ganz && l.kleinste >= 28 && l.hoehe < 65) && dl.hilfe === 3, dl.abbruch || dl);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

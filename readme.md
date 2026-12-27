@@ -37,6 +37,7 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - Planquadrate A1–H8
 - Ebenen (Fahrzeuge, Leitungen, Beschriftungen usw.) im eigenen Fenster ein- und ausblendbar
 - Beschriftungen weichen auf der 2D-Karte einander aus, statt sich zu überdecken
+- Einheitliche Oberfläche auf Notebook, Beamer und Tablet: eine Kopfzeile, Knopfleiste rechts, Zeichenauswahl und Lage einklappbar; Präsentation ohne verdeckte Zeichen
 - Eigene Ansicht auf dem Tablet im Querformat: viel Karte, Knöpfe am Daumen, Seitenleisten bei Bedarf
 - Eigene Ansicht auf dem Smartphone, hoch und quer: mitüben als Teilnehmende, Überblick für Übungsleitung und Beobachtende
 

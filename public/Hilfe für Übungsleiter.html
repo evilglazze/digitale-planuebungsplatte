@@ -188,18 +188,18 @@
     <p>Die Anwendung wird über die Startseite (<code>start.html</code>) im Netzwerkmodus betrieben. Dort werden oben die lokalen <b>Netzwerkadressen</b> (IPv4-Adressen des Servers im WLAN/LAN) angezeigt, über die sich andere Geräte per Browser verbinden können.</p>
     <ol>
       <li>Auf der Startseite unter <b>Übungsleitung</b> auf <b>Netzwerkübung starten</b> klicken. Es wird ein 6-stelliger <b>Übungscode</b> erzeugt.</li>
-      <li>Über <b>Übungsleitung öffnen</b> die Hauptoberfläche starten. (Über <b>Hilfe → Handbuch</b> in der Kopfzeile lässt sich zusätzlich jederzeit das PDF-Benutzerhandbuch öffnen.)</li>
+      <li>Über <b>Übungsleitung öffnen</b> die Hauptoberfläche starten. (Über <b>Mehr → Hilfe</b> lässt sich zusätzlich jederzeit das PDF-Benutzerhandbuch öffnen.)</li>
       <li>Teilnehmende öffnen die angezeigte Netzwerkadresse, vergeben einen eindeutigen <b>Benutzernamen</b> und treten mit dem <b>Übungscode</b> bei.</li>
     </ol>
-    <p>In der oberen Leiste zeigt die Schaltfläche <b>Verbunden</b> den aktuellen Verbindungsstatus, den Sitzungscode sowie die Liste aller verbundenen Teilnehmenden inklusive ihrer zugewiesenen Führungsfunktion. Per Klick auf einen Teilnehmer in dieser Liste kann ihm direkt eine Führungsfunktion zugewiesen werden.</p>
-    <p><b>Bedienung kennenlernen:</b> Auf der Startseite öffnet <b>Bedienung kennenlernen</b> eine kleine erfundene Übung zum Mitmachen: alarmieren, Zeichen aufstellen, Schlauchleitung zeichnen, eine verdeckte Person aufdecken und auswerten. Das dauert etwa 5 Minuten, laufende Übungen bleiben unberührt, und nichts wird gespeichert. Für Teilnehmende gibt es dort eine eigene Fassung, ohne Übungscode und auch auf dem Smartphone. In einer laufenden Übung zeigt <b>Hilfe → Rundgang</b> nacheinander die wichtigsten Stellen, auf dem Smartphone und Tablet unter <b>Mehr → Hilfe</b>. Der Rundgang ändert nichts und endet von selbst, sobald ein Alarm, Auftrag oder eine Meldung eintrifft.</p>
+    <p>Oben links stehen Sitzungscode und Zahl der Verbundenen. <b>Teilnehmer</b> in der Leiste rechts zeigt die Liste aller verbundenen Teilnehmenden inklusive ihrer zugewiesenen Führungsfunktion. Per Klick auf einen Teilnehmer in dieser Liste kann ihm direkt eine Führungsfunktion zugewiesen werden.</p>
+    <p><b>Bedienung kennenlernen:</b> Auf der Startseite öffnet <b>Bedienung kennenlernen</b> eine kleine erfundene Übung zum Mitmachen: alarmieren, Zeichen aufstellen, Schlauchleitung zeichnen, eine verdeckte Person aufdecken und auswerten. Das dauert etwa 5 Minuten, laufende Übungen bleiben unberührt, und nichts wird gespeichert. Für Teilnehmende gibt es dort eine eigene Fassung, ohne Übungscode und auch auf dem Smartphone. In einer laufenden Übung zeigt <b>Mehr → Hilfe → Rundgang</b> nacheinander die wichtigsten Stellen. Der Rundgang ändert nichts und endet von selbst, sobald ein Alarm, Auftrag oder eine Meldung eintrifft.</p>
     <p><b>Schutz der Übungsleitung:</b> Beim Start einer Netzwerkübung merkt sich der Browser, in dem die Übung erstellt wurde, einen geheimen Schlüssel. Nur aus diesem Browser (oder direkt am Server-Rechner) kann die Übungsleitung geöffnet bzw. nach einem Neuladen fortgesetzt werden. Ein anderes Gerät, das die Adresse <code>role=trainer</code> aufruft, wird mit dem Hinweis <i>„Anmeldung als Übungsleitung ist nur aus dem Browser möglich, in dem die Übung erstellt wurde.“</i> abgewiesen. Ebenso sind Stammdaten, Fahrzeugtypen, taktische Zeichen, Szenarien, Bildbibliothek und Debriefing-Archiv nur von der Übungsleitung bzw. vom Server-Rechner aus änderbar bzw. (Szenarien, Bilder, Debriefings) abrufbar. Tipp: Die Übung daher immer in dem Browser starten, in dem sie anschließend geleitet wird, und den Browserverlauf/Website-Daten währenddessen nicht löschen.</p>
     <p><b>Neustart des Servers und Übung fortsetzen:</b> Der Server speichert die laufende Übung nach jeder Änderung. Wird er beendet, neu gestartet oder stürzt er ab, verbinden sich alle geöffneten Fenster danach von selbst wieder, und die Übung geht mit Lage, Protokoll, Rollen und offenen Aufträgen weiter. Bis 10 Minuten Unterbrechung läuft die Übungszeit weiter, danach steht sie und wird von der Übungsleitung wieder gestartet. Wurde das Fenster der Übungsleitung geschlossen, bietet die Startseite unter <b>Laufende Übungen</b> die Schaltfläche <b>Übung … fortsetzen</b> an, im selben Browser und unter derselben Adresse wie beim Erstellen. Angeboten wird die zuletzt benutzte Übung, ältere stehen eingeklappt darunter. Leere Übungen ohne Einsatz, Zeichen und Teilnehmende erscheinen nicht. 24 Stunden nach der letzten Änderung wird eine Übung gelöscht; gespeicherte Debriefings, Szenarien und Bilder bleiben.</p>
   </div>
 
   <h2 id="sec-2">2. Einheiten &amp; Führungsorganisation (Stammdaten)</h2>
   <div class="card">
-    <p>Über <b>Verwaltung → Einheiten &amp; Führung</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Organisationsstrukturen (<code>organization.json</code>), die in allen Einsätzen und Szenarien zur Verfügung stehen:</p>
+    <p>Über <b>Mehr → Verwaltung → Einheiten &amp; Führung</b> verwalten Sie dauerhaft auf dem Server gespeicherte Organisationsstrukturen (<code>organization.json</code>), die in allen Einsätzen und Szenarien zur Verfügung stehen:</p>
     <div class="grid-2">
       <div class="subcard">
         <h3>Fahrzeuginstanzen</h3>
@@ -211,12 +211,12 @@
       </div>
     </div>
     <h3>Rollenzuweisung im laufenden Betrieb</h3>
-    <p>Klicken Sie über die Schaltfläche <b>Verbunden</b> auf einen verbundenen Teilnehmer, um ihm eine der aktivierten Funktionen zuzuweisen: <b>Einsatzleiter</b>, <b>Einheitsführer</b>, <b>Fahrzeugführer</b> oder <b>Observer</b> (passiver Beobachter). Die Funktion <b>Einsatzleiter</b> ist exklusiv und kann nur einmal vergeben werden – <b>Einheitsführer</b>, <b>Fahrzeugführer</b> und <b>Observer</b> können hingegen beliebig oft vergeben werden (je aktivierter Einheit bzw. je aktiviertem Fahrzeug einmal; Observer unbegrenzt). Alle Rollenwechsel werden mit Zeitstempel im Debriefing protokolliert.</p>
+    <p>Klicken Sie unter <b>Teilnehmer</b> in der Leiste rechts auf einen verbundenen Teilnehmer, um ihm eine der aktivierten Funktionen zuzuweisen: <b>Einsatzleiter</b>, <b>Einheitsführer</b>, <b>Fahrzeugführer</b> oder <b>Observer</b> (passiver Beobachter). Die Funktion <b>Einsatzleiter</b> ist exklusiv und kann nur einmal vergeben werden – <b>Einheitsführer</b>, <b>Fahrzeugführer</b> und <b>Observer</b> können hingegen beliebig oft vergeben werden (je aktivierter Einheit bzw. je aktiviertem Fahrzeug einmal; Observer unbegrenzt). Alle Rollenwechsel werden mit Zeitstempel im Debriefing protokolliert.</p>
   </div>
 
   <h2 id="sec-2b">2a. Fahrzeugtypen verwalten</h2>
   <div class="card">
-    <p>Über <b>Verwaltung → Fahrzeugtypen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Fahrzeugtypen (<code>vehicle-types.json</code>). Diese bilden die Grundlage für die Fahrzeugpalette, die Einsatzalarmierung sowie die konkreten Fahrzeuginstanzen unter <i>Einheiten &amp; Führung</i>.</p>
+    <p>Über <b>Mehr → Verwaltung → Fahrzeugtypen</b> verwalten Sie dauerhaft auf dem Server gespeicherte Fahrzeugtypen (<code>vehicle-types.json</code>). Diese bilden die Grundlage für die Fahrzeugpalette, die Einsatzalarmierung sowie die konkreten Fahrzeuginstanzen unter <i>Einheiten &amp; Führung</i>.</p>
     <div class="grid-2">
       <div class="subcard">
         <h3>Fahrzeugtyp anlegen &amp; bearbeiten</h3>
@@ -240,7 +240,7 @@
 
   <h2 id="sec-2c">2b. Taktische Zeichen verwalten</h2>
   <div class="card">
-    <p>Über <b>Verwaltung → Taktische Zeichen</b> in der oberen Leiste verwalten Sie dauerhaft auf dem Server gespeicherte Nicht-Fahrzeugzeichen (<code>tactical-symbol-types.json</code>) über die fünf Kategorien <i>Einheiten / Formationen</i>, <i>Führung / Orte</i>, <i>Löschwasser</i>, <i>Material</i> und <i>Gefahren</i> hinweg.</p>
+    <p>Über <b>Mehr → Verwaltung → Taktische Zeichen</b> verwalten Sie dauerhaft auf dem Server gespeicherte Nicht-Fahrzeugzeichen (<code>tactical-symbol-types.json</code>) über die fünf Kategorien <i>Einheiten / Formationen</i>, <i>Führung / Orte</i>, <i>Löschwasser</i>, <i>Material</i> und <i>Gefahren</i> hinweg.</p>
     <div class="grid-2">
       <div class="subcard">
         <h3>Zeichen anlegen &amp; bearbeiten</h3>
@@ -264,7 +264,7 @@
   <h2 id="sec-3">3. Neuen Einsatz anlegen &amp; alarmieren</h2>
   <div class="card">
     <ol>
-      <li>In der Kopfzeile auf <b>Neuer Einsatz</b> klicken.</li>
+      <li>In der Leiste rechts auf <b>Neuer Einsatz</b> klicken.</li>
       <li><b>Alarmstichwort</b> und <b>Alarmstufe</b> (B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4) erfassen oder eine Schnellwahl-Vorlage nutzen.</li>
       <li><b>Datum/Uhrzeit</b> festlegen (Schaltfläche <b>Jetzt</b> übernimmt die aktuelle Zeit) und die <b>Einsatzadresse</b> suchen.</li>
       <li>Optional eine initiale <b>Einsatzmeldung / Lage</b> eingeben – diese wird beim Alarmieren direkt im Alarm-Popup der Teilnehmenden angezeigt und in das Lagefeld übernommen.</li>
@@ -279,13 +279,15 @@
   <div class="card">
     <h3>Kartenebenen, 2D/3D-Umschaltung &amp; Umgebung</h3>
     <ul>
-      <li><b>Mehr Platz für die Karte:</b> Über die Lasche an der Kante zwischen Seitenleiste und Karte klappen Sie die linke und die rechte Leiste einzeln ein und wieder aus. Die Einstellung bleibt in diesem Browser gespeichert. Tippen Sie bei eingeklappter rechter Leiste ein Zeichen an, erscheinen seine Eigenschaften vorübergehend über der Karte, bis Sie auf eine freie Stelle der Karte tippen.</li>
-      <li><b>Kartenebenen (unten links):</b> Wechsel zwischen <i>Straßenkarte mit Gebäuden</i> (mit Hausnummern) und <i>Topografische Karte</i> (Höhenlinien und Geländeschattierung), beide kostenlos von basemap.de. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern). Nach einer Störung kehrt die Karte von selbst zu basemap.de zurück. Szenarien mit früheren Karten wie dem Luftbild öffnen mit der Straßenkarte. Ist kein Kartenserver erreichbar, bleiben Zeichen und Positionen erhalten; es fehlt nur der Hintergrund.</li>
+      <li><b>Aufbau:</b> Oben stehen Rolle, Einsatzzeit und in Rot der Einsatz; ein Klick darauf zeigt Alarmzeit und Einsatzmeldung. Rechts liegt die Leiste mit den häufigen Knöpfen, alles Seltenere steht unter <b>Mehr</b>. Die alarmierten Fahrzeuge stehen als Knöpfe oben auf der Karte, die Werkzeuge zum Zeichnen darunter.</li>
+      <li><b>Lage in drei Reitern:</b> <i>Lage</i> zeigt Einsatzprotokoll und Einsatzmeldung, <i>Kräfte</i> den Nachalarm und den Status der Fahrzeuge, <i>Einsatz</i> die Einsatzdaten, <b>Platte leeren</b> und <b>Einsatz beenden</b>.</li>
+      <li><b>Mehr Platz für die Karte:</b> <b>Zeichen</b> und <b>Lage</b> in der Leiste rechts klappen die linke und die rechte Seite einzeln ein und wieder aus. Die Einstellung bleibt in diesem Browser gespeichert. Tippen Sie bei eingeklappter rechter Seite ein Zeichen an, erscheinen seine Eigenschaften vorübergehend über der Karte, bis Sie auf eine freie Stelle der Karte tippen.</li>
+      <li><b>Kartenebenen (unten links unter „Karte und Startpunkt“):</b> Wechsel zwischen <i>Straßenkarte mit Gebäuden</i> (mit Hausnummern) und <i>Topografische Karte</i> (Höhenlinien und Geländeschattierung), beide kostenlos von basemap.de. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern). Nach einer Störung kehrt die Karte von selbst zu basemap.de zurück. Szenarien mit früheren Karten wie dem Luftbild öffnen mit der Straßenkarte. Ist kein Kartenserver erreichbar, bleiben Zeichen und Positionen erhalten; es fehlt nur der Hintergrund.</li>
       <li><b>3D-Gebäudeansicht (oben rechts auf der Karte):</b> Bei aktiver Straßenkarte lässt sich zwischen <b>2D</b> und <b>3D</b> (inklusive 3D-Gebäudekörpern) wechseln. Mit gedrückter rechter Maustaste lässt sich die Karte neigen und drehen; <b>Draufsicht</b> stellt die Nordausrichtung wieder her.</li>
       <li><b>Ebenen ein- und ausblenden (oben rechts auf der Karte):</b> Über <b>Ebenen</b> blenden Sie Fahrzeuge, Einheiten &amp; Führung, Gefahren &amp; Lage, Wasser &amp; Material, Schlauchleitungen, Zeichnungen &amp; Notizen sowie Beschriftungen einzeln aus, in 2D und 3D. Das gilt nur für Ihr Fenster: Die Lage ändert sich nicht, Teilnehmende sehen weiter alles, und Szenario, Debriefing sowie Exporte bleiben vollständig. Ausgeblendetes lässt sich nicht antippen. Solange etwas fehlt, ist der Knopf orange und nennt die Anzahl; <b>Alles einblenden</b> stellt die ganze Lage wieder her, ebenso das Neuladen der Seite. Stellen Sie etwas auf, zeichnen oder nehmen Sie etwas zurück oder wird ein Zeichen aufgedeckt, erscheint die zugehörige Ebene von selbst wieder. Was andere aufstellen oder einzeichnen, hebt Ihre Auswahl nicht auf: Ein pulsierender Punkt am Knopf und an der betroffenen Ebene weist darauf hin, bis Sie sie einblenden. Dasselbe sehen Teilnehmende, wenn Sie etwas ergänzen.</li>
       <li><b>Beschriftungen bei dichter Lage (2D):</b> Stehen Zeichen eng beieinander, rückt eine Beschriftung neben oder über ihr Symbol. Reicht der Platz nicht, entfällt zuerst die Notiz, dann die ganze Beschriftung. Sie erscheint wieder, wenn Sie heranzoomen, das Zeichen antippen oder mit der Maus darauf zeigen. Vorrang haben das ausgewählte Zeichen und Fahrzeuge. Auch „gesetzt von …“ an Zeichnungen tritt zurück; wählen Sie die Zeichnung aus, um es zu sehen. In 3D, im Debriefing und in Lagebildern stehen alle Beschriftungen unter dem Symbol.</li>
-      <li><b>Startpunkt / Gerätehaus:</b> Ein Klick auf das Gerätehaus-Panel unten links zentriert die Karte wieder auf das Heimat-Gerätehaus. Neue Adressen oder die aktuelle Kartenmitte können dort dauerhaft als Startpunkt gespeichert werden.</li>
-      <li><b>Platte fixieren, Timer, Wind &amp; Wetter:</b> Über <b>Platte fixieren</b> sperren Sie das versehentliche Verschieben der Karte. In der zweiten Kopfzeile steuern Sie den <b>Einsatz-Timer</b> (Start/Pause, Geschwindigkeit <code>1x</code>/<code>5x</code>/<code>15x</code>, Reset), die <b>Windrichtung</b> (+45° pro Klick) sowie die <b>Wetterlage</b>.</li>
+      <li><b>Startpunkt / Gerätehaus:</b> Ein Klick auf das Gerätehaus unter „Karte und Startpunkt“ unten links zentriert die Karte wieder auf das Heimat-Gerätehaus. Neue Adressen oder die aktuelle Kartenmitte können dort dauerhaft als Startpunkt gespeichert werden.</li>
+      <li><b>Karte fixieren, Timer, Wind &amp; Wetter:</b> Über <b>Fixieren</b> sperren Sie das versehentliche Verschieben der Karte. Den <b>Einsatz-Timer</b> halten Sie oben neben der Uhr an; Geschwindigkeit (<code>1x</code>/<code>5x</code>/<code>15x</code>) und Zurücksetzen stehen unter <b>Mehr → Einsatzzeit</b>, <b>Windrichtung</b> (+45° pro Klick) und <b>Wetterlage</b> unter <b>Mehr → Wind und Wetter</b>.</li>
     </ul>
 
     <h3>Taktische Zeichen &amp; Zeichenwerkzeuge</h3>
@@ -343,7 +345,7 @@
     <ul>
       <li><b>Lagemeldung erfassen (rechte Sidebar):</b> Wählen Sie die <b>meldende Stelle</b> (Einsatzleiter, Einheitsführer, Fahrzeugführer oder einzelne Fahrzeuge), erfassen Sie den Meldetext und legen Sie fest, ob die Dokumentation durch die <i>Leitstelle</i> oder die <i>Übungsleitung</i> erfolgt.</li>
       <li><b>Alarmstufenerhöhung &amp; Nachalarm:</b> Im selben Dialog lässt sich direkt eine <b>Alarmstufenerhöhung</b> dokumentieren sowie eine <b>Nachalarmierung</b> zusätzlicher Einheiten oder Fahrzeuge auslösen. Nachalarmierte Kräfte werden nach einer 60-sekündigen Anfahrtszeit automatisch für die Platzierung freigegeben.</li>
-      <li><b>Alarmierte Kräfte / Nachalarm (einklappbarer Bereich):</b> Zeigt offene Nachalarme der Teilnehmenden und erlaubt der Übungsleitung das direkte Anpassen der alarmierten Kräfte.</li>
+      <li><b>Alarmierte Kräfte / Nachalarm (Reiter „Kräfte“, einklappbar):</b> Zeigt offene Nachalarme der Teilnehmenden und erlaubt der Übungsleitung das direkte Anpassen der alarmierten Kräfte.</li>
     </ul>
   </div>
 
@@ -352,14 +354,17 @@
     <div class="grid-2">
       <div class="subcard">
         <h3>Schnell-Umschalter im eigenen Fenster</h3>
-        <p>Über <b>Ausbilder-Sicht / Teilnehmer-Sicht</b> in der oberen Leiste prüfen Sie im eigenen Fenster sofort, wie die Lagekarte ohne verdeckte Objekte für Teilnehmende aussieht.</p>
+        <p>Über <b>Sicht</b> in der Leiste rechts prüfen Sie im eigenen Fenster sofort, wie die Lagekarte ohne verdeckte Objekte für Teilnehmende aussieht.</p>
       </div>
       <div class="subcard">
         <h3>Separates Beobachtungsfenster</h3>
-        <p>Über <b>Teilnehmer beobachten</b> öffnen Sie ein passives, schreibgeschütztes Beobachtungsfenster (z. B. für Beamer oder Zweitbildschirm). Dort wählen Sie oben gezielt einen verbundenen Teilnehmer aus und sehen live dessen Kartenausschnitt (2D/3D), aktuelle Aufträge, Nachalarm-Countdowns sowie geöffnete Popups. Oben rechts erreichen Beobachtende über <b>Hilfe</b> auch Handbuch und Rundgang.</p>
+        <p>Über <b>Mehr → Teilnehmer beobachten</b> öffnen Sie ein passives, schreibgeschütztes Beobachtungsfenster (z. B. für Beamer oder Zweitbildschirm). Dort wählen Sie über <b>Teilnehmer</b> gezielt einen verbundenen Teilnehmer aus und sehen live dessen Kartenausschnitt (2D/3D), aktuelle Aufträge, Nachalarm-Countdowns sowie geöffnete Popups. Über das <b>?</b> oben erreichen Beobachtende auch Handbuch und Rundgang.</p>
       </div>
     </div>
+    <h3>Präsentation</h3>
+    <p><b>Mehr → Präsentation</b> zeigt die Karte so groß wie möglich, darüber nur Stichwort, Adresse und Einsatzzeit. Verdeckte Zeichen erscheinen dort nicht, Sie können das Fenster also unbesorgt auf den Beamer legen. <b>Beenden</b> oben rechts führt zurück.</p>
     <h3>Auf dem Tablet im Querformat</h3>
+    <p>Der Aufbau ist derselbe wie am Notebook, mit größeren Knöpfen. Die Seiten liegen dort über der Karte, die Werkzeuge öffnen sich über <b>Zeichnen</b>.</p>
     <ul>
       <li>Oben steht nur eine Zeile: Einsatzzeit mit Pause, Einsatz, Wind und Wetter. Antippen klappt die Einsatzdaten auf.</li>
       <li>Die Knöpfe liegen rechts am Daumen: <b>Neuer Einsatz</b>, <b>Zeichen</b>, <b>Zeichnen</b>, <b>Lage</b>, <b>Teilnehmer</b>, <b>Wetter</b>, <b>Sicht</b> und <b>Fixieren</b>.</li>

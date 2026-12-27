@@ -7,6 +7,8 @@
     'use strict';
     const body = document.body, byId = id => document.getElementById(id);
     const compact = () => body.classList.contains('phone-view'), phone = () => compact() && !body.classList.contains('tablet-view');
+    // Große Ansicht: Leiste wie auf dem Tablet, aber mit Maus und festen Seitenleisten
+    const desk = () => body.classList.contains('desk-view'), touch = () => compact() && !desk();
     const role = () => body.classList.contains('observer-mode') ? 'observer' : state.isStudentWindow ? 'student' : 'trainer';
     const visible = el => { const r = el?.getBoundingClientRect(); return !!r && r.width > 8 && r.height > 8 && r.right > 4 && r.left < innerWidth - 4 && getComputedStyle(el).visibility !== 'hidden'; };
     // Die Stellen werden bei jedem Ausrichten neu gesucht, weil Leisten und Karte sich laufend neu zeichnen.
@@ -76,7 +78,7 @@
     }
 
     // ---- Rundgang ----
-    // big: Stellen in der großen Ansicht, small: auf Smartphone und Tablet quer (Knopf der Leiste oder Stelle).
+    // small: Knopf der Leiste oder Stelle, ab 1024 Punkten ersatzweise big. big allein gilt in Fenstern von 768 bis 1023 Punkten.
     // Es zählt die erste sichtbare; ohne sichtbare Stelle entfällt der Schritt.
     const nav = key => `#phone-nav [data-nav="${key}"]`, stage = () => byId('hud-active-mission-state') && !byId('hud-active-mission-state').classList.contains('hidden');
     const LAYERS = { big: ['#map-layer-control'], small: ['#map-layer-control'], title: 'Ebenen', text: 'Hier blenden Sie Zeichen, Zeichnungen oder Beschriftungen aus, wenn es auf der Karte zu voll wird. Das gilt nur für Ihr eigenes Fenster.' };
@@ -85,17 +87,17 @@
         trainer: [
             { big: ['#btn-new-mission'], small: [nav('mission')], title: 'Neuer Einsatz', text: ['Damit beginnt jede Übung: Stichwort, Ort und Kräfte festlegen, die Lage vorbereiten und alarmieren.', 'Mit dem Alarm bekommen alle Teilnehmenden den Einsatz auf ihr Gerät.'] },
             { big: ['#header-scenario-menu'], title: 'Szenario', text: 'Vorbereitete Lagen speichern und später wieder laden.' },
-            { big: ['#btn-network-menu'], small: [nav('people')], title: 'Teilnehmer', text: () => ['Hier stehen der Übungscode und alle, die beigetreten sind.', `${compact() ? 'Tippen' : 'Klicken'} Sie auf einen Namen, um eine Führungsfunktion zu vergeben. Erst damit lassen sich Aufträge erteilen, Meldungen abgeben und Fahrzeuge bewegen.`] },
-            { big: ['#left-sidebar', '#btn-panel-left'], small: [nav('symbols')], title: 'Zeichen aufstellen', text: () => [compact() ? 'Fahrzeuge, Trupps, Gefahren und Wasser: Zeichen antippen, dann auf die Karte tippen.' : 'Fahrzeuge, Trupps, Gefahren und Wasser: Zeichen auf die Karte ziehen oder anklicken und auf der Karte ablegen.', 'Zeichen lassen sich verdeckt aufstellen. Teilnehmende sehen sie erst nach der Erkundung.'] },
+            { big: ['#btn-network-menu'], small: [nav('people')], title: 'Teilnehmer', text: () => ['Hier stehen der Übungscode und alle, die beigetreten sind.', `${touch() ? 'Tippen' : 'Klicken'} Sie auf einen Namen, um eine Führungsfunktion zu vergeben. Erst damit lassen sich Aufträge erteilen, Meldungen abgeben und Fahrzeuge bewegen.`] },
+            { big: ['#left-sidebar', '#btn-panel-left'], small: [nav('symbols')], title: 'Zeichen aufstellen', text: () => [touch() ? 'Fahrzeuge, Trupps, Gefahren und Wasser: Zeichen antippen, dann auf die Karte tippen.' : 'Fahrzeuge, Trupps, Gefahren und Wasser: Zeichen auf die Karte ziehen oder anklicken und auf der Karte ablegen.', 'Zeichen lassen sich verdeckt aufstellen. Teilnehmende sehen sie erst nach der Erkundung.'] },
             { big: ['#drawing-toolbar'], small: [nav('draw')], title: 'Zeichnen und messen', text: 'Schlauchleitungen, Pfeile, Bereiche und Notizen. Schläuche zeigen Länge und Anzahl und rasten an Fahrzeugen und Hydranten ein.' },
             { big: ['#btn-undo-draw'], small: ['#phone-stack [data-act="undo"]'], title: 'Rückgängig', text: 'Nimmt Ihren letzten eigenen Schritt zurück, bei Zeichen wie bei Zeichnungen.' },
             LAYERS,
             { big: ['#btn-lock-map'], small: [nav('lock')], title: 'Karte fixieren', text: 'Die Karte verrutscht dann nicht mehr, wenn Sie Zeichen verschieben. Ein weiterer Druck löst sie wieder.' },
             { big: ['#incident-log-list', '#btn-panel-right'], small: [nav('log')], title: 'Lage und Protokoll', text: () => ['Meldungen, Aufträge, Fahrzeugstatus und Nachalarme laufen hier zusammen. Von hier aus senden Sie auch Meldungen der Leitstelle.', compact() && 'Ein pulsierender Punkt zeigt, dass es Neues von anderen gibt.'] },
             { big: ['#btn-fog-mode'], small: [nav('view')], title: 'Sicht der Teilnehmenden', text: 'Schaltet um zwischen allem und dem, was Teilnehmende sehen. Verdeckte Zeichen verschwinden dabei nur bei Ihnen.' },
-            { big: ['#btn-timer-toggle'], small: ['#phone-pause', '#phone-time'], title: 'Einsatzzeit', text: () => ['Die Zeit läuft ab dem Alarm. Sie können sie anhalten und schneller laufen lassen.', !compact() && 'Daneben stellen Sie Wind und Wetter ein.'] },
+            { big: ['#btn-timer-toggle'], small: ['#phone-pause', '#phone-time'], title: 'Einsatzzeit', text: () => ['Die Zeit läuft ab dem Alarm. Sie können sie anhalten und schneller laufen lassen.', !compact() && 'Daneben stellen Sie Wind und Wetter ein.', desk() && 'Tempo, Wind und Wetter liegen unter „Mehr“.'] },
             { big: ['#btn-open-debrief-archive'], title: 'Debriefings', text: 'Beenden Sie den Einsatz, können Sie die ganze Übung auf der Karte noch einmal abspielen und besprechen. Gespeicherte Auswertungen liegen hier.' },
-            { small: [nav('more')], title: 'Mehr', text: () => [phone() ? 'Hier liegt der Rest: Neuer Einsatz, Zeichnen, Wetter, Einsatzzeit, Szenario, Debriefings, Verwaltung und Einsatz beenden.' : 'Hier liegt der Rest: Einsatzzeit, Ortssuche, Szenario, Debriefings, Verwaltung und Einsatz beenden.', 'Unter „Hilfe“ finden Sie dort jederzeit diesen Rundgang.'] },
+            { small: [nav('more')], title: 'Mehr', text: () => [phone() ? 'Hier liegt der Rest: Neuer Einsatz, Zeichnen, Wetter, Einsatzzeit, Szenario, Debriefings, Verwaltung und Einsatz beenden.' : `Hier liegt der Rest: ${desk() ? 'Wind und Wetter, ' : ''}Einsatzzeit, ${desk() ? '' : 'Ortssuche, '}Szenario, Debriefings, Verwaltung und Einsatz beenden.`, 'Unter „Hilfe“ finden Sie dort jederzeit diesen Rundgang.'] },
             HELP
         ],
         student: [
@@ -104,12 +106,12 @@
             { big: ['#btn-student-vehicle-status'], small: [nav('status')], when: stage, title: 'Fahrzeugstatus', text: 'Hier setzen Sie den Status Ihrer Fahrzeuge, zum Beispiel 3 beim Ausrücken und 4 an der Einsatzstelle.' },
             { big: ['#btn-communication-report', '#btn-student-status-report'], small: [nav('report')], when: stage, title: 'Melden', text: 'Meldungen gehen an Ihre vorgesetzte Führungskraft, Lagemeldungen an die Leitstelle. Beide erscheinen im Einsatzprotokoll.' },
             { big: ['#btn-assignment-create'], small: [nav('order')], when: stage, title: 'Auftrag erteilen', text: 'Aufträge gehen an die Führungskräfte, die Ihnen unterstellt sind. Sie sehen, wann ein Auftrag bestätigt und erledigt ist.' },
-            { big: ['#left-sidebar', '#btn-panel-left'], small: [nav('symbols')], title: 'Zeichen aufstellen', text: () => compact() ? 'Trupps, Führung, Wasser und Gefahren: Zeichen antippen, dann auf die Karte tippen.' : 'Trupps, Führung, Wasser und Gefahren: Zeichen auf die Karte ziehen oder anklicken und auf der Karte ablegen.' },
+            { big: ['#left-sidebar', '#btn-panel-left'], small: [nav('symbols')], title: 'Zeichen aufstellen', text: () => touch() ? 'Trupps, Führung, Wasser und Gefahren: Zeichen antippen, dann auf die Karte tippen.' : 'Trupps, Führung, Wasser und Gefahren: Zeichen auf die Karte ziehen oder anklicken und auf der Karte ablegen.' },
             { big: ['#drawing-toolbar'], small: [nav('draw')], title: 'Zeichnen und messen', text: 'Schlauchleitungen, Pfeile, Bereiche und Notizen für alle sichtbar einzeichnen. Der gebogene Pfeil nimmt Ihren letzten Schritt zurück.' },
             { big: ['#btn-lock-map'], small: [nav('lock')], title: 'Karte fixieren', text: 'Die Karte verrutscht dann nicht mehr, wenn Sie Zeichen verschieben. Ein weiterer Druck löst sie wieder.' },
             LAYERS,
             { big: ['#incident-log-list', '#btn-panel-right'], small: [nav('log')], title: 'Lage und Protokoll', text: () => ['Einsatzdaten, Einsatzprotokoll und der Status aller Fahrzeuge.', compact() && 'Ein pulsierender Punkt zeigt, dass es Neues von anderen gibt.'] },
-            { small: [nav('more')], title: 'Mehr', text: 'Hier liegt alles, was nicht in die Leiste passt, zum Beispiel „Zur Einsatzstelle“ und „Ort suchen“.' },
+            { small: [nav('more')], title: 'Mehr', text: () => `Hier liegt alles, was nicht in die Leiste passt, zum Beispiel „Zur Einsatzstelle“${desk() ? '' : ' und „Ort suchen“'}.` },
             HELP
         ],
         observer: [
@@ -120,7 +122,7 @@
             HELP
         ]
     };
-    const target = step => first(...(compact() ? step.small : step.big) || []);
+    const target = step => first(...compact() ? [...(step.small || []), ...(desk() && step.big || [])] : step.big || []);
 
     let stop = null; // beendet den laufenden Rundgang
     function start() {
@@ -247,5 +249,5 @@
 
     // Knöpfe in den Hilfemenüs; auf Smartphone und Tablet steht der Rundgang unter „Hilfe“ (phone_view.js).
     ['btn-tour-trainer', 'btn-tour-student'].forEach(id => byId(id)?.addEventListener('click', () => setTimeout(start, 0)));
-    window.planTour = { start, practice, first, nav, phone, compact, stop: () => stop?.() };
+    window.planTour = { start, practice, first, nav, phone, compact, touch, stop: () => stop?.() };
 })();

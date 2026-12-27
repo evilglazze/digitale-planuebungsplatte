@@ -3662,8 +3662,11 @@
         }
 
         function tokenVisibleIn3d(token) {
-            return tokenShown(token) && !(token.hidden && (state.isStudentWindow || state.fogStudentView));
+            return tokenShown(token) && !(token.hidden && coveredHidden());
         }
+
+        // Verdeckte Zeichen auch in der Präsentation nicht zeigen, dort sehen Teilnehmende zu.
+        function coveredHidden() { return state.isStudentWindow || state.fogStudentView || document.body.classList.contains('presentation-mode'); }
 
         function tokenGeoFor3d(token) {
             if (Number.isFinite(token.lat) && Number.isFinite(token.lng)) return { lat: token.lat, lng: token.lng };
@@ -3967,7 +3970,7 @@
 
                 L.control.zoom({ position: 'bottomright' }).addTo(state.map);
                 const toolbar = document.getElementById('drawing-toolbar'), board = document.getElementById('board-container');
-                new ResizeObserver(() => board.style.setProperty('--toolbar-space', toolbar.offsetHeight ? `${toolbar.offsetHeight + 22}px` : '10px')).observe(toolbar);
+                new ResizeObserver(() => board.style.setProperty('--toolbar-space', toolbar.offsetHeight ? `${board.clientHeight - toolbar.offsetTop + 10}px` : '10px')).observe(toolbar);
 
                 state.buildingsLayer = createMapLayer('buildings').addTo(state.map);
                 state.topoLayer = createMapLayer('topo');
@@ -4840,7 +4843,7 @@
             const draggedEl = state.activeDraggingUid ? [...layer.children].find(node => node.dataset.uid === state.activeDraggingUid && node.classList.contains('is-dragging')) : null;
             [...layer.children].forEach(node => { if (node !== draggedEl) node.remove(); });
             let draggedPlaced = false;
-            const visibleCount = state.tokens.filter(t => !(t.hidden && (state.fogStudentView || state.isStudentWindow))).length;
+            const visibleCount = state.tokens.filter(t => !(t.hidden && coveredHidden())).length;
             document.getElementById('token-count-badge').textContent = `${visibleCount} Zeichen`;
 
             state.tokens.forEach(token => {
@@ -4852,7 +4855,7 @@
                 if (isDraggedEl) { positionTokenNode(draggedEl, token); draggedPlaced = true; return; }
                 if (!tokenShown(token)) return;
                 const el = document.createElement('div');
-                fillTokenElement(el, token, { selected: token.uid === state.selectedTokenId, fogStudent: state.fogStudentView });
+                fillTokenElement(el, token, { selected: token.uid === state.selectedTokenId, fogStudent: coveredHidden() });
                 const creatorName = token.ownerName || (token.ownerRole === 'student' ? 'Teilnehmer' : 'Übungsleitung');
                 el.title = `Gesetzt von: ${creatorName}`;
                 if (state.isStudentWindow && !canOperateToken(token)) el.style.cursor = 'not-allowed';
@@ -5298,7 +5301,8 @@
             svg.replaceChildren(drawingShapesSvg(measureShapes(measurePoints.map(projectDrawingPoint), preview && projectDrawingPoint(preview), meters)));
             document.getElementById('measure-label').textContent = measurePoints.length > 1 ? measureText(measureMeters(measurePoints)) : measurePoints.length ? 'Nächsten Punkt setzen' : 'Ersten Punkt setzen';
             document.getElementById('btn-measure-undo').disabled = document.getElementById('btn-measure-reset').disabled = !measurePoints.length;
-            bar.style.bottom = `${(document.getElementById('drawing-toolbar')?.offsetHeight || 0) + 22}px`;
+            const tools = document.getElementById('drawing-toolbar');
+            bar.style.bottom = `${tools?.offsetHeight ? tools.parentElement.clientHeight - tools.offsetTop + 10 : 22}px`;
         }
         function setupMeasureEvents() {
             const canvas = document.getElementById('drawing-canvas'), pressed = new Map();
@@ -5648,7 +5652,7 @@
         }
 
         // Platzbedarf eingeblendeter Drehleitern; verdeckte Zeichen verraten sich dadurch nicht.
-        function visibleLadderAreas() { return ladderAreas(state.tokens.filter(tokenShown), { fogStudent: state.isStudentWindow || state.fogStudentView }); }
+        function visibleLadderAreas() { return ladderAreas(state.tokens.filter(tokenShown), { fogStudent: coveredHidden() }); }
         const projectDrawingPoint = pt => geoToScreen(pt.lat, pt.lng);
         function drawDrawingSelection(ctx, item) { paintDrawingShapes(ctx, drawingSelectionShapes(item, projectDrawingPoint)); }
         function drawSingleItem(ctx, item) { paintDrawingShapes(ctx, drawingShapes(item, projectDrawingPoint)); }
@@ -10453,6 +10457,7 @@
 
             document.getElementById('btn-presentation-mode').addEventListener('click', () => {
                 document.body.classList.toggle('presentation-mode');
+                selectToken(null); // zeichnet auch die Zeichen neu, verdeckte fehlen in der Präsentation
                 setTimeout(() => {
                     if (state.mapAvailable && state.map) state.map.invalidateSize();
                     renderTacticalGrid();

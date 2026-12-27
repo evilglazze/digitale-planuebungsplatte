@@ -44,7 +44,7 @@ Digitale Planübungsplatte/
 │   ├── drawing_edit.js                 # Griffe zum nachträglichen Bearbeiten von Zeichnungen (2D)
 │   ├── layers.js                       # Ebenen der Karte im eigenen Fenster ein- und ausblenden
 │   ├── label_placement.js              # Beschriftungen auf der 2D-Karte ohne gegenseitige Überdeckung
-│   ├── phone_view.js                   # Ansicht aller Rollen auf Smartphone und Tablet quer
+│   ├── phone_view.js                   # Anordnung der Oberfläche auf Smartphone, Tablet quer und großen Bildschirmen
 │   ├── tour.js                         # Rundgang („Hilfe“) und Rahmen der Einweisung
 │   ├── tour_uebung.js                  # Einweisung zum Mitmachen (nur bei ?einweisung=)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
@@ -98,7 +98,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`drawing_edit.js`:** Nachträgliches Bearbeiten ausgewählter Zeichnungen in 2D (Griffe für Punkte, Knicke, Radius und Verschieben, Notiztext).
 * **`layers.js`:** Ein- und Ausblenden der Kartenebenen (Fahrzeuge, Einheiten, Gefahren, Leitungen, Beschriftungen usw.) je Fenster.
 * **`label_placement.js`:** Platz der Beschriftungen auf der 2D-Hauptkarte: ausweichen, bei Platzmangel zurücktreten.
-* **`phone_view.js`:** Ansicht aller Rollen auf dem Smartphone und auf dem Tablet im Querformat: eigene Anordnung, die vorhandenen Knöpfe werden ausgelöst.
+* **`phone_view.js`:** Anordnung der Oberfläche für alle Rollen auf dem Smartphone, dem Tablet im Querformat und großen Bildschirmen: die vorhandenen Knöpfe werden ausgelöst.
 * **`tour.js`:** Rundgang durch die eigene Ansicht sowie gelber Rahmen und Karte, die auch die Einweisung nutzt.
 * **`tour_uebung.js`:** Einweisung zum Mitmachen mit erfundener Lage und gespielter Gegenseite; trennt das Fenster von Server und Browserspeicher.
 * **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
