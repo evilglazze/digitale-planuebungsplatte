@@ -39,7 +39,7 @@ function validateAlarmKeywords(value) {
     name: text(category.name, 60, 'Die Bezeichnung'),
     levels: list(category.levels, LIMITS.levels, 'Stufen').map(level => ({
       code: unique(levelKeys, codeOf(level.code, 'Kürzel der Stufe'), 'Die Stufe'),
-      meaning: text(level.meaning, 80, 'Die Bedeutung')
+      meaning: text(level.meaning, 80, 'Das vorgeschlagene Alarmstichwort')
     }))
   }));
   const quick = list(value.quick, LIMITS.quick, 'Schnellwahlen').map(item => {

@@ -1,5 +1,5 @@
 // Alarmstichworte: Kategorien mit Stufen (von niedrig nach hoch) und Schnellwahl. Einzige Stelle für Auswahllisten,
-// Erkennen der Stufe im Einsatzstichwort und die Frage, was eine Erhöhung ist. Ohne eigene Liste auf dem Server
+// Erkennen der Stufe im Einsatzstichwort, das vorgeschlagene Stichwort je Stufe und die Frage, was eine Erhöhung ist. Ohne eigene Liste auf dem Server
 // (/api/alarm-keywords) gilt DEFAULTS. Das Einsatzstichwort bleibt überall ein Text („B3 – Wohnungsbrand“),
 // Szenarien und Debriefings hängen daher nicht von der Liste ab.
 (function () {
@@ -52,6 +52,32 @@
         return place(to) < 0 || place(to) > place(from);
     }
 
+    // Vorgeschlagenes Alarmstichwort einer Stufe (Feld meaning)
+    const suggestion = code => allLevels().find(level => keyOf(level.code) === keyOf(code))?.meaning || '';
+    // Erhöhung: Ein unveränderter Vorschlag wechselt mit der Stufe, eigener Text bleibt.
+    function raise(keyword, to) {
+        const { level, text } = split(keyword);
+        return join(to, !text || text === suggestion(level) ? suggestion(to) || text : text);
+    }
+
+    // ---------- Einsatzdialog: Stufe und Stichwort stehen in getrennten Feldern ----------
+    function showMission(keyword) {
+        const { level, text } = split(keyword);
+        setSelect('nm-alarm-level', level);
+        byId('nm-keyword').value = text;
+    }
+    function readMission(fallback = '') {
+        const typed = split(byId('nm-keyword').value), alarmLevel = byId('nm-alarm-level').value;
+        // Ohne gewählte Stufe bleibt eine eingetippte („B3 Wohnungsbrand“) erhalten
+        return { alarmLevel, keyword: alarmLevel ? join(alarmLevel, typed.text || fallback) : byId('nm-keyword').value.trim() };
+    }
+    let missionLevel = '';
+    byId('nm-alarm-level')?.addEventListener('change', event => {
+        const field = byId('nm-keyword'), text = field.value.trim();
+        if (!text || text === suggestion(missionLevel)) field.value = suggestion(event.target.value);
+        missionLevel = event.target.value;
+    });
+
     // ---------- Auswahllisten und Schnellwahl ----------
     function fillSelect(id) {
         const select = byId(id);
@@ -73,6 +99,7 @@
             select.options[0].after(option);
         }
         select.value = value;
+        if (id === 'nm-alarm-level') missionLevel = value;
     }
     function renderChoices() {
         Object.keys(SELECTS).forEach(fillSelect);
@@ -193,9 +220,9 @@
         const code = byId('alarm-keyword-edit-code'), text = byId('alarm-keyword-edit-text');
         code.value = item?.code || (kind === 'level' ? category().code : '');
         code.placeholder = kind === 'category' ? 'z. B. F' : 'z. B. F2Y';
-        byId('alarm-keyword-edit-text-label').textContent = { category: 'Bezeichnung (optional)', level: 'Bedeutung (optional)', quick: 'Alarmstichwort' }[kind];
+        byId('alarm-keyword-edit-text-label').textContent = { category: 'Bezeichnung (optional)', level: 'Alarmstichwort (Vorschlag, optional)', quick: 'Alarmstichwort' }[kind];
         text.maxLength = kind === 'category' ? 60 : 80;
-        text.placeholder = { category: 'z. B. Brand', level: 'z. B. Wohngebäude, Menschenleben in Gefahr', quick: 'z. B. Wohnungsbrand' }[kind];
+        text.placeholder = { category: 'z. B. Brand', level: 'z. B. Wohnungsbrand, Menschenleben in Gefahr', quick: 'z. B. Wohnungsbrand' }[kind];
         text.value = (kind === 'category' ? item?.name : kind === 'level' ? item?.meaning : item?.text) || '';
         if (quick) {
             byId('alarm-keyword-edit-level').innerHTML = allLevels().map(level => `<option value="${esc(level.code)}">${esc(level.meaning ? `${level.code} – ${level.meaning}` : level.code)}</option>`).join('');
@@ -324,6 +351,6 @@
     on('alarm-keyword-edit-cancel', 'click', closeEditor);
 
     renderChoices();
-    window.planAlarmKeywords = { load, split, join, isIncrease, setSelect, hasLevels: () => allLevels().length > 0, catalog: () => copy(catalog) };
+    window.planAlarmKeywords = { load, split, join, raise, isIncrease, setSelect, showMission, readMission, hasLevels: () => allLevels().length > 0, catalog: () => copy(catalog) };
     load();
 })();

@@ -23,11 +23,11 @@ Die Übungsleitung legt einmal fest, welche Stichworte gelten. Danach verwenden 
 **Mehr → Verwaltung → Alarmstichworte**, zweispaltig wie „Einheiten & Führung“:
 
 - **Links die Kategorien** (B, F, H …) mit Kürzel und Bezeichnung. Antippen zeigt rechts ihre Stufen.
-- **Rechts die Stufen** der gewählten Kategorie mit Kürzel und freiwilliger Bedeutung. Oben die niedrigste, unten die höchste; sortiert wird durch Ziehen am Griff (Maus, Finger, Pfeiltasten).
+- **Rechts die Stufen** der gewählten Kategorie mit Kürzel und freiwilligem Vorschlag für das Alarmstichwort. Oben die niedrigste, unten die höchste; sortiert wird durch Ziehen am Griff (Maus, Finger, Pfeiltasten).
 - **Darunter die Schnellwahl** für den Einsatzdialog: Stufe, Alarmstichwort, Gefahrensymbol.
 - **Mitgelieferte Liste wiederherstellen** nach Rückfrage. Doppelte Kürzel werden im Formular gemeldet.
 
-Im Einsatzdialog und in den Lagemeldungen steht die Bedeutung in der Auswahl neben dem Kürzel. Die Reihenfolge in der Kategorie bestimmt, was als Erhöhung gilt. In eine andere Kategorie darf wie bisher immer gewechselt werden.
+Im Einsatzdialog steht die Alarmstufe über dem Alarmstichwort. Wer eine Stufe wählt, bekommt ihren Vorschlag ins Feld darunter; eigener Text wird nicht überschrieben. Bei einer Erhöhung wechselt ein unveränderter Vorschlag mit („B2 – Zimmerbrand“ wird „B3 – Wohnhausbrand“). In allen Auswahllisten steht der Vorschlag neben dem Kürzel. Die Reihenfolge in der Kategorie bestimmt, was als Erhöhung gilt. In eine andere Kategorie darf wie bisher immer gewechselt werden.
 
 ## Bewusst nicht dabei
 
@@ -48,7 +48,7 @@ Im Einsatzdialog und in den Lagemeldungen steht die Bedeutung in der Auswahl neb
 
 ## Prüfung
 
-Automatisch: U-14, U-15 (Rechte), K-140, K-141 (Browser).
+Automatisch: U-14, U-15 (Rechte), K-140 bis K-142 (Browser).
 
 - Rechte: Teilnehmende und Beobachtende können lesen, aber nicht schreiben; ungültige Listen werden abgelehnt.
 - Browser: hessische Stichworte eintragen, mit F2Y alarmieren, auf F3Y erhöhen, Rückschritt auf F2 wird abgelehnt, Neuladen behält alles, Debriefing zeigt F2Y und die Erhöhung.

@@ -68,7 +68,7 @@ Vor oder zwischen Übungen pflegt die Übungsleitung dauerhaft gespeicherte Grun
 
 ---
 4. **Alarmstichworte (`alarm-keywords.json`):**
-   - Kategorien (z. B. F – Brand) mit Stufen von niedrig nach hoch (Kürzel und optionale Bedeutung), per Ziehen sortierbar, weil sich die Stichworte je nach Bundesland unterscheiden. Die Reihenfolge bestimmt, was als Alarmstufenerhöhung gilt.
+   - Kategorien (z. B. F – Brand) mit Stufen von niedrig nach hoch (Kürzel und optional ein vorgeschlagenes Alarmstichwort, das beim Wählen der Stufe übernommen wird), per Ziehen sortierbar, weil sich die Stichworte je nach Bundesland unterscheiden. Die Reihenfolge bestimmt, was als Alarmstufenerhöhung gilt.
    - Schnellwahl für den Einsatzdialog (Stufe, Stichwort, Gefahrensymbol).
    - Ohne eigene Datei gilt die mitgelieferte Liste. Szenarien und Debriefings behalten ihr Stichwort als Text.
 

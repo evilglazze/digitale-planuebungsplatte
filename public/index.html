@@ -2116,15 +2116,13 @@
             <!-- Modal Body -->
             <div id="nm-modal-scroll" class="flex-1 overflow-y-auto p-4 sm:p-5">
               <section id="nm-page-1"><div id="nm-edit-view" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <!-- Linke Spalte: Stichwort, Zeit, Adresse & Einheiten -->
+                <!-- Linke Spalte: Stufe und Stichwort, Zeit, Adresse & Einheiten -->
                 <div class="lg:col-span-5 space-y-3 text-xs">
                     <div>
-                        <label class="block font-bold text-slate-300 mb-1">Alarmstichwort</label>
+                        <label class="block font-bold text-slate-300 mb-1" for="nm-alarm-level">Alarmstufe</label>
+                        <select id="nm-alarm-level" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input"></select>
+                        <label class="block font-bold text-slate-300 mt-2 mb-1" for="nm-keyword">Alarmstichwort</label>
                         <input id="nm-keyword" type="text" placeholder="z.B. Wohnhausbrand" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input">
-                        <div class="mt-2">
-                            <label class="block text-[10px] font-bold text-slate-400 mb-1">Alarmstufe</label>
-                            <select id="nm-alarm-level" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input"></select>
-                        </div>
                         <div id="nm-keyword-chips" class="flex flex-wrap gap-1 mt-1.5"></div>
                     </div>
 
@@ -6712,7 +6710,7 @@
         const NM_CATEGORY_LABELS = { vehicles:'Fahrzeuge', units:'Einheiten', command:'Führung', water:'Wasser', material:'Material', hazards:'Gefahren' };
         function syncMissionDraftFromForm() {
             const d=state.missionDraft;
-            d.keyword=document.getElementById('nm-keyword')?.value.trim()||'';d.alarmLevel=document.getElementById('nm-alarm-level')?.value||'';d.datetime=document.getElementById('nm-datetime')?.value||d.datetime;d.address=document.getElementById('nm-address')?.value.trim()||'';d.notes=document.getElementById('nm-notes')?.value||'';readNewMissionEnvironmentControls();normalizeMissionDraft(d);
+            Object.assign(d,window.planAlarmKeywords.readMission());d.datetime=document.getElementById('nm-datetime')?.value||d.datetime;d.address=document.getElementById('nm-address')?.value.trim()||'';d.notes=document.getElementById('nm-notes')?.value||'';readNewMissionEnvironmentControls();normalizeMissionDraft(d);
         }
         function nmWeatherLabel(id){return({sunny:'Trocken',cloudy:'Bewölkt',rain:'Regen',storm:'Starkregen / Böen',fog:'Dichter Nebel',snow:'Schnee / Glätte',heat:'Hitze / Trocken'})[id]||id||'Keine Angabe';}
         function nmWindLabel(angle){const n=((Number(angle)||0)%360+360)%360,dirs=['N','NO','O','SO','S','SW','W','NW'];return `${dirs[Math.round(n/45)%8]} (${n}°)`;}
@@ -6869,12 +6867,10 @@
             }
             d.baseLayer = document.getElementById('map-layer-select').value || 'buildings';
 
-            document.getElementById('nm-keyword').value = d.keyword;
             const detectedLevel = window.planAlarmKeywords.split(d.keyword).level;
             // Die Stufe eines früheren Entwurfs darf nicht unbemerkt vorausgewählt bleiben.
             d.alarmLevel = detectedLevel;
-            
-            window.planAlarmKeywords.setSelect('nm-alarm-level', d.alarmLevel);
+            window.planAlarmKeywords.showMission(d.keyword);
             window.planAlarmKeywords.load();
             document.getElementById('nm-datetime').value = d.datetime;
             document.getElementById('nm-address').value = d.address;
@@ -7379,8 +7375,8 @@
             const { level: prefixLevel, text: keywordText } = window.planAlarmKeywords.split(rawKeyword);
             if (levelSelect && !levelSelect.value && prefixLevel && [...levelSelect.options].some(o => o.value === prefixLevel)) levelSelect.value = prefixLevel;
             const missing = [];
-            if (!keywordText) missing.push({ label: 'Alarmstichwort', el: keywordInput });
             if (window.planAlarmKeywords.hasLevels() && !(levelSelect?.value || '').trim()) missing.push({ label: 'Alarmstufe', el: levelSelect });
+            if (!keywordText) missing.push({ label: 'Alarmstichwort', el: keywordInput });
             [keywordInput, levelSelect].forEach(el => el?.classList.remove('ring-2', 'ring-red-500'));
             if (!missing.length) return true;
             if (missionDraftUiPage !== 1) setNewMissionPage(1);
@@ -7400,10 +7396,7 @@
             if (replacesMission && !(await confirmReplaceRunningMission())) return;
             const d = state.missionDraft;
             const alarmSource = { id: d.sourceScenarioIsPreset ? null : (d.sourceScenarioId || null), title: d.sourceScenarioTitle || '', snapshot: d.sourceSymbolCatalogSnapshot || null, fromScenario: !!d.sourceScenarioId };
-            d.keyword = document.getElementById('nm-keyword').value.trim();
-            d.alarmLevel = document.getElementById('nm-alarm-level')?.value || '';
-            d.keyword = window.planAlarmKeywords.split(d.keyword).text;
-            if (d.alarmLevel) d.keyword = `${d.alarmLevel} – ${d.keyword || 'Einsatz'}`;
+            Object.assign(d, window.planAlarmKeywords.readMission('Einsatz'));
             d.datetime = document.getElementById('nm-datetime').value;
             d.address = document.getElementById('nm-address').value.trim();
             d.notes = document.getElementById('nm-notes')?.value.trim() || '';
@@ -7508,10 +7501,7 @@
         // AKTION 2 IM POPUP: „SPEICHERN“
         async function saveMissionFromNewMissionModal() {
             const d = state.missionDraft;
-            d.keyword = document.getElementById('nm-keyword').value.trim();
-            d.alarmLevel = document.getElementById('nm-alarm-level')?.value || '';
-            d.keyword = window.planAlarmKeywords.split(d.keyword).text;
-            if (d.alarmLevel) d.keyword = `${d.alarmLevel} – ${d.keyword || 'Einsatz'}`;
+            Object.assign(d, window.planAlarmKeywords.readMission('Einsatz'));
             d.datetime = document.getElementById('nm-datetime').value;
             d.address = document.getElementById('nm-address').value.trim();
             d.notes = document.getElementById('nm-notes')?.value.trim() || '';
@@ -7633,7 +7623,7 @@
             d.sourceMapExtras = scen.mapState ? { locked: scen.mapState.locked, gridEnabled: scen.mapState.gridEnabled, gridSize: scen.mapState.gridSize } : null;
             d.keyword = scen.dispatch?.keyword || scen.title || '';
             d.alarmLevel = window.planAlarmKeywords.split(d.keyword).level;
-            window.planAlarmKeywords.setSelect('nm-alarm-level', d.alarmLevel);
+            window.planAlarmKeywords.showMission(d.keyword);
             window.planAlarmKeywords.load();
             d.datetime = scen.dispatch?.datetime || getCurrentLocalDateTimeValue();
             d.address = scen.dispatch?.address || '';
@@ -7699,7 +7689,6 @@
             d.placementMode = false;
             if (firstHazard) syncLegacyDraftFromSelectedHazard(firstHazard);
 
-            document.getElementById('nm-keyword').value = d.keyword;
             document.getElementById('nm-datetime').value = d.datetime;
             document.getElementById('nm-address').value = d.address;
             document.getElementById('nm-notes').value = d.notes || '';
@@ -9207,7 +9196,7 @@
         }
         function saveTrainerSituationReport(){
             if(state.isStudentWindow)return;const text=(document.getElementById('trainer-situation-text')?.value||'').trim();if(!text){showToast('Bitte eine Lagemeldung eingeben.','error');return;}const select=document.getElementById('trainer-situation-source'),source=(select?._options||[]).find(o=>o.value===select.value);if(!source){showToast('Bitte eine meldende Stelle auswählen.','error');return;}const triggeredBy=document.getElementById('trainer-situation-trigger').value||'Übungsleitung',targetLevel=document.getElementById('trainer-situation-alarm-level').value||'',realarm=document.getElementById('trainer-situation-realarm-enabled').checked;const normalized=window.planOrganizationDispatch?.normalize?.(trainerSituationRealarmSelection)||trainerSituationRealarmSelection;if(realarm&&!(normalized.vehicleIds||[]).length){showToast('Bitte Kräfte für die Nachalarmierung auswählen.','error');return;}const time=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),entries=[];const statusEntry={type:'status',time,actor:source.label,text,sourceKind:source.kind,sourceId:source.id||source.targetId||null,sourceRole:(source.senderId?window.planRoleAssignments?.labelForParticipant?.(source.senderId):null)||({incident_commander:'Einsatzleiter',unit_leader:'Einheitsführer',vehicle_leader:'Fahrzeugführer'}[source.role]||source.role||null),recordedBy:triggeredBy};state.incidentLog.push(statusEntry);entries.push(statusEntry);
-            if(targetLevel){const {level,text:rest}=window.planAlarmKeywords.split(state.dispatch.keyword),current=level||'–';const alarmEntry={type:'alarmlevel',time,actor:triggeredBy,from:current,to:targetLevel,sourceActor:source.label};state.incidentLog.push(alarmEntry);entries.push(alarmEntry);state.dispatch.keyword=window.planAlarmKeywords.join(targetLevel,rest);updateDispatchHudBanner();broadcastLiveSync('DISPATCH_UPDATED',{dispatch:state.dispatch});}
+            if(targetLevel){const current=window.planAlarmKeywords.split(state.dispatch.keyword).level||'–';const alarmEntry={type:'alarmlevel',time,actor:triggeredBy,from:current,to:targetLevel,sourceActor:source.label};state.incidentLog.push(alarmEntry);entries.push(alarmEntry);state.dispatch.keyword=window.planAlarmKeywords.raise(state.dispatch.keyword,targetLevel);updateDispatchHudBanner();broadcastLiveSync('DISPATCH_UPDATED',{dispatch:state.dispatch});}
             if(realarm){const realarmEntry={type:'realarm',time,actor:triggeredBy,sourceActor:source.label,units:JSON.parse(JSON.stringify(normalized.units||{})),unitIds:[...(normalized.unitIds||[])],vehicleIds:[...(normalized.vehicleIds||[])]};state.incidentLog.push(realarmEntry);entries.push(realarmEntry);startTrainerSituationRealarm(normalized,triggeredBy,realarmEntry,source);}
             renderIncidentLog();broadcastLiveSync('STATUS_REPORT_ADDED',{incidentLog:entries});closeTrainerSituationReport();showToast('Lagemeldung erfasst und dokumentiert.','success');
         }
@@ -9230,7 +9219,7 @@
             const inp = document.getElementById('student-status-report-text');
             const text = (inp?.value || '').trim();
             const targetLevel = document.getElementById('student-status-alarm-level')?.value || '';
-            const { level: currentLevel, text: rest } = window.planAlarmKeywords.split(state.dispatch.keyword);
+            const currentLevel = window.planAlarmKeywords.split(state.dispatch.keyword).level;
             if (!text && !targetLevel) { showToast('Bitte eine Lagemeldung eingeben oder eine Alarmstufenerhöhung auswählen.', 'error'); return; }
             if (targetLevel && currentLevel && !window.planAlarmKeywords.isIncrease(currentLevel, targetLevel)) {
                 showToast('Bitte eine höhere Alarmstufe auswählen.', 'error'); return;
@@ -9239,7 +9228,7 @@
             if (text) state.incidentLog.push({ type: 'status', time, actor: currentActorName(), text });
             if (targetLevel) {
                 state.incidentLog.push({ type: 'alarmlevel', time, actor: currentActorName(), from: currentLevel || '–', to: targetLevel });
-                state.dispatch.keyword = window.planAlarmKeywords.join(targetLevel, rest);
+                state.dispatch.keyword = window.planAlarmKeywords.raise(state.dispatch.keyword, targetLevel);
                 updateDispatchHudBanner();
                 broadcastLiveSync('DISPATCH_UPDATED', { dispatch: state.dispatch });
             }
@@ -10533,10 +10522,9 @@
             document.getElementById('nm-keyword-chips').addEventListener('click', event => {
                 const chip = event.target.closest('.nm-kw-chip');
                 if (!chip) return;
-                document.getElementById('nm-keyword').value = chip.dataset.kw;
                 state.missionDraft.keyword = chip.dataset.kw;
                 state.missionDraft.alarmLevel = window.planAlarmKeywords.split(chip.dataset.kw).level;
-                window.planAlarmKeywords.setSelect('nm-alarm-level', state.missionDraft.alarmLevel);
+                window.planAlarmKeywords.showMission(chip.dataset.kw);
                 if (TACTICAL_SYMBOLS.some(symbol => symbol.id === chip.dataset.hazard)) {
                     state.missionDraft.hazardId = chip.dataset.hazard;
                     renderNewMissionHazardSelector();
