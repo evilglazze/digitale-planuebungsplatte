@@ -1,6 +1,6 @@
 # Plan: Oberfläche auf dem Smartphone
 
-Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt (`public/phone_view.js`, Prüfungen K-123 bis K-125), Test auf dem iPhone steht aus.
+Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt und auf dem iPhone bestätigt (`public/phone_view.js`, Prüfungen K-123 bis K-125).
 
 ## Ausgangslage
 
