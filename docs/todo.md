@@ -113,7 +113,8 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Beschädigte Daten oder unverständliche Nachrichten eines Geräts beenden den Server nicht mehr (S-61)
 - [x] Ausfallsicherheit als Release 0.15 vorbereitet (`v0.15`)
 - [x] Ebenen, Beschriftungen, Smartphone- und Tabletansicht sowie Einweisung als Release 0.16 vorbereitet (`v0.16`)
-- [ ] Rundgang und Einweisung sowie Klickhilfe der Demo auf Notebook, iPad und iPhone testen
+- [x] Rundgang auf dem iPhone getestet
+- [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone
 - [x] Schnellstartanleitung `Quick-Start.html` aktualisiert (Bilder, Internetverbindung, Übung fortsetzen, Aktualisieren), alte Einzeldateiversion `legacy/` entfernt
 
 ## Mögliche Weiterentwicklungen
