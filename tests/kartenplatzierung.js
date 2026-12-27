@@ -1518,7 +1518,7 @@ async function stichworte(browser, basis, fehlerImBrowser, bild) {
   await ul.click('#btn-nm-next'); await pause(200); await ul.click('#btn-nm-page2-next'); await pause(300); await ul.click('#btn-nm-review-alarm');
   await tn.waitForSelector('#student-alarm-modal:not(.hidden)'); erg.alarm = await tn.evaluate(() => state.dispatch.keyword); await tn.click('#btn-confirm-student-alarm');
   // Teilnehmende: Liste ist da, zurück geht nicht, höher schon
-  await tn.evaluate(() => { const echt = window.planPermissions.current; window.planPermissions.current = () => ({ ...echt(), canSituationReport: true }); openStatusReportModal(); }); await pause(400);
+  await tn.evaluate(() => { const echt = window.planPermissions.current; window.planPermissions.current = () => ({ ...echt(), canSituationReport: true }); openStatusReportModal(); }); await tn.waitForFunction(() => [...document.getElementById('student-status-alarm-level').options].some(o => o.value === 'F2Y'));
   erg.tn = [await auswahl(tn, 'student-status-alarm-level').then(a => a.split(',').slice(-5).join()), await tn.innerText('#status-current-alarm-level')]; await foto(tn, 'lagemeldung');
   await tn.selectOption('#student-status-alarm-level', 'F2'); await tn.click('#btn-confirm-status-report'); await pause(200); erg.tn.push(await tn.evaluate(() => state.dispatch.keyword));
   await tn.selectOption('#student-status-alarm-level', 'F3'); await tn.click('#btn-confirm-status-report'); await pause(200); erg.tn.push(await tn.evaluate(() => state.dispatch.keyword), await tn.evaluate(() => { const e = state.incidentLog.find(e => e.type === 'alarmlevel'); return e && `${e.from}>${e.to}`; }));
