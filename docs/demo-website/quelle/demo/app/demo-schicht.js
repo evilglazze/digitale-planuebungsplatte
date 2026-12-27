@@ -77,6 +77,8 @@
   // Mitspieler: geben Aufträge, bestätigen und erledigen sie. Läuft nur im Teilnehmerfenster.
   function mitspieler() {
     const nummer = () => `demo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, spaeter = (sekunden, was) => setTimeout(was, sekunden * 1000);
+    // Antworten der anderen warten, solange die Klickhilfe eine erledigte Aufgabe bestätigt.
+    const antworte = (sekunden, was) => spaeter(sekunden, () => hilfe?.waiting() ? antworte(1.5, was) : was());
     const label = name => planOrganization.getRoleLabel(planOrganization.getAssignment(kennung(name)));
     const sende = (name, type, payload) => {
       const paket = { senderId: kennung(name), senderRole: 'student', senderName: ROLLEN[name].username, messageId: nummer(), type, payload: JSON.parse(JSON.stringify(payload)), ts: Date.now() };
@@ -107,12 +109,14 @@
       if (paket.type === 'ASSIGNMENT_CREATED') {
         const name = Object.keys(ROLLEN).find(n => kennung(n) === p.recipientId);
         if (!name) return;
-        if (p.requiresAck !== false) spaeter(2, () => sende(name, 'ASSIGNMENT_ACK', { ...p, status: 'acknowledged' }));
-        spaeter(9, () => sende(name, 'ASSIGNMENT_COMPLETED', { ...p, status: 'completion_sent', completionText: fuehreAus(name, p.text) }));
+        antworte(2, () => {
+          if (p.requiresAck !== false) sende(name, 'ASSIGNMENT_ACK', { ...p, status: 'acknowledged' });
+          antworte(7, () => sende(name, 'ASSIGNMENT_COMPLETED', { ...p, status: 'completion_sent', completionText: fuehreAus(name, p.text) }));
+        });
       }
       if (paket.type === 'ASSIGNMENT_COMPLETED') {
         spaeter(2, () => sende(vorgesetzt, 'ASSIGNMENT_COMPLETION_ACK', { ...p, status: 'closed' }));
-        if (folge.length) spaeter(5, () => auftrag(vorgesetzt, rolle, folge.shift()));
+        if (folge.length) antworte(5, () => auftrag(vorgesetzt, rolle, folge.shift()));
       }
     };
     // Auftakt: Die Klickhilfe ruft ihn mit der ersten Aufgabe auf.

@@ -1833,7 +1833,9 @@ async function einweisung(browser, basis, fehlerImBrowser, bild) {
       if (erg.titel.at(-1) !== l.titel) erg.titel.push(l.titel);
       // Während ein Dialog aufgeht oder der Inhalt rollt, zählt erst der zweite Befund
       if (l.verdeckt || !l.drin) { const befund = `${l.titel}: ${l.text}`; if (erg.zuletzt === befund) erg.verdeckt.push(befund); else { erg.zuletzt = befund; continue; } } else erg.zuletzt = '';
-      if (l.titel === 'Das war’s') break; if (l.fertig) continue;
+      if (l.titel === 'Das war’s') break;
+      // Die Bestätigung bleibt stehen, bis „Weiter“ gedrückt wird
+      if (l.fertig) { if (!ueberspringen) await pause(2200); if (await seite.evaluate(t => { const k = document.querySelector('#plan-practice .tour-card'); return k.hidden || k.querySelector('.tour-done').hidden || k.querySelector('h2').textContent !== t || !k.querySelector('.tour-text').textContent; }, l.titel)) erg.verdeckt.push(`${l.titel}: Bestätigung verschwunden`); else await seite.locator('#plan-practice [data-tour="next"]').click(); continue; }
       // Nach dem Überspringen steht kein Dialog mehr im Weg, und die letzte Aufgabe bleibt lösbar
       if (ueberspringen && !l.rahmen && l.dialog) erg.verdeckt.push(`${l.titel}: offener Dialog`);
       if (ueberspringen && !/Auftrag erledigt|Einsatz beenden/.test(l.titel) || /Willkommen|Meldung lesen/.test(l.titel)) { await seite.locator('#plan-practice [data-tour="next"]').click(); continue; }

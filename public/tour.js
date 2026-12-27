@@ -46,7 +46,7 @@
     // ---- Rahmen und Karte ----
     const style = (el, values) => Object.entries(values).forEach(([key, value]) => { const px = `${Math.round(value)}px`; if (el.style[key] !== px) el.style[key] = px; });
     function parts(host) {
-        host.innerHTML = `<div class="tour-frame" aria-hidden="true" hidden></div><div class="tour-card"><div class="tour-head"><small></small><button type="button" class="tour-quiet" data-tour="end">Beenden</button></div><h2 tabindex="-1" id="${host.id}-title"></h2><div class="tour-text"></div><p class="tour-done" role="status" hidden></p><div class="tour-foot"><button type="button" data-tour="back">Zurück</button><button type="button" class="tour-main" data-tour="next">Weiter</button></div></div>`;
+        host.innerHTML = `<div class="tour-frame" aria-hidden="true" hidden></div><div class="tour-card"><div class="tour-head"><small></small><button type="button" class="tour-quiet" data-tour="end">Beenden</button></div><h2 tabindex="-1" id="${host.id}-title"></h2><p class="tour-done" role="status" hidden></p><div class="tour-text"></div><div class="tour-foot"><button type="button" data-tour="back">Zurück</button><button type="button" class="tour-main" data-tour="next">Weiter</button></div></div>`;
         host.setAttribute('aria-labelledby', `${host.id}-title`);
         const find = selector => host.querySelector(selector);
         return { frame: find('.tour-frame'), card: find('.tour-card'), count: find('small'), title: find('h2'), text: find('.tour-text'), done: find('.tour-done'), foot: find('.tour-foot'), back: find('[data-tour="back"]'), next: find('[data-tour="next"]'), end: find('[data-tour="end"]')};
@@ -187,16 +187,17 @@
 
     // ---- Mitmachen ----
     // Schritt: { title, text, target, done, begin }. text und target dürfen Funktionen sein und richten sich danach, was gerade
-    // offen ist. done() liefert true, sobald die Aufgabe erledigt ist; ohne done geht es mit „Weiter“ voran. free: Bereich, den die Karte frei lässt.
+    // offen ist. done() liefert true, sobald die Aufgabe erledigt ist; ohne done geht es mit „Weiter“ voran. success: was erreicht ist;
+    // es bleibt stehen, bis „Weiter“ gedrückt wird. Bei keep führt der offene Dialog direkt zum nächsten Schritt. free: Bereich, den die Karte frei lässt.
     // Die Klickhilfe der Demo-Website nutzt dasselbe mit eigenen Beschriftungen (words), close für „Beenden“ und onStep(index).
     function practice({ steps, again, home, close = home, words = {}, onStep }) {
         const host = Object.assign(document.createElement('section'), { id: 'plan-practice' });
         body.append(host);
         const ui = parts(host), tasks = steps.filter(step => step.done).length;
-        let index = -1, finished = 0;
+        let index = -1, finished = false;
         const value = entry => typeof entry === 'function' ? entry() : entry;
         function show(next) {
-            index = next; finished = 0;
+            index = next; finished = false;
             const step = steps[index], last = index === steps.length - 1;
             ui.count.textContent = step.done ? `${phone() ? '' : `${words.name || 'Einweisung'} · `}Aufgabe ${steps.slice(0, index + 1).filter(s => s.done).length} von ${tasks}` : words.intro || 'Einweisung · ohne Speichern';
             ui.title.textContent = step.title;
@@ -217,11 +218,15 @@
             if (host.hidden) return;
             const step = steps[index];
             if (step.done && !finished && step.done()) {
-                finished = Date.now();
-                ui.done.textContent = 'Geschafft!'; ui.done.hidden = false;
-                ui.next.textContent = 'Weiter'; ui.next.classList.toggle('tour-main', !ui.foot.hidden);
+                if (step.keep) return show(index + 1);
+                finished = true;
+                ui.done.textContent = '✓ Geschafft!'; ui.done.hidden = false;
+                paragraphs(ui.text, value(step.success) || []);
+                ui.next.textContent = 'Weiter'; ui.next.classList.add('tour-main'); ui.next.classList.remove('tour-quiet');
+                ui.foot.append(ui.next); ui.foot.hidden = false;
             }
-            if (finished && Date.now() - finished > 1800 && (step.keep || !dialogOpen())) return show(index + 1);
+            // Ein offener Dialog hat Vorrang; danach steht die Bestätigung wieder da.
+            ui.card.hidden = finished && dialogOpen();
             if (!finished) paragraphs(ui.text, value(step.text));
             const el = finished ? null : value(step.target) || null;
             if (el) scrollTo(el);
@@ -244,7 +249,7 @@
         addEventListener('resize', tick);
         if (words.close) ui.end.textContent = words.close;
         show(0);
-        return { visible(on) { host.hidden = !on; tick(); } };
+        return { visible(on) { host.hidden = !on; tick(); }, waiting: () => finished && !host.hidden };
     }
 
     // Knöpfe in den Hilfemenüs; auf Smartphone und Tablet steht der Rundgang unter „Hilfe“ (phone_view.js).

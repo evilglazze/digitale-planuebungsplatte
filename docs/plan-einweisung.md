@@ -21,7 +21,7 @@ Die Einweisung startet **nie von selbst** und fragt auch nicht nach. Sie wird im
 | Aufruf | In der Anwendung unter „Hilfe“ | Auf der Startseite in beiden Karten: „Bedienung kennenlernen“ |
 | Wann | In der laufenden Übung | Vorher, ohne Übungscode und ohne Übungsleitung |
 | Umgebung | Die echte Übung, nur Zeigen | Eigene Übungslage, alles darf ausprobiert werden |
-| Weiter geht es | Mit „Weiter“ oder Antippen der Stelle | Sobald die Aufgabe erledigt ist, oder mit „Überspringen“ |
+| Weiter geht es | Mit „Weiter“ oder Antippen der Stelle | Mit „Weiter“, sobald die Aufgabe erledigt ist (die Bestätigung bleibt so lange stehen), oder mit „Überspringen“ |
 | Dauer | etwa 2 Minuten | etwa 5 Minuten |
 
 Der Aufruf von der Startseite ist sinnvoll: Teilnehmende können sich vor dem Übungsabend einarbeiten, am eigenen Gerät und ohne eine Übung zu stören.

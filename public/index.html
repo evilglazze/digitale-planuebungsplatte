@@ -9928,7 +9928,7 @@
             setTimeout(() => {
                 toast.style.opacity = '0';
                 setTimeout(() => toast.remove(), 300);
-            }, 3400);
+            }, document.getElementById('plan-practice') ? 7000 : 3400); // in der Einweisung bleibt Zeit zum Lesen
         }
 
         function escapeHtml(str) {
