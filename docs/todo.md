@@ -118,6 +118,7 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Startseite bietet nur noch die zuletzt benutzte Übung zum Fortsetzen an, ältere eingeklappt, leere gar nicht (K-113)
 - [x] Oberfläche am Notebook und Monitor an Tablet und Smartphone angeglichen, Präsentation ohne verdeckte Zeichen, Nachalarm-Countdown auf allen Geräten (Plan: `docs/plan-desktop.md`; K-136 bis K-139)
 - [x] Alarmstichworte konfigurierbar: Kategorien, Stufen und Schnellwahl (Plan: `docs/plan-alarmstichworte.md`; U-14, U-15, K-140 bis K-143); die Stufe schlägt das Alarmstichwort vor
+- [x] Kräfte in der Lage: ein Feld statt zwei (Fahrzeuge mit Status und laufendem Nachalarm), ab dem ersten Alarm gefüllt (K-144)
 - [ ] Alarmstichworte auf Notebook und iPad testen, vor allem Sortieren per Finger
 - [ ] Neue große Ansicht auf Notebook, Beamer und iPad im Übungsbetrieb testen
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone

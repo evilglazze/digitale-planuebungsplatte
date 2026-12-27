@@ -1865,16 +1865,6 @@
                                 <div><span class="block text-[10px] font-semibold text-slate-500">Alarmierungszeit</span><span id="participant-mission-datetime" class="block text-[11px] font-mono font-semibold text-slate-300">–</span></div>
                             </div>
                         </div>
-                        <div class="trainer-only bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 ui-panel">
-<button class="w-full flex items-center justify-between gap-2 text-left" id="btn-toggle-dispatch-forces" type="button">
-<span class="text-[11px] font-bold text-amber-400 uppercase tracking-wide">Alarmierte Kräfte / Nachalarm</span>
-<span class="flex items-center gap-2"><span class="text-[10px] font-mono bg-slate-800 px-1.5 py-0.5 rounded text-slate-300 ui-badge" id="alarmed-units-total-badge">0 Einheiten</span><i class="w-4 h-4 text-slate-400" data-lucide="chevron-down" id="dispatch-forces-chevron"></i></span>
-</button>
-<div class="hidden mt-2 space-y-2" id="dispatch-forces-body">
-<div class="hidden bg-amber-950/40 border border-amber-700/50 rounded-lg p-2 text-[11px]" id="student-realarm-summary"></div>
-<div class="grid grid-cols-1 gap-1 max-h-44 overflow-y-auto pr-1" id="dispatch-unit-selector-grid"></div>
-</div>
-</div>
                     </div>
                 </section>
                 <section class="inspector-section inspector-section-situation">
@@ -1898,10 +1888,12 @@
                     </div>
                 </section>
                 <section class="inspector-section inspector-section-vehicles">
-                    <div class="inspector-section-title"><i data-lucide="truck" class="w-3.5 h-3.5 text-sky-400"></i><span>Alarmierte Fahrzeuge</span></div>
+                    <div class="inspector-section-title"><i data-lucide="truck" class="w-3.5 h-3.5 text-sky-400"></i><span>Kräfte</span></div>
                     <div class="inspector-section-body">
                         <div class="space-y-1.5 bg-sky-950/25 border border-sky-700/50 rounded-xl p-2.5 ui-panel">
 <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-sky-300 uppercase tracking-wide">Alarmierte Fahrzeuge</span><span class="text-[10px] font-mono text-sky-200" id="vehicle-overview-count">0</span></div>
+<div class="trainer-only hidden bg-amber-950/40 border border-amber-700/50 rounded-lg p-2 text-[11px]" id="student-realarm-summary"></div>
+<div class="trainer-only hidden grid-cols-1 gap-1" id="dispatch-unit-selector-grid"></div>
 <div class="overflow-auto space-y-2" id="vehicle-status-overview" style="height:190px;min-height:100px;max-height:60vh;resize:vertical"></div>
 </div>
                     </div>
@@ -5653,23 +5645,22 @@
         // =========================================================================
         // 7. EINSATZVORBEREITUNG (ALARMIERUNG) & SZENARIO-VERWALTUNG (SPEICHERN/LADEN)
         // =========================================================================
+        // Kräfte im Einsatz: Fahrzeugliste mit Status. Ohne angelegte Fahrzeuge (auch bei alten Szenarien mit
+        // Stückzahlen) zählt die Übungsleitung dort stattdessen die Fahrzeugtypen.
+        function countsVehicleTypes() {
+            if (state.isStudentWindow || (state.dispatch.unitIds || []).length || (state.dispatch.vehicleIds || []).length) return false;
+            return !window.planOrganizationDispatch?.organization?.().vehicles?.length || Object.values(state.dispatch.units || {}).some(count => count > 0);
+        }
         function renderDispatchUnitSelector() {
             const grid = document.getElementById('dispatch-unit-selector-grid');
             if (!grid) return;
             const structured = window.planOrganizationDispatch;
-            if (structured && ((state.dispatch.unitIds || []).length || (state.dispatch.vehicleIds || []).length)) {
-                const normalized = structured.normalize(state.dispatch); Object.assign(state.dispatch, normalized);
-                const org = structured.organization();
-                grid.innerHTML = normalized.vehicleIds.map(id => { const vehicle = structured.vehicle(id); const unit = org.units.find(u => u.vehicleIds.includes(id)); return vehicle ? `<div class="p-2 rounded-lg border border-red-500/50 bg-red-950/30"><b class="text-white">${escapeHtml(vehicle.callSign)} · ${escapeHtml(vehicleTypeLabel(vehicle.symbolId))}</b><small class="block text-slate-400">${escapeHtml(unit?.name || 'Einzelfahrzeug')}</small></div>` : ''; }).join('');
-                document.getElementById('alarmed-units-total-badge').textContent = `${normalized.vehicleIds.length} Fahrzeuge`; return;
-            }
+            if (structured && ((state.dispatch.unitIds || []).length || (state.dispatch.vehicleIds || []).length)) Object.assign(state.dispatch, structured.normalize(state.dispatch));
+            renderVehicleStatusOverview();
             grid.innerHTML = '';
+            if (!countsVehicleTypes()) return;
 
             const selectableUnits = TACTICAL_SYMBOLS.filter(s => s.category === 'vehicles' || ['zug', 'gruppe', 'staffel', 'trupp'].includes(s.id));
-
-            let totalCount = 0;
-            Object.values(state.dispatch.units).forEach(c => totalCount += c);
-            document.getElementById('alarmed-units-total-badge').textContent = `${totalCount} ${totalCount === 1 ? 'Einheit' : 'Einheiten'}`;
 
             selectableUnits.forEach(sym => {
                 const count = state.dispatch.units[sym.id] || 0;
@@ -5720,26 +5711,11 @@
         function renderStudentRealarmSummary(vehicleIds, actor) {
             const box=document.getElementById('student-realarm-summary');
             if(!box)return;
-            const ids=[...new Set(Array.isArray(vehicleIds)?vehicleIds:[])];
-            const lines=ids.map(id=>{
-                const v=organizationVehicle(id);
-                return v?`${v.callSign} · ${vehicleTypeLabel(v.symbolId)}`:id;
-            }).filter(Boolean);
-            if(!lines.length){clearStudentRealarmSummary();return;}
-            box.innerHTML=`<div class="font-bold text-amber-300 mb-1">Nachalarm durch ${escapeHtml(actor||'Teilnehmer')}</div><div class="space-y-1">${lines.map(line=>`<div class="text-slate-100 font-semibold">${escapeHtml(line)} <span class="text-amber-300">· Anfahrt</span></div>`).join('')}</div>`;
+            // Die Fahrzeuge selbst stehen mit „Anfahrt“ in der Liste darunter.
+            const total=new Set(Array.isArray(vehicleIds)?vehicleIds:[]).size;
+            if(!total){clearStudentRealarmSummary();return;}
+            box.innerHTML=`<b class="text-amber-300">Nachalarm durch ${escapeHtml(actor||'Teilnehmer')}:</b> <span class="text-slate-100">${total} ${total===1?'Fahrzeug':'Fahrzeuge'} auf Anfahrt</span>`;
             box.classList.remove('hidden');
-        }
-
-        function initDispatchForcesToggle() {
-            const btn = document.getElementById('btn-toggle-dispatch-forces');
-            const body = document.getElementById('dispatch-forces-body');
-            const chevron = document.getElementById('dispatch-forces-chevron');
-            if (!btn || !body) return;
-            btn.addEventListener('click', () => {
-                const opening = body.classList.contains('hidden');
-                body.classList.toggle('hidden', !opening);
-                chevron?.classList.toggle('rotate-180', opening);
-            });
         }
 
         function adjustDispatchUnit(symbolId, delta) {
@@ -5769,6 +5745,7 @@
         function updateDispatchHudBanner() {
             ensureConcreteDispatch();
             renderParticipantMissionSummary();
+            renderVehicleStatusOverview(); // Liste in der Lage und Knöpfe auf der Karte zeigen immer dieselben Kräfte
             const banner = document.getElementById('dispatch-hud-banner');
             const noMissionEl = document.getElementById('hud-no-mission-state');
             const activeMissionEl = document.getElementById('hud-active-mission-state');
@@ -9046,7 +9023,7 @@
         function selectedStatusVehicleId(){return document.getElementById('vehicle-status-vehicle')?.value||ownStatusVehicleIds()[0]||null}
         function refreshVehicleStatusAction(){const b=document.getElementById('btn-student-vehicle-status');if(b&&state.isStudentWindow)b.classList.toggle('hidden',ownStatusVehicleIds().length===0);renderVehicleStatusOverview()}
         window.refreshVehicleStatusAction=refreshVehicleStatusAction;
-        function renderVehicleStatusOverview(){const box=document.getElementById('vehicle-status-overview'),count=document.getElementById('vehicle-overview-count');if(!box)return;const dispatch=canonicalDispatch(state.dispatch),ids=[...new Set([...(dispatch.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])],org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],vehicles:[]};if(count)count.textContent=String(ids.length);const groups=[];for(const unit of org.units||[]){const vehicles=ids.filter(id=>unit.vehicleIds.includes(id));if(vehicles.length)groups.push({name:unit.name,ids:vehicles})}const assigned=new Set(groups.flatMap(g=>g.ids)),other=ids.filter(id=>!assigned.has(id));if(other.length)groups.unshift({name:'Einsatzleitung / Einzelfahrzeuge',ids:other});box.innerHTML=groups.length?groups.map(g=>`<div><div class="text-[10px] font-extrabold text-sky-300 uppercase mb-1">${escapeHtml(g.name)}</div>${g.ids.map(id=>{const v=organizationVehicle(id),d=vehicleStatusDefinition(state.vehicleStatuses[id]??2),pending=(state.pendingAlarmVehicleIds||[]).includes(id),strength=state.vehicleStrengths?.[id],strengthLabel=strength?vehicleStrengthText(strength):'';return `<div class="flex justify-between gap-2 px-2 py-1.5 mb-1 rounded bg-slate-900 border border-slate-700"><span class="text-[11px] text-white"><b>${escapeHtml(v?.callSign||id)}</b> · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}${strengthLabel?` <span class="text-amber-200 font-bold">· ${escapeHtml(strengthLabel)}</span>`:''}${pending?' <span class="text-amber-300">· Anfahrt</span>':''}</span><span class="text-[10px] font-bold text-emerald-300">S${d.code}</span></div>`}).join('')}</div>`).join(''):'<div class="text-[11px] text-slate-500 italic">Keine Fahrzeuge alarmiert.</div>'}
+        function renderVehicleStatusOverview(){const box=document.getElementById('vehicle-status-overview'),count=document.getElementById('vehicle-overview-count');if(!box)return;const counts=countsVehicleTypes();box.classList.toggle('hidden',counts);['hidden','grid'].forEach(name=>document.getElementById('dispatch-unit-selector-grid')?.classList.toggle(name,(name==='grid')===counts));if(counts){if(count)count.textContent=String(Object.values(state.dispatch.units||{}).reduce((sum,n)=>sum+n,0));return;}const dispatch=canonicalDispatch(state.dispatch),ids=[...new Set([...(dispatch.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])],org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],vehicles:[]};if(count)count.textContent=String(ids.length);const groups=[];for(const unit of org.units||[]){const vehicles=ids.filter(id=>unit.vehicleIds.includes(id));if(vehicles.length)groups.push({name:unit.name,ids:vehicles})}const assigned=new Set(groups.flatMap(g=>g.ids)),other=ids.filter(id=>!assigned.has(id));if(other.length)groups.unshift({name:'Einsatzleitung / Einzelfahrzeuge',ids:other});box.innerHTML=groups.length?groups.map(g=>`<div><div class="text-[10px] font-extrabold text-sky-300 uppercase mb-1">${escapeHtml(g.name)}</div>${g.ids.map(id=>{const v=organizationVehicle(id),d=vehicleStatusDefinition(state.vehicleStatuses[id]??2),pending=(state.pendingAlarmVehicleIds||[]).includes(id),strength=state.vehicleStrengths?.[id],strengthLabel=strength?vehicleStrengthText(strength):'';return `<div class="flex justify-between gap-2 px-2 py-1.5 mb-1 rounded bg-slate-900 border border-slate-700"><span class="text-[11px] text-white"><b>${escapeHtml(v?.callSign||id)}</b> · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}${strengthLabel?` <span class="text-amber-200 font-bold">· ${escapeHtml(strengthLabel)}</span>`:''}${pending?' <span class="text-amber-300">· Anfahrt</span>':''}</span><span class="text-[10px] font-bold text-emerald-300">S${d.code}</span></div>`}).join('')}</div>`).join(''):'<div class="text-[11px] text-slate-500 italic">Keine Fahrzeuge alarmiert.</div>'}
 
         window.updateDispatchHudBanner=updateDispatchHudBanner;
         window.renderDispatchUnitSelector=renderDispatchUnitSelector;
@@ -9302,6 +9279,8 @@
                     state.studentRealarmEndsAt = null;
                     state.studentRealarmTimer = null;
                     state.studentRealarmPending = {};
+                    state.pendingAlarmVehicleIds = (state.pendingAlarmVehicleIds || []).filter(id => !arrivedVehicleIds.includes(id));
+                    renderVehicleStatusOverview();
                     if (countdown) countdown.classList.add('hidden');
                     if (btn) btn.disabled = false;
                     updateDispatchHudBanner();
@@ -10019,7 +9998,6 @@
             document.getElementById('btn-confirm-status-report')?.addEventListener('click', confirmStatusReport);
             renderIncidentLog();
             renderVehicleStatusHud();
-            initDispatchForcesToggle();
 
             const dtInp = document.getElementById('inp-dispatch-datetime');
             if (dtInp && !dtInp.value) {

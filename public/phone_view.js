@@ -221,15 +221,14 @@
         body.desk-view #inspector-empty-panel .inspector-section-title { display: none; }
         body.desk-view #inspector-empty-panel .inspector-section-body { padding: 0; }
         body.desk-view #inspector-empty-panel .ui-panel { border-color: #334155; border-radius: .9rem; background: #0B1220; }
-        body.desk-view[data-lage=lage] #inspector-empty-panel > :not(.inspector-section-situation), body.desk-view[data-lage=kraefte] #inspector-empty-panel > :not(.inspector-section-vehicles, .inspector-section-mission), body.desk-view[data-lage=einsatz] #inspector-empty-panel > :is(.inspector-section-situation, .inspector-section-vehicles) { display: none; }
-        body.desk-view[data-lage=kraefte] .inspector-section-mission .ui-panel:not(:has(#btn-toggle-dispatch-forces)), body.desk-view[data-lage=einsatz] .ui-panel:has(#btn-toggle-dispatch-forces) { display: none; }
+        body.desk-view[data-lage=lage] #inspector-empty-panel > :not(.inspector-section-situation), body.desk-view[data-lage=kraefte] #inspector-empty-panel > :not(.inspector-section-vehicles), body.desk-view[data-lage=einsatz] #inspector-empty-panel > :is(.inspector-section-situation, .inspector-section-vehicles) { display: none; }
         body.desk-view #inspector-empty-panel .inspector-section-situation { flex: 1 0 auto; display: flex; }
         body.desk-view .inspector-section-situation > .inspector-section-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .6rem; }
         body.desk-view .inspector-section-situation .ui-panel { margin: 0; }
         body.desk-view .inspector-section-situation .ui-panel:has(#scenario-notes-textarea) { order: 2; }
         body.desk-view .inspector-section-situation .ui-panel:has(#incident-log-list) { flex: 1 0 0; min-height: 16rem; display: flex; flex-direction: column; }
         body.desk-view #incident-log-list { flex: 1 1 0; height: auto !important; min-height: 0 !important; max-height: none !important; resize: none !important; }
-        body.desk-view #vehicle-status-overview { height: auto !important; max-height: none !important; resize: none !important; }
+        body:is(.phone-view, .desk-view) #vehicle-status-overview { height: auto !important; min-height: 0 !important; max-height: none !important; resize: none !important; }
         /* Lesbar: nichts unter 12 Punkten, Bedienung mindestens 34 Punkte hoch, auf großen Bildschirmen alles etwas größer */
         body.desk-view :is(#left-sidebar, #right-inspector, .fixed.inset-0, #map-corner, #drawing-toolbar) :is([class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], .ui-badge, .inspector-zone-label) { font-size: .77rem; }
         body.desk-view #right-inspector :is(input:not([type=checkbox], [type=range]), select, button.ui-btn), body.desk-view #left-sidebar :is(select, input:not([type=checkbox]), .symbol-map-options button) { min-height: 2.15rem; }

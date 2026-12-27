@@ -1540,6 +1540,41 @@ async function stichworte(browser, basis, fehlerImBrowser, bild) {
   await ul.context().close(); await tn.context().close();
   return erg;
 }
+// Kräfte in der Lage: ab dem ersten Alarm gefüllt, Nachalarm bis zum Eintreffen, Debriefing vollständig, ohne Fahrzeuge zählbar
+async function kraefte(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {};
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz, optionen) => {
+    const context = await browser.newContext(optionen), seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`kraefte: ${e.message}`));
+    await context.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [`ffw_trainer_token_v1_${sessionCode}`, rolle === 'trainer' ? trainerToken : '']);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const foto = async name => { if (bild) { await pause(400); await ul.screenshot({ path: path.join(bild, `kraefte_${name}.png`) }); } };
+  const ul = await fenster('trainer', '', { viewport: { width: 1366, height: 1000 }, hasTouch: true }), tn = await fenster('student', '&username=Kraft', { viewport: { width: 1180, height: 760 }, hasTouch: true, isMobile: true });
+  const id = await tn.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(participantId => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role: 'incident_commander', targetId: null })), id);
+  await tn.waitForFunction(() => window.planPermissions.current().canRequestReinforcement);
+  const sicht = s => s.evaluate(() => { const liste = document.getElementById('vehicle-status-overview'), hinweis = document.getElementById('student-realarm-summary'); return [document.getElementById('vehicle-overview-count').textContent, liste.querySelectorAll('b').length, (liste.textContent.match(/Anfahrt/g) || []).length, hinweis.classList.contains('hidden') ? '' : hinweis.textContent].join(';'); });
+  erg.leer = await sicht(ul);
+  await ul.evaluate(() => document.getElementById('btn-new-mission').click()); await ul.waitForSelector('#new-mission-modal:not(.hidden)');
+  await ul.evaluate(() => { document.getElementById('nm-address').value = state.missionDraft.address = state.missionDraft.lastGeocodedAddress = 'Testweg 1'; document.getElementById('nm-keyword').value = 'Brand'; document.getElementById('nm-alarm-level').value = 'B2'; state.missionDraft.vehicleIds = ['h_v1', 'h_v2']; state.missionDraft.unitIds = []; return executeAlarmFromNewMissionModal(); });
+  await tn.waitForSelector('#student-alarm-modal:not(.hidden)'); await tn.click('#btn-confirm-student-alarm'); await pause(300);
+  erg.alarm = [await sicht(ul), await sicht(tn)];
+  const lage = async () => { await ul.locator('#phone-nav button', { hasText: 'Lage' }).click(); await pause(300); await ul.locator('.inspector-section-vehicles').scrollIntoViewIfNeeded(); }; await lage(); await foto('alarm');
+  await tn.evaluate(() => { state.studentRealarmPending = { unitIds: [], vehicleIds: ['h_v3'], units: {} }; startStudentRealarm(); }); await pause(500);
+  erg.nachalarm = [await sicht(ul), await sicht(tn)]; await foto('nachalarm');
+  await tn.evaluate(() => { state.studentRealarmEndsAt = Date.now(); state.pendingAlarmEndsAt = Date.now(); }); await tn.waitForFunction(() => state.dispatch.vehicleIds.length === 3); await pause(900);
+  erg.da = [await sicht(ul), await sicht(tn)]; await foto('da');
+  // Der nächste Eintrag im Debriefing trägt die eingetroffenen Kräfte
+  await tn.evaluate(() => broadcastLiveSync('STATUS_REPORT_ADDED', { incidentLog: [{ type: 'status', time: '12:00:00', actor: 'Kraft', text: 'Alle da' }] })); await pause(400);
+  erg.debrief = await ul.evaluate(() => state.debrief.events.map((e, i) => { const s = state.debrief.snapshots.find(s => s.eventIndex === i), d = s?.state?.dispatch || {}; return `${e.type}: ${(d.vehicleIds || []).join()} ${Object.entries(d.units || {}).map(x => x.join('=')).sort().join()} | ${(s?.state?.incidentLog || []).filter(x => x.type === 'realarm').map(x => (x.vehicleIds || []).join()).join()}`; }));
+  await fetch(basis + '/api/organization', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken }, body: JSON.stringify({ organization: { incidentCommand: { enabled: false, leaderEnabled: false, vehicleId: null }, vehicles: [], units: [] } }) });
+  await ul.evaluate(() => endMissionAndReturnHome()); await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); await pause(800); await lage();
+  erg.zaehlen = await ul.evaluate(() => { const g = document.getElementById('dispatch-unit-selector-grid'), sichtbar = g.getClientRects().length > 0; g.firstElementChild?.click(); g.firstElementChild?.click(); return [sichtbar, document.getElementById('vehicle-overview-count').textContent, Object.values(state.dispatch.units).join()].join(); }); await foto('zaehlen');
+  await ul.context().close(); await tn.context().close();
+  return erg;
+}
 async function handyOrganisation(basis, trainerToken) {
   const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
   const organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 'h_v0' }, vehicles: [fahrzeug('h_v0', 'elw1', '1-11-1'), fahrzeug('h_v1', 'hlf20', '2-44-1'), fahrzeug('h_v2', 'dlk23', '2-33-1'), fahrzeug('h_v3', 'lf10', '2-42-1'), fahrzeug('h_v4', 'elw1', '2-11-1')], units: [{ id: 'h_u1', name: 'Löschzug Musterstadt-West (LZ 2)', type: 'Löschzug', vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], leaderEnabled: true }] };
@@ -1804,7 +1839,7 @@ async function grosseAnsicht(browser, basis, fehlerImBrowser, bild) {
   const alleGroessen = async (s, name) => { for (const [width, height] of [[1024, 640], [1280, 620], [1366, 768], [1920, 1080]]) { await s.setViewportSize({ width, height }); await schau(s, `${name}_${width}`); } await s.setViewportSize(NOTEBOOK.viewport); };
   await alleGroessen(ul, 'ul');
   // Reiter: jeder Bereich genau einmal, alles vorhanden
-  const bereich = () => ul.evaluate(() => ['incident-log-list', 'scenario-notes-textarea', 'btn-toggle-dispatch-forces', 'vehicle-status-overview', 'inp-dispatch-keyword', 'btn-clear-all-board', 'btn-end-mission'].map(id => document.getElementById(id)?.getClientRects().length ? 1 : 0).join('')); erg.reiter = [await bereich()];
+  const bereich = () => ul.evaluate(() => ['incident-log-list', 'scenario-notes-textarea', 'vehicle-overview-count', 'vehicle-status-overview', 'inp-dispatch-keyword', 'btn-clear-all-board', 'btn-end-mission'].map(id => document.getElementById(id)?.getClientRects().length ? 1 : 0).join('')); erg.reiter = [await bereich()];
   for (const k of ['kraefte', 'einsatz', 'lage']) { await ul.click(`[data-lage-tab=${k}]`); await schau(ul, 'ul_' + k); erg.reiter.push(await bereich()); }
   await ul.click('#btn-map-options'); await schau(ul, 'ul_karte'); erg.karte = await ul.evaluate(() => document.getElementById('map-layer-select').getClientRects().length > 0 && document.getElementById('symbols-grid').offsetHeight > 60); await ul.click('#btn-map-options');
   // „Mehr“ vollständig ohne Rollen
@@ -2506,6 +2541,8 @@ async function hauptprogramm() {
     pruefung('K-141', 'Alarmstichworte: Alarm mit F2Y, danach ist F2 keine Erhöhung, F3 schon; Stufen aus alten Szenarien bleiben erkennbar', !sw.abbruch && sw.dialog.join() === 'F2Y,Wohnungsbrand' && sw.alarm === 'F2Y – Wohnungsbrand' && sw.tn.join(';') === `${sortiert};Aktuell: F2Y;F2Y – Wohnungsbrand;F3 – Wohnungsbrand;F2Y>F3` && sw.alt.join(';') === 'B3;B3 (nicht in der Liste);F2Y|A;F2Y|A;F2|A;F2|Yacht;H KLEMM 1 Y|A;B3|A;|Brand – Keller', sw.abbruch || sw);
     pruefung('K-142', 'Alarmstufe steht über dem Alarmstichwort und füllt es mit ihrem Vorschlag, auch bei einer Erhöhung; eigener Text bleibt stehen', !sw.abbruch && sw.vorschlag.join('|') === 'true|Kleinbrand|Wohnungsbrand||Wohnungsbrand|Kellerbrand|Kellerbrand' && sw.erhoehung.join('|') === 'F3 – Ausgedehnter Brand im Sondergebäude|F3 – Kellerbrand|H1 – Wohnungsbrand|F1 – Kleinbrand|F1 – Kleinbrand', sw.abbruch || [sw.vorschlag, sw.erhoehung]);
     pruefung('K-143', 'Nach einer Alarmstufenerhöhung durch Teilnehmende zeigt auch die Übungsleitung das neue Stichwort, ebenso nach dem Neuladen', !sw.abbruch && sw.balken.every(b => b === 'F3 – Wohnungsbrand,true,false'), sw.abbruch || sw.balken);
+    const kr = await smartphone(browser, fehlerImBrowser, '', kraefte).catch(e => ({ abbruch: e.message }));
+    pruefung('K-144', 'Kräfte: ab dem ersten Alarm gefüllt, Nachalarm mit Hinweis und „Anfahrt“ bis zum Eintreffen, Debriefing kennt alle Kräfte, ohne angelegte Fahrzeuge zählt die Übungsleitung Typen', !kr.abbruch && [kr.leer, ...kr.alarm, ...kr.nachalarm, ...kr.da].join('|') === '0;0;0;|2;2;0;|2;2;0;|3;3;1;Nachalarm durch Kraft: 1 Fahrzeug auf Anfahrt|3;3;1;|3;3;0;|3;3;0;' && kr.debrief[0] === 'ALARM_RECEIVED: h_v1,h_v2 dlk23=1,hlf20=1 | ' && kr.debrief.at(-1) === 'STATUS_REPORT_ADDED: h_v1,h_v2,h_v3 dlk23=1,hlf20=1,lf10=1 | h_v3' && kr.zaehlen === 'true,2,2', kr.abbruch || kr);
     const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
     pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 11 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
     const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };
