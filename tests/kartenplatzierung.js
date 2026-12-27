@@ -1450,6 +1450,101 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Teilnehmende auf dem Smartphone (public/phone_view.js): drei Rollen auf drei Bildschirmgrößen, alles per Finger
+async function smartphone(browser, fehlerImBrowser, bild) {
+  const srv = await serverStarten(); // eigener Server, weil die Organisation sonst andere Prüfungen beträfe
+  try { return await smartphoneAblauf(browser, srv.basis, fehlerImBrowser, bild); } finally { srv.proc.kill(); await pause(200); fs.rmSync(srv.tmp, { recursive: true, force: true }); }
+}
+async function smartphoneAblauf(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [] };
+  const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
+  const organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 'h_v0' }, vehicles: [fahrzeug('h_v0', 'elw1', '1-11-1'), fahrzeug('h_v1', 'hlf20', '2-44-1'), fahrzeug('h_v2', 'dlk23', '2-33-1'), fahrzeug('h_v3', 'lf10', '2-42-1'), fahrzeug('h_v4', 'elw1', '2-11-1')], units: [{ id: 'h_u1', name: 'Löschzug Musterstadt-West (LZ 2)', type: 'Löschzug', vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], leaderEnabled: true }] };
+  erg.organisation = (await fetch(basis + '/api/organization', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken }, body: JSON.stringify({ organization }) })).status;
+  const fenster = async (rolle, zusatz, width = 1280, height = 850) => {
+    const seite = await (await browser.newContext({ viewport: { width, height }, ...(rolle === 'student' ? { hasTouch: true, isMobile: true, deviceScaleFactor: bild ? 2 : 1 } : {}) })).newPage();
+    seite.setDefaultTimeout(20000);
+    seite.on('pageerror', e => fehlerImBrowser.push(`Smartphone: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', '');
+  const [el, eh, ff, ohne] = await Promise.all([['Leitung', 402, 714], ['Einheit', 390, 664], ['Fahrzeug', 360, 560], ['Neu', 402, 714]].map(([name, b, h]) => fenster('student', `&username=${name}`, b, h)));
+  const org = { einheit: 'h_u1', fahrzeuge: ['h_v1', 'h_v2', 'h_v3', 'h_v4'] };
+  const rolle = async (seite, role, targetId) => { const id = await seite.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(([participantId, role, targetId]) => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role, targetId })), [id, role, targetId]); };
+  await rolle(el, 'incident_commander', null); await rolle(eh, 'unit_leader', org.einheit); await rolle(ff, 'vehicle_leader', org.fahrzeuge[0]);
+  await ff.waitForFunction(() => window.planRoleAssignments.all().length === 3, null, { timeout: 8000 });
+  const knopf = (s, name) => s.locator('#phone-nav button, #phone-sheet button, #phone-stack button', { hasText: name }).first();
+  const tippen = async (s, was) => { await (typeof was === 'string' && !was.startsWith('#') ? knopf(s, was) : s.locator(was)).tap({ timeout: 5000 }); await pause(200); };
+  const leiste = s => s.locator('#phone-nav button').allInnerTexts().then(t => t.map(x => x.trim()).join());
+  const foto = async (s, name) => { if (bild) await s.screenshot({ path: `${bild}/handy_${name}.png` }); };
+  // Nichts ragt aus dem Bild, Knöpfe sind groß genug, frei erreichbar und überdecken sich nicht
+  const schau = async (s, name) => {
+    await foto(s, name);
+    const m = await s.evaluate(() => {
+      const frei = e => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }, offen = [...document.querySelectorAll('.fixed.inset-0')].filter(frei).pop();
+      const ansicht = document.body.dataset.mobileView, bereich = offen ? [...offen.querySelectorAll('button:not(:disabled), select, textarea')] : [...document.querySelectorAll(`#phone-top button, #phone-mission, #phone-nav button, ${ansicht === 'dispatch' ? '#right-inspector button' : ansicht === 'symbols' ? '#left-sidebar button' : '#phone-stack button, #map-corner button, #map-3d-controls button, #drawing-toolbar button, #measure-toolbar button'}`)];
+      return bereich.filter(frei).flatMap(e => {
+        const r = e.getBoundingClientRect(), text = (e.innerText || e.title || e.id).trim().slice(0, 24), aus = [];
+        const reihe = e.closest('#phone-forces, #drawing-toolbar, .overflow-x-auto'), rollt = e.closest('.overflow-y-auto, .overflow-auto, .dialog-panel, #phone-sheet > div') || offen;
+        if (!reihe && (r.left < -1 || r.right > innerWidth + 1)) aus.push(`${text}: ragt hinaus`);
+        if (Math.min(r.width, r.height) < (e.closest('.dialog-close') ? 36 : 43)) aus.push(`${text}: nur ${Math.round(r.width)}×${Math.round(r.height)}`);
+        const x = r.x + r.width / 2, y = r.y + r.height / 2, oben = document.elementFromPoint(x, y);
+        if (x < innerWidth && x > 0 && y > 0 && y < innerHeight && !rollt && !e.contains(oben) && !(reihe && !reihe.contains(oben) && x > reihe.getBoundingClientRect().right)) aus.push(`${text}: verdeckt von ${oben?.id || oben?.className}`);
+        return aus;
+      }).concat(document.documentElement.scrollWidth > innerWidth ? ['Seite rollt seitlich'] : []);
+    });
+    erg.maengel.push(...m.map(x => `${name}: ${x}`));
+  };
+  await pause(400); await schau(ohne, 'ohne_rolle'); await schau(ff, 'vor_alarm'); erg.ohneRolle = await leiste(ohne);
+  // Alarm
+  await ul.evaluate(({ fahrzeuge, einheit }) => { state.hazardLocation = { lat: 50.9255, lng: 6.9455 }; state.dispatch = { ...state.dispatch, keyword: 'B3 – Wohnungsbrand mit Menschenrettung', address: 'Wilhelmsstraße 12, 50321 Brühl-Musterstadt', datetime: '2026-12-01T10:30', unitIds: [einheit], vehicleIds: fahrzeuge, isRealAlarm: true }; const notes = document.getElementById('scenario-notes-textarea').value = 'ALARMIERUNG (Sofort):\nStichwort: B3\n\nEinsatzmeldung / Lage:\nRauch aus dem 2. OG, eine Person vermisst.'; broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch), notes }); updateDispatchHudBanner(); }, org);
+  for (const [s, name] of [[el, 'el'], [eh, 'eh'], [ff, 'ff']]) { await s.locator('#btn-confirm-student-alarm').waitFor({ timeout: 8000 }); await pause(200); await schau(s, `${name}_alarm`); await s.locator('#btn-confirm-student-alarm').tap(); await pause(1500); await schau(s, `${name}_karte`); }
+  erg.leisten = [await leiste(el), await leiste(eh), await leiste(ff)];
+  erg.kopf = await eh.evaluate(() => [document.getElementById('phone-role').textContent, document.getElementById('phone-mission').innerText.replace(/\s+/g, ' ').trim()].join('|'));
+  await tippen(el, '#phone-mission'); await schau(el, 'einsatz'); erg.einsatz = await el.locator('#phone-sheet').innerText(); await tippen(el, '#phone-sheet .dialog-close');
+  // Auftrag Einsatzleiter → Einheitsführer → Fahrzeugführer, erledigt melden, alles mit dem Finger
+  const auftrag = async (s, name, text) => { await tippen(s, '#phone-nav [data-nav="order"]'); await s.fill('#assignment-text', text); await schau(s, `${name}_auftrag`); await s.locator('#assignment-compose-form button:not([type="button"])').tap(); await pause(500); };
+  await auftrag(el, 'el', 'Brandbekämpfung und Menschenrettung über das Treppenhaus'); await schau(eh, 'eh_eingang'); await eh.locator('#assignment-popup-confirm').tap(); await pause(300); await schau(eh, 'eh_mit_auftrag');
+  await auftrag(eh, 'eh', 'Trupp mit Pressluftatmern zum Innenangriff vor'); await ff.locator('#assignment-popup-confirm').tap(); await pause(300); await schau(ff, 'ff_mit_auftrag');
+  await ff.locator('#phone-stack [data-act="order"]').tap(); await pause(200); await schau(ff, 'ff_auftragstext'); erg.auftragstext = (await ff.locator('#phone-sheet').innerText()).includes('Innenangriff vor'); await tippen(ff, '#phone-sheet .dialog-close');
+  await tippen(ff, 'Erledigt'); await schau(ff, 'ff_erledigt'); await ff.fill('#assignment-complete-modal textarea', 'Feuer aus'); await ff.locator('#assignment-complete-modal button:not([type="button"])').tap(); await pause(500);
+  erg.erledigt = [await ff.locator('#phone-stack [data-act="order"]').count(), await eh.evaluate(() => !document.getElementById('assignment-receive-modal').classList.contains('hidden'))].join(); await schau(eh, 'eh_rueckmeldung'); await eh.locator('#assignment-popup-confirm').tap(); await pause(200);
+  // Meldung an die vorgesetzte Führungskraft, Lagemeldung, Status, Nachalarm
+  await tippen(eh, 'Melden'); await eh.fill('#communication-report-text', 'Person gerettet'); await schau(eh, 'eh_meldung'); await eh.locator('#communication-report-form button:not([type="button"])').tap(); await pause(500);
+  erg.meldung = await el.evaluate(() => document.getElementById('communication-report-receive-text')?.textContent); await schau(el, 'el_meldung'); await el.locator('#communication-report-receive-close').tap(); await pause(200);
+  await tippen(el, 'Melden'); await schau(el, 'el_lagemeldung'); await el.locator('#btn-cancel-status-report').tap(); await pause(200);
+  await tippen(ff, 'Status'); await schau(ff, 'ff_status'); await ff.keyboard.press('Escape'); await pause(200);
+  await tippen(el, 'Mehr'); await schau(el, 'el_mehr'); erg.mehr = await el.locator('#phone-sheet .phone-row b').allInnerTexts(); await tippen(el, 'Nachalarm'); await schau(el, 'el_nachalarm'); await el.locator('#student-realarm-modal .dialog-close').tap(); await pause(200);
+  // Fahrzeug und Zeichen aufstellen
+  const mitte = await ff.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .4]; });
+  await tippen(ff, `#phone-forces [data-force="0"]`); await schau(ff, 'ff_aufstellen'); await ff.touchscreen.tap(...mitte); await pause(500);
+  erg.fahrzeug = [await ff.evaluate(id => state.tokens.filter(t => t.vehicleId === id).length, org.fahrzeuge[0]), await ul.evaluate(id => state.tokens.filter(t => t.vehicleId === id).length, org.fahrzeuge[0])].join();
+  await schau(ff, 'ff_ausgewaehlt'); await tippen(ff, 'Eigenschaften'); await schau(ff, 'ff_eigenschaften'); await tippen(ff, '#phone-mission'); await ff.touchscreen.tap(mitte[0] - 100, mitte[1] + 60); await pause(300);
+  await schau(ff, 'ff_steht'); await ff.locator('#phone-forces .is-placed').tap(); await pause(150); erg.steht = [await ff.evaluate(() => !!state.pendingSymbolPlacement), (await ff.locator('#toast-container').innerText()).includes('steht schon')].join();
+  await tippen(ff, 'Zeichen'); await schau(ff, 'ff_zeichen'); await ff.locator('#left-sidebar #symbol-grid > *, #left-sidebar [draggable="true"]').first().tap(); await pause(300); erg.karteWiederDa = await ff.evaluate(() => document.body.dataset.mobileView); await tippen(ff, 'Abbrechen'); erg.abgebrochen = await ff.evaluate(() => !state.pendingSymbolPlacement);
+  await tippen(eh, 'Mehr'); await tippen(eh, 'Lage & Protokoll'); await schau(eh, 'eh_lage'); await tippen(eh, '#phone-mission');
+  // Zeichnen mit eigener Werkzeugleiste, danach wieder die normale Ansicht
+  await tippen(eh, 'Mehr'); await tippen(eh, 'Zeichnen und messen'); await schau(eh, 'eh_zeichnen'); await eh.locator('#btn-zone-tools').tap(); await pause(150); await foto(eh, 'eh_bereiche'); await eh.locator('#zone-tool-menu [data-tool="cordon"]').tap(); await pause(150);
+  const m = await eh.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await eh.mouse.move(...m); await eh.mouse.down(); await eh.mouse.move(m[0] + 50, m[1], { steps: 3 }); await eh.mouse.up(); await pause(400);
+  await schau(eh, 'eh_gezeichnet'); await eh.locator('#drawing-toolbar [data-tool="measure"]').tap(); await eh.touchscreen.tap(m[0] - 60, m[1] - 60); await eh.touchscreen.tap(m[0] + 60, m[1] - 60); await pause(200); await schau(eh, 'eh_messen');
+  await tippen(eh, 'Fertig'); erg.zeichnen = await eh.evaluate(() => [state.drawings.map(d => d.type).join(), state.activeTool, document.body.classList.contains('phone-draw'), document.getElementById('drawing-toolbar').offsetHeight].join());
+  // 3D: Zeichnen nennt den Grund
+  await eh.evaluate(() => document.getElementById('btn-map-view-3d').click()); await pause(1500); await schau(eh, 'eh_3d'); await tippen(eh, 'Mehr'); erg.grund3d = (await eh.locator('#phone-sheet').innerText()).includes('nur in der 2D-Ansicht'); await tippen(eh, '#phone-sheet .dialog-close'); await eh.evaluate(() => document.getElementById('btn-map-view-2d').click());
+  // Drehen behält Eingaben; ab 768 Punkten gilt die bisherige Ansicht
+  await tippen(el, 'Melden'); await el.fill('#student-status-report-text', 'Entwurf'); await el.setViewportSize({ width: 874, height: 330 }); await pause(400);
+  const alt = () => el.evaluate(() => [document.body.classList.contains('phone-view'), document.getElementById('phone-nav').offsetHeight, document.getElementById('top-navbar').offsetHeight > 0, document.getElementById('map-hud').offsetHeight > 0].join());
+  erg.quer = [await alt(), await el.inputValue('#student-status-report-text')]; await el.setViewportSize({ width: 402, height: 714 }); await pause(400); erg.zurueck = [await alt(), await el.inputValue('#student-status-report-text')];
+  // Hinweis auf eine Störung steht als eigene Zeile, die Bildschirmtastatur (hier nachgestellt) verdeckt „Bestätigen“ nicht
+  erg.stoerung = await el.evaluate(async () => { showNetworkConnectionBanner('Verbindung unterbrochen – neuer Versuch'); await new Promise(r => setTimeout(r, 200)); const e = document.getElementById('phone-connection'), da = e.offsetHeight > 20 && e.textContent.includes('unterbrochen'); hideNetworkConnectionBanner(); await new Promise(r => setTimeout(r, 200)); return [da, e.offsetHeight].join(); });
+  erg.tastatur = await el.evaluate(() => { Object.defineProperty(visualViewport, 'height', { get: () => 414 }); visualViewport.dispatchEvent(new Event('resize')); const d = document.querySelector('#student-status-report-modal > div').getBoundingClientRect(); return [Math.round(d.top) >= 0, Math.round(d.bottom), Math.round(document.querySelector('#btn-confirm-status-report').getBoundingClientRect().bottom) <= 414].join(); }); await schau(el, 'el_tastatur');
+  await ul.setViewportSize({ width: 402, height: 714 }); await pause(300); erg.uebungsleitung = await ul.evaluate(() => document.body.classList.contains('phone-view'));
+  await rolle(ohne, 'observer', null); await pause(800); erg.beobachter = await ohne.evaluate(() => document.body.classList.contains('phone-view'));
+  for (const s of [ul, el, eh, ff, ohne]) await s.context().close();
+  return erg;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -1997,6 +2092,10 @@ async function hauptprogramm() {
     pruefung('K-120', '40 Zeichen auf engem Raum: Keine zwei sichtbaren Beschriftungen überdecken sich, auch nicht mit Leitungslängen, Notizen und fremden Symbolen; herangezoomt sind alle da', !bs.abbruch && bs.vorher >= 20 && [bs.dicht, bs.tn].every(w => /^([1-9]\d+)\/0\/0\/0$/.test(w)) && bs.nah === '40/0/0/0' && bs.wiederGleich && bs.schub && bs.bildknopf === 'true,true,true' && bs.dauer < 60, bs.abbruch || bs);
     pruefung('K-121', 'Beim Ziehen bleiben alle anderen Beschriftungen stehen, danach ist wieder alles frei; Zurückgetretenes erscheint beim Auswählen und Antippen', !bs.abbruch && bs.ziehen.join() === 'true,true,0/0/0' && bs.tnDanach === '0/0/0' && bs.auswahl.join() === 'true,true,true,0' && bs.tippen === true, bs.abbruch || bs);
     pruefung('K-122', 'Lagebild und 3D zeigen alle Beschriftungen unter dem Symbol; doppelte Leitungslängen und „gesetzt von …“ treten zurück, bis die Zeichnung ausgewählt ist', !bs.abbruch && bs.lagebild.join() === '40,0' && bs.nachBild && bs.drei === 0 && bs.zurueck2d === '0/0/0' && bs.vermerk[0].includes('s2-') && bs.vermerk[1].includes('s2+'), bs.abbruch || bs);
+    const hy = await smartphone(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-123', 'Teilnehmende am Smartphone (402, 390 und 360 Punkte breit): In keiner Ansicht und keinem Dialog ragt etwas hinaus, wird verdeckt oder ist zu klein für den Finger', !hy.abbruch && hy.maengel.length === 0, hy.abbruch || hy.maengel);
+    pruefung('K-124', 'Smartphone: Untere Leiste passt zur Führungsfunktion; Auftrag, Rückmeldung, Meldung, Aufstellen und Zeichnen gehen allein mit dem Finger', !hy.abbruch && hy.ohneRolle === 'Zeichen,Lage,Mehr' && hy.leisten.join('|') === 'Melden,Auftrag,Status,Mehr|Melden,Auftrag,Status,Mehr|Melden,Status,Zeichen,Mehr' && hy.auftragstext && hy.erledigt === '0,true' && hy.meldung === 'Person gerettet' && hy.mehr[0] === 'Nachalarm' && hy.mehr.length === 6 && hy.fahrzeug === '1,1' && hy.steht === 'false,true' && hy.karteWiederDa === 'board' && hy.abgebrochen && hy.zeichnen === 'cordon,select,false,0' && hy.grund3d && /Einsatzmeldung\nRauch aus dem 2\. OG/.test(hy.einsatz), hy.abbruch || hy);
+    pruefung('K-125', 'Smartphone: Drehen behält Eingaben, ab 768 Punkten sowie für Übungsleitung und Beobachtende gilt die bisherige Ansicht; Störung und Tastatur verdecken nichts', !hy.abbruch && hy.quer.join('|') === 'false,0,true,true|Entwurf' && /^true,\d+,false,false\|Entwurf$/.test(hy.zurueck.join('|')) && hy.uebungsleitung === false && hy.beobachter === false && hy.stoerung === 'true,0' && hy.tastatur === 'true,414,true', hy.abbruch || hy);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);

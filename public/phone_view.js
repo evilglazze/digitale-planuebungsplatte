@@ -1,0 +1,269 @@
+/*
+ * Oberfläche für Teilnehmende auf dem Smartphone (schmaler als 768 Punkte, Klasse phone-view am body).
+ *
+ * Zwei Zeilen oben (Rolle mit Zeit, Einsatz), die Karte, darüber der laufende Auftrag und die alarmierten Kräfte, unten eine Leiste.
+ * Alles hier ist nur eine andere Anordnung: Texte, Sperren und Rechte kommen aus den vorhandenen Knöpfen der Einsatzleiste, die
+ * ausgeblendet weiterlaufen und beim Antippen ausgelöst werden. Neue Knöpfe der Einsatzleiste daher in actions() ergänzen.
+ * Übungsleitung und Beobachtende behalten ihre bisherige Ansicht (Plan: docs/plan-smartphone.md).
+ */
+(function () {
+    'use strict';
+    const narrow = window.matchMedia('(max-width: 767px)'), body = document.body, byId = id => document.getElementById(id);
+    const icon = (name, size = 22) => `<i data-lucide="${name}" style="width:${size}px;height:${size}px"></i>`;
+    const active = () => body.classList.contains('phone-view');
+    const shown = el => !!el && !el.classList.contains('hidden');
+    const text = id => (byId(id)?.textContent || '').replace(/\s+/g, ' ').trim();
+
+    document.head.insertAdjacentHTML('beforeend', `<style id="phone-view-styles">
+        #phone-top, #phone-mission, #phone-stack, #phone-nav, #phone-connection { display: none; }
+        body.phone-view :is(#top-navbar, #mobile-nav-tabs, #participant-role-badge, #map-hud, .leaflet-control-zoom, #network-connection-banner) { display: none !important; }
+        body.phone-view { height: 100dvh; }
+        body.phone-view :is(#phone-top, #phone-mission, #phone-nav, #phone-stack) button { touch-action: manipulation; }
+        body.phone-view #phone-top { display: flex; align-items: center; gap: .6rem; flex: none; min-height: 3.25rem; padding: 0 .25rem 0 .75rem; background: #0F172A; color: #F1F5F9; }
+        .phone-lines { flex: 1; min-width: 0; text-align: left; }
+        .phone-lines b, .phone-lines small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .phone-lines b { font-size: 1rem; line-height: 1.25rem; font-weight: 800; }
+        .phone-lines small { font-size: .78rem; line-height: 1rem; color: #A3B3C8; }
+        #phone-time { font: 700 1rem ui-monospace, monospace; color: #FCD34D; }
+        .phone-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border-radius: .75rem; color: #E2E8F0; }
+        body.phone-view.phone-offline #phone-connection { display: block; flex: none; padding: .4rem .75rem; background: #FACC15; color: #111827; font-size: .8rem; line-height: 1.05rem; font-weight: 700; }
+        body.phone-view #phone-mission { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.9rem; flex: none; padding: .25rem .75rem; background: #1E293B; color: #E2E8F0; }
+        body.phone-view #phone-mission.has-mission { background: #B91C1C; color: #FFFFFF; }
+        #phone-mission b { font-size: .92rem; }
+        #phone-mission.has-mission small { color: #FECACA; }
+        body.phone-view #phone-stack { display: flex; flex-direction: column; gap: .5rem; position: absolute; left: 0; right: 0; bottom: 1.35rem; z-index: 33; pointer-events: none; }
+        #phone-stack > * { pointer-events: auto; }
+        .phone-card { display: flex; align-items: center; gap: .6rem; margin: 0 .6rem; padding: .5rem .5rem .5rem .75rem; border: 1px solid #F59E0B; border-radius: .9rem; background: rgba(15, 23, 42, .96); color: #F8FAFC; box-shadow: 0 6px 18px rgba(2, 6, 23, .35); }
+        .phone-card small { color: #FCD34D; font-weight: 700; }
+        .phone-card p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .88rem; line-height: 1.15rem; }
+        .phone-button { min-height: 2.75rem; flex: none; padding: 0 .85rem; border-radius: .65rem; background: #334155; color: #FFFFFF; font-size: .88rem; font-weight: 700; }
+        .phone-button.is-green { background: #047857; }
+        #phone-forces { display: flex; gap: .5rem; overflow-x: auto; padding: 0 .6rem; scrollbar-width: none; }
+        #phone-forces::-webkit-scrollbar { display: none; }
+        #phone-forces button { display: flex; align-items: center; gap: .4rem; flex: none; min-height: 2.75rem; padding: 0 .8rem; border: 1px solid #475569; border-radius: .75rem; background: rgba(15, 23, 42, .95); color: #E2E8F0; font-size: .84rem; font-weight: 600; white-space: nowrap; }
+        #phone-forces b { color: #FCD34D; }
+        #phone-forces button.is-placed { border-color: #334155; color: #7C8AA0; }
+        #phone-forces .is-placed :is(b, em) { color: inherit; }
+        #phone-forces em { font-style: normal; font-weight: 700; color: #6EE7B7; }
+        body.phone-view #phone-nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; min-height: 3.9rem; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #334155; background: #0B1220; }
+        #phone-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; color: #E2E8F0; font-size: .78rem; font-weight: 700; }
+        #phone-nav button.is-off, .phone-row.is-off { color: #7C8AA0; }
+        #phone-nav button:active, .phone-row:active { background: #1E293B; }
+        /* Zeichnen: Werkzeugleiste anstelle von Auftrag und Kräften */
+        body.phone-view:not(.phone-draw) #drawing-toolbar { display: none !important; }
+        body.phone-view #drawing-toolbar { left: .5rem; right: 5.6rem; bottom: 1.35rem; width: auto; min-width: 0; max-width: none; transform: none; translate: none; margin: 0; justify-content: flex-start; overflow-x: auto; }
+        body.phone-view.phone-draw #phone-stack { left: auto; right: .5rem; min-height: 3.4rem; justify-content: center; }
+        /* Blatt von unten, auch für die vorhandenen Dialoge */
+        #phone-sheet { align-items: flex-end; }
+        #phone-sheet > div { width: 100%; max-height: 82dvh; overflow-y: auto; padding: .9rem .75rem calc(1rem + env(safe-area-inset-bottom)); border-radius: 1.25rem 1.25rem 0 0; background: #0F172A; color: #F1F5F9; }
+        #phone-sheet h2 { padding: 0 3rem .6rem .4rem; font-size: 1.1rem; line-height: 1.4rem; font-weight: 800; }
+        .phone-row { display: flex; align-items: center; gap: .9rem; width: 100%; min-height: 3.4rem; padding: .4rem .5rem; border-top: 1px solid #1E293B; color: #F1F5F9; text-align: left; }
+        .phone-row b { display: block; font-size: .95rem; line-height: 1.25rem; }
+        .phone-row small { display: block; font-size: .8rem; line-height: 1.05rem; color: #A3B3C8; }
+        .phone-row svg { flex: none; }
+        .phone-fact { padding: .5rem; border-top: 1px solid #1E293B; }
+        .phone-fact small { display: block; font-size: .78rem; color: #A3B3C8; }
+        .phone-fact span { display: block; font-size: .95rem; line-height: 1.35rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+        body.phone-view :is(#student-alarm-modal, #student-control-center-modal, #student-realarm-modal, #student-status-report-modal, #student-vehicle-status-modal, #vehicle-status-current-modal, #assignment-compose-modal, #assignment-receive-modal, #assignment-complete-modal, #communication-report-modal, #communication-report-receive-modal, #confirm-dialog) { align-items: end; place-items: end center; padding: 0 0 var(--phone-keyboard, 0px); }
+        body.phone-view :is(#student-alarm-modal, #student-control-center-modal, #student-realarm-modal, #student-status-report-modal, #student-vehicle-status-modal, #vehicle-status-current-modal, #assignment-compose-modal, #assignment-receive-modal, #assignment-complete-modal, #communication-report-modal, #communication-report-receive-modal, #confirm-dialog) > * { max-width: none !important; max-height: calc(var(--phone-visible, 100dvh) * .92); overflow-y: auto; border-radius: 1.25rem 1.25rem 0 0; border-width: 1px 0 0; padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+        body.phone-view .fixed.inset-0 :is(input:not([type=checkbox], [type=radio], [type=range]), textarea, select), body.phone-view #right-inspector :is(input:not([type=checkbox], [type=range]), textarea, select), body.phone-view :is(#symbol-filter-input, #inp-inline-note) { font-size: 16px !important; }
+        body.phone-view .fixed.inset-0 button:not(.dialog-close), body.phone-view :is(#right-inspector button, .fixed.inset-0 select, .cat-tab, #map-3d-controls button, #drawing-toolbar button, #measure-toolbar button, #drawing-selection-toolbar button, #inline-note-box button) { min-width: 2.75rem; min-height: 2.75rem; }
+        body.phone-view :is(#btn-measure-close, #map-3d-help) { display: none !important; }
+        body.phone-view #map-3d-controls > :first-child { padding: .2rem; }
+        body.phone-view #btn-map-layers { min-width: 3.2rem; min-height: 3.2rem; justify-content: center; }
+        body.phone-view .fixed.inset-0 button:not(.dialog-close, .phone-row) { font-size: .88rem; }
+        /* Hinweise oben über der Rolle, immer nur der neueste: Kartenknöpfe und Dialoge bleiben frei */
+        body.phone-view #toast-container { top: calc(.35rem + env(safe-area-inset-top)); bottom: auto; left: .5rem; right: .5rem; max-width: none; }
+        body.phone-view #toast-container > * { pointer-events: none; }
+        body.phone-view #toast-container > :not(:last-child) { display: none; }
+        body.phone-view #communication-report-form > .text-xs { padding-right: 3rem; }
+        body.phone-view.phone-typing .fixed.inset-0 textarea { height: 5.5rem; }
+        body.phone-view #map-layers-panel { max-height: 50dvh; }
+        body.phone-view #map-layers-list label { min-height: 2.75rem; }
+    </style>`);
+
+    byId('top-navbar').insertAdjacentHTML('beforebegin', `
+        <div id="phone-top"><div class="phone-lines"><b id="phone-role"></b><small id="phone-unit"></small></div><span id="phone-time"></span><button id="phone-help" type="button" class="phone-icon" aria-label="Hilfe">${icon('circle-help', 24)}</button></div>
+        <div id="phone-connection" role="status"></div>
+        <button id="phone-mission" type="button"></button>`);
+    byId('board-container').insertAdjacentHTML('beforeend', '<div id="phone-stack" data-html2canvas-ignore></div>');
+    byId('mobile-nav-tabs').insertAdjacentHTML('afterend', '<nav id="phone-nav" aria-label="Bedienung"></nav>');
+    body.insertAdjacentHTML('beforeend', '<div id="phone-sheet" class="hidden fixed inset-0 z-[90] bg-slate-950/70 flex" role="dialog" aria-modal="true" aria-labelledby="phone-sheet-title"><div><h2 id="phone-sheet-title"></h2><button id="phone-sheet-close" type="button">Schließen</button><div id="phone-sheet-body"></div></div></div>');
+
+    // Nur bei echten Änderungen schreiben: Safari verwirft sonst einen Klick, und das Wischen in der Reihe bräche ab.
+    const written = new WeakMap();
+    function write(el, html) {
+        if (written.get(el) === html) return;
+        written.set(el, html);
+        const scroll = el.querySelector('#phone-forces')?.scrollLeft;
+        el.innerHTML = html;
+        if (scroll) { const forces = el.querySelector('#phone-forces'); if (forces) forces.scrollLeft = scroll; }
+        window.lucide?.createIcons();
+    }
+
+    // ---- Was gerade möglich ist, abgelesen an den vorhandenen Knöpfen ----
+    // off: Grund, warum es im Moment nicht geht
+    function actions() {
+        const from = (id, reason) => { const el = byId(id); return shown(el) ? { run: () => el.click(), off: el.disabled ? reason(el) : '' } : null; };
+        const report = from('btn-communication-report', el => el.title), situation = from('btn-student-status-report', () => 'Derzeit nicht möglich');
+        const reinforcement = from('btn-student-realarm', () => text('student-realarm-countdown') || 'Nachalarm läuft bereits');
+        const view = name => () => { selectToken(null); setMobileView(name); };
+        const messages = [
+            report && { ...report, icon: 'corner-left-up', title: 'Meldung abgeben', note: 'An die vorgesetzte Führungskraft', color: '#34D399' },
+            situation && { ...situation, icon: 'message-square-plus', title: 'Neue Lagemeldung', note: 'An die Leitstelle, erscheint im Einsatzprotokoll', color: '#38BDF8' }
+        ].filter(Boolean);
+        const usable = messages.filter(item => !item.off), list = {};
+        if (messages.length) list.report = { icon: 'message-square', title: 'Melden', off: usable.length ? '' : messages[0].off, run: () => usable.length > 1 ? openSheet('Melden', rows(messages)) : usable[0].run() };
+        const order = from('btn-assignment-create', el => el.title), status = from('btn-student-vehicle-status', () => 'Derzeit nicht möglich');
+        if (order) list.order = { ...order, icon: 'clipboard-pen', title: 'Auftrag', note: 'Auftrag erteilen' };
+        if (status) list.status = { ...status, icon: 'radio', title: 'Status', note: 'Fahrzeugstatus setzen' };
+        if (reinforcement) list.reinforcement = { ...reinforcement, icon: 'radio-tower', title: 'Nachalarm', note: 'Weitere Kräfte anfordern', color: '#F59E0B' };
+        list.log = { icon: 'clipboard-list', title: 'Lage & Protokoll', short: 'Lage', note: 'Einsatzdaten, Meldungen und Fahrzeuge', run: view('dispatch') };
+        list.symbols = { icon: 'shield', title: 'Zeichen aufstellen', short: 'Zeichen', note: 'Trupps, Führung, Wasser und Gefahren', run: view('symbols') };
+        list.draw = { icon: 'pencil', title: 'Zeichnen und messen', note: 'Schläuche, Pfeile, Bereiche, Notizen', off: state.view3dActive ? 'Zeichnen und Messen gehen nur in der 2D-Ansicht.' : '', run: startDrawing };
+        list.locate = { icon: 'crosshair', title: 'Zur Einsatzstelle', note: 'Karte wieder auf den Einsatz richten', off: missionActive() ? '' : 'Kein laufender Einsatz.', run: () => locateActiveMissionFromHud() };
+        list.lock = { icon: state.mapLocked ? 'lock-open' : 'lock', title: state.mapLocked ? 'Karte lösen' : 'Karte fixieren', note: state.mapLocked ? 'Karte lässt sich wieder verschieben' : 'Karte verrutscht beim Aufstellen nicht', run: () => toggleMapLock() };
+        return list;
+    }
+    // Drei feste Plätze und „Mehr“; was eine Rolle nicht darf, rückt nach.
+    const navItems = list => ['report', 'order', 'status', 'symbols', 'log'].filter(key => list[key]).slice(0, 3);
+    const missionActive = () => shown(byId('hud-active-mission-state'));
+
+    // ---- Blatt von unten ----
+    let sheetActions = [];
+    const rows = items => ({ items, html: items.map((item, index) => `<button type="button" class="phone-row${item.off ? ' is-off' : ''}" data-row="${index}"><span${item.color && !item.off ? ` style="color:${item.color}"` : ''}>${icon(item.icon, 24)}</span><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.off || item.note)}</small></span></button>`).join('') });
+    const facts = list => list.filter(([, value]) => value).map(([name, value]) => `<div class="phone-fact"><small>${escapeHtml(name)}</small><span>${escapeHtml(value)}</span></div>`).join('');
+    function openSheet(title, { items = [], html = '' }) {
+        sheetActions = items;
+        byId('phone-sheet-title').textContent = title;
+        write(byId('phone-sheet-body'), html);
+        byId('phone-sheet').classList.remove('hidden');
+        byId('phone-sheet').firstElementChild.scrollTop = 0;
+    }
+    const closeSheet = () => byId('phone-sheet').classList.add('hidden');
+    function runAction(item) {
+        if (!item) return;
+        if (item.off) { showToast(item.off, 'info'); return; }
+        closeSheet();
+        item.run();
+    }
+    const weather = () => [['Wind', text('wind-dir-label')], ['Wetter', text('weather-label')]];
+    function openMore() {
+        const list = actions(), inNav = navItems(list), more = rows(Object.keys(list).filter(key => !inNav.includes(key)).map(key => list[key]));
+        openSheet('Mehr', more);
+    }
+    function openMission() {
+        // Die Übungsleitung stellt der Meldung Stichwort, Ort und Zeit voran; die stehen hier schon.
+        const notes = byId('scenario-notes-textarea').value.trim(), marker = 'Einsatzmeldung / Lage:';
+        const dispatch = canonicalDispatch(state.dispatch), content = rows([actions().locate]);
+        content.html = facts([['Stichwort', missionActive() ? text('hud-keyword-badge') : 'Kein laufender Einsatz'], ['Adresse', dispatch.address], ['Alarmzeit', dispatch.datetime ? formatGermanDateTime(dispatch.datetime) : ''], ['Einsatzmeldung', notes.startsWith('ALARMIERUNG (') && !notes.includes(marker) ? '' : notes.split(marker).pop().trim()], ...weather()]) + content.html;
+        openSheet('Einsatz', content);
+    }
+    function openHelp() {
+        const press = id => () => byId(id).click();
+        openSheet('Hilfe', rows([{ icon: 'circle-help', title: 'Hilfe für Teilnehmende', note: 'Öffnet sich in einem neuen Tab', run: press('btn-help-student') }, { icon: 'book-open', title: 'Handbuch', note: 'PDF in einem neuen Tab', run: press('btn-manual-student') }]));
+    }
+    function openOrder() {
+        openSheet('Aktueller Auftrag', { html: facts([[text('assignment-current-source'), byId('assignment-current-text').textContent]]) + rows([{ icon: 'check', title: 'Erledigt melden', note: 'Mit kurzer Rückmeldung', color: '#34D399' }]).html, items: [{ run: () => byId('assignment-current-complete').click() }] });
+    }
+
+    // ---- Zeichnen ----
+    function startDrawing() { selectToken(null); setMobileView('board'); body.classList.add('phone-draw'); refresh(); }
+    function stopDrawing() { setActiveTool('select'); selectDrawing(null); body.classList.remove('phone-draw'); refresh(); }
+
+    // ---- Anzeige ----
+    function stackMarkup() {
+        const card = (small, main, buttons, id = '') => `<div class="phone-card"${id}><div class="phone-lines"><small>${escapeHtml(small)}</small><p>${escapeHtml(main)}</p></div>${buttons}</div>`;
+        const button = (act, label, green) => `<button type="button" class="phone-button${green ? ' is-green' : ''}" data-act="${act}">${label}</button>`;
+        const pending = state.pendingSymbolPlacement;
+        if (pending) return card('Auf die Karte tippen', pending.customProps?.label || resolveSymbolDefinition(pending.symbolId)?.name || 'Zeichen', button('cancel', 'Abbrechen'));
+        if (body.classList.contains('phone-draw')) return button('draw-done', 'Fertig', true);
+        const token = state.selectedTokenId && state.tokens.find(item => item.uid === state.selectedTokenId);
+        if (token) return card('Ausgewählt', token.label || tokenSymbolDefinition(token)?.name || 'Zeichen', button('properties', 'Eigenschaften'));
+        const order = shown(byId('assignment-current-hud')) ? `<div class="phone-card"><button type="button" class="phone-lines" data-act="order"><small>${escapeHtml(text('assignment-current-source').split(' · ')[0].replace(/^Von/, 'Auftrag von'))}</small><p>${escapeHtml(byId('assignment-current-text').textContent)}</p></button>${button('order-done', 'Erledigt', true)}</div>` : '';
+        const forces = missionActive() ? [...byId('hud-alarmed-units-bar').children].map((source, index) => {
+            const parts = text2(source).match(/^(\S+)\s+(.*?)\s+(S\d)$/);
+            return `<button type="button" data-force="${index}"${source.disabled ? ' class="is-placed"' : ''}>${parts ? `<b>${escapeHtml(parts[1])}</b>${escapeHtml(parts[2])}<em>${parts[3]}</em>` : escapeHtml(text2(source))}</button>`;
+        }).join('') : '';
+        return order + (forces ? `<div id="phone-forces">${forces}</div>` : '');
+    }
+    const text2 = el => [...el.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+
+    function refresh() {
+        const on = narrow.matches && state.isStudentWindow && !body.classList.contains('observer-mode') && !body.classList.contains('presentation-mode');
+        if (on !== active()) {
+            body.classList.toggle('phone-view', on);
+            if (!on) { body.classList.remove('phone-draw'); closeSheet(); }
+            // Die Karte hat jetzt eine andere Größe.
+            setTimeout(() => { if (state.map) state.map.invalidateSize(); renderTacticalGrid(); resizeDrawCanvas(); updateGeoAnchoredOverlays(); }, 60);
+        }
+        if (!on) return;
+        const own = window.planRoleAssignments?.own?.(), label = own ? window.planRoleAssignments.labelForParticipant(window.planRoleNetwork.senderId()) : '', [role, ...unit] = label.split(' · ');
+        byId('phone-role').textContent = own ? role : 'Teilnehmende';
+        byId('phone-unit').textContent = unit.join(' · ') || window.planRoleNetwork?.username?.() || 'Noch keine Führungsrolle';
+        byId('phone-time').textContent = text('scenario-timer');
+        const banner = byId('network-connection-banner'), offline = shown(banner);
+        body.classList.toggle('phone-offline', offline);
+        if (offline) byId('phone-connection').textContent = banner.textContent.replace(/\s+/g, ' ').trim();
+        const view = body.dataset.mobileView, mission = byId('phone-mission');
+        mission.classList.toggle('has-mission', view === 'board' && missionActive());
+        const lines = (main, small) => `<span class="phone-lines"><b>${escapeHtml(main)}</b>${small ? `<small>${escapeHtml(small)}</small>` : ''}</span>`;
+        write(mission, view === 'board'
+            ? (missionActive() ? lines(text('hud-keyword-badge'), text('hud-address-text')) : lines('Kein laufender Einsatz', 'Der Alarm erscheint hier von selbst')) + icon('chevron-down', 20)
+            : icon('arrow-left', 20) + lines('Zurück zur Karte', ''));
+        const list = actions();
+        write(byId('phone-nav'), navItems(list).map(key => `<button type="button" data-nav="${key}" class="${list[key].off ? 'is-off' : ''}">${icon(list[key].icon, 23)}${list[key].short || list[key].title}</button>`).join('') + `<button type="button" data-nav="more">${icon('ellipsis', 23)}Mehr</button>`);
+        write(byId('phone-stack'), stackMarkup());
+    }
+    let frame = null;
+    const refreshSoon = () => { frame ??= requestAnimationFrame(() => { frame = null; refresh(); }); };
+
+    byId('phone-help').addEventListener('click', openHelp);
+    byId('phone-mission').addEventListener('click', () => { if (body.dataset.mobileView === 'board') openMission(); else setMobileView('board'); });
+    byId('phone-nav').addEventListener('click', event => {
+        const key = event.target.closest('[data-nav]')?.dataset.nav;
+        if (key === 'more') openMore(); else if (key) runAction(actions()[key]);
+    });
+    byId('phone-sheet').addEventListener('click', event => {
+        const row = event.target.closest('[data-row]');
+        if (row) runAction(sheetActions[Number(row.dataset.row)]);
+        else if (event.target === byId('phone-sheet')) closeSheet();
+    });
+    byId('phone-sheet-close').addEventListener('click', closeSheet);
+    byId('phone-stack').addEventListener('click', event => {
+        const force = event.target.closest('[data-force]'), act = event.target.closest('[data-act]')?.dataset.act;
+        const source = force && byId('hud-alarmed-units-bar').children[Number(force.dataset.force)];
+        if (source?.disabled) showToast('Dieses Fahrzeug steht schon auf der Karte.', 'info'); else source?.click();
+        if (act === 'cancel') cancelSymbolPlacement(false);
+        if (act === 'draw-done') stopDrawing();
+        if (act === 'properties') setMobileView('dispatch');
+        if (act === 'order') openOrder();
+        if (act === 'order-done') byId('assignment-current-complete').click();
+        refreshSoon();
+    });
+
+    // Bildschirmtastatur: iPhones verkleinern die Seite nicht. Dialoge rücken darüber, damit „Senden“ erreichbar bleibt.
+    const visible = window.visualViewport;
+    const fitKeyboard = () => {
+        const covered = active() && visible.scale < 1.05 ? Math.max(0, Math.round(window.innerHeight - visible.height - visible.offsetTop)) : 0, keyboard = covered > 80;
+        body.classList.toggle('phone-typing', keyboard);
+        body.style.setProperty('--phone-keyboard', keyboard ? `${covered}px` : '0px');
+        if (keyboard) body.style.setProperty('--phone-visible', `${Math.round(visible.height)}px`); else body.style.removeProperty('--phone-visible');
+    };
+    ['resize', 'scroll'].forEach(type => visible?.addEventListener(type, fitKeyboard));
+
+    // Quellen beobachten statt jede Stelle anzufassen, die etwas ändert.
+    const watch = new MutationObserver(refreshSoon), content = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled', 'title'] };
+    ['map-hud', 'scenario-timer', 'inspector-selected-panel', 'lock-map-text', 'inspector-type-name'].forEach(id => watch.observe(byId(id), content));
+    watch.observe(byId('board-container'), { attributes: true, attributeFilter: ['class'] }); // Aufstellen begonnen oder beendet
+    new MutationObserver(records => {
+        records.forEach(({ addedNodes }) => addedNodes.forEach(node => { if (/^(participant-role-badge|network-connection-banner)$/.test(node.id)) watch.observe(node, content); }));
+        refreshSoon();
+    }).observe(body, { childList: true, attributes: true, attributeFilter: ['class', 'data-mobile-view'] });
+    const banner = byId('network-connection-banner');
+    if (banner) watch.observe(banner, content);
+    narrow.addEventListener('change', refreshSoon);
+    window.addEventListener('plan-role-message', refreshSoon);
+    window.lucide?.createIcons();
+    refreshSoon();
+})();

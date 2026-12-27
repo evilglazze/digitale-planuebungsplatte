@@ -3890,7 +3890,7 @@
                 map3d.triggerRepaint();
             });
             setTimeout(() => { if (state.view3dActive) { map3d.resize(); refresh3dDrawings(); map3d.triggerRepaint(); } }, 120);
-            showToast('3D-Prototyp aktiviert: rechte Maustaste ziehen zum Drehen und Neigen.', 'info');
+            showToast(matchMedia('(pointer: coarse)').matches ? '3D-Ansicht: mit zwei Fingern drehen und neigen.' : '3D-Prototyp aktiviert: rechte Maustaste ziehen zum Drehen und Neigen.', 'info');
             sendParticipantViewState(true);
         }
 
@@ -4476,7 +4476,8 @@
             ghost.className = 'hidden absolute z-[70] pointer-events-none -translate-x-1/2 -translate-y-1/2 flex flex-col items-center opacity-80 drop-shadow-2xl';
             ghost.innerHTML = `<div class="bg-slate-950/80 border-2 border-amber-400 rounded-xl p-2"><div style="${previewGraphicStyle}">${symbolGraphicMarkup(sym, { style: previewGraphicStyle || 'width:100%;height:100%;object-fit:contain;display:block;' })}</div></div><span class="mt-1 bg-amber-500 text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap">Hier platzieren</span>`;
             board.appendChild(ghost);
-            showToast(`${sym.name} aufgenommen: Gewünschte Position auf der Karte anklicken. ESC bricht ab.`, 'info');
+            // Auf dem Smartphone steht der Hinweis samt „Abbrechen“ über der unteren Leiste
+            if (!document.body.classList.contains('phone-view')) showToast(`${sym.name} aufgenommen: Gewünschte Position auf der Karte anklicken. ESC bricht ab.`, 'info');
         }
 
         function updatePendingSymbolGhost(clientX, clientY) {
@@ -10114,7 +10115,7 @@
                 if (state.view3dActive) return;
                 // Knöpfe und Leisten über der Karte gehören nicht zur Plattenfläche. Safari auf iPad und iPhone verwirft
                 // den Klick, wenn sich beim Antippen Inhalte ändern; hier darf davor also nichts neu gezeichnet werden.
-                if (e.target.closest('button, input, select, textarea, a, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #map-layer-control, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle, #drawing-handles')) return;
+                if (e.target.closest('button, input, select, textarea, a, #phone-stack, #drawing-toolbar, #zone-tool-menu, #dispatch-hud-banner, #map-3d-controls, #map-layer-control, #drawing-selection-toolbar, #measure-toolbar, #inline-note-box, #rotate-handle, #drawing-handles')) return;
                 if (state.pendingSymbolPlacement && e.button === 0) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -10554,5 +10555,6 @@
     <script src="poi_features.js"></script>
     <script src="debriefing.js"></script>
     <script src="dialogs.js"></script>
+    <script src="phone_view.js"></script>
 </body>
 </html>

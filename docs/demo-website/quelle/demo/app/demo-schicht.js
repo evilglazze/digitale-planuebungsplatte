@@ -126,8 +126,6 @@
       if (typeof state === 'undefined' || !state.mapAvailable || TACTICAL_SYMBOLS.length < 40) return;
       clearInterval(warte);
       document.body.classList.add('demo');
-      // Am Handy bliebe sonst neben der Einsatzleiste kaum Karte übrig
-      document.head.append(Object.assign(document.createElement('style'), { textContent: '@media(max-width:640px){#map-status-pill,#scale-badge,#hud-active-mission-state>div:first-child>div:first-child,#dispatch-hud-actions>span:first-child{display:none!important}#dispatch-hud-banner{max-width:100%;padding:6px 8px!important}#dispatch-hud-actions{flex-wrap:nowrap!important;overflow-x:auto;max-width:100%}#dispatch-hud-actions>button{flex-shrink:0}}' }));
       // Braucht mehrere Geräte über den Server
       ['btn-open-student-window', 'btn-sync-student-camera'].forEach(id => document.getElementById(id)?.style.setProperty('display', 'none', 'important'));
       // Wie im Netzbetrieb: Aufträge und Meldungen gehen zusätzlich an das Kommunikationsmodul.

@@ -29,6 +29,7 @@
         'communication-report-modal': { close: 'communication-report-cancel', eingabe: true },
         'exploration-library-modal': { close: 'exploration-library-close' },
         'exploration-viewer': { close: 'exploration-viewer-close' },
+        'phone-sheet': { close: 'phone-sheet-close' },
         'confirm-dialog': { close: 'confirm-dialog-cancel' }
     };
     const CROSS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';

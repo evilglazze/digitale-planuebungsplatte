@@ -1,6 +1,6 @@
 # Plan: Oberfläche auf dem Smartphone
 
-Stand: 27.12.2026. Status: Entwurf, noch nicht freigegeben.
+Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt (`public/phone_view.js`, Prüfungen K-123 bis K-125), Test auf dem iPhone steht aus.
 
 ## Ausgangslage
 
@@ -28,7 +28,7 @@ Auf dem iPhone (402 Punkte breit) bleibt nach dem Alarm kaum Karte übrig:
 | Rolle | Leiste | Unter „Mehr“ |
 |---|---|---|
 | Einsatzleiter, Einheitsführer | Melden, Auftrag, Status, Mehr | Nachalarm, Lage & Protokoll, Zeichen aufstellen, Zeichnen und messen, Zur Einsatzstelle |
-| Fahrzeugführer | Melden, Status, Karte, Mehr | wie oben, soweit erlaubt |
+| Fahrzeugführer | Melden, Status, Zeichen, Mehr | wie oben, soweit erlaubt |
 | Beobachtende | Karte, Lage & Protokoll, Mehr | nur Ansicht, nichts Schreibendes |
 | Übungsleitung | Karte, Zeichen, Lage & Protokoll, Mehr | Neuer Einsatz, Szenario, Wind und Wetter, Debriefing und Einsatzende, Verwaltung |
 
@@ -45,9 +45,11 @@ Auf dem iPhone (402 Punkte breit) bleibt nach dem Alarm kaum Karte übrig:
 
 ## Etappen
 
-1. Teilnehmende im Hochformat, mit allen Dialogen, die sie brauchen (Alarm, Auftrag, Meldung, Status, Nachalarm).
+1. ✅ Teilnehmende im Hochformat, mit allen Dialogen, die sie brauchen (Alarm, Auftrag, Meldung, Status, Nachalarm).
 2. Übungsleitung, Beobachtende und Querformat.
 3. Bestandsaufnahme für Notebook, Beamer und Tablet, danach ein eigener Entwurf.
+
+Abweichungen vom Entwurf in Etappe 1: Fahrzeugführer haben „Zeichen“ statt „Karte“ in der Leiste, weil die Karte ohnehin zu sehen ist. „Mehr“ enthält zusätzlich „Karte fixieren“. Ohne Führungsfunktion stehen „Zeichen“ und „Lage“ in der Leiste.
 
 ## Prüfung
 
