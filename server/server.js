@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { spawn } = require('node:child_process');
 const { WebSocketServer, WebSocket } = require('ws');
 const { createSessionStorage, newSession } = require('./session_storage');
+const { createAlarmKeywordStore } = require('./alarm_keywords');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -46,6 +47,7 @@ function tokenMatches(expected, given) {
 function trainerTokenHash(token) { return token ? crypto.createHash('sha256').update(token).digest('hex') : ''; }
 function isValidTrainerToken(token) { const hash = trainerTokenHash(token); for (const session of sessions.values()) if (tokenMatches(session.trainerTokenHash, hash)) return true; return false; }
 function isTrainerRequest(req) { return isLocalRequest(req) || isValidTrainerToken(String(req.headers[TRAINER_TOKEN_HEADER] || '')); }
+const alarmKeywordStore = createAlarmKeywordStore(DATA);
 function requiresTrainer(method, pathname) {
   if (!pathname.startsWith('/api/')) return false;
   // Lesend geschützt: Inhalte mit verdeckten Lageelementen bzw. Übungsauswertungen.
@@ -1161,6 +1163,13 @@ const server = http.createServer((req, res) => {
   if(req.method==='POST'&&url.pathname==='/api/debriefings')return readJsonBody(req).then(b=>{const d=b.debrief;if(!d||typeof d!=='object'||!Array.isArray(d.events))return sendJson(res,400,{error:'Ungueltige Debriefing-Daten.'});const id=String(d.id||`debrief_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,120);d.id=id;const json=JSON.stringify(d,null,2);if(Buffer.byteLength(json)>20*1024*1024)return sendJson(res,413,{error:'Debriefing ist groesser als 20 MB.'});let existing=[];try{existing=findDebriefFilesById(id);}catch{existing=[];}const filename=existing.length?path.basename(newestFile(existing)):availableDebriefFilename(safeDebriefFilename(b.filename,id));const target=path.join(DEBRIEFINGS_DIR,filename);if(existing.length){const tmp=`${target}.${process.pid}.${Date.now()}.tmp`;fs.writeFileSync(tmp,json);fs.renameSync(tmp,target);}else fs.writeFileSync(target,json,{flag:'wx'});return sendJson(res,existing.length?200:201,{ok:true,id,filename,updated:existing.length>0})}).catch(e=>{console.error('Debriefing konnte nicht gespeichert werden:',e);return sendJson(res,400,{error:'Debriefing konnte nicht gespeichert werden.'})});
   if(req.method==='GET'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});return sendJson(res,200,{debrief:JSON.parse(fs.readFileSync(file,'utf8'))})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});return sendJson(res,404,{error:'Debriefing nicht gefunden.'})}}
   if(req.method==='DELETE'&&url.pathname.startsWith('/api/debriefings/')){const raw=path.basename(url.pathname),id=raw.replace(/[^a-zA-Z0-9_-]/g,'');if(!id||id!==raw)return sendJson(res,400,{error:'Ungültige Debriefing-ID.'});try{const file=resolveDebriefFile(id);if(!file)return sendJson(res,404,{error:'Debriefing nicht gefunden.'});const filename=path.basename(file);for(const match of findDebriefFilesById(id))fs.unlinkSync(match);return sendJson(res,200,{ok:true,id,filename})}catch(e){if(e.code==='DUPLICATE_DEBRIEF_ID')return sendJson(res,409,{error:'Mehrere Debriefings mit derselben internen ID gefunden.'});console.error('Debriefing konnte nicht gelöscht werden:',e);return sendJson(res,500,{error:'Debriefing konnte nicht gelöscht werden.'})}};
+  if(url.pathname==='/api/alarm-keywords'){
+    // alarmKeywords null: keine eigene Liste, die Fenster verwenden die mitgelieferte
+    const failed=(error,message)=>{const invalid=error.code==='INVALID_ALARM_KEYWORDS'||error.message==='json'||error.message==='large';if(!invalid)console.error(message,error);return sendJson(res,invalid?400:500,{error:invalid&&error.code?error.message:invalid?'Ungültige Alarmstichworte.':message});};
+    if(req.method==='GET'){try{return sendJson(res,200,{alarmKeywords:alarmKeywordStore.read()});}catch(error){console.error('Alarmstichworte konnten nicht gelesen werden:',error);return sendJson(res,500,{error:'Alarmstichworte konnten nicht gelesen werden.'});}}
+    if(req.method==='PUT')return readJsonBody(req).then(async body=>sendJson(res,200,{ok:true,alarmKeywords:await alarmKeywordStore.write(body?.alarmKeywords)})).catch(error=>failed(error,'Alarmstichworte konnten nicht gespeichert werden.'));
+    if(req.method==='DELETE')return alarmKeywordStore.reset().then(()=>sendJson(res,200,{ok:true,alarmKeywords:null})).catch(error=>failed(error,'Alarmstichworte konnten nicht zurückgesetzt werden.'));
+  }
   if(req.method==='GET'&&url.pathname==='/api/organization')return sendJson(res,200,{organization:readOrganization()});
   if(req.method==='PUT'&&url.pathname==='/api/organization')return readJsonBody(req).then(async b=>{const organization=validateOrganization(b.organization);if(!organization)return sendJson(res,400,{error:'Ungültige Organisationsdaten.'});await writeOrganizationAtomic(organization);return sendJson(res,200,{ok:true,organization})}).catch(e=>{console.error('Organisation konnte nicht gespeichert werden:',e);return sendJson(res,500,{error:'Organisation konnte nicht dauerhaft gespeichert werden.'})});
   if(req.method==='GET'&&url.pathname==='/api/scenarios')return sendJson(res,200,{scenarios:readScenarios()});

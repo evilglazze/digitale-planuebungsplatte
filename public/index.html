@@ -1410,6 +1410,10 @@
 <i class="w-3.5 h-3.5" data-lucide="shapes"></i>
 <span>Taktische Zeichen</span>
 </button>
+                    <button class="trainer-only bg-rose-800 hover:bg-rose-700 border border-rose-400/50 text-rose-50 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-admin" id="btn-open-alarm-keywords" title="Alarmstichworte verwalten" type="button">
+<i class="w-3.5 h-3.5" data-lucide="siren"></i>
+<span>Alarmstichworte</span>
+</button>
                     </div>
                 </div>
                 <div class="header-action-group header-evaluation-group trainer-only flex items-center gap-1">
@@ -2119,24 +2123,9 @@
                         <input id="nm-keyword" type="text" placeholder="z.B. Wohnhausbrand" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input">
                         <div class="mt-2">
                             <label class="block text-[10px] font-bold text-slate-400 mb-1">Alarmstufe</label>
-                            <select id="nm-alarm-level" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input">
-                                <option value="">Keine Alarmstufe</option>
-                                <optgroup label="B – Brand"><option>B1</option><option>B2</option><option>B3</option><option>B4</option></optgroup>
-                                <optgroup label="H – Hilfeleistung"><option>H1</option><option>H2</option><option>H3</option><option>H4</option></optgroup>
-                                <optgroup label="G – Gefahrstoff"><option>G1</option><option>G2</option><option>G3</option><option>G4</option></optgroup>
-                                <optgroup label="W – Wasser"><option>W1</option><option>W2</option><option>W3</option><option>W4</option></optgroup>
-                                <optgroup label="S – Sondereinsatz"><option>S1</option><option>S2</option><option>S3</option><option>S4</option></optgroup>
-                                <optgroup label="U – Unwetter"><option>U1</option><option>U2</option><option>U3</option></optgroup>
-                                <optgroup label="D – Störfallmeldungen"><option>D1</option><option>D2</option><option>D3</option><option>D4</option></optgroup>
-                            </select>
+                            <select id="nm-alarm-level" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input"></select>
                         </div>
-                        <div class="flex flex-wrap gap-1 mt-1.5">
-                            <button type="button" data-kw="B3 – Wohnhausbrand" data-hazard="vollbrand" class="nm-kw-chip bg-slate-800 hover:bg-red-900/70 border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded text-slate-200">B3 Wohnhaus</button>
-                            <button type="button" data-kw="B2 – Zimmer-/Kellerbrand" data-hazard="brand_klein" class="nm-kw-chip bg-slate-800 hover:bg-red-900/70 border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded text-slate-200">B2 Keller</button>
-                            <button type="button" data-kw="H2 – Verkehrsunfall PKW" data-hazard="vu" class="nm-kw-chip bg-slate-800 hover:bg-red-900/70 border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded text-slate-200">H2 VU</button>
-                            <button type="button" data-kw="ABC 2 – Gefahrgutaustritt" data-hazard="gefahrgut" class="nm-kw-chip bg-slate-800 hover:bg-red-900/70 border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded text-slate-200">ABC 2</button>
-                            <button type="button" data-kw="H1 – Personensuche / Vermisst" data-hazard="vermisst" class="nm-kw-chip bg-slate-800 hover:bg-red-900/70 border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded text-slate-200">Vermisst</button>
-                        </div>
+                        <div id="nm-keyword-chips" class="flex flex-wrap gap-1 mt-1.5"></div>
                     </div>
 
                     <div>
@@ -2366,7 +2355,7 @@
                 <div class="bg-slate-950/70 border border-slate-700 rounded-xl p-3">
                     <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Alarmstufenerhöhung <span class="font-normal text-slate-500">(optional)</span></label>
                     <div class="flex items-center gap-2"><span id="status-current-alarm-level" class="bg-slate-800 border border-slate-600 text-slate-200 text-xs font-extrabold px-2.5 py-2 rounded-lg">Aktuell: –</span><span class="text-slate-500">→</span>
-                    <select id="student-status-alarm-level" class="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500"><option value="">Keine Erhöhung</option><optgroup label="B – Brand"><option>B1</option><option>B2</option><option>B3</option><option>B4</option></optgroup><optgroup label="H – Hilfeleistung"><option>H1</option><option>H2</option><option>H3</option><option>H4</option></optgroup><optgroup label="G – Gefahrstoff"><option>G1</option><option>G2</option><option>G3</option><option>G4</option></optgroup><optgroup label="W – Wasser"><option>W1</option><option>W2</option><option>W3</option><option>W4</option></optgroup><optgroup label="S – Sondereinsatz"><option>S1</option><option>S2</option><option>S3</option><option>S4</option></optgroup><optgroup label="U – Unwetter"><option>U1</option><option>U2</option><option>U3</option></optgroup><optgroup label="D – Störfallmeldungen"><option>D1</option><option>D2</option><option>D3</option><option>D4</option></optgroup></select></div>
+                    <select id="student-status-alarm-level" class="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500"></select></div>
                 </div>
             </div>
             <div class="px-5 py-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-2"><button id="btn-cancel-status-report" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-xl text-xs font-bold ui-btn ui-btn-large ui-btn-secondary">Abbrechen</button><button id="btn-confirm-status-report" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl text-xs font-extrabold ui-btn ui-btn-large">Bestätigen</button></div>
@@ -2420,7 +2409,7 @@
                 <textarea id="trainer-situation-text" rows="5" maxlength="2000" placeholder="Lagemeldung eingeben …" class="w-full bg-slate-950 border border-slate-600 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-sky-400 resize-y"></textarea>
                 <div class="grid md:grid-cols-2 gap-3">
                     <label class="block text-xs font-bold text-slate-300">Dokumentiert / ausgelöst durch<select id="trainer-situation-trigger" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-xl p-3 text-white"><option value="Leitstelle">Leitstelle</option><option value="Übungsleitung">Übungsleitung</option></select></label>
-                    <label class="block text-xs font-bold text-slate-300">Alarmstufenerhöhung <span class="font-normal text-slate-500">(optional)</span><select id="trainer-situation-alarm-level" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-xl p-3 text-white"><option value="">Keine Änderung</option><optgroup label="Brand"><option>B1</option><option>B2</option><option>B3</option><option>B4</option></optgroup><optgroup label="Hilfeleistung"><option>H1</option><option>H2</option><option>H3</option><option>H4</option></optgroup><optgroup label="Gefahrstoffe"><option>G1</option><option>G2</option><option>G3</option><option>G4</option></optgroup><optgroup label="Wasser"><option>W1</option><option>W2</option><option>W3</option><option>W4</option></optgroup><optgroup label="Sonderlage"><option>S1</option><option>S2</option><option>S3</option><option>S4</option></optgroup><optgroup label="Unwetter"><option>U1</option><option>U2</option><option>U3</option></optgroup><optgroup label="Dienstleistung"><option>D1</option><option>D2</option><option>D3</option><option>D4</option></optgroup></select></label>
+                    <label class="block text-xs font-bold text-slate-300">Alarmstufenerhöhung <span class="font-normal text-slate-500">(optional)</span><select id="trainer-situation-alarm-level" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-xl p-3 text-white"></select></label>
                 </div>
                 <label class="flex items-center gap-2 p-3 rounded-xl bg-amber-950/30 border border-amber-700/50 cursor-pointer"><input id="trainer-situation-realarm-enabled" type="checkbox" class="accent-amber-500"><span class="text-sm font-bold text-amber-200">Nachalarmierung auslösen</span></label>
                 <div id="trainer-situation-realarm-box" class="hidden rounded-xl border border-amber-700/50 bg-slate-950/60 p-3"><div class="text-[11px] font-bold text-amber-300 uppercase mb-2">Nachzualarmierende Kräfte</div><div id="trainer-situation-realarm-grid" class="grid sm:grid-cols-2 gap-2"></div><p class="mt-2 text-[10px] text-slate-400">Die Meldung erscheint sofort. Die Kräfte werden nach 60 Sekunden zur Platzierung freigegeben.</p></div>
@@ -2622,6 +2611,7 @@
     <script src="drawing_edit.js"></script>
     <script src="layers.js"></script>
     <script src="label_placement.js"></script>
+    <script src="alarm_keywords.js"></script>
     <script>
         // =========================================================================
         // 1. BIBLIOTHEK DER TAKTISCHEN ZEICHEN (AUTHENTISCHE SVGs)
@@ -6880,11 +6870,12 @@
             d.baseLayer = document.getElementById('map-layer-select').value || 'buildings';
 
             document.getElementById('nm-keyword').value = d.keyword;
-            const detectedLevel = (d.keyword.match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || '';
+            const detectedLevel = window.planAlarmKeywords.split(d.keyword).level;
             // Die Stufe eines früheren Entwurfs darf nicht unbemerkt vorausgewählt bleiben.
-            d.alarmLevel = detectedLevel.toUpperCase();
-            const alarmLevelSelect = document.getElementById('nm-alarm-level');
-            if (alarmLevelSelect) alarmLevelSelect.value = d.alarmLevel;
+            d.alarmLevel = detectedLevel;
+            
+            window.planAlarmKeywords.setSelect('nm-alarm-level', d.alarmLevel);
+            window.planAlarmKeywords.load();
             document.getElementById('nm-datetime').value = d.datetime;
             document.getElementById('nm-address').value = d.address;
             d.notes = document.getElementById('scenario-notes-textarea')?.value || '';
@@ -7384,13 +7375,12 @@
         // Alarmstichwort und Alarmstufe sind Pflichtangaben; die Einsatzmeldung darf leer bleiben.
         function validateNewMissionAlarmFields() {
             const keywordInput = document.getElementById('nm-keyword'), levelSelect = document.getElementById('nm-alarm-level');
-            const levelPattern = /^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b\s*[–-]?\s*/i;
             const rawKeyword = (keywordInput?.value || '').trim();
-            const prefixLevel = ((rawKeyword.match(levelPattern) || [])[1] || '').toUpperCase();
+            const { level: prefixLevel, text: keywordText } = window.planAlarmKeywords.split(rawKeyword);
             if (levelSelect && !levelSelect.value && prefixLevel && [...levelSelect.options].some(o => o.value === prefixLevel)) levelSelect.value = prefixLevel;
             const missing = [];
-            if (!rawKeyword.replace(levelPattern, '').trim()) missing.push({ label: 'Alarmstichwort', el: keywordInput });
-            if (!(levelSelect?.value || '').trim()) missing.push({ label: 'Alarmstufe', el: levelSelect });
+            if (!keywordText) missing.push({ label: 'Alarmstichwort', el: keywordInput });
+            if (window.planAlarmKeywords.hasLevels() && !(levelSelect?.value || '').trim()) missing.push({ label: 'Alarmstufe', el: levelSelect });
             [keywordInput, levelSelect].forEach(el => el?.classList.remove('ring-2', 'ring-red-500'));
             if (!missing.length) return true;
             if (missionDraftUiPage !== 1) setNewMissionPage(1);
@@ -7412,7 +7402,7 @@
             const alarmSource = { id: d.sourceScenarioIsPreset ? null : (d.sourceScenarioId || null), title: d.sourceScenarioTitle || '', snapshot: d.sourceSymbolCatalogSnapshot || null, fromScenario: !!d.sourceScenarioId };
             d.keyword = document.getElementById('nm-keyword').value.trim();
             d.alarmLevel = document.getElementById('nm-alarm-level')?.value || '';
-            d.keyword = d.keyword.replace(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\s*[–-]?\s*/i, '');
+            d.keyword = window.planAlarmKeywords.split(d.keyword).text;
             if (d.alarmLevel) d.keyword = `${d.alarmLevel} – ${d.keyword || 'Einsatz'}`;
             d.datetime = document.getElementById('nm-datetime').value;
             d.address = document.getElementById('nm-address').value.trim();
@@ -7520,7 +7510,7 @@
             const d = state.missionDraft;
             d.keyword = document.getElementById('nm-keyword').value.trim();
             d.alarmLevel = document.getElementById('nm-alarm-level')?.value || '';
-            d.keyword = d.keyword.replace(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\s*[–-]?\s*/i, '');
+            d.keyword = window.planAlarmKeywords.split(d.keyword).text;
             if (d.alarmLevel) d.keyword = `${d.alarmLevel} – ${d.keyword || 'Einsatz'}`;
             d.datetime = document.getElementById('nm-datetime').value;
             d.address = document.getElementById('nm-address').value.trim();
@@ -7642,9 +7632,9 @@
             d.sourceSymbolCatalogSnapshot = scen.symbolCatalogSnapshot || null;
             d.sourceMapExtras = scen.mapState ? { locked: scen.mapState.locked, gridEnabled: scen.mapState.gridEnabled, gridSize: scen.mapState.gridSize } : null;
             d.keyword = scen.dispatch?.keyword || scen.title || '';
-            d.alarmLevel = ((d.keyword.match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || '').toUpperCase();
-            const loadedLevelSelect = document.getElementById('nm-alarm-level');
-            if (loadedLevelSelect) loadedLevelSelect.value = d.alarmLevel;
+            d.alarmLevel = window.planAlarmKeywords.split(d.keyword).level;
+            window.planAlarmKeywords.setSelect('nm-alarm-level', d.alarmLevel);
+            window.planAlarmKeywords.load();
             d.datetime = scen.dispatch?.datetime || getCurrentLocalDateTimeValue();
             d.address = scen.dispatch?.address || '';
             d.notes = scen.dispatch?.notes || scen.notes || '';
@@ -9207,7 +9197,7 @@
             return options;
         }
         function renderTrainerSituationRealarm(){const box=document.getElementById('trainer-situation-realarm-grid');if(!box)return;const api=window.planOrganizationDispatch;if(api?.organization?.().vehicles?.length){api.renderSelector(box,trainerSituationRealarmSelection,selection=>{trainerSituationRealarmSelection=selection;renderTrainerSituationRealarm()},true);return;}box.innerHTML='<div class="sm:col-span-2 text-xs text-slate-500 italic">Keine Organisationsdaten verfügbar.</div>';}
-        function openTrainerSituationReport(){if(state.isStudentWindow)return;const select=document.getElementById('trainer-situation-source');const options=trainerSituationSourceOptions();select.innerHTML=options.length?options.map((o,i)=>`<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join(''):'<option value="">Keine meldende Stelle verfügbar</option>';select._options=options;document.getElementById('trainer-situation-text').value='';document.getElementById('trainer-situation-alarm-level').value='';document.getElementById('trainer-situation-trigger').value='Leitstelle';document.getElementById('trainer-situation-realarm-enabled').checked=false;document.getElementById('trainer-situation-realarm-box').classList.add('hidden');trainerSituationRealarmSelection={unitIds:[],vehicleIds:[],units:{}};renderTrainerSituationRealarm();document.getElementById('trainer-situation-report-modal').classList.remove('hidden');setTimeout(()=>document.getElementById('trainer-situation-text')?.focus(),50);}
+        function openTrainerSituationReport(){if(state.isStudentWindow)return;const select=document.getElementById('trainer-situation-source');const options=trainerSituationSourceOptions();select.innerHTML=options.length?options.map((o,i)=>`<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join(''):'<option value="">Keine meldende Stelle verfügbar</option>';select._options=options;document.getElementById('trainer-situation-text').value='';document.getElementById('trainer-situation-alarm-level').value='';window.planAlarmKeywords.load();document.getElementById('trainer-situation-trigger').value='Leitstelle';document.getElementById('trainer-situation-realarm-enabled').checked=false;document.getElementById('trainer-situation-realarm-box').classList.add('hidden');trainerSituationRealarmSelection={unitIds:[],vehicleIds:[],units:{}};renderTrainerSituationRealarm();document.getElementById('trainer-situation-report-modal').classList.remove('hidden');setTimeout(()=>document.getElementById('trainer-situation-text')?.focus(),50);}
         function closeTrainerSituationReport(){document.getElementById('trainer-situation-report-modal')?.classList.add('hidden');}
         function startTrainerSituationRealarm(selection,actor,logEntry,source){
             const normalized=window.planOrganizationDispatch?.normalize?.(selection)||selection;const ids=normalized.vehicleIds||[];if(!ids.length)return false;
@@ -9217,7 +9207,7 @@
         }
         function saveTrainerSituationReport(){
             if(state.isStudentWindow)return;const text=(document.getElementById('trainer-situation-text')?.value||'').trim();if(!text){showToast('Bitte eine Lagemeldung eingeben.','error');return;}const select=document.getElementById('trainer-situation-source'),source=(select?._options||[]).find(o=>o.value===select.value);if(!source){showToast('Bitte eine meldende Stelle auswählen.','error');return;}const triggeredBy=document.getElementById('trainer-situation-trigger').value||'Übungsleitung',targetLevel=document.getElementById('trainer-situation-alarm-level').value||'',realarm=document.getElementById('trainer-situation-realarm-enabled').checked;const normalized=window.planOrganizationDispatch?.normalize?.(trainerSituationRealarmSelection)||trainerSituationRealarmSelection;if(realarm&&!(normalized.vehicleIds||[]).length){showToast('Bitte Kräfte für die Nachalarmierung auswählen.','error');return;}const time=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),entries=[];const statusEntry={type:'status',time,actor:source.label,text,sourceKind:source.kind,sourceId:source.id||source.targetId||null,sourceRole:(source.senderId?window.planRoleAssignments?.labelForParticipant?.(source.senderId):null)||({incident_commander:'Einsatzleiter',unit_leader:'Einheitsführer',vehicle_leader:'Fahrzeugführer'}[source.role]||source.role||null),recordedBy:triggeredBy};state.incidentLog.push(statusEntry);entries.push(statusEntry);
-            if(targetLevel){const current=((state.dispatch.keyword||'').match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i)||[])[1]?.toUpperCase()||'–';const alarmEntry={type:'alarmlevel',time,actor:triggeredBy,from:current,to:targetLevel,sourceActor:source.label};state.incidentLog.push(alarmEntry);entries.push(alarmEntry);const rest=(state.dispatch.keyword||'').replace(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\s*[–-]?\s*/i,'');state.dispatch.keyword=`${targetLevel}${rest?' – '+rest:''}`;updateDispatchHudBanner();broadcastLiveSync('DISPATCH_UPDATED',{dispatch:state.dispatch});}
+            if(targetLevel){const {level,text:rest}=window.planAlarmKeywords.split(state.dispatch.keyword),current=level||'–';const alarmEntry={type:'alarmlevel',time,actor:triggeredBy,from:current,to:targetLevel,sourceActor:source.label};state.incidentLog.push(alarmEntry);entries.push(alarmEntry);state.dispatch.keyword=window.planAlarmKeywords.join(targetLevel,rest);updateDispatchHudBanner();broadcastLiveSync('DISPATCH_UPDATED',{dispatch:state.dispatch});}
             if(realarm){const realarmEntry={type:'realarm',time,actor:triggeredBy,sourceActor:source.label,units:JSON.parse(JSON.stringify(normalized.units||{})),unitIds:[...(normalized.unitIds||[])],vehicleIds:[...(normalized.vehicleIds||[])]};state.incidentLog.push(realarmEntry);entries.push(realarmEntry);startTrainerSituationRealarm(normalized,triggeredBy,realarmEntry,source);}
             renderIncidentLog();broadcastLiveSync('STATUS_REPORT_ADDED',{incidentLog:entries});closeTrainerSituationReport();showToast('Lagemeldung erfasst und dokumentiert.','success');
         }
@@ -9226,9 +9216,10 @@
             if (!state.isStudentWindow) return;
             const inp = document.getElementById('student-status-report-text');
             if (inp) inp.value = '';
-            const currentLevel = ((state.dispatch.keyword || '').match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || '';
+            const currentLevel = window.planAlarmKeywords.split(state.dispatch.keyword).level;
             document.getElementById('status-current-alarm-level').textContent = `Aktuell: ${currentLevel || '–'}`;
             document.getElementById('student-status-alarm-level').value = '';
+            window.planAlarmKeywords.load();
             document.getElementById('student-status-report-modal')?.classList.remove('hidden');
             setTimeout(() => inp?.focus(), 50);
         }
@@ -9239,17 +9230,16 @@
             const inp = document.getElementById('student-status-report-text');
             const text = (inp?.value || '').trim();
             const targetLevel = document.getElementById('student-status-alarm-level')?.value || '';
-            const currentLevel = ((state.dispatch.keyword || '').match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1]?.toUpperCase() || '';
+            const { level: currentLevel, text: rest } = window.planAlarmKeywords.split(state.dispatch.keyword);
             if (!text && !targetLevel) { showToast('Bitte eine Lagemeldung eingeben oder eine Alarmstufenerhöhung auswählen.', 'error'); return; }
-            if (targetLevel && currentLevel && targetLevel[0] === currentLevel[0] && Number(targetLevel.slice(1)) <= Number(currentLevel.slice(1))) {
+            if (targetLevel && currentLevel && !window.planAlarmKeywords.isIncrease(currentLevel, targetLevel)) {
                 showToast('Bitte eine höhere Alarmstufe auswählen.', 'error'); return;
             }
             const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             if (text) state.incidentLog.push({ type: 'status', time, actor: currentActorName(), text });
             if (targetLevel) {
                 state.incidentLog.push({ type: 'alarmlevel', time, actor: currentActorName(), from: currentLevel || '–', to: targetLevel });
-                const rest = (state.dispatch.keyword || '').replace(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\s*[–-]?\s*/i, '');
-                state.dispatch.keyword = `${targetLevel}${rest ? ' – ' + rest : ''}`;
+                state.dispatch.keyword = window.planAlarmKeywords.join(targetLevel, rest);
                 updateDispatchHudBanner();
                 broadcastLiveSync('DISPATCH_UPDATED', { dispatch: state.dispatch });
             }
@@ -10540,20 +10530,19 @@
                 initOrUpdateNewMissionPreviewMap();
             });
             document.getElementById('btn-nm-delete-hazard').addEventListener('click', deleteSelectedDraftHazard);
-            document.querySelectorAll('.nm-kw-chip').forEach(chip => {
-                chip.addEventListener('click', () => {
-                    document.getElementById('nm-keyword').value = chip.dataset.kw;
-                    state.missionDraft.keyword = chip.dataset.kw;
-                    const chipLevel = (chip.dataset.kw.match(/^(B[1-4]|H[1-4]|G[1-4]|W[1-4]|S[1-4]|U[1-3]|D[1-4])\b/i) || [])[1] || '';
-                    state.missionDraft.alarmLevel = chipLevel.toUpperCase();
-                    document.getElementById('nm-alarm-level').value = state.missionDraft.alarmLevel;
-                    if (chip.dataset.hazard) {
-                        state.missionDraft.hazardId = chip.dataset.hazard;
-                        renderNewMissionHazardSelector();
-                        updateNewMissionMarkerIcon();
-                        renderNewMissionHazardPreviews();
-                    }
-                });
+            document.getElementById('nm-keyword-chips').addEventListener('click', event => {
+                const chip = event.target.closest('.nm-kw-chip');
+                if (!chip) return;
+                document.getElementById('nm-keyword').value = chip.dataset.kw;
+                state.missionDraft.keyword = chip.dataset.kw;
+                state.missionDraft.alarmLevel = window.planAlarmKeywords.split(chip.dataset.kw).level;
+                window.planAlarmKeywords.setSelect('nm-alarm-level', state.missionDraft.alarmLevel);
+                if (TACTICAL_SYMBOLS.some(symbol => symbol.id === chip.dataset.hazard)) {
+                    state.missionDraft.hazardId = chip.dataset.hazard;
+                    renderNewMissionHazardSelector();
+                    updateNewMissionMarkerIcon();
+                    renderNewMissionHazardPreviews();
+                }
             });
 
             initHeaderMenus();

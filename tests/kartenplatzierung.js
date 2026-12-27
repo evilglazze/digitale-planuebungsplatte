@@ -766,7 +766,7 @@ async function dialoge(browser, basis, fehlerImBrowser) {
   const offen = (s, id) => s.evaluate(id => !document.getElementById(id).classList.contains('hidden'), id);
   // Jeder Dialog: × mit gleicher Größe und Lage, frei erreichbar, Esc schließt
   erg.dialoge = {};
-  for (const [knopf, id] of [['btn-open-load-modal', 'scenarios-modal'], ['btn-open-save-modal', 'save-scenario-modal'], ['btn-open-organization', 'organization-modal'], ['btn-open-vehicle-types', 'vehicle-types-modal'], ['btn-open-tactical-symbol-types', 'tactical-symbol-types-modal'], ['btn-new-mission', 'new-mission-modal'], ['btn-open-debrief-archive', 'debrief-archive-modal'], ['btn-open-control-center-message', 'control-center-compose-modal'], ['btn-open-trainer-situation-report', 'trainer-situation-report-modal']]) {
+  for (const [knopf, id] of [['btn-open-load-modal', 'scenarios-modal'], ['btn-open-save-modal', 'save-scenario-modal'], ['btn-open-organization', 'organization-modal'], ['btn-open-vehicle-types', 'vehicle-types-modal'], ['btn-open-tactical-symbol-types', 'tactical-symbol-types-modal'], ['btn-open-alarm-keywords', 'alarm-keywords-modal'], ['btn-new-mission', 'new-mission-modal'], ['btn-open-debrief-archive', 'debrief-archive-modal'], ['btn-open-control-center-message', 'control-center-compose-modal'], ['btn-open-trainer-situation-report', 'trainer-situation-report-modal']]) {
     await ul.evaluate(k => document.getElementById(k).click(), knopf); await pause(250);
     const kreuz = await ul.evaluate(id => { const x = document.querySelectorAll(`#${id} .dialog-close`), r = x[0]?.getBoundingClientRect(), p = x[0]?.closest('.dialog-panel')?.getBoundingClientRect(); return x.length === 1 && p && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === x[0] ? [r.width, r.height, p.right - r.right, r.top - p.top].map(Math.round).join() : `fehlt (${x.length})`; }, id);
     await ul.keyboard.press('Escape'); await pause(100); erg.dialoge[id] = [kreuz, await offen(ul, id)];
@@ -1465,6 +1465,68 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
 async function smartphone(browser, fehlerImBrowser, bild, ablauf = smartphoneAblauf) {
   const srv = await serverStarten(); // eigener Server, weil die Organisation sonst andere Prüfungen beträfe
   try { return await ablauf(browser, srv.basis, fehlerImBrowser, bild); } finally { srv.proc.kill(); await pause(200); fs.rmSync(srv.tmp, { recursive: true, force: true }); }
+}
+// Alarmstichworte: eigene Liste anlegen und per Maus, Finger und Tastatur sortieren, damit alarmieren und erhöhen.
+async function stichworte(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {};
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext(optionen)).newPage();
+    seite.setDefaultTimeout(15000);
+    seite.on('pageerror', e => fehlerImBrowser.push(`Alarmstichworte: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const foto = async (s, name) => { if (bild) { await pause(400); await s.screenshot({ path: path.join(bild, `${name}.png`) }); } };
+  const ul = await fenster('trainer', '', { viewport: { width: 1366, height: 1000 }, hasTouch: true });
+  const tn = await fenster('student', '&username=Stufe', { viewport: { width: 1180, height: 760 }, hasTouch: true, isMobile: true });
+  const stufen = async s => (await (await fetch(basis + '/api/alarm-keywords')).json()).alarmKeywords?.categories.find(k => k.code === s)?.levels.map(l => l.code).join() || '';
+  const auswahl = (s, id) => s.evaluate(id => [...document.getElementById(id).options].map(o => o.value).join(), id);
+  erg.standard = [await auswahl(ul, 'nm-alarm-level'), await ul.locator('.nm-kw-chip').evaluateAll(l => l.map(e => e.dataset.kw.split(' ')[0]).join())];
+  await ul.evaluate(() => document.getElementById('btn-open-alarm-keywords').click());
+  await ul.waitForSelector('#alarm-keywords-modal:not(.hidden)');
+  const anlegen = async (knopf, code, text) => { await ul.click(`#alarm-keywords-add-${knopf}`); await ul.fill('#alarm-keyword-edit-code', code); await ul.fill('#alarm-keyword-edit-text', text); await ul.click('#alarm-keyword-edit-form button:not([type])'); await ul.waitForSelector('#alarm-keyword-edit-modal.hidden', { state: 'attached' }); };
+  await anlegen('category', 'F', 'Brand');
+  for (const [code, text] of [['F3Y', 'Sondergebäude, Menschenleben in Gefahr'], ['F1', 'Kleinbrand'], ['F2', 'Wohnungsbrand'], ['F3', 'Ausgedehnter Brand im Sondergebäude'], ['F2Y', 'Wohngebäude, Menschenleben in Gefahr']]) await anlegen('level', code, text);
+  // Doppeltes Kürzel: Meldung im Formular, nichts gespeichert
+  await ul.click('#alarm-keywords-add-level'); await ul.fill('#alarm-keyword-edit-code', 'f 2'); await ul.click('#alarm-keyword-edit-form button:not([type])');
+  await ul.waitForSelector('#alarm-keyword-edit-error:not(.hidden)'); erg.doppelt = [await ul.innerText('#alarm-keyword-edit-error'), await stufen('F')];
+  await ul.keyboard.press('Escape'); await pause(150); if (await ul.locator('#confirm-dialog:not(.hidden)').count()) await ul.click('#confirm-dialog-ok');
+  // Griff einer Stufe auf die Zeile einer anderen ziehen
+  const zeile = async code => { const l = ul.locator('#alarm-keywords-levels .ak-row', { has: ul.getByText(code, { exact: true }) }); await l.scrollIntoViewIfNeeded(); const g = await l.locator('.ak-grip').boundingBox(); return [g.x + g.width / 2, g.y + g.height / 2]; };
+  const [x, y] = await zeile('F3Y'), [, unten] = await zeile('F2Y');
+  await ul.mouse.move(x, y); await ul.mouse.down(); await ul.mouse.move(x, y + 40, { steps: 3 }); await ul.mouse.move(x, unten + 12, { steps: 5 }); await pause(250); await foto(ul, 'ziehen'); await ul.mouse.up();
+  await pause(400); erg.maus = await stufen('F'); // F1,F2,F3,F2Y,F3Y
+  const cdp = await ul.context().newCDPSession(ul), [fx, fy] = await zeile('F2Y'), [, ziel] = await zeile('F3');
+  const finger = (type, py) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: fx, y: py }] });
+  await finger('touchStart', fy); for (let i = 1; i <= 6; i++) { await finger('touchMove', fy + (ziel - 12 - fy) * i / 6); await pause(30); } await pause(150); await finger('touchEnd');
+  await pause(400); erg.finger = await stufen('F'); // F1,F2,F2Y,F3,F3Y
+  await ul.locator('#alarm-keywords-levels .ak-grip').first().focus(); await ul.keyboard.press('ArrowDown'); await pause(300); erg.tasten = [await stufen('F')];
+  await ul.keyboard.press('ArrowUp'); await pause(300); erg.tasten.push(await stufen('F'));
+  // Schnellwahl und Löschen einer Kategorie samt Schnellwahlen
+  await ul.click('#alarm-keywords-add-quick'); await ul.selectOption('#alarm-keyword-edit-level', 'F2Y'); await ul.fill('#alarm-keyword-edit-text', 'Wohnungsbrand'); await ul.selectOption('#alarm-keyword-edit-hazard', 'vollbrand'); await ul.click('#alarm-keyword-edit-form button:not([type])'); await ul.waitForSelector('#alarm-keyword-edit-modal.hidden', { state: 'attached' });
+  await ul.locator('#alarm-keywords-categories .ak-row', { hasText: 'B – Brand' }).locator('[data-do=delete]').click(); erg.frage = await ul.innerText('#confirm-dialog-text'); await ul.click('#confirm-dialog-ok'); await pause(400);
+  erg.schnell = (await (await fetch(basis + '/api/alarm-keywords')).json()).alarmKeywords.quick.map(q => q.code).join();
+  await ul.locator('#alarm-keywords-categories .ak-row', { hasText: 'F – Brand' }).locator('.ak-main').click(); await foto(ul, 'verwaltung');
+  await ul.keyboard.press('Escape');
+  // Altes Szenario mit einer Stufe, die es nicht mehr gibt
+  erg.alt = await ul.evaluate(() => { const p = window.planAlarmKeywords, s = document.getElementById('nm-alarm-level'); p.setSelect('nm-alarm-level', p.split('B3 – Wohnungsbrand').level); const r = [s.value, s.selectedOptions[0].text]; p.setSelect('nm-alarm-level', ''); return [...r, ...['F2Y – A', 'f 2 y A', 'F2 – A', 'F2 Yacht', 'H KLEMM 1 Y – A', 'B3 A', 'Brand – Keller'].map(k => Object.values(p.split(k)).join('|'))]; });
+  // Alarm über die Schnellwahl
+  await ul.click('#phone-nav [data-nav=mission]'); await ul.locator('.nm-kw-chip', { hasText: 'F2Y' }).click(); erg.dialog = [await ul.inputValue('#nm-alarm-level'), await ul.inputValue('#nm-keyword')]; await foto(ul, 'einsatz');
+  await ul.click('#btn-nm-next'); await pause(200); await ul.click('#btn-nm-page2-next'); await pause(300); await ul.click('#btn-nm-review-alarm');
+  await tn.waitForSelector('#student-alarm-modal:not(.hidden)'); erg.alarm = await tn.evaluate(() => state.dispatch.keyword); await tn.click('#btn-confirm-student-alarm');
+  // Teilnehmende: Liste ist da, zurück geht nicht, höher schon
+  await tn.evaluate(() => { const echt = window.planPermissions.current; window.planPermissions.current = () => ({ ...echt(), canSituationReport: true }); openStatusReportModal(); }); await pause(400);
+  erg.tn = [await auswahl(tn, 'student-status-alarm-level').then(a => a.split(',').slice(-5).join()), await tn.innerText('#status-current-alarm-level')]; await foto(tn, 'lagemeldung');
+  await tn.selectOption('#student-status-alarm-level', 'F2'); await tn.click('#btn-confirm-status-report'); await pause(200); erg.tn.push(await tn.evaluate(() => state.dispatch.keyword));
+  await tn.selectOption('#student-status-alarm-level', 'F3'); await tn.click('#btn-confirm-status-report'); await pause(200); erg.tn.push(await tn.evaluate(() => state.dispatch.keyword), await tn.evaluate(() => { const e = state.incidentLog.find(e => e.type === 'alarmlevel'); return e && `${e.from}>${e.to}`; }));
+  // Mitgelieferte Liste zurückholen
+  await ul.evaluate(() => document.getElementById('btn-open-alarm-keywords').click()); await ul.waitForSelector('#alarm-keywords-modal:not(.hidden)'); await ul.click('#alarm-keywords-reset'); await ul.click('#confirm-dialog-ok'); await pause(400);
+  erg.zurueck = [(await (await fetch(basis + '/api/alarm-keywords')).json()).alarmKeywords, await auswahl(ul, 'trainer-situation-alarm-level') === erg.standard[0]];
+  await ul.context().close(); await tn.context().close();
+  return erg;
 }
 async function handyOrganisation(basis, trainerToken) {
   const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
@@ -2362,7 +2424,7 @@ async function hauptprogramm() {
     pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
     pruefung('K-81', 'Zoomknöpfe sind in 2D und 3D frei erreichbar, Zoomanzeige und Hervorhebung passen zur Ansicht', !u.abbruch && u.bedienung.every(b => b.frei.length >= 2 && b.frei.every(Boolean)) && u.bedienung.map(b => b.aktiv).join() === '2d,3d,3d,2d' && u.bedienung.map(b => /^Zoom ([\d,]+) /.exec(b.anzeige)?.[1]).join('|') === '20|20|19|19', u.abbruch || u.bedienung);
     const o = await oberflaechenPruefung, passt = f => f.karte && f.leinwand && f.zeichen;
-    pruefung('K-82', 'Die Kopfleiste gilt nur unter 1024 Bildpunkten, alle Einträge ihrer Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.join() === 'true,false,false' && o.menues.map(m => m.length).join() === '2,3,3,2,3,3' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
+    pruefung('K-82', 'Die Kopfleiste gilt nur unter 1024 Bildpunkten, alle Einträge ihrer Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.join() === 'true,false,false' && o.menues.map(m => m.length).join() === '2,4,3,2,4,3' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
     pruefung('K-83', 'Seitenleisten lassen sich einklappen, die Karte nutzt die Fläche; der Zustand übersteht das Neuladen und gilt nicht unter 1024 Bildpunkten', !o.abbruch && [...o.leisten, o.tnVorher, o.tnNachher, o.neuGeladen].every(passt) && o.leisten[1].breite - o.leisten[0].breite > 500 && o.leisten[1].streifen === 2 && o.neuGeladen.breite === o.leisten[1].breite && o.leisten[2].breite === o.leisten[0].breite && o.tnNachher.breite - o.tnVorher.breite > 500 && o.schmal.streifen === 0 && o.beobachter.streifen === 0, o);
     pruefung('K-84', 'Antippen eines Zeichens zeigt bei eingeklappter Leiste die Eigenschaften, ohne die Karte zu verschieben; beim Ziehen bleibt sie zu', !o.abbruch && !o.gezogen.inspektor && o.angetippt.inspektor && o.ruhig && o.angetippt.breite === o.gezogen.breite && !o.abgewaehlt.inspektor, o.abbruch || { gezogen: o.gezogen, angetippt: o.angetippt, ruhig: o.ruhig, abgewaehlt: o.abgewaehlt });
     pruefung('K-85', 'Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis in 3D verschwindet von selbst', !o.abbruch && o.frei.length === 6 && o.frei.every(Boolean) && o.hinweis.join() === 'true,false', o.abbruch || { frei: o.frei, hinweis: o.hinweis });
@@ -2427,6 +2489,9 @@ async function hauptprogramm() {
     pruefung('K-137', 'Große Ansicht: Die Reiter „Lage“, „Kräfte“ und „Einsatz“ zeigen zusammen alles, jeden Bereich genau einmal', !ga.abbruch && ga.reiter.join() === '1100000,0011000,0000111,1100000', ga.abbruch || ga.reiter);
     pruefung('K-138', 'Präsentation: Leiste mit Stichwort, Adresse und Zeit, die Karte füllt das Fenster; verdeckte Zeichen fehlen in 2D und 3D und sind danach wieder da', !ga.abbruch && ga.praes.join() === 'g_frei,true,g_frei,g_frei,g_verdeckt', ga.abbruch || ga.praes);
     pruefung('K-139', 'Laufender Nachalarm: Teilnehmende und Beobachtende sehen den Countdown auf Notebook, Tablet und Smartphone, ohne dass Knöpfe jede Sekunde neu entstehen', !ga.abbruch && ['tn', 'tab', 'tel', 'bo'].every(k => ga.nachalarm[k] === true), ga.abbruch || ga.nachalarm);
+    const sw = await smartphone(browser, fehlerImBrowser, '', stichworte).catch(e => ({ abbruch: e.message })), sortiert = 'F1,F2,F2Y,F3,F3Y';
+    pruefung('K-140', 'Alarmstichworte: Kategorie und Stufen anlegen, mit Maus, Finger und Pfeiltasten sortieren; doppelte Kürzel werden erklärt, Löschen fragt nach und nimmt die Schnellwahl mit, die mitgelieferte Liste lässt sich zurückholen', !sw.abbruch && sw.standard[0].startsWith(',B1,B2,B3,B4,H1') && sw.standard[1] === 'B3,B2,H2,G2,H1' && /gibt es schon/.test(sw.doppelt[0]) && sw.doppelt[1] === 'F3Y,F1,F2,F3,F2Y' && sw.maus === 'F1,F2,F3,F2Y,F3Y' && sw.finger === sortiert && sw.tasten.join('|') === `F2,F1,F2Y,F3,F3Y|${sortiert}` && /2 Schnellwahlen/.test(sw.frage) && sw.schnell === 'H2,G2,H1,F2Y' && sw.zurueck[0] === null && sw.zurueck[1], sw.abbruch || sw);
+    pruefung('K-141', 'Alarmstichworte: Alarm mit F2Y, danach ist F2 keine Erhöhung, F3 schon; Stufen aus alten Szenarien bleiben erkennbar', !sw.abbruch && sw.dialog.join() === 'F2Y,F2Y – Wohnungsbrand' && sw.alarm === 'F2Y – Wohnungsbrand' && sw.tn.join(';') === `${sortiert};Aktuell: F2Y;F2Y – Wohnungsbrand;F3 – Wohnungsbrand;F2Y>F3` && sw.alt.join(';') === 'B3;B3 (nicht in der Liste);F2Y|A;F2Y|A;F2|A;F2|Yacht;H KLEMM 1 Y|A;B3|A;|Brand – Keller', sw.abbruch || sw);
     const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
     pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 11 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
     const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };
@@ -2437,7 +2502,7 @@ async function hauptprogramm() {
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; leere Übungen fehlen, ältere stehen eingeklappt darunter; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.liste[0] === 2 && nst.liste[1] === false && nst.liste[2] === 'Ältere Übungen (1)' && nst.liste[3].includes('AELTER') && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);
     pruefung('K-111', 'Debriefing hebt die gewählte Ansicht (2D oder 3D) hervor', !w.abbruch && w.hervorgehoben.join() === '2d,3d', w.abbruch || w.hervorgehoben);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
-    pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
+    pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 10 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
     const [f1, f2, f3] = ['cancel,load,save,next', 'cancel,page2-back,page2-save,page2-next', 'cancel,review-back,review-save,review-alarm'];
     pruefung('K-89', 'Einsatzdialog: In allen drei Schritten stehen die Knöpfe in der Fußzeile, „Zurück“ geht einen Schritt zurück', !dl.abbruch && dl.fuss.join('|') === [f1, f2, f3, f2, f1].join('|'), dl.abbruch || dl.fuss);

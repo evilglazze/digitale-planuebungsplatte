@@ -1,6 +1,6 @@
 # Plan: Alarmstichworte konfigurierbar (Release 0.17)
 
-Stand: 27.12.2026. Status: Vorschlag, noch nicht freigegeben.
+Stand: 27.12.2026. Status: umgesetzt, Test auf den Geräten steht aus.
 
 ## Anlass
 
@@ -20,24 +20,14 @@ Die Übungsleitung legt einmal fest, welche Stichworte gelten. Danach verwenden 
 
 ## Bedienung
 
-**Mehr → Verwaltung → Alarmstichworte** öffnet einen Dialog mit zwei Textfeldern, eine Zeile je Eintrag:
+**Mehr → Verwaltung → Alarmstichworte**, zweispaltig wie „Einheiten & Führung“:
 
-```
-F – Brand
-F2 = Wohnungs-, Keller- oder Dachstuhlbrand
-F2Y = Wohngebäude, Menschenleben in Gefahr
-F3 = Ausgedehnter Brand in Sondergebäuden
+- **Links die Kategorien** (B, F, H …) mit Kürzel und Bezeichnung. Antippen zeigt rechts ihre Stufen.
+- **Rechts die Stufen** der gewählten Kategorie mit Kürzel und freiwilliger Bedeutung. Oben die niedrigste, unten die höchste; sortiert wird durch Ziehen am Griff (Maus, Finger, Pfeiltasten).
+- **Darunter die Schnellwahl** für den Einsatzdialog: Stufe, Alarmstichwort, Gefahrensymbol.
+- **Mitgelieferte Liste wiederherstellen** nach Rückfrage. Doppelte Kürzel werden im Formular gemeldet.
 
-H – Hilfeleistung
-H1 = …
-```
-
-- **Stichworte:** Eine Zeile ohne „=“ beginnt eine Gruppe, darunter stehen die Kürzel von niedrig nach hoch. Die Bedeutung ist freiwillig. Eine vorhandene Liste lässt sich so hineinkopieren und an andere weitergeben.
-- **Schnellwahl:** Die Knöpfe im Einsatzdialog, zum Beispiel `F2Y = Wohnungsbrand = Vollbrand` (Kürzel, Text, Lagesymbol; das Symbol ist freiwillig).
-- **Auslieferungszustand wiederherstellen** holt die heutige Liste zurück, nach Rückfrage.
-- Fehler wie doppelte Kürzel nennt der Dialog mit der Zeile, gespeichert wird dann nicht.
-
-Im Einsatzdialog und in den Lagemeldungen steht die Bedeutung in der Auswahl neben dem Kürzel. Die Reihenfolge in der Gruppe bestimmt, was als Erhöhung gilt. In eine andere Gruppe darf wie bisher immer gewechselt werden.
+Im Einsatzdialog und in den Lagemeldungen steht die Bedeutung in der Auswahl neben dem Kürzel. Die Reihenfolge in der Kategorie bestimmt, was als Erhöhung gilt. In eine andere Kategorie darf wie bisher immer gewechselt werden.
 
 ## Bewusst nicht dabei
 
@@ -47,23 +37,18 @@ Im Einsatzdialog und in den Lagemeldungen steht die Bedeutung in der Auswahl neb
 
 ## Technik
 
-- Neue Datei `data/alarm-keywords.json` (`formatVersion 1`): Gruppen mit Stichworten sowie Schnellwahl. Fehlt sie, gilt die heutige Liste; bestehende Installationen ändern sich also nicht.
+- Neue Datei `data/alarm-keywords.json` (`formatVersion 1`): Kategorien mit Stufen sowie Schnellwahl. Fehlt sie, gilt die heutige Liste; bestehende Installationen ändern sich also nicht.
 - Neue Route `/api/alarm-keywords`: Lesen für alle, Schreiben nur mit Übungsleitungs-Token, geprüft (Länge, Anzahl, doppelte Kürzel) und atomar gespeichert.
 - Neues Modul `public/alarm_keywords.js` als einzige Stelle für Auswahl, Erkennen und Vergleichen. Es ersetzt die drei Listen und alle elf Muster. Bei mehreren Treffern gilt das längste Kürzel, F2Y also vor F2.
 - **Kein neuer WebSocket-Pakettyp:** Die Fenster lesen die Liste beim Start und beim Öffnen der betroffenen Dialoge.
 - **Alte Szenarien und Debriefings** bleiben unverändert. Steht dort ein Stichwort, das die aktuelle Liste nicht kennt, zeigt die Auswahl „B3 (nicht in der Liste)“ und behält es bei, bis jemand ein anderes wählt.
 - Die Liste gilt für den ganzen Server, nicht je Übung.
+- Eine Kategorie lässt sich umsortieren, eine umbenannte Stufe nimmt ihre Schnellwahl mit, eine gelöschte entfernt sie.
 - Einweisung und Demo-Website nutzen immer die mitgelieferte Liste, damit ihre Aufgaben („Wählen Sie B3“) stimmen.
 
-## Etappen
-
-- **A – Grundlage:** Datei, Route, Modul, alle Dialoge umgestellt. Sichtbar ändert sich noch nichts, außer dass „ABC 2“ in der Schnellwahl zu „G2“ wird.
-- **B – Verwaltung:** Dialog für Stichworte und Schnellwahl.
-- **C – Abschluss:** Hilfen, Handbuch, technische Dokumentation, Demo, Release 0.17.
-
-A und B gehören zusammen in ein Release.
-
 ## Prüfung
+
+Automatisch: U-14, U-15 (Rechte), K-140, K-141 (Browser).
 
 - Rechte: Teilnehmende und Beobachtende können lesen, aber nicht schreiben; ungültige Listen werden abgelehnt.
 - Browser: hessische Stichworte eintragen, mit F2Y alarmieren, auf F3Y erhöhen, Rückschritt auf F2 wird abgelehnt, Neuladen behält alles, Debriefing zeigt F2Y und die Erhöhung.

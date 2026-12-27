@@ -101,7 +101,7 @@ class Client {
 async function serverStarten(lokalVertrauen = false) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-pruefung-'));
   fs.mkdirSync(path.join(tmp, 'server')); fs.mkdirSync(path.join(tmp, 'public')); fs.mkdirSync(path.join(tmp, 'data'));
-  for (const f of ['server.js', 'session_storage.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
+  for (const f of ['server.js', 'session_storage.js', 'alarm_keywords.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
   for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
     const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
   }
@@ -415,6 +415,16 @@ async function hauptprogramm() {
     const falsch = []; for (const d of [{ length: 0, width: 2 }, { length: 31, width: 2 }, { length: 8, width: 11 }, { length: '8', width: 2 }, { length: 8 }, { length: 8, width: 2, x: 1 }, { length: 8, width: 2, support: 0.4 }, { length: 8, width: 2, support: 3.1 }, { length: 8, width: 2, support: '1.5' }, 'groß', []]) falsch.push((await masse(d)).status, (await masse(d, 'POST')).status);
     const fremd = await masse({ length: 9, width: 2 }, 'PUT', null), danach = (await anfrage(srv.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.find(t => t.id === 'prueftyp_ok')?.dimensions;
     pruefung('U-13', 'AT-02.05', 'Fahrzeugmaße: nur gültige Werte und nur von der Übungsleitung, Änderungen ohne Maße behalten sie', 'HTTP 400 bzw. 401/403, Werte unverändert', gueltig.status === 200 && ohneAngabe.status === 200 && falsch.every(x => x === 400) && [401, 403].includes(fremd.status) && danach?.length === 8.5 && danach?.width === 2.5 && danach?.support === 1.4 ? 'OK' : 'BEFUND', JSON.stringify([gueltig.status, ohneAngabe.status, falsch, fremd.status, danach]));
+    // Alarmstichworte
+    const stich = (methode, inhalt, token = trainerToken) => anfrage(srv.basis, methode, '/api/alarm-keywords', inhalt === undefined ? undefined : { alarmKeywords: inhalt }, token);
+    const hessen = { formatVersion: 1, categories: [{ code: 'F', name: 'Brand', levels: [{ code: 'F2', meaning: 'Wohnungsbrand' }, { code: 'F2Y', meaning: '' }] }], quick: [{ code: 'F2Y', text: 'Wohnungsbrand', hazard: 'vollbrand' }] };
+    const leer = await stich('GET', undefined, null), gesetzt = await stich('PUT', hessen), gelesen = await stich('GET', undefined, null);
+    const nichtErlaubt = []; for (const aendern of [k => { k.formatVersion = 2; }, k => { delete k.categories; }, k => { k.categories[0].levels.push({ code: 'f 2 y' }); }, k => { k.categories.push({ code: 'f', levels: [] }); }, k => { k.categories[0].levels[0].code = 'F2 – Brand'; }, k => { k.categories[0].levels[0].code = '<b>'; }, k => { k.categories[0].levels[0].code = 'F'.repeat(21); }, k => { k.categories[0].levels[0].meaning = 5; }, k => { k.categories[0].levels = Array.from({ length: 61 }, (_, i) => ({ code: `F${i}` })); }, k => { k.quick[0].code = 'B3'; }, k => { k.quick[0].hazard = '"><img>'; }, k => { k.quick[0].text = ''; }]) { const k = JSON.parse(JSON.stringify(hessen)); aendern(k); nichtErlaubt.push((await stich('PUT', k)).status); }
+    nichtErlaubt.push((await stich('PUT', null)).status);
+    const fremdSetzen = await stich('PUT', { ...hessen, quick: [] }, null), fremdLoeschen = await stich('DELETE', undefined, null), nochGleich = await stich('GET', undefined, null);
+    pruefung('U-14', '–', 'Alarmstichworte: alle dürfen lesen, nur die Übungsleitung darf ändern, ungültige Listen werden abgelehnt', 'HTTP 400 bzw. 401/403, Liste unverändert', leer.json?.alarmKeywords === null && gesetzt.status === 200 && JSON.stringify(gelesen.json?.alarmKeywords) === JSON.stringify(hessen) && nichtErlaubt.every(x => x === 400) && [fremdSetzen, fremdLoeschen].every(r => [401, 403].includes(r.status)) && nochGleich.text === gelesen.text ? 'OK' : 'BEFUND', JSON.stringify([leer.text, gesetzt.status, nichtErlaubt, fremdSetzen.status, fremdLoeschen.status]));
+    const zurueck = await stich('DELETE'), danachLeer = await stich('GET', undefined, null);
+    pruefung('U-15', '–', 'Alarmstichworte: Übungsleitung stellt die mitgelieferte Liste wieder her', 'HTTP 200, keine eigene Liste mehr', zurueck.status === 200 && danachLeer.json?.alarmKeywords === null ? 'OK' : 'FEHLER', '');
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
     const bild = (buf, mime = 'image/png') => anfrage(srv.basis, 'POST', '/api/images/upload', { dataUrl: `data:${mime};base64,${buf.toString('base64')}`, sessionCode, permanent: false, label: 'Prüfung' }, trainerToken);
     const b1 = await bild(Buffer.concat([png, Buffer.alloc(64)]));

@@ -15,6 +15,7 @@ Digitale Planübungsplatte/
 │   │   └── library.json                # Metadaten-Index der dauerhaften Bildbibliothek
 │   ├── logs/                           # Strukturierte JSONL-Serverlogs (mit Rotation) – zur Laufzeit angelegt
 │   ├── sessions/                       # Laufende Übungen (<CODE>/uebung.json) und Übungsbilder (<CODE>/images/) – zur Laufzeit angelegt
+│   ├── alarm-keywords.json             # Eigene Alarmstichworte – erst nach der ersten Änderung vorhanden
 │   ├── organization.json               # Stammdaten: Fahrzeuginstanzen, Einheiten & Einsatzleitung
 │   ├── scenarios.json                  # Dauerhaft gespeicherte Übungsszenarien
 │   ├── tactical-symbol-types.json      # Katalog der Nicht-Fahrzeugzeichen (inkl. eigener SVGs)
@@ -35,6 +36,7 @@ Digitale Planübungsplatte/
 │   ├── Hilfe Modusauswahl.html         # Hilfe zur Startseite (start.html)
 │   ├── Hilfe für Teilnehmer.html       # Hilfe für Teilnehmende (Rollen, Lagearbeit, Funk)
 │   ├── Hilfe für Übungsleiter.html     # Hilfe für die Übungsleitung (Vorbereitung & Steuerung)
+│   ├── alarm_keywords.js               # Alarmstichworte: Auswahllisten, Erkennung, Verwaltung
 │   ├── communication.js                # Hierarchische Befehlskette (Aufträge & Meldungen)
 │   ├── debriefing.js                   # Event-Recorder, Snapshots, 2D/3D-Replay & Exporte
 │   ├── index.html                      # Hauptanwendung (Karte, 3D, Zeichen, HUD, Verwaltung)
@@ -53,6 +55,7 @@ Digitale Planübungsplatte/
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
 ├── server/                             # Node.js-Backend
 │   ├── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
+│   ├── alarm_keywords.js               # Eigene Alarmstichworte prüfen und speichern
 │   └── session_storage.js              # Laufende Übungen speichern, laden und nach 24 Stunden löschen
 ├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
 │   ├── dev-abgleich/                   # Hält einen Testserver (Windows) auf dem Stand des Entwicklungsbranches, nicht Teil des Release
@@ -114,6 +117,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 Hier speichert der Server alle dauerhaften und sitzungsbezogenen Daten:
 * **`vehicle-types.json`:** Definitionen aller verfügbaren Fahrzeugtypen (ID, Bezeichnung, Standardstärke, Länge und Breite sowie optionale eigene SVG-Grafik).
 * **`tactical-symbol-types.json`:** Definitionen aller Nicht-Fahrzeugzeichen über die Kategorien *Einheiten*, *Führung*, *Wasser*, *Material* und *Gefahren*.
+* **`alarm-keywords.json`:** Eigene Alarmstichworte (Kategorien, Stufen, Schnellwahl). Fehlt die Datei, gilt die mitgelieferte Liste aus `public/alarm_keywords.js`.
 * **`organization.json`:** Dauerhaft angelegte Fahrzeuge (mit Funkrufnamen), Einheiten/Züge und die Einsatzleitung.
 * **`scenarios.json`:** Gespeicherte Übungsszenarien inklusive Kartenausschnitt, Einsatzdaten, gesetzten Zeichen, Zeichnungen und Symbol-Snapshot.
 * **`images/`:** Enthält unter `permanent/` dauerhaft gespeicherte Lage- und Erkundungsbilder samt Indexdatei `library.json`.

@@ -23,6 +23,8 @@
         'organization-modal': { close: 'organization-close' },
         'organization-vehicle-modal': { close: 'organization-vehicle-cancel', eingabe: true },
         'organization-unit-modal': { close: 'organization-unit-cancel', eingabe: true },
+        'alarm-keywords-modal': { close: 'alarm-keywords-close' },
+        'alarm-keyword-edit-modal': { close: 'alarm-keyword-edit-cancel', eingabe: true },
         'organization-role-modal': { close: 'organization-role-cancel' },
         'assignment-compose-modal': { close: 'assignment-compose-cancel', eingabe: true },
         'assignment-complete-modal': { close: 'assignment-complete-cancel', eingabe: true },

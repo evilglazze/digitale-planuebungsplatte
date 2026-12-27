@@ -218,6 +218,7 @@ index.html  ──────────────── Hauptanwendung, Fah
    └── HTTP + WebSocket ──── server/server.js
           ├─ data/vehicle-types.json       (Fahrzeugtypen v3 inkl. Maße und SVG, atomar + Migration v1/v2&rarr;v3)
           ├─ data/tactical-symbol-types.json (Nicht-Fahrzeugzeichen v1 inkl. SVG, atomar)
+          ├─ data/alarm-keywords.json (eigene Alarmstichworte v1, optional, atomar)
           ├─ data/organization.json        (Stammdaten v3, atomar)
           ├─ data/scenarios.json           (Szenarien v2, atomar)
           ├─ data/images/library.json      (Permanente Bildbibliothek + Dateien)
@@ -248,6 +249,8 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="file">session_storage.js</td><td>Speichert laufende Übungen in <code>data/sessions/</code>, lädt sie beim Start und löscht sie 24 Stunden nach der letzten Änderung.</td></tr>
     <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 4</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code>, <code>dimensions</code> (<code>length</code>/<code>width</code> in Metern, <code>support</code> = Abstützung je Seite oder <code>null</code>; ohne Maße insgesamt <code>null</code>) und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
     <tr><td class="file">tactical-symbol-types.json</td><td>Persistierte Nicht-Fahrzeugzeichen (<code>formatVersion: 1</code>) über die fünf Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code> mit <code>id</code>, <code>category</code>, <code>name</code>, <code>defaultLabel</code> und optionalem <code>svg</code>.</td></tr>
+    <tr><td class="file">alarm-keywords.json</td><td>Eigene Alarmstichworte (<code>formatVersion: 1</code>): <code>categories[{code,name,levels[{code,meaning}]}]</code> von niedrig nach hoch und <code>quick[{code,text,hazard}]</code>. Entsteht erst mit der ersten Änderung.</td></tr>
+    <tr><td class="file">alarm_keywords.js</td><td>In <code>server/</code>: Prüfung und atomare Speicherung. In <code>public/</code> (<code>window.planAlarmKeywords</code>): mitgelieferte Liste, Auswahllisten, Erkennen der Stufe im Stichwort (<code>split()</code>, längstes Kürzel zuerst), Vergleich (<code>isIncrease()</code>) und Verwaltungsdialog mit Sortieren per Ziehen.</td></tr>
     <tr><td class="file">organization.json</td><td>Persistierte Organisations-Stammdaten (<code>formatVersion: 3</code>) mit Fahrzeugen, Einheiten und <code>incidentCommand</code>.</td></tr>
     <tr><td class="file">scenarios.json</td><td>Persistierte Szenarien inklusive <code>mapState</code>, <code>dispatch</code>, <code>boardObjects</code>, <code>drawings</code> und <code>organization</code> (<code>formatVersion: 2</code>).</td></tr>
   </table>
@@ -557,6 +560,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="api">PUT / DELETE /api/vehicle-types/:id</td><td>Aktualisiert einen Fahrzeugtyp (unveränderliche <code>id</code>) bzw. löscht ihn nach Referenzprüfung gegen Organisation und Szenarien (HTTP 409 bei Verwendung).</td></tr>
     <tr><td class="api">GET / POST /api/tactical-symbol-types</td><td>Liest bzw. legt ein neues taktisches Nicht-Fahrzeugzeichen an und speichert <code>data/tactical-symbol-types.json</code> atomar.</td></tr>
     <tr><td class="api">PUT / DELETE /api/tactical-symbol-types/:id</td><td>Aktualisiert ein taktisches Zeichen (unveränderliche <code>id</code> und <code>category</code>) bzw. löscht es nach Referenz- und Systemzeichenprüfung (HTTP 409 bei Verwendung in Szenarien).</td></tr>
+    <tr><td class="api">GET / PUT / DELETE /api/alarm-keywords</td><td>Liest (<code>alarmKeywords: null</code> = mitgelieferte Liste), ersetzt bzw. verwirft die eigenen Alarmstichworte. Ungültige Listen werden mit HTTP 400 und Begründung abgelehnt. Fenster lesen die Liste beim Start und beim Öffnen des Einsatzdialogs und der Lagemeldungen neu; ein WebSocket-Paket gibt es dafür nicht.</td></tr>
     <tr><td class="api">GET / PUT /api/organization</td><td>Liest bzw. validiert und speichert <code>data/organization.json</code> atomar.</td></tr>
     <tr><td class="api">GET / PUT /api/scenarios</td><td>Liest bzw. validiert und speichert <code>data/scenarios.json</code> atomar (max. 20&nbsp;MB).</td></tr>
     <tr><td class="api">GET /api/images</td><td>Liefert die permanente Bildbibliothek aus <code>data/images/library.json</code>.</td></tr>

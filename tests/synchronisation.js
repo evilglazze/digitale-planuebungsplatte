@@ -88,7 +88,7 @@ class Client {
 async function serverStarten(vorbereiten) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-sync-'));
   for (const d of ['server', 'public', 'data']) fs.mkdirSync(path.join(tmp, d));
-  for (const f of ['server.js', 'session_storage.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
+  for (const f of ['server.js', 'session_storage.js', 'alarm_keywords.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
   for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
     const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
   }

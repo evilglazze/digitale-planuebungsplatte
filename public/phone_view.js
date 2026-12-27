@@ -340,10 +340,11 @@
                 present: { icon: 'maximize-2', title: 'Präsentation', note: 'Große Karte für Beamer, ohne verdeckte Zeichen', run: press('btn-presentation-mode') }
             } : {}),
             debriefs: { icon: 'history', title: 'Debriefings', note: 'Gespeicherte Übungen ansehen', run: press('btn-open-debrief-archive') },
-            admin: { icon: 'settings', title: 'Verwaltung', note: roomy() ? 'Einheiten, Fahrzeugtypen und Zeichen' : 'Am Notebook oder Tablet bequemer', run: submenu('Verwaltung', () => [
+            admin: { icon: 'settings', title: 'Verwaltung', note: roomy() ? 'Einheiten, Fahrzeugtypen, Zeichen, Stichworte' : 'Am Notebook oder Tablet bequemer', run: submenu('Verwaltung', () => [
                 { icon: 'network', title: 'Einheiten & Führung', note: 'Fahrzeuge, Einheiten, Funktionen', run: press('btn-open-organization') },
                 { icon: 'truck', title: 'Fahrzeugtypen', note: 'Symbole und Maße', run: press('btn-open-vehicle-types') },
-                { icon: 'shapes', title: 'Taktische Zeichen', note: 'Eigene Zeichen', run: press('btn-open-tactical-symbol-types') }]) },
+                { icon: 'shapes', title: 'Taktische Zeichen', note: 'Eigene Zeichen', run: press('btn-open-tactical-symbol-types') },
+                { icon: 'siren', title: 'Alarmstichworte', note: 'Kategorien, Stufen und Schnellwahl', run: press('btn-open-alarm-keywords') }]) },
             help: { icon: 'circle-help', title: 'Hilfe', note: 'Hilfe und Handbuch', run: openHelp },
             end: { icon: 'circle-stop', title: 'Einsatz beenden', note: 'Mit Auswahl zum Debriefing', off: missionActive() ? '' : 'Kein laufender Einsatz.', run: press('btn-end-mission'), color: '#F87171' }
         });

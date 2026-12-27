@@ -11,7 +11,7 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.14 | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen, Erkundungsradius je Element, einzelne Kachel nachladen | Umgesetzt und getestet, als `v0.14` vorbereitet |
 | Release 0.15 | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern, fehlerhafte Daten beenden den Server nicht mehr | Umgesetzt und getestet, als `v0.15` vorbereitet |
 | Release 0.16 | Ebenen, ausweichende Beschriftungen, eigene Ansicht für Smartphone und Tablet quer, Rundgang und Einweisung zum Mitmachen | Umgesetzt, als `v0.16` vorbereitet; Einweisung auf echten Geräten noch offen |
-| Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte | Alarmstichworte geplant (`docs/plan-alarmstichworte.md`), noch nicht freigegeben |
+| Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte | umgesetzt, Test auf den Geräten steht aus |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
@@ -117,7 +117,8 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Rundgang auf dem iPhone getestet
 - [x] Startseite bietet nur noch die zuletzt benutzte Übung zum Fortsetzen an, ältere eingeklappt, leere gar nicht (K-113)
 - [x] Oberfläche am Notebook und Monitor an Tablet und Smartphone angeglichen, Präsentation ohne verdeckte Zeichen, Nachalarm-Countdown auf allen Geräten (Plan: `docs/plan-desktop.md`; K-136 bis K-139)
-- [ ] Alarmstichworte konfigurierbar (Plan: `docs/plan-alarmstichworte.md`)
+- [x] Alarmstichworte konfigurierbar: Kategorien, Stufen und Schnellwahl (Plan: `docs/plan-alarmstichworte.md`; U-14, U-15, K-140, K-141)
+- [ ] Alarmstichworte auf Notebook und iPad testen, vor allem Sortieren per Finger
 - [ ] Neue große Ansicht auf Notebook, Beamer und iPad im Übungsbetrieb testen
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone
 - [x] Schnellstartanleitung `Quick-Start.html` aktualisiert (Bilder, Internetverbindung, Übung fortsetzen, Aktualisieren), alte Einzeldateiversion `legacy/` entfernt

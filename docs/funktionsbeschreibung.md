@@ -67,12 +67,16 @@ Vor oder zwischen Übungen pflegt die Übungsleitung dauerhaft gespeicherte Grun
    - Optionale Aktivierung einer übergeordneten **Einsatzleitung** samt Führungsfahrzeug (z. B. KdoW / ELW).
 
 ---
+4. **Alarmstichworte (`alarm-keywords.json`):**
+   - Kategorien (z. B. F – Brand) mit Stufen von niedrig nach hoch (Kürzel und optionale Bedeutung), per Ziehen sortierbar, weil sich die Stichworte je nach Bundesland unterscheiden. Die Reihenfolge bestimmt, was als Alarmstufenerhöhung gilt.
+   - Schnellwahl für den Einsatzdialog (Stufe, Stichwort, Gefahrensymbol).
+   - Ohne eigene Datei gilt die mitgelieferte Liste. Szenarien und Debriefings behalten ihr Stichwort als Text.
 
 ## 5. Einsatzvorbereitung, Szenarien & Alarmierung
 
 ### Neuen Einsatz anlegen
 Die Übungsleitung erfasst:
-- **Alarmstichwort & Alarmstufe** (z. B. B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4 oder Schnellwahl-Vorlagen),
+- **Alarmstichwort & Alarmstufe** (mitgeliefert B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4, eigene über die Verwaltung; Schnellwahl),
 - **Einsatzzeit** und **Einsatzadresse** (inkl. Adresssuche auf der Vorschaukarte),
 - **Initiale Einsatzmeldung / Lagebeschreibung**,
 - **Alarmierte Kräfte** (ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten; ohne Stammdaten Fahrzeugtypen nach Stückzahl),
