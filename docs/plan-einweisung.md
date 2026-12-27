@@ -47,6 +47,7 @@ Eine kleine erfundene Lage (Wohnungsbrand, ein Löschzug) mit Aufgaben. Zu Begin
 
 - **Teilnehmende:** Alarm bestätigen, Karte bewegen, Fahrzeug auf Status 4 setzen, Fahrzeug verschieben, Trupp aufstellen, Auftrag bestätigen, Lagemeldung abgeben, Auftrag erledigt melden. Die Gegenseite spielt die Anwendung.
 - **Übungsleitung:** Einsatz anlegen und alarmieren, Zeichen aufstellen, Schlauchleitung zeichnen, letzten Schritt zurücknehmen, verdeckte Person aufdecken, Meldung im Protokoll lesen, Debriefing öffnen.
+- Ziele auf der Karte sind mit „Hierhin“ markiert, Texte als Vorschlag eingetragen und änderbar.
 - Zum Schluss: „Noch einmal“ oder „Zur Startseite“.
 
 Absicherung: Die Einweisung verbindet sich nicht mit dem Server und sieht keine laufende Übung. Speichern, Hochladen und Löschen sind gesperrt, denn am Server-Rechner selbst wären sie sonst erlaubt. Einstellungen des Browsers und das gemerkte Übungsleitungs-Token bleiben unberührt.

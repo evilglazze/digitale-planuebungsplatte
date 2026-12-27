@@ -20,42 +20,14 @@ window.demoHilfe = ({ rolle, eigene, ansicht, auftakt, ruf }) => {
   // ---- Markierte Stelle auf der Karte ----
   document.head.insertAdjacentHTML('beforeend', `<style>
     body.phone-view.phone-wide:not(.tablet-view) #plan-practice .tour-card { width: min(21.5rem, 52vw); }
-    .demo-ziel { pointer-events: none !important; }
-    .demo-ziel i { position: absolute; inset: 0; border: 4px dashed #FBBF24; border-radius: 50%; background: rgba(251,191,36,.22); animation: demo-ziel 1.4s ease-in-out infinite alternate; }
-    .demo-ziel b { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); padding: 2px 8px; border-radius: 6px; background: #FBBF24; color: #0F172A; font: 800 13px/1.3 Barlow, sans-serif; white-space: nowrap; }
-    @keyframes demo-ziel { from { transform: scale(.86); } to { transform: scale(1.06); } }
-    @media (prefers-reduced-motion: reduce) { .demo-ziel i { animation: none; } }
   </style>`);
-  let marke = null;
-  const markiere = ort => { marke?.remove(); marke = ort && L.marker(ort, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'demo-ziel', html: '<i></i><b>Hierhin</b>', iconSize: [68, 68] }) }).addTo(state.map); };
-  const ziel = () => first('.demo-ziel');
+  const markiere = planTour.mark, ziel = planTour.spot;
   let stelle = null; // worauf der Rahmen gerade zeigt
-  const umfasse = (...stellen) => () => { const r = [() => stelle, ...stellen].map(s => s()?.getBoundingClientRect()).filter(Boolean); return r.length ? { top: Math.min(...r.map(x => x.top)), bottom: Math.max(...r.map(x => x.bottom)), left: Math.min(...r.map(x => x.left)), right: Math.max(...r.map(x => x.right)) } : undefined; };
-
-  // Auf dem Smartphone ist wenig frei: die Orte der Aufgabe zwischen Karte der Hilfe und unterer Leiste zeigen.
-  let anlauf = 0;
-  const zeige = orte => {
-    clearTimeout(anlauf);
-    if (!phone() || !orte) return ansicht();
-    const los = () => {
-      state.map.invalidateSize();
-      const rahmen = el('map').getBoundingClientRect(), karte = document.querySelector('#plan-practice .tour-card'), stapel = el('phone-stack')?.getBoundingClientRect();
-      // Quer steht die Karte der Hilfe links, die Orte rücken nach rechts.
-      const quer = document.body.classList.contains('phone-wide'), links = quer ? (karte?.offsetWidth || 320) + 16 : rahmen.left;
-      const oben = quer ? rahmen.top + 28 : Math.max(8 + (karte?.offsetHeight || 150), rahmen.top), unten = stapel?.height ? Math.min(stapel.top, rahmen.bottom) : rahmen.bottom;
-      const grenzen = L.latLngBounds(orte), mitte = grenzen.getCenter();
-      state.map.setView(mitte, orte.length > 1 ? 19 : 20, { animate: false });
-      state.map.panBy([(rahmen.left - links) / 2, (rahmen.top + rahmen.bottom) / 2 - (oben + unten) / 2], { animate: false });
-    };
-    los(); anlauf = setTimeout(los, 350);
-  };
+  const umfasse = (...stellen) => planTour.surround(() => stelle, ...stellen), zeige = orte => planTour.show(orte, ansicht);
 
   // ---- Vorgeschlagene Texte ----
-  // Einmal je Öffnen eintragen, danach gehört das Feld dem Besucher.
-  let gefuellt = '';
-  const vorschlag = (fenster, feld, text) => { if (!offen(fenster)) gefuellt = ''; else if (gefuellt !== fenster) { gefuellt = fenster; if (!el(feld).value) { el(feld).value = text; el(feld).dispatchEvent(new Event('input', { bubbles: true })); } } };
-  const formular = (fenster, feld, text) => { vorschlag(fenster, feld, text); return el(feld).value.trim() ? el(fenster).querySelector('button:not([type="button"])') : el(feld); };
-  const formularText = (feld, was) => el(feld).value.trim() ? `Der Text ist ein Vorschlag, du kannst ihn ändern. Dann „${was}“.` : 'Schreib einen kurzen Text in das Feld.';
+  const formular = planTour.form;
+  const formularText = (feld, was = el(feld).closest('.fixed.inset-0').querySelector('button:not([type="button"])').textContent.trim()) => el(feld).value.trim() ? `Der Text ist ein Vorschlag, du kannst ihn ändern. Dann „${was}“.` : 'Schreib einen kurzen Text in das Feld.';
 
   // ---- Aufgaben, die mehrere Rollen haben ----
   const TRUPP = [51.31465, 9.49083], STRASSE = [51.314418, 9.490642], HAUS = [51.314555, 9.490700];
@@ -73,7 +45,7 @@ window.demoHilfe = ({ rolle, eigene, ansicht, auftakt, ruf }) => {
   });
   const beauftragen = (wer, titel, einleitung, text) => ({
     title: titel, dialoge: ['assignment-compose-modal'], target: () => offen('assignment-compose-modal') ? formular('assignment-compose-modal', 'assignment-text', text) : knopf('order', 'Auftrag', '#btn-assignment-create'),
-    text: () => offen('assignment-compose-modal') ? formularText('assignment-text', 'Auftrag senden') : [einleitung, knopfText('order', compact() ? 'Auftrag' : 'Auftrag erteilen')],
+    text: () => offen('assignment-compose-modal') ? formularText('assignment-text') : [einleitung, knopfText('order', compact() ? 'Auftrag' : 'Auftrag erteilen')],
     skip: () => { if (!offen('assignment-compose-modal')) el('btn-assignment-create').click(); formular('assignment-compose-modal', 'assignment-text', text).click(); }, done: () => habe('ASSIGNMENT_CREATED'), success: `Dein Auftrag ist bei ${wer} angekommen.`
   });
   const rueckmeldung = wer => ({
@@ -82,12 +54,12 @@ window.demoHilfe = ({ rolle, eigene, ansicht, auftakt, ruf }) => {
   });
   const meldung = (an, text) => ({
     title: 'Meldung abgeben', dialoge: ['communication-report-modal'], target: () => offen('communication-report-modal') ? formular('communication-report-modal', 'communication-report-text', text) : knopf('report', 'Meldung abgeben', '#btn-communication-report'),
-    text: () => offen('communication-report-modal') ? formularText('communication-report-text', 'Meldung senden') : [`Sag ${an}, was ihr gefunden habt.`, knopfText('report', 'Meldung abgeben', 'Melden')],
+    text: () => offen('communication-report-modal') ? formularText('communication-report-text') : [`Sag ${an}, was ihr gefunden habt.`, knopfText('report', 'Meldung abgeben', 'Melden')],
     skip: () => { if (!offen('communication-report-modal')) el('btn-communication-report').click(); formular('communication-report-modal', 'communication-report-text', text).click(); }, done: () => habe('COMMUNICATION_REPORT_CREATED'), success: `${an} hat deine Meldung bekommen. Sie steht auch im Einsatzprotokoll.`
   });
   const erledigt = text => ({
     title: 'Erledigt melden', dialoge: ['assignment-complete-modal'], target: () => offen('assignment-complete-modal') ? formular('assignment-complete-modal', 'assignment-complete-text', text) : compact() ? first('#phone-stack [data-act="order-done"]') : el('assignment-current-complete'),
-    text: () => offen('assignment-complete-modal') ? formularText('assignment-complete-text', 'Erledigtmeldung senden') : `Dein laufender Auftrag steht auf der Karte. ${tippe()} auf „${compact() ? 'Erledigt' : 'Erledigt melden'}“.`,
+    text: () => offen('assignment-complete-modal') ? formularText('assignment-complete-text') : `Dein laufender Auftrag steht auf der Karte. ${tippe()} auf „${compact() ? 'Erledigt' : 'Erledigt melden'}“.`,
     skip: () => { if (!offen('assignment-complete-modal')) el('assignment-current-complete').click(); formular('assignment-complete-modal', 'assignment-complete-text', text).click(); }, done: () => habe('ASSIGNMENT_COMPLETED'), success: 'Der Auftrag ist abgeschlossen und verschwindet von der Karte.'
   });
   const aufstellen = (name, id, text) => {
@@ -108,7 +80,7 @@ window.demoHilfe = ({ rolle, eigene, ansicht, auftakt, ruf }) => {
     beauftragen('Alex Vogt', 'Auftrag erteilen', 'Der Angriffstrupp wartet auf dich. Schick ihn auf die Suche nach der vermissten Person.', 'Mit dem Angriffstrupp hinter dem Haus nach der vermissten Person suchen.'),
     rueckmeldung('Alex Vogt'),
     aufstellen('1-10-1', ruf.kdowId, 'Dein Kommandowagen fehlt noch auf der Karte.'),
-    { title: 'Lagemeldung geben', success: 'Die Lagemeldung ist abgesetzt und steht im Einsatzprotokoll.', dialoge: ['student-status-report-modal'], target: () => { vorschlag('student-status-report-modal', 'student-status-report-text', 'Person gefunden, Rettung läuft. Brand im Obergeschoss, ein Rohr im Einsatz.'); return offen('student-status-report-modal') ? el('student-status-report-text').value.trim() ? el('btn-confirm-status-report') : el('student-status-report-text') : knopf('report', 'Neue Lagemeldung', '#btn-student-status-report'); }, text: () => offen('student-status-report-modal') ? formularText('student-status-report-text', el('btn-confirm-status-report').textContent.trim()) : ['Die Leitstelle will wissen, wie es steht.', knopfText('report', 'Neue Lagemeldung', 'Melden')], skip() { if (!offen('student-status-report-modal')) el('btn-student-status-report').click(); this.target(); el('btn-confirm-status-report').click(); }, done: () => habe('STATUS_REPORT_ADDED') },
+    { title: 'Lagemeldung geben', success: 'Die Lagemeldung ist abgesetzt und steht im Einsatzprotokoll.', dialoge: ['student-status-report-modal'], target: () => { formular('student-status-report-modal', 'student-status-report-text', 'Person gefunden, Rettung läuft. Brand im Obergeschoss, ein Rohr im Einsatz.'); return offen('student-status-report-modal') ? el('student-status-report-text').value.trim() ? el('btn-confirm-status-report') : el('student-status-report-text') : knopf('report', 'Neue Lagemeldung', '#btn-student-status-report'); }, text: () => offen('student-status-report-modal') ? formularText('student-status-report-text', el('btn-confirm-status-report').textContent.trim()) : ['Die Leitstelle will wissen, wie es steht.', knopfText('report', 'Neue Lagemeldung', 'Melden')], skip() { if (!offen('student-status-report-modal')) el('btn-student-status-report').click(); this.target(); el('btn-confirm-status-report').click(); }, done: () => habe('STATUS_REPORT_ADDED') },
     { title: 'Kräfte nachfordern', success: 'Der Nachalarm läuft. Wie lange die Verstärkung noch braucht, steht auf der Karte.', dialoge: ['student-realarm-modal'], target: () => offen('student-realarm-modal') ? el('student-realarm-grid').querySelector('input:checked') ? el('btn-confirm-realarm') : el('student-realarm-grid').querySelector('input:not(:disabled)')?.closest('label') : knopf('reinforcement', 'Nachalarm', '#btn-student-realarm'), text: () => offen('student-realarm-modal') ? el('student-realarm-grid').querySelector('input:checked') ? `Jetzt „${el('btn-confirm-realarm').textContent.trim()}“.` : 'Hake eine Einheit an, die dich unterstützen soll.' : ['Du willst Reserven an der Einsatzstelle haben.', knopfText('reinforcement', 'Nachalarm')], skip() { if (!offen('student-realarm-modal')) el('btn-student-realarm').click(); if (!el('student-realarm-grid').querySelector('input:checked')) this.target().querySelector('input').click(); el('btn-confirm-realarm').click(); }, done: () => habe('REALARM_REQUESTED') },
     schluss('Du hast geführt, gemeldet und Kräfte nachgefordert. Die Verstärkung trifft nach einer Minute ein.')
   ];
@@ -165,12 +137,7 @@ window.demoHilfe = ({ rolle, eigene, ansicht, auftakt, ruf }) => {
     if (state.activeTool !== 'select' && state.activeTool !== schritt.werkzeug) return { stelle: first(schritt.werkzeug ? `#drawing-toolbar [data-tool="${schritt.werkzeug}"]` : touch() ? '#phone-stack [data-act="draw-done"]' : '#drawing-toolbar [data-tool="select"]'), text: schritt.werkzeug ? 'Das ist ein anderes Werkzeug. Wähle „C-Leitung“.' : touch() ? 'Tippe auf „Fertig“, dann ist das Zeichnen beendet.' : 'Du hast noch ein Zeichenwerkzeug in der Hand. Klicke auf „Auswahl“.' };
     return null;
   }
-  // Ist die gesuchte Stelle aus dem Bild geschoben, holt die Hilfe sie nach ein paar Sekunden Ruhe zurück.
-  let beruehrt = 0;
-  ['pointerdown', 'pointermove', 'wheel'].forEach(art => addEventListener(art, e => { if (art !== 'pointermove' || e.buttons) beruehrt = Date.now(); }, { capture: true, passive: true }));
-  const imBild = k => { const r = k?.getBoundingClientRect(), b = el('map').getBoundingClientRect(); return !!r && r.left > b.left && r.right < b.right && r.top > b.top && r.bottom < b.bottom; };
-  let verloren = 0;
-  const hole = schritt => { if (!schritt.karte || state.activeDraggingUid || imBild(marke ? ziel() : aufKarte(schritt.title.includes('Drehleiter') ? 'demo_dlk' : 'demo_person')) || Date.now() - beruehrt < 3500) { verloren = 0; return; } if (!verloren) verloren = Date.now(); else if (Date.now() - verloren > 800) { verloren = 0; zeige(schritt.orte); } };
+  const hole = schritt => { if (schritt.karte) planTour.keepInView(ziel() || aufKarte(schritt.title.includes('Drehleiter') ? 'demo_dlk' : 'demo_person'), () => zeige(schritt.orte)); };
   function aufraeumen() {
     document.querySelectorAll('.fixed.inset-0').forEach(d => d.classList.add('hidden'));
     cancelSymbolPlacement(false); setActiveTool('select');

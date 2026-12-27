@@ -40,7 +40,11 @@
         #plan-practice .tour-head button { white-space: nowrap; }
         body.phone-view:not(.tablet-view) #plan-practice .tour-card { width: calc(100vw - 1rem); gap: .25rem; padding: .5rem .75rem .625rem; font-size: .875rem; }
         body.phone-view:not(.tablet-view) #plan-practice .tour-card h2 { font-size: 1rem; }
-        @media (prefers-reduced-motion: reduce) { .tour-frame, .tour-card { transition: none !important; } }
+        .tour-spot { pointer-events: none !important; }
+        .tour-spot i { position: absolute; inset: 0; border: 4px dashed #FBBF24; border-radius: 50%; background: rgba(251,191,36,.22); animation: tour-spot 1.4s ease-in-out infinite alternate; }
+        .tour-spot b { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); padding: 2px 8px; border-radius: 6px; background: #FBBF24; color: #0F172A; font-weight: 800; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+        @keyframes tour-spot { from { transform: scale(.86); } to { transform: scale(1.06); } }
+        @media (prefers-reduced-motion: reduce) { .tour-frame, .tour-card { transition: none !important; } .tour-spot i { animation: none; } }
     </style>`);
 
     // ---- Rahmen und Karte ----
@@ -185,6 +189,43 @@
         show();
     }
 
+    // ---- Hilfen für Aufgaben, auch für die Klickhilfe der Demo-Website ----
+    // Markierte Stelle „Hierhin“ auf der Karte; ohne Ort verschwindet sie.
+    let marker = null, shown = 0, touched = 0, lost = 0, filledIn = '';
+    const mark = place => { marker?.remove(); marker = place ? L.marker(place, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'tour-spot', html: '<i></i><b>Hierhin</b>', iconSize: [68, 68] }) }).addTo(state.map) : null; };
+    const spot = () => first('.tour-spot');
+    // Umfasst mehrere Stellen, damit die Karte der Hilfe keine davon verdeckt (free)
+    const surround = (...finds) => () => { const r = finds.map(find => find()).filter(Boolean).flatMap(el => el.matches('.tour-spot') ? [el, el.lastChild] : [el]).map(el => el.getBoundingClientRect()); return r.length ? { top: Math.min(...r.map(x => x.top)), bottom: Math.max(...r.map(x => x.bottom)), left: Math.min(...r.map(x => x.left)), right: Math.max(...r.map(x => x.right)) } : undefined; };
+    // Auf dem Smartphone ist wenig frei: die Orte der Aufgabe zwischen Karte der Hilfe und unterer Leiste zeigen, sonst home().
+    function show(places, home) {
+        clearTimeout(shown);
+        if (!phone() || !places) return home();
+        const go = () => {
+            state.map.invalidateSize();
+            const map = byId('map').getBoundingClientRect(), card = document.querySelector('#plan-practice .tour-card'), stack = byId('phone-stack')?.getBoundingClientRect();
+            // Quer steht die Karte der Hilfe links, die Orte rücken nach rechts.
+            const wide = body.classList.contains('phone-wide'), left = wide ? (card?.offsetWidth || 320) + 16 : map.left;
+            const top = wide ? map.top + 28 : Math.max(8 + (card?.offsetHeight || 150), map.top), bottom = stack?.height ? Math.min(stack.top, map.bottom) : map.bottom;
+            state.map.setView(L.latLngBounds(places).getCenter(), places.length > 1 ? 19 : 20, { animate: false });
+            state.map.panBy([(map.left - left) / 2, (map.top + map.bottom) / 2 - (top + bottom) / 2], { animate: false });
+        };
+        go(); shown = setTimeout(go, 350);
+    }
+    // Ist die gesuchte Stelle aus dem Bild geschoben, nach ein paar Sekunden Ruhe zurückholen.
+    ['pointerdown', 'pointermove', 'wheel'].forEach(type => addEventListener(type, event => { if (type !== 'pointermove' || event.buttons) touched = Date.now(); }, { capture: true, passive: true }));
+    function keepInView(el, again) {
+        const r = el?.getBoundingClientRect(), b = byId('map').getBoundingClientRect();
+        if (state.activeDraggingUid || Date.now() - touched < 3500 || !!r && r.left > b.left && r.right < b.right && r.top > b.top && r.bottom < b.bottom) { lost = 0; return; }
+        if (!lost) lost = Date.now(); else if (Date.now() - lost > 800) { lost = 0; again(); }
+    }
+    // Textvorschlag: einmal je Öffnen eintragen, danach gehört das Feld dem Benutzer. Liefert die Stelle, die als Nächstes dran ist.
+    function form(modal, field, text) {
+        const el = byId(field);
+        if (byId(modal).classList.contains('hidden')) filledIn = '';
+        else if (filledIn !== modal) { filledIn = modal; if (!el.value) { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); } }
+        return el.value.trim() ? byId(modal).querySelector('button:not([type="button"])') : el;
+    }
+
     // ---- Mitmachen ----
     // Schritt: { title, text, target, done, begin }. text und target dürfen Funktionen sein und richten sich danach, was gerade
     // offen ist. done() liefert true, sobald die Aufgabe erledigt ist; ohne done geht es mit „Weiter“ voran. success: was erreicht ist;
@@ -219,7 +260,7 @@
             const step = steps[index];
             if (step.done && !finished && step.done()) {
                 if (step.keep) return show(index + 1);
-                finished = true;
+                finished = true; mark(null);
                 ui.done.textContent = '✓ Geschafft!'; ui.done.hidden = false;
                 paragraphs(ui.text, value(step.success) || []);
                 ui.next.textContent = 'Weiter'; ui.next.classList.add('tour-main'); ui.next.classList.remove('tour-quiet');
@@ -254,5 +295,5 @@
 
     // Knöpfe in den Hilfemenüs; auf Smartphone und Tablet steht der Rundgang unter „Hilfe“ (phone_view.js).
     ['btn-tour-trainer', 'btn-tour-student'].forEach(id => byId(id)?.addEventListener('click', () => setTimeout(start, 0)));
-    window.planTour = { start, practice, first, nav, phone, compact, touch, stop: () => stop?.() };
+    window.planTour = { start, practice, mark, spot, surround, show, keepInView, form, first, nav, phone, compact, touch, stop: () => stop?.() };
 })();

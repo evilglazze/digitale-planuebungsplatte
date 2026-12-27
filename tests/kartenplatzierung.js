@@ -1826,6 +1826,7 @@ async function einweisung(browser, basis, fehlerImBrowser, bild) {
     erg.trainerLink = await seite.locator('#learnTrainer').isVisible(); erg.trainerHinweis = await seite.locator('#learnTrainerHint').isVisible();
     await seite.locator(rolle === 'trainer' ? '#learnTrainer' : 'a.learn:not(#learnTrainer)').click(); await seite.waitForSelector('#plan-practice .tour-card', { timeout: 25000 });
     const tipp = (x, y) => touch ? seite.touchscreen.tap(x, y) : seite.mouse.click(x, y), ziehe = async (a, b) => { await seite.mouse.move(...a); await seite.mouse.down(); await seite.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 }); await seite.mouse.move(...b, { steps: 6 }); await seite.mouse.up(); };
+    const stelle = () => seite.evaluate(() => { const r = document.querySelector('.tour-spot').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
     for (const ende = Date.now() + 100000; Date.now() < ende;) {
       await pause(700);
       await seite.waitForFunction(() => { const lage = JSON.stringify([...document.querySelectorAll('#plan-practice .tour-frame, #plan-practice .tour-card')].map(e => e.getBoundingClientRect())), gleich = lage === window.__lage; window.__lage = lage; return gleich; }, null, { polling: 120, timeout: 8000 });
@@ -1840,11 +1841,11 @@ async function einweisung(browser, basis, fehlerImBrowser, bild) {
       if (ueberspringen && !l.rahmen && l.dialog) erg.verdeckt.push(`${l.titel}: offener Dialog`);
       if (ueberspringen && !/Auftrag erledigt|Einsatz beenden/.test(l.titel) || /Willkommen|Meldung lesen/.test(l.titel)) { await seite.locator('#plan-practice [data-tour="next"]').click(); continue; }
       if (l.titel === 'Karte bewegen') { await pause(600); await ziehe([width / 2, height * .45], [width / 2 + 90, height * .55]); }
-      else if (l.titel === 'Fahrzeug bewegen') await ziehe([l.x, l.y - 6], [l.x + 60, l.y + 34]);
-      else if (/Und jetzt auf die Karte/.test(l.text)) await tipp(width * .45, height * (width < 600 ? .35 : .5));
+      else if (l.titel === 'Fahrzeug bewegen') await ziehe([l.x, l.y - 6], await stelle());
+      else if (/Und jetzt auf die markierte/.test(l.text)) await tipp(...await stelle());
       else if (/vom Hydranten/.test(l.text)) await ziehe(...await seite.evaluate(() => ['ein_hydrant', 'ein_hlf'].map(uid => { const r = document.querySelector(`#tokens-layer [data-uid=${uid}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 3]; })));
       else if (!l.rahmen || l.verdeckt) continue;
-      else if (l.art === 'TEXTAREA' || l.art === 'INPUT' && l.id !== '') { await tipp(l.x, l.y); await seite.keyboard.type('Wohnungsbrand'); }
+      else if (l.art === 'TEXTAREA' || l.art === 'INPUT' && l.id !== '') { erg.verdeckt.push(`${l.titel}: Textvorschlag fehlt`); await tipp(l.x, l.y); await seite.keyboard.type('Wohnungsbrand'); }
       else if (l.art === 'SELECT') await seite.selectOption('#' + l.id, { label: 'B3' });
       else if (l.einheiten) await seite.locator('#nm-units-grid input[type=checkbox]').first().click();
       else if (l.palette && !touch) await seite.locator('#symbols-grid > div').first().click();
@@ -2429,7 +2430,7 @@ async function hauptprogramm() {
     const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
     pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 11 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
     const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };
-    pruefung('K-134', 'Einweisung zum Mitmachen: von der Startseite aus sind alle Aufgaben mit Maus und Finger lösbar (Teilnehmende auch auf dem Smartphone) und lassen sich überspringen; die Karte verdeckt nie die gefragte Stelle', !ew.abbruch && ['tn_gross', 'tn_telefon', 'tn_weiter'].every(n => einw(n, 10)) && ['ul_gross', 'ul_tablet', 'ul_weiter'].every(n => einw(n, 10)) && ew.tn_telefon.trainerLink === false && ew.tn_telefon.trainerHinweis === true && ew.ul_tablet.trainerLink === true && ew.ul_tablet.trainerHinweis === false, ew.abbruch || ew);
+    pruefung('K-134', 'Einweisung zum Mitmachen: von der Startseite aus sind alle Aufgaben mit Maus und Finger lösbar (Teilnehmende auch auf dem Smartphone) und lassen sich überspringen; Texte sind vorgeschlagen, Ziele auf der Karte markiert, und nichts verdeckt die gefragte Stelle', !ew.abbruch && ['tn_gross', 'tn_telefon', 'tn_weiter'].every(n => einw(n, 10)) && ['ul_gross', 'ul_tablet', 'ul_weiter'].every(n => einw(n, 10)) && ew.tn_telefon.trainerLink === false && ew.tn_telefon.trainerHinweis === true && ew.ul_tablet.trainerLink === true && ew.ul_tablet.trainerHinweis === false, ew.abbruch || ew);
     pruefung('K-135', 'Einweisung: liest vom Server nur die beiden Kataloge, verbindet sich nicht und lässt die gespeicherten Daten des Browsers unberührt', !ew.abbruch && Object.values(ew).every(l => l.anfragen === 'GET /api/tactical-symbol-types,GET /api/vehicle-types' && l.sockel === 0 && l.unberuehrt), ew.abbruch || Object.entries(ew).map(([n, l]) => [n, l.anfragen, l.sockel, l.unberuehrt]));
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
