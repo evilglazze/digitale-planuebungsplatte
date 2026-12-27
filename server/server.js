@@ -1180,7 +1180,9 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname.startsWith('/api/sessions/')) {
     const sessionCode = url.pathname.slice('/api/sessions/'.length), session = sessions.get(sessionCode);
     if (!session || !tokenMatches(session.trainerTokenHash, trainerTokenHash(String(req.headers[TRAINER_TOKEN_HEADER] || '')))) return sendJson(res, 404, { error: 'Übung nicht gefunden.' });
-    return sendJson(res, 200, { sessionCode, keyword: cleanText(session.dispatchState?.keyword, 200), changedAt: sessionStorage.changedAt(sessionCode), trainerConnected: !!session.trainerId });
+    // Leer: nichts vorbereitet, keine Rollen vergeben und niemand beigetreten. Solche Übungen bietet die Startseite nicht an.
+    const empty = !session.dispatchState?.keyword && !session.tokens.size && !session.drawings.length && !session.roleAssignments.size && session.clients.size <= (session.trainerId ? 1 : 0);
+    return sendJson(res, 200, { sessionCode, empty, keyword: cleanText(session.dispatchState?.keyword, 200), changedAt: sessionStorage.changedAt(sessionCode), trainerConnected: !!session.trainerId });
   }
   if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, sessions: sessions.size });
   if (req.method === 'GET' && url.pathname === '/api/network-info') {

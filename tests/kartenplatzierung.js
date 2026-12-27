@@ -1278,7 +1278,14 @@ async function serverNeustart(browser, fehlerImBrowser, bild) {
     const debriefing = () => ul.evaluate(() => ['d_vorher', 'd_waehrend'].map(uid => state.debrief.events.filter(e => e.type === 'TOKEN_ADDED' && JSON.stringify(e).includes(uid)).length).join());
     erg.debriefing = await debriefing();
     // Zurück zur Startseite und von dort fortsetzen
-    await ul.goto(basis + '/start.html'); const knopf = ul.locator('#resume button'); await knopf.waitFor(); erg.knopf = await knopf.innerText();
+    // Daneben eine leere (nicht anbieten) und eine ältere Übung (eingeklappt)
+    const leere = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json();
+    await ul.route('**/api/sessions/AELTER', r => r.fulfill({ json: { sessionCode: 'AELTER', empty: false, keyword: 'B1 Alt', changedAt: Date.now() - 3600000, trainerConnected: false } }));
+    await ul.evaluate(([c, t]) => { localStorage.setItem('ffw_trainer_token_v1_' + c, t); localStorage.setItem('ffw_trainer_token_v1_AELTER', 'x'); }, [leere.sessionCode, leere.trainerToken]);
+    await ul.goto(basis + '/start.html'); const knopf = ul.locator('#resume > button'); await knopf.waitFor(); erg.knopf = await knopf.innerText();
+    erg.liste = [await ul.locator('#resume button').count(), await ul.locator('#resume details button').isVisible(), await ul.locator('#resume summary').innerText()];
+    await ul.click('#resume summary'); erg.liste.push(await ul.locator('#resume details button').innerText());
+    await ul.evaluate(c => { localStorage.removeItem('ffw_trainer_token_v1_' + c); localStorage.removeItem('ffw_trainer_token_v1_AELTER'); }, leere.sessionCode);
     if (bild) await ul.screenshot({ path: bild });
     await tn.goto(basis + '/start.html'); await pause(500); erg.fremd = await tn.locator('#resume').isHidden();
     await knopf.click(); await bereit(ul); await pause(800);
@@ -2358,7 +2365,7 @@ async function hauptprogramm() {
     pruefung('K-135', 'Einweisung: liest vom Server nur die beiden Kataloge, verbindet sich nicht und lässt die gespeicherten Daten des Browsers unberührt', !ew.abbruch && Object.values(ew).every(l => l.anfragen === 'GET /api/tactical-symbol-types,GET /api/vehicle-types' && l.sockel === 0 && l.unberuehrt), ew.abbruch || Object.entries(ew).map(([n, l]) => [n, l.anfragen, l.sockel, l.unberuehrt]));
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
-    pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);
+    pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; leere Übungen fehlen, ältere stehen eingeklappt darunter; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.liste[0] === 2 && nst.liste[1] === false && nst.liste[2] === 'Ältere Übungen (1)' && nst.liste[3].includes('AELTER') && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);
     pruefung('K-111', 'Debriefing hebt die gewählte Ansicht (2D oder 3D) hervor', !w.abbruch && w.hervorgehoben.join() === '2d,3d', w.abbruch || w.hervorgehoben);
     const dl = await dialogPruefung, kreuze = Object.values(dl.dialoge || {});
     pruefung('K-86', 'Alle Dialoge haben dasselbe × an derselben Stelle und schließen mit Esc', !dl.abbruch && kreuze.length === 9 && kreuze.every(([k, o]) => k === kreuze[0][0] && /^36,36,/.test(k) && !o), dl.abbruch || dl.dialoge);

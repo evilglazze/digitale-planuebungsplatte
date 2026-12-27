@@ -114,6 +114,7 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Ausfallsicherheit als Release 0.15 vorbereitet (`v0.15`)
 - [x] Ebenen, Beschriftungen, Smartphone- und Tabletansicht sowie Einweisung als Release 0.16 vorbereitet (`v0.16`)
 - [x] Rundgang auf dem iPhone getestet
+- [x] Startseite bietet nur noch die zuletzt benutzte Übung zum Fortsetzen an, ältere eingeklappt, leere gar nicht (K-113)
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone
 - [x] Schnellstartanleitung `Quick-Start.html` aktualisiert (Bilder, Internetverbindung, Übung fortsetzen, Aktualisieren), alte Einzeldateiversion `legacy/` entfernt
 
