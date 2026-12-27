@@ -54,7 +54,7 @@ async function hauptprogramm() {
   schreibe(path.join(APP, 'fremd', 'schrift.css'), css);
   html = html.replaceAll(schrift, 'fremd/schrift.css').replace(/\s*<link rel="preconnect"[^>]*>/g, '').replace(/ integrity="[^"]*"/g, '').replace(/ crossorigin(="[^"]*")?/g, '');
   if (!html.includes('<meta charset')) throw new Error('Ankerstelle in index.html fehlt.');
-  html = html.replace(/(<meta charset="[^"]*"\s*\/?>)/i, '$1\n    <meta name="robots" content="noindex">\n    <script src="daten.js"></script>\n    <script src="demo-schicht.js"></script>');
+  html = html.replace(/(<meta charset="[^"]*"\s*\/?>)/i, '$1\n    <meta name="robots" content="noindex">\n    <script src="daten.js"></script>\n    <script src="demo-hilfe.js"></script>\n    <script src="demo-schicht.js"></script>');
   schreibe(path.join(APP, 'index.html'), html);
   // Stammdaten; die Bilder liegen verkleinert in quelle/demo/app/medien
   let daten = JSON.stringify(await stammdaten());

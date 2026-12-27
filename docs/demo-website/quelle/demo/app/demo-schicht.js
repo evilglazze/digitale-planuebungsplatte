@@ -42,8 +42,8 @@
     state.dispatch = canonicalDispatch({ ...szenario.dispatch, units: {}, unitIds: [lz2.id], vehicleIds: [...lz2.vehicleIds], isRealAlarm: true });
     const fahrzeug = symbol => { const v = vehicles.find(v => v.symbolId === symbol && lz2.vehicleIds.includes(v.id)); return [v.id, v.callSign]; }, [hlf, hlfRuf] = fahrzeug('hlf10'), [dlk, dlkRuf] = fahrzeug('dlk');
     state.windAngle = szenario.windAngle; state.weatherId = szenario.weatherId; updateWindUI(); updateWeatherUI();
-    // Kräfte gehören dem Einsatzleiter, sonst dürfte er sie nicht verschieben
-    const eigen = { ownerRole: 'student', ownerName: 'Teilnehmer' };
+    // Die Kräfte gehören dem Besucher, sonst dürfte er den Trupp nicht verschieben
+    const eigen = { ownerRole: 'student', ownerName: ROLLEN[rolle].username };
     const behalten = { nb_brand_1: { note: '' }, tok_1795955776085_1k51n: { lat: 51.314341, lng: 9.490793 } };
     state.tokens = szenario.boardObjects.filter(t => behalten[t.uid]).map(t => ({ ...t, ...behalten[t.uid] }));
     state.tokens.push(
@@ -72,6 +72,8 @@
   const rollenKanal = new Kanal(`demo_rollen_${kanal}`);
   if (uebungsleitung) rollenKanal.onmessage = e => besetze(e.data);
 
+  const eigene = []; // Art aller Pakete, die der Besucher selbst verschickt hat
+  let auftakt = () => {};
   // Mitspieler: geben Aufträge, bestätigen und erledigen sie. Läuft nur im Teilnehmerfenster.
   function mitspieler() {
     const nummer = () => `demo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, spaeter = (sekunden, was) => setTimeout(was, sekunden * 1000);
@@ -101,6 +103,7 @@
     gesendet = paket => {
       if (paket.senderId !== WINDOW_INSTANCE_ID) return;
       const p = paket.payload;
+      eigene.push(paket.type);
       if (paket.type === 'ASSIGNMENT_CREATED') {
         const name = Object.keys(ROLLEN).find(n => kennung(n) === p.recipientId);
         if (!name) return;
@@ -109,18 +112,25 @@
       }
       if (paket.type === 'ASSIGNMENT_COMPLETED') {
         spaeter(2, () => sende(vorgesetzt, 'ASSIGNMENT_COMPLETION_ACK', { ...p, status: 'closed' }));
-        if (folge.length) spaeter(8, () => auftrag(vorgesetzt, rolle, folge.shift()));
+        if (folge.length) spaeter(5, () => auftrag(vorgesetzt, rolle, folge.shift()));
       }
     };
-    // Auftakt, sobald der Besucher die Demo sieht
-    addEventListener('message', e => {
-      if (e.origin !== location.origin || e.data?.demo !== 'los') return;
+    // Auftakt: Die Klickhilfe ruft ihn mit der ersten Aufgabe auf.
+    auftakt = () => {
+      auftakt = () => {};
       if (rolle === 'einsatzleiter') meldung('einheitsfuehrer', rolle, '2-44-1 und 2-34-1 stehen in Stellung, B-Leitung liegt. Eine Person wird noch vermisst. Der Angriffstrupp ist bereit und wartet auf deinen Auftrag.');
       if (rolle === 'einheitsfuehrer') auftrag('einsatzleiter', rolle, 'Menschenrettung hat Vorrang: Rückseite des Hauses mit dem Angriffstrupp erkunden und 2-23-1 zur Verstärkung in Stellung bringen.');
       if (rolle === 'fahrzeugfuehrer') auftrag('einheitsfuehrer', rolle, 'Stellt 2-23-1 hinter 2-44-1 in der Wilhelmsstraße auf und verlegt eine C-Leitung zum Haus.');
-    }, { once: true });
+    };
   }
   const ansicht = () => { state.map.invalidateSize(); state.map.setView([ORT.lat, ORT.lng], Number(parameter.get('zoom')) || 20, { animate: false }); if (!uebungsleitung) state.map.panBy([0, -60], { animate: false }); };
+  let hilfe = null;
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.data?.demo !== 'hilfe') return;
+    if (e.data.an && !hilfe) hilfe = window.demoHilfe({ rolle: uebungsleitung ? 'leitung' : rolle, eigene, ansicht, auftakt: () => auftakt(), ruf: { tlf: tlf.callSign, tlfId: tlf.id, kdowId: stammdaten.incidentCommand.vehicleId } });
+    else hilfe?.visible(e.data.an);
+    if (!e.data.an && !uebungsleitung) auftakt();
+  });
   addEventListener('load', () => {
     const warte = setInterval(() => {
       if (typeof state === 'undefined' || !state.mapAvailable || TACTICAL_SYMBOLS.length < 40) return;

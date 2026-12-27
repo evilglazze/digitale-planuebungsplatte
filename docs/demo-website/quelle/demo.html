@@ -18,11 +18,11 @@
       <button type="button" data-wer="leitung">Übungsleitung</button>
       <button type="button" data-wer="beide">Beide</button>
     </div>
-    <span class="rechts"><a href="https://github.com/evilglazze/digitale-planuebungsplatte">GitHub</a><button type="button" id="andere" hidden>Rolle wechseln</button></span>
+    <span class="rechts"><a href="https://github.com/evilglazze/digitale-planuebungsplatte">GitHub</a><button type="button" id="hilfe" hidden>Klickhilfe ausblenden</button><button type="button" id="andere" hidden>Rolle wechseln</button></span>
   </header>
   <section class="wahl" id="wahl">
     <h1>In welcher Rolle willst du führen?</h1>
-    <p>Wohnungsbrand, eine Person wird vermisst. Du übernimmst eine Funktion, die anderen Führungskräfte spielt die Demo. In die Übungsleitung kannst du jederzeit wechseln.</p>
+    <p>Wohnungsbrand, eine Person wird vermisst. Du übernimmst eine Funktion, die anderen Führungskräfte spielt die Demo. Eine Klickhilfe zeigt dir Schritt für Schritt, was zu tun ist.</p>
     <div class="karten">
       <button type="button" data-rolle="einsatzleiter"><b>Einsatzleiter</b><span>Du führst den ganzen Einsatz: Aufträge an den Löschzug, Lagemeldung an die Leitstelle, Kräfte nachfordern.</span></button>
       <button type="button" data-rolle="einheitsfuehrer"><b>Einheitsführer</b><span>Du führst den Löschzug: Auftrag vom Einsatzleiter annehmen, Fahrzeuge einsetzen, Ergebnis melden.</span></button>
@@ -33,8 +33,7 @@
     <aside>
       <h2 id="name"></h2>
       <p id="rolle"></p>
-      <p class="hinweis">Am Tablet oder Rechner hast du mehr Karte im Blick.</p>
-      <details id="mehr" open><summary>Probier zum Beispiel</summary><ol id="ideen"></ol></details>
+      <details id="mehr" open><summary>Deine Aufgaben</summary><ol id="aufgaben"></ol></details>
       <p class="leise">Alles ist erfunden und läuft nur in deinem Browser. In der echten Übung sitzt an jedem Gerät ein Mensch.<button type="button" id="neu">Von vorn beginnen</button></p>
     </aside>
     <div class="flaeche" id="flaeche">

@@ -70,7 +70,9 @@
         // In einem Dialog neben dem ganzen Dialog, sonst am gegenüberliegenden Rand, damit sein Inhalt lesbar bleibt.
         const around = b => [{ left: limitX((box.left + box.right - w) / 2), top: b.bottom + gap }, { left: limitX((box.left + box.right - w) / 2), top: b.top - gap - h }, { left: b.right + gap, top: limitY((box.top + box.bottom - h) / 2) }, { left: b.left - gap - w, top: limitY((box.top + box.bottom - h) / 2) }]
             .find(p => p.top >= edge && p.top + h <= innerHeight - edge && p.left >= edge && p.left + w <= innerWidth - edge);
-        style(card, (avoid ? around(avoid) : around(box)) || { left: limitX((box.left + box.right - w) / 2), top: (box.top + box.bottom) / 2 > innerHeight * .42 ? edge : innerHeight - h - edge });
+        // Passt sie nirgends daneben, an den Rand, an dem sie weniger von der Stelle verdeckt.
+        const over = Math.max(edge + h - box.top, 0), under = Math.max(box.bottom - (innerHeight - h - edge), 0), up = over === under ? (box.top + box.bottom) / 2 > innerHeight * .42 : over < under;
+        style(card, (avoid ? around(avoid) : around(box)) || { left: limitX((box.left + box.right - w) / 2), top: up ? edge : innerHeight - h - edge });
     }
 
     // ---- Rundgang ----
@@ -183,8 +185,9 @@
 
     // ---- Mitmachen ----
     // Schritt: { title, text, target, done, begin }. text und target dürfen Funktionen sein und richten sich danach, was gerade
-    // offen ist. done() liefert true, sobald die Aufgabe erledigt ist; ohne done geht es mit „Weiter“ voran.
-    function practice({ steps, again, home }) {
+    // offen ist. done() liefert true, sobald die Aufgabe erledigt ist; ohne done geht es mit „Weiter“ voran. free: Bereich, den die Karte frei lässt.
+    // Die Klickhilfe der Demo-Website nutzt dasselbe mit eigenen Beschriftungen (words), close für „Beenden“ und onStep(index).
+    function practice({ steps, again, home, close = home, words = {}, onStep }) {
         const host = Object.assign(document.createElement('section'), { id: 'plan-practice' });
         body.append(host);
         const ui = parts(host), tasks = steps.filter(step => step.done).length;
@@ -193,20 +196,23 @@
         function show(next) {
             index = next; finished = 0;
             const step = steps[index], last = index === steps.length - 1;
-            ui.count.textContent = step.done ? `${phone() ? '' : 'Einweisung · '}Aufgabe ${steps.slice(0, index + 1).filter(s => s.done).length} von ${tasks}` : 'Einweisung · ohne Speichern';
+            ui.count.textContent = step.done ? `${phone() ? '' : `${words.name || 'Einweisung'} · `}Aufgabe ${steps.slice(0, index + 1).filter(s => s.done).length} von ${tasks}` : words.intro || 'Einweisung · ohne Speichern';
             ui.title.textContent = step.title;
             ui.done.hidden = true;
             ui.back.hidden = !last; ui.back.textContent = 'Noch einmal';
-            ui.next.textContent = last ? 'Zur Startseite' : step.done ? 'Überspringen' : step.button || 'Weiter';
+            ui.next.textContent = last ? words.home || 'Zur Startseite' : step.done ? 'Überspringen' : step.button || 'Weiter';
             ui.next.classList.toggle('tour-main', !step.done);
             // Auf dem Smartphone zählt jede Zeile: „Überspringen“ steht dort neben „Beenden“.
             const inHead = phone() && !!step.done;
             if (inHead) ui.end.before(ui.next); else ui.foot.append(ui.next);
             ui.next.classList.toggle('tour-quiet', inHead); ui.foot.hidden = inHead;
             step.begin?.();
+            paragraphs(ui.text, value(step.text)); // auch wenn die Aufgabe schon erledigt ist
+            onStep?.(index);
             tick();
         }
         function tick() {
+            if (host.hidden) return;
             const step = steps[index];
             if (step.done && !finished && step.done()) {
                 finished = Date.now();
@@ -218,12 +224,12 @@
             const el = finished ? null : value(step.target) || null;
             if (el) scrollTo(el);
             // Die Karte soll möglichst den ganzen offenen Dialog frei lassen, nicht nur die Stelle darin.
-            const panel = el?.closest('.fixed.inset-0')?.firstElementChild?.getBoundingClientRect();
+            const panel = [...el?.closest('.fixed.inset-0')?.children || []].find(part => part.contains(el))?.getBoundingClientRect() || (el && step.free?.());
             place(ui, el, el ? panel : step.done || finished || step.corner ? 'corner' : null);
         }
         host.addEventListener('click', event => {
             const act = event.target.closest('[data-tour]')?.dataset.tour;
-            if (act === 'end') home();
+            if (act === 'end') close();
             else if (act === 'back') again();
             else if (act === 'next' && index === steps.length - 1) home();
             else if (act === 'next') {
@@ -234,7 +240,9 @@
         });
         setInterval(tick, 200);
         addEventListener('resize', tick);
+        if (words.close) ui.end.textContent = words.close;
         show(0);
+        return { visible(on) { host.hidden = !on; tick(); } };
     }
 
     // Knöpfe in den Hilfemenüs; auf Smartphone und Tablet steht der Rundgang unter „Hilfe“ (phone_view.js).

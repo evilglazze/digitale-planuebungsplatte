@@ -33,7 +33,7 @@ Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (No
 - `docs/funktionsbeschreibung.md` – Fachliche Referenz (Ausbildungszweck, Rollen nach DV 100, Übungsablauf, Kernfunktionen). Bei fachlichen Fragen zuerst hier nachlesen.
 - `docs/todo.md` – Priorisierte To-do-Liste der Weiterentwicklung. Vor neuen Vorhaben lesen, nach Abschluss Punkte abhaken.
 - `docs/ordnerstruktur.md` – Aufbau des Projekt- und Release-Verzeichnisses.
-- `docs/demo-website/` – Werbeseite mit Demo zum Ausprobieren. `node docs/demo-website/bauen.js <Zielordner>` kopiert die echte Anwendung aus `public/` dazu; `quelle/demo/app/demo-schicht.js` ersetzt dort den Server (feste Lage, nichts wird gespeichert) und spielt die Führungskräfte, die der Besucher nicht gewählt hat. Nach Umbenennungen von IDs oder Funktionen in `public/` neu bauen und die Demo prüfen.
+- `docs/demo-website/` – Werbeseite mit Demo zum Ausprobieren. `node docs/demo-website/bauen.js <Zielordner>` kopiert die echte Anwendung aus `public/` dazu; `quelle/demo/app/demo-schicht.js` ersetzt dort den Server (feste Lage, nichts wird gespeichert) und spielt die Führungskräfte, die der Besucher nicht gewählt hat. `quelle/demo/app/demo-hilfe.js` ist die Klickhilfe: Aufgaben je Rolle, Rahmen und Karte aus `planTour.practice()` in `public/tour.js`. Nach Umbenennungen von IDs oder Funktionen in `public/` neu bauen und die Demo prüfen.
 - `docs/handbuch/` – Quelle des Benutzerhandbuchs (`Benutzerhandbuch.html` + `bilder/`). Das PDF `public/Benutzerhandbuch Digitale Planübungsplatte.pdf` (in der App über „Handbuch“ verlinkt) wird mit `node docs/handbuch/pdf-erzeugen.js` neu erzeugt; Änderungen nur an der HTML-Quelle vornehmen.
 
 ## Technische Besonderheiten
