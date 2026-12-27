@@ -44,9 +44,9 @@ function measureTokenLabels() {
         const box = outline ? el.querySelector('.token-outline') : null, x = parseFloat(el.style.left), y = parseFloat(el.style.top);
         const length = box ? parseFloat(box.style.width) : el.offsetWidth - 2 * TOKEN_PADDING, width = box ? parseFloat(box.style.height) : el.offsetHeight - 2 * TOKEN_PADDING;
         const angle = (Number(token.rotation) || 0) * Math.PI / 180, halfLength = length * scale / 2, halfWidth = width * scale / 2, cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
-        const note = texts.querySelector('.token-note'), reach = outline ? el.querySelector('.token-reach') : null;
+        const note = texts.querySelector('.token-note'), fixed = [outline ? el.querySelector('.token-reach') : null, el.querySelector('.exploration-image-badge')];
         return [{
-            el, texts, uid: token.uid, scale, note, reach: reach?.getBoundingClientRect(),
+            el, texts, uid: token.uid, scale, note, fixed: fixed.filter(Boolean).map(node => node.getBoundingClientRect()),
             rank: (token.uid === state.selectedTokenId ? -100 : 0) + LABEL_PRIORITY[tokenLayer(token)], index,
             symbol: { x, y, angle, halfLength, halfWidth, extentX: halfLength * cos + halfWidth * sin, extentY: halfLength * sin + halfWidth * cos },
             top: (texts.offsetTop - el.offsetHeight / 2) * scale, width: texts.offsetWidth * scale, height: texts.offsetHeight * scale,
@@ -68,7 +68,8 @@ function placeTokenLabels() {
     if (layerCapture || state.view3dActive) return;
     const items = measureTokenLabels(), layer = document.getElementById('tokens-layer').getBoundingClientRect(), busy = labelsBusy();
     const symbols = items.map(item => item.symbol), taken = [...drawingLabelRects];
-    items.forEach(({ reach }) => { if (reach) taken.push({ x: reach.left - layer.left, y: reach.top - layer.top, width: reach.width, height: reach.height }); });
+    // Reichweite der Drehleiter und Knopf für das Erkundungsbild haben feste Plätze.
+    items.forEach(item => item.fixed.forEach(rect => taken.push({ x: rect.left - layer.left, y: rect.top - layer.top, width: rect.width, height: rect.height })));
     if (!busy) labelPlaces.clear();
     labelRects = [];
     items.sort((a, b) => a.rank - b.rank || a.index - b.index).forEach(item => {

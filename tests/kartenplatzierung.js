@@ -1375,6 +1375,8 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
     });
     const platte = document.getElementById('drawing-canvas').getBoundingClientRect(), fest = drawingLabelRects.map(d => { const o = L.DomUtil.getPosition(document.getElementById('drawing-canvas')); return { l: d.x - o.x + platte.left, r: d.x - o.x + d.width + platte.left, o: d.y - o.y + platte.top, u: d.y - o.y + d.height + platte.top }; });
     const symbole = [...document.querySelectorAll('#tokens-layer .tactical-token')].filter(e => !Number(e.dataset.rotation) && !e.classList.contains('as-outline')).map(e => { const r = e.querySelector('.token-box').getBoundingClientRect(); return { uid: e.dataset.uid, l: r.left + 5, r: r.right - 5, o: r.top + 5, u: r.bottom - 5 }; });
+    // Knöpfe „Erkundungsbild öffnen“ gelten wie feste Beschriftungen
+    document.querySelectorAll('#tokens-layer .exploration-image-badge').forEach(k => { const r = k.getBoundingClientRect(); fest.push({ l: r.left, r: r.right, o: r.top, u: r.bottom }); });
     const trifft = (a, b) => a.l < b.r - .5 && b.l < a.r - .5 && a.o < b.u - .5 && b.o < a.u - .5;
     let paare = 0, zeichnung = 0, aufSymbol = 0;
     marken.forEach((a, i) => { marken.slice(i + 1).forEach(b => { if (trifft(a, b)) paare++; }); fest.forEach(b => { if (trifft(a, b)) zeichnung++; }); symbole.forEach(b => { if (a.uid !== b.uid && trifft(a, b)) aufSymbol++; }); });
@@ -1384,7 +1386,7 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
   await ul.evaluate(([lat, lng]) => {
     state.map.setView([lat, lng], 18, { animate: false }); state.homeStation = { ...state.homeStation, lat: 50.92, lng: 6.94 };
     const o = (x, y) => ({ lat: lat + y / 111195, lng: lng + x / 70080 }), art = ['hlf20', 'trupp', 'vollbrand', 'ohydrant', 'dlk', 'einsatzleiter', 'vermisst', 'tlf3000'];
-    state.tokens = Array.from({ length: 40 }, (_, i) => ({ uid: `z${String(i).padStart(2, '0')}`, symbolId: art[i % 8], label: `Zeichen ${i}`, note: i % 5 ? '' : 'Innenangriff 1. OG', ...o((i % 8) * 20 - 70, Math.floor(i / 8) * 18 - 36), rotation: i % 8 === 0 ? i * 9 : 0, scale: 1, hidden: false, ownerRole: 'student', revealMode: 'manual' }));
+    state.tokens = Array.from({ length: 40 }, (_, i) => ({ uid: `z${String(i).padStart(2, '0')}`, symbolId: art[i % 8], label: `Zeichen ${i}`, note: i % 5 ? '' : 'Innenangriff 1. OG', ...o((i % 8) * 20 - 70, Math.floor(i / 8) * 18 - 36), rotation: i % 8 === 0 ? i * 9 : 0, scale: 1, hidden: false, ownerRole: 'student', revealMode: 'manual', ...(i % 8 === 2 ? { linkedImage: { url: '/media/probe.jpg', title: 'Probe' } } : {}) }));
     const l = (id, type, a, b) => ({ id, type, color: '#3B82F6', points: [o(...a), o(...b)], ownerRole: 'trainer', ownerName: 'Übungsleitung' });
     state.drawings = [l('s1', 'hose_b', [-60, 45], [60, 45]), l('s2', 'hose_c', [-60, 46], [60, 46]), { id: 'n1', type: 'note', color: '#F59E0B', ...o(0, -62), text: 'Sammelstelle', ownerRole: 'trainer', ownerName: 'Übungsleitung' }];
     renderAllTokens(); redrawCanvas(); broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(true));
@@ -1395,6 +1397,14 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
   if (bild) await ul.screenshot({ path: `${bild}/beschriftung.png` });
   const dicht = await messe(ul);
   erg.dicht = kurz(dicht); erg.tn = kurz(await messe(tn));
+  // Einzelnes Zeichen, dessen Beschriftung wegen eines Nachbarn nach oben oder rechts ausweicht: Der Knopf für das Erkundungsbild bleibt frei
+  erg.bildknopf = await ul.evaluate(async () => {
+    const vorher = state.tokens, mitte = state.map.getCenter(), bei = (y, uid, symbolId, mehr) => ({ uid, symbolId, label: 'Brandwohnung 1. OG', note: '', lat: mitte.lat + y / 111195, lng: mitte.lng, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer', revealMode: 'manual', ...mehr });
+    state.tokens = [bei(0, 'bild', 'vollbrand', { linkedImage: { url: '/media/probe.jpg', title: 'Probe' } }), bei(-15, 'nachbar', 'trupp')]; renderAllTokens(); await new Promise(r => setTimeout(r, 300));
+    const n = document.querySelector('#tokens-layer [data-uid="bild"]'), k = n.querySelector('.exploration-image-badge')?.getBoundingClientRect(), t = n.querySelector('.token-texts'), r = t.getBoundingClientRect();
+    const erg = !k ? 'kein Knopf' : [!!t.style.translate, !t.classList.contains('is-away'), !(k.left < r.right && r.left < k.right && k.top < r.bottom && r.top < k.bottom)].join();
+    state.tokens = vorher; renderAllTokens(); await new Promise(r => setTimeout(r, 300)); return erg;
+  });
   // Vergleich: ohne Ausweichen
   erg.vorher = await ul.evaluate(() => { const alle = [...document.querySelectorAll('#tokens-layer .token-texts')], r = alle.map(t => { t.style.translate = ''; t.classList.remove('is-away', 'note-away'); return t.getBoundingClientRect(); }); let n = 0; r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) n++; })); return n; });
   erg.dauer = await ul.evaluate(() => { const zeiten = Array.from({ length: 15 }, () => { renderAllTokens(); const t = performance.now(); placeTokenLabels(); return performance.now() - t; }).sort((a, b) => a - b); return Math.round(zeiten[7] * 10) / 10; });
@@ -1984,7 +1994,7 @@ async function hauptprogramm() {
     pruefung('K-118', 'Ebenen gelten auch in 3D; der Knopf ist in allen Breiten, im Präsentationsmodus, auf der topografischen Karte und für Beobachtende frei erreichbar', !es.abbruch && es.drei[0].startsWith('brand,el,fz,geheim,hyd,trupp|') && es.drei[1].startsWith('brand,el,geheim,hyd,trupp|') && Number(es.drei[2].split('|')[1]) === Number(es.drei[1].split('|')[1]) - 2 && es.drei[3].endsWith('|0') && es.frei.length === 9 && es.frei.every(Boolean), es.abbruch || es);
     pruefung('K-119', 'Ergänzen andere etwas in einer ausgeblendeten Ebene, pulsiert ein Punkt am Knopf und an der Ebene, bis sie eingeblendet oder das Neue gelöscht ist; der Filter bleibt', !es.abbruch && es.neues.join(' ') === 'false//hoses+vehicles true/hoses/hoses+vehicles true/hoses/hoses+vehicles false// false//hoses+vehicles true/vehicles+hoses/hoses+vehicles true/vehicles/vehicles false//hoses', es.abbruch || es.neues);
     const bs = await beschriftungen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    pruefung('K-120', '40 Zeichen auf engem Raum: Keine zwei sichtbaren Beschriftungen überdecken sich, auch nicht mit Leitungslängen, Notizen und fremden Symbolen; herangezoomt sind alle da', !bs.abbruch && bs.vorher >= 20 && [bs.dicht, bs.tn].every(w => /^([1-9]\d+)\/0\/0\/0$/.test(w)) && bs.nah === '40/0/0/0' && bs.wiederGleich && bs.schub && bs.dauer < 60, bs.abbruch || bs);
+    pruefung('K-120', '40 Zeichen auf engem Raum: Keine zwei sichtbaren Beschriftungen überdecken sich, auch nicht mit Leitungslängen, Notizen und fremden Symbolen; herangezoomt sind alle da', !bs.abbruch && bs.vorher >= 20 && [bs.dicht, bs.tn].every(w => /^([1-9]\d+)\/0\/0\/0$/.test(w)) && bs.nah === '40/0/0/0' && bs.wiederGleich && bs.schub && bs.bildknopf === 'true,true,true' && bs.dauer < 60, bs.abbruch || bs);
     pruefung('K-121', 'Beim Ziehen bleiben alle anderen Beschriftungen stehen, danach ist wieder alles frei; Zurückgetretenes erscheint beim Auswählen und Antippen', !bs.abbruch && bs.ziehen.join() === 'true,true,0/0/0' && bs.tnDanach === '0/0/0' && bs.auswahl.join() === 'true,true,true,0' && bs.tippen === true, bs.abbruch || bs);
     pruefung('K-122', 'Lagebild und 3D zeigen alle Beschriftungen unter dem Symbol; doppelte Leitungslängen und „gesetzt von …“ treten zurück, bis die Zeichnung ausgewählt ist', !bs.abbruch && bs.lagebild.join() === '40,0' && bs.nachBild && bs.drei === 0 && bs.zurueck2d === '0/0/0' && bs.vermerk[0].includes('s2-') && bs.vermerk[1].includes('s2+'), bs.abbruch || bs);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
