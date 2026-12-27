@@ -1,6 +1,8 @@
 # Plan: Oberfläche auf dem Smartphone
 
-Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt und auf dem iPhone bestätigt (`public/phone_view.js`, K-123 bis K-125). Etappe 2 umgesetzt (K-126 bis K-128), Test auf dem iPhone steht aus.
+Für das Tablet im Querformat gilt `docs/plan-tablet.md`.
+
+Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt und auf dem iPhone bestätigt (`public/phone_view.js`, K-123 bis K-125). Etappe 2 umgesetzt (K-126 bis K-128), auf dem iPhone angesehen. Entscheidung: Im Querformat verdeckt die Bildschirmtastatur beim Schreiben fast alles. Das wird nicht weiter ausgebaut, gearbeitet wird auf dem Smartphone hochkant.
 
 ## Ausgangslage
 
