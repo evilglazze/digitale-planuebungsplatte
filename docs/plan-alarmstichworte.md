@@ -9,7 +9,7 @@ Die Alarmstichworte unterscheiden sich je nach Bundesland. Ein Wohnungsbrand mit
 ## Ist-Zustand
 
 - Die Liste steht dreimal fest in `public/index.html`: Einsatzdialog, Lagemeldung der Teilnehmenden, Lagemeldung erfassen (Übungsleitung).
-- Dasselbe Muster (`B[1-4]|H[1-4]|…`) erkennt an neun Stellen das Stichwort am Anfang des Textes, zum Beispiel beim Laden eines Szenarios. Ein F2Y würde nirgends erkannt.
+- Dasselbe Muster (`B[1-4]|H[1-4]|…`) erkennt an elf Stellen das Stichwort am Anfang des Textes, zum Beispiel beim Laden eines Szenarios. Ein F2Y würde nirgends erkannt.
 - „Höhere Alarmstufe“ wird aus Buchstabe und Ziffer berechnet. F2 → F2Y → F3 lässt sich so nicht vergleichen.
 - Die fünf Schnellwahl-Knöpfe sind fest. „ABC 2“ passt zu keiner Stufe der Liste, die Stufe muss danach von Hand gewählt werden.
 - Server und Debriefing speichern das Stichwort als Text und sind von der Liste unabhängig.
@@ -43,7 +43,7 @@ Hessen erlaubt örtliche Untergliederungen (F2 W, F2.1). Auch deshalb bleiben Vo
 
 - Neue Datei `data/alarm-keywords.json` (`formatVersion 1`): Gruppen mit Stichworten sowie Schnellwahl. Fehlt sie, gilt die heutige Liste; bestehende Installationen ändern sich also nicht.
 - Neue Route `/api/alarm-keywords`: Lesen für alle, Schreiben nur mit Übungsleitungs-Token, geprüft (Länge, Anzahl, doppelte Kürzel) und atomar gespeichert.
-- Neues Modul `public/alarm_keywords.js` als einzige Stelle für Auswahl, Erkennen und Vergleichen. Es ersetzt die drei Listen und alle neun Muster. Bei mehreren Treffern gilt das längste Kürzel, F2Y also vor F2.
+- Neues Modul `public/alarm_keywords.js` als einzige Stelle für Auswahl, Erkennen und Vergleichen. Es ersetzt die drei Listen und alle elf Muster. Bei mehreren Treffern gilt das längste Kürzel, F2Y also vor F2.
 - **Kein neuer WebSocket-Pakettyp:** Die Fenster lesen die Liste beim Start und beim Öffnen der betroffenen Dialoge.
 - **Alte Szenarien und Debriefings** bleiben unverändert. Steht dort ein Stichwort, das die aktuelle Liste nicht kennt, zeigt die Auswahl „B3 (nicht in der Liste)“ und behält es bei, bis jemand ein anderes wählt.
 - Die Liste gilt für den ganzen Server, nicht je Übung.
