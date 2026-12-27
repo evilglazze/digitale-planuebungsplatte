@@ -20,24 +20,30 @@ Die Übungsleitung legt einmal fest, welche Stichworte gelten. Danach verwenden 
 
 ## Bedienung
 
-**Mehr → Verwaltung → Alarmstichworte**, neben Einheiten, Fahrzeugtypen und Zeichen:
+**Mehr → Verwaltung → Alarmstichworte** öffnet einen Dialog mit zwei Textfeldern, eine Zeile je Eintrag:
 
-- **Vorlage laden:** Rheinland-Pfalz (heutige Liste), Hessen, Bayern oder leer beginnen. Vor dem Ersetzen wird gefragt.
-- **Gruppen**, zum Beispiel „F – Brand“, mit ihren Stichworten von niedrig nach hoch. Ergänzen, ändern, löschen, umsortieren.
-- **Stichwort:** Kürzel (`F2Y`, `B 3 PERSON`, `H KLEMM 1 Y`) und kurze Bedeutung („Wohngebäude, Menschenleben in Gefahr“).
-- **Schnellwahl:** Knöpfe im Einsatzdialog mit Stichwort, Text und Lagesymbol, ebenfalls änderbar.
+```
+F – Brand
+F2 = Wohnungs-, Keller- oder Dachstuhlbrand
+F2Y = Wohngebäude, Menschenleben in Gefahr
+F3 = Ausgedehnter Brand in Sondergebäuden
+
+H – Hilfeleistung
+H1 = …
+```
+
+- **Stichworte:** Eine Zeile ohne „=“ beginnt eine Gruppe, darunter stehen die Kürzel von niedrig nach hoch. Die Bedeutung ist freiwillig. Eine vorhandene Liste lässt sich so hineinkopieren und an andere weitergeben.
+- **Schnellwahl:** Die Knöpfe im Einsatzdialog, zum Beispiel `F2Y = Wohnungsbrand = Vollbrand` (Kürzel, Text, Lagesymbol; das Symbol ist freiwillig).
+- **Auslieferungszustand wiederherstellen** holt die heutige Liste zurück, nach Rückfrage.
+- Fehler wie doppelte Kürzel nennt der Dialog mit der Zeile, gespeichert wird dann nicht.
 
 Im Einsatzdialog und in den Lagemeldungen steht die Bedeutung in der Auswahl neben dem Kürzel. Die Reihenfolge in der Gruppe bestimmt, was als Erhöhung gilt. In eine andere Gruppe darf wie bisher immer gewechselt werden.
 
-## Vorlagen
+## Bewusst nicht dabei
 
-| Vorlage | Grundlage | Umfang |
-|---|---|---|
-| Rheinland-Pfalz | bisherige Liste der Anwendung | unverändert; eine amtliche Landesliste war öffentlich nicht zu finden, Bedeutungen bitte fachlich prüfen |
-| Hessen | Gemeinsamer Runderlass Einsatzstichworte vom August 2024, gültig ab 01.10.2024 | Brand- und Hilfeleistungsstichworte, ohne Rettungsdienst |
-| Bayern | Alarmierungsbekanntmachung, Anlage 1 (BayMBl. 2020 Nr. 461) | Brand, THL, ABC, ohne Rettungsdienst |
-
-Hessen erlaubt örtliche Untergliederungen (F2 W, F2.1). Auch deshalb bleiben Vorlagen änderbar. Übernommen werden nur Kürzel und kurze eigene Bedeutungen, die Quelle steht in Hilfe und Handbuch. Fahrzeugvorschläge je Stichwort gehören nicht dazu.
+- **Vorlagen je Bundesland:** Sie müssten recherchiert, fachlich geprüft und bei jeder Änderung eines Landes nachgezogen werden. Wer die Anwendung einsetzt, kennt die eigene Liste.
+- **Liste als Skript in `public/`** (etwa `stichworte.js`): Ein Update würde sie überschreiben, und ein Tippfehler könnte die Anwendung lahmlegen. Deshalb liegt sie als Datei in `data/`, wie Einheiten und Fahrzeugtypen.
+- Mehrere Listen zur Auswahl je Einsatz und Fahrzeugvorschläge je Stichwort.
 
 ## Technik
 
@@ -52,7 +58,7 @@ Hessen erlaubt örtliche Untergliederungen (F2 W, F2.1). Auch deshalb bleiben Vo
 ## Etappen
 
 - **A – Grundlage:** Datei, Route, Modul, alle Dialoge umgestellt. Sichtbar ändert sich noch nichts, außer dass „ABC 2“ in der Schnellwahl zu „G2“ wird.
-- **B – Verwaltung und Vorlagen:** Dialog, drei Vorlagen, Schnellwahl.
+- **B – Verwaltung:** Dialog für Stichworte und Schnellwahl.
 - **C – Abschluss:** Hilfen, Handbuch, technische Dokumentation, Demo, Release 0.17.
 
 A und B gehören zusammen in ein Release.
@@ -60,11 +66,6 @@ A und B gehören zusammen in ein Release.
 ## Prüfung
 
 - Rechte: Teilnehmende und Beobachtende können lesen, aber nicht schreiben; ungültige Listen werden abgelehnt.
-- Browser: Hessen laden, mit F2Y alarmieren, auf F3Y erhöhen, Rückschritt auf F2 wird abgelehnt, Neuladen behält alles, Debriefing zeigt F2Y und die Erhöhung.
+- Browser: hessische Stichworte eintragen, mit F2Y alarmieren, auf F3Y erhöhen, Rückschritt auf F2 wird abgelehnt, Neuladen behält alles, Debriefing zeigt F2Y und die Erhöhung.
 - Altes Szenario mit H3 unter hessischer Liste laden und alarmieren.
 - Ohne die neue Datei verhält sich alles wie in 0.16.
-
-## Offene Entscheidungen
-
-1. Eine Liste je Server (Vorschlag) oder mehrere Listen, aus denen man je Einsatz wählt?
-2. Genügen Rheinland-Pfalz, Hessen und Bayern als Vorlagen für 0.17?
