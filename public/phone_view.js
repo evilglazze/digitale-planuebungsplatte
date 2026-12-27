@@ -95,6 +95,12 @@
         body.phone-view #left-sidebar { overflow-y: auto; }
         body.phone-view #left-sidebar > * { flex: none; overflow: visible; max-height: none; }
         body.phone-view #left-sidebar button { min-width: 2.75rem; min-height: 2.75rem; }
+        /* Neues im Protokoll, wie der Punkt am Ebenenknopf */
+        .phone-news { flex: none; width: .9rem; height: .9rem; border: 2px solid #FFFFFF; border-radius: 50%; background: #22D3EE; animation: layers-news 1.4s ease-out infinite; }
+        #phone-nav button { position: relative; }
+        #phone-nav .phone-news { position: absolute; top: calc(50% - 1.55rem); left: calc(50% + .55rem); }
+        .phone-row .phone-news { margin-left: auto; margin-right: .4rem; }
+        @media (prefers-reduced-motion: reduce) { .phone-news { animation: none; } }
         .phone-log { padding: .4rem .2rem; }
         .phone-log button { display: none; }
         /* Querformat: eine Kopfzeile, Leiste rechts am Daumen */
@@ -185,6 +191,7 @@
         if (status) list.status = { ...status, icon: 'radio', title: 'Status', note: 'Fahrzeugstatus setzen' };
         if (reinforcement) list.reinforcement = { ...reinforcement, icon: 'radio-tower', title: 'Nachalarm', note: 'Weitere Kräfte anfordern', color: '#F59E0B' };
         list.log = { icon: 'clipboard-list', title: 'Lage & Protokoll', short: 'Lage', note: 'Einsatzdaten, Meldungen und Fahrzeuge', run: view('dispatch') };
+        list.log.news = logNews();
         list.symbols = { icon: 'shield', title: 'Zeichen aufstellen', short: 'Zeichen', note: 'Trupps, Führung, Wasser und Gefahren', run: view('symbols') };
         list.draw = { icon: 'pencil', title: 'Zeichnen und messen', note: 'Schläuche, Pfeile, Bereiche, Notizen', off: state.view3dActive ? 'Zeichnen und Messen gehen nur in der 2D-Ansicht.' : '', run: () => tablet.matches && body.classList.contains('phone-draw') ? stopDrawing() : startDrawing() };
         list.locate = { icon: 'crosshair', title: 'Zur Einsatzstelle', note: 'Karte wieder auf den Einsatz richten', off: missionActive() ? '' : 'Kein laufender Einsatz.', run: () => locateActiveMissionFromHud() };
@@ -227,7 +234,7 @@
     function observerActions() {
         return {
             watch: { icon: 'users', title: 'Teilnehmer', note: '', run: () => openSheet('Wen beobachten?', watchSheet) },
-            protocol: { icon: 'clipboard-list', title: 'Protokoll', note: '', run: () => openSheet('Einsatzprotokoll', () => ({ html: `<div class="phone-log">${byId('incident-log-list').innerHTML}</div>` })) },
+            protocol: { icon: 'clipboard-list', title: 'Protokoll', note: '', news: logNews(), run: () => openSheet('Einsatzprotokoll', () => ({ html: `<div class="phone-log">${byId('incident-log-list').innerHTML}</div>` })) },
             mission: { icon: 'siren', title: 'Einsatz', note: '', run: openMission }
         };
     }
@@ -256,9 +263,31 @@
     const navItems = list => tablet.matches && TABLET_NAV[role()] ? TABLET_NAV[role()].filter(key => list[key]) : (role() === 'observer' ? ['watch', 'protocol', 'mission'] : role() === 'trainer' ? ['symbols', 'log', 'people'] : ['report', 'order', 'status', 'symbols', 'log']).filter(key => list[key]).slice(0, 3);
     const missionActive = () => shown(byId('hud-active-mission-state'));
 
+    // ---- Neues im Einsatzprotokoll ----
+    // Punkt am Knopf, solange Meldungen, Aufträge oder Nachalarme von anderen ungelesen sind. Statuswechsel und bloße
+    // Bestätigungen zählen nicht, sonst leuchtete er ständig. Gilt nur für dieses Fenster und übersteht ein Neuladen.
+    const LOG_NEWS = ['status', 'alarmlevel', 'realarm', 'controlcenter', 'communication_report', 'ASSIGNMENT_CREATED', 'ASSIGNMENT_COMPLETED'];
+    const seenKey = `ffw_protokoll_gelesen_${NETWORK_SESSION_CODE || 'lokal'}`;
+    let seenLog = new Set();
+    try { seenLog = new Set(JSON.parse(sessionStorage.getItem(seenKey) || '[]')); } catch (_) {}
+    const logKey = entry => entry.id ? [entry.type, entry.id, entry.assignmentEvent].join('|') : [entry.type, entry.time, entry.text, entry.to].join('|');
+    const ownLog = entry => role() !== 'observer' && (entry.actor === currentActorName() || role() === 'trainer' && !!(entry.type === 'controlcenter' || entry.sourceKind || entry.sourceActor));
+    const unreadLog = () => state.incidentLog.filter(entry => LOG_NEWS.includes(entry.assignmentEvent || entry.type) && !ownLog(entry) && !seenLog.has(logKey(entry)));
+    const logOpen = () => role() === 'observer' ? shown(byId('phone-sheet')) && text('phone-sheet-title') === 'Einsatzprotokoll' : body.dataset.mobileView === 'dispatch' && !state.selectedTokenId;
+    function logNews() {
+        const unread = unreadLog();
+        if (unread.length && logOpen()) {
+            unread.forEach(entry => seenLog.add(logKey(entry)));
+            try { sessionStorage.setItem(seenKey, JSON.stringify([...seenLog])); } catch (_) {}
+            return false;
+        }
+        return unread.length > 0;
+    }
+    const newsDot = '<span class="phone-news" role="img" aria-label="Neue Einträge"></span>';
+
     // ---- Blatt von unten ----
     let sheetActions = [], sheetContent = null; // sheetContent liefert den Inhalt neu, solange das Blatt offen ist
-    const rows = items => ({ items, html: items.map((item, index) => `<button type="button" class="phone-row${item.off ? ' is-off' : ''}" data-row="${index}"><span${item.color && !item.off ? ` style="color:${item.color}"` : ''}>${icon(item.icon, 24)}</span><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.off || item.note)}</small></span></button>`).join('') });
+    const rows = items => ({ items, html: items.map((item, index) => `<button type="button" class="phone-row${item.off ? ' is-off' : ''}" data-row="${index}"><span${item.color && !item.off ? ` style="color:${item.color}"` : ''}>${icon(item.icon, 24)}</span><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.off || item.note)}</small></span>${item.news ? newsDot : ''}</button>`).join('') });
     const facts = list => list.filter(([, value]) => value).map(([name, value]) => `<div class="phone-fact"><small>${escapeHtml(name)}</small><span>${escapeHtml(value)}</span></div>`).join('');
     function fillSheet() {
         const { items = [], html = '' } = sheetContent();
@@ -393,7 +422,7 @@
                 + (tablet.matches ? `<span id="phone-weather">${icon('wind', 18)}${escapeHtml(text('wind-dir-label'))}${icon('cloud-sun', 18)}${escapeHtml(text('weather-label'))}</span>` : '') + icon('chevron-down', 20)
             : icon('arrow-left', 20) + lines('Zurück zur Karte', ''));
         const list = actions(), open = !tablet.matches ? [] : [{ symbols: 'symbols', dispatch: 'log' }[view], body.classList.contains('phone-draw') && 'draw', state.mapLocked && 'lock', state.fogStudentView && 'view'];
-        write(byId('phone-nav'), navItems(list).map(key => `<button type="button" data-nav="${key}" class="${[list[key].off && 'is-off', open.includes(key) && 'is-open'].filter(Boolean).join(' ')}">${icon(list[key].icon, 23)}${tablet.matches && NAV_LABELS[key] || list[key].short || list[key].title}</button>`).join('') + (Object.keys(list).length > 3 ? `<button type="button" data-nav="more">${icon('ellipsis', 23)}Mehr</button>` : ''));
+        write(byId('phone-nav'), navItems(list).map(key => `<button type="button" data-nav="${key}" class="${[list[key].off && 'is-off', open.includes(key) && 'is-open'].filter(Boolean).join(' ')}">${icon(list[key].icon, 23)}${tablet.matches && NAV_LABELS[key] || list[key].short || list[key].title}${list[key].news ? newsDot : ''}</button>`).join('') + (Object.keys(list).length > 3 ? `<button type="button" data-nav="more">${icon('ellipsis', 23)}Mehr${Object.keys(list).some(key => list[key].news && !navItems(list).includes(key)) ? newsDot : ''}</button>` : ''));
         const drawing = body.classList.contains('phone-draw') || state.pendingSymbolPlacement;
         write(byId('phone-stack'), stackMarkup() + (tablet.matches && kind !== 'observer' && !drawing ? `<button type="button" class="phone-button phone-undo" data-act="undo" aria-label="Rückgängig" title="Letzten eigenen Schritt rückgängig machen">${icon('undo-2', 22)}</button>` : ''));
         if (shown(byId('phone-sheet'))) fillSheet();

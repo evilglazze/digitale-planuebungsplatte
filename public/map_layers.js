@@ -195,6 +195,19 @@ function createMapLayer(id) {
         }).on('tileload', () => { errors = 0; }).on('tileerror', () => { if (++errors >= 3) notifyMapOutage(); });
     }
     const layer = L.maplibreGL({ style: MAP_STYLES[layerId], preserveDrawingBuffer: true, maxZoom: 24, attribution: MAP_ATTRIBUTION });
+    // Nach Zoom und Größenänderung gleicht maplibre-gl-leaflet 0.0.22 die Karte erst im nächsten Bild ab. Wird sie in diesem
+    // Augenblick ausgeblendet, griffe es ins Leere. Deshalb hier derselbe Ablauf, der eine entfernte Karte auslässt.
+    const zoomEnd = layer._zoomEnd;
+    layer._zoomEnd = function () { if (this._map) zoomEnd.call(this); };
+    layer._transitionEnd = function () {
+        L.Util.requestAnimFrame(() => {
+            const map = this._map, gl = this._glMap;
+            if (!map || !gl) return;
+            L.DomUtil.setTransform(gl._actualCanvas, map.latLngToContainerPoint(map.getBounds().getNorthWest()), 1);
+            gl.once('moveend', () => { if (this._glMap === gl) this._zoomEnd(); });
+            gl.jumpTo({ center: map.getCenter(), zoom: map.getZoom() - 1 });
+        });
+    };
     // Leaflet legt die MapLibre-Karte bei jedem Einblenden neu an.
     layer.on('add', () => {
         const gl = layer.getMaplibreMap();

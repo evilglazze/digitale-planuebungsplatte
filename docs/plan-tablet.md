@@ -1,6 +1,6 @@
 # Plan: Oberfläche auf dem Tablet im Querformat
 
-Stand: 27.12.2026. Status: freigegeben und umgesetzt (K-129 bis K-131), Test auf dem iPad steht aus. Gehört zu `docs/todo.md` (Bedienoberfläche auf allen Geräten).
+Stand: 27.12.2026. Status: freigegeben und umgesetzt (K-129 bis K-131), auf dem iPad angesehen und bestätigt. Gehört zu `docs/todo.md` (Bedienoberfläche auf allen Geräten).
 
 ## Ausgangslage
 
@@ -26,6 +26,8 @@ Zwischenweg: Aufbau wie auf dem Smartphone quer, aber mit mehr Knöpfen und Seit
 - Unter „Mehr“ kommen für die Übungsleitung dazu: Ortssuche, Teilnehmer beobachten, Kartenausschnitt übertragen, Lagebild, Präsentation. Auf dem Tablet darf keine Funktion fehlen.
 
 Gilt für Touchgeräte quer von 1024 bis 1399 Punkten Breite (alle iPads). Notebook, Beamer und Tablet hochkant bleiben unverändert. Technisch eine Erweiterung von `public/phone_view.js`, ohne Änderungen an Server, Rechten oder Datenformaten.
+
+- Nachtrag nach dem Test auf dem iPad („Sieht gut aus“): Punkt am Knopf „Lage“ für neue Protokolleinträge anderer, auch auf dem Smartphone (K-132). Am Desktop ist das Protokoll zu sehen, dort nicht nötig.
 
 ## Prüfung
 
