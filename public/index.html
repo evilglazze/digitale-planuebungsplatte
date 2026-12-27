@@ -9230,11 +9230,10 @@
                 state.incidentLog.push({ type: 'alarmlevel', time, actor: currentActorName(), from: currentLevel || '–', to: targetLevel });
                 state.dispatch.keyword = window.planAlarmKeywords.raise(state.dispatch.keyword, targetLevel);
                 updateDispatchHudBanner();
-                broadcastLiveSync('DISPATCH_UPDATED', { dispatch: state.dispatch });
             }
             renderIncidentLog();
             closeStatusReportModal();
-            const reportEntries=state.incidentLog.filter(e=>e.time===time&&(e.type==='status'||e.type==='alarmlevel'));broadcastLiveSync('STATUS_REPORT_ADDED',{incidentLog:reportEntries});
+            const reportEntries=state.incidentLog.filter(e=>e.time===time&&(e.type==='status'||e.type==='alarmlevel'));broadcastLiveSync('STATUS_REPORT_ADDED',{incidentLog:reportEntries,...(targetLevel?{keyword:state.dispatch.keyword}:{})});
             showToast(targetLevel ? 'Lagemeldung / Alarmstufenerhöhung dokumentiert.' : 'Lagemeldung an Leitstelle dokumentiert.', 'success');
         }
 
@@ -9677,6 +9676,11 @@
                     if (Array.isArray(msg.payload?.incidentLog)) {
                         state.incidentLog = msg.payload.incidentLog;
                         renderIncidentLog();
+                    }
+                    if (typeof msg.payload?.keyword === 'string') {
+                        state.dispatch.keyword = msg.payload.keyword;
+                        document.getElementById('inp-dispatch-keyword').value = state.dispatch.keyword;
+                        updateDispatchHudBanner();
                     }
                     showToast(`Neue Lagemeldung von ${msg.senderName || 'Teilnehmer'} dokumentiert.`, 'info');
                 } else if (msg.type === 'REALARM_REQUESTED' && !state.isStudentWindow) {

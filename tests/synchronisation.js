@@ -283,6 +283,11 @@ async function hauptprogramm() {
     const lageLog = lage?.packet?.payload?.incidentLog || [];
     pruefung('S-02', 'AT-07.07', 'Funkmeldung der Übungsleitung kommt bei Teilnehmern mit vollständigem Protokoll an', lageLog.some(e => e.text === 'Erste Lagemeldung') && lageLog.some(e => e.text === 'Funkmeldung erfasst') && lageLog.some(e => e.type === 'alarm_ack'), `${lageLog.length} Einträge empfangen`);
 
+    // S-62 Alarmstufenerhöhung: neues Stichwort gilt für alle, aber nur zusammen mit dem passenden Protokolleintrag
+    const erhoehen = async (time, eintrag, keyword) => { const abUl = ul.nachrichten.length, abTn = tn.fza.nachrichten.length; tn.el.paket('STATUS_REPORT_ADDED', { incidentLog: [{ time, actor: 'Sync-EL', ...eintrag }], keyword }); return [await ul.sync('STATUS_REPORT_ADDED', abUl), await tn.fza.sync('STATUS_REPORT_ADDED', abTn)].map(p => p?.packet ? p.packet.payload.keyword ?? '-' : 'nichts').join(); };
+    const stichworte = [await erhoehen('10:05:10', { type: 'status', text: 'Ohne Erhöhung' }, 'B4 – Gefälscht'), await erhoehen('10:05:20', { type: 'alarmlevel', from: 'B3', to: 'B4' }, 'H1 – Gefälscht'), await erhoehen('10:05:30', { type: 'alarmlevel', from: 'B3', to: 'B4' }, 'B4 – Sync-Prüfung')];
+    pruefung('S-62', 'AT-07.07', 'Alarmstufenerhöhung eines Teilnehmers bringt das neue Stichwort zu allen, unpassende Stichworte verwirft der Server', stichworte.join('|') === '-,-|-,-|B4 – Sync-Prüfung,B4 – Sync-Prüfung', stichworte.join(' | '));
+
     // S-03 Nachalarm erscheint in den Protokollen aller Teilnehmer
     ab = tn.fza.nachrichten.length;
     tn.el.paket('REALARM_REQUESTED', { vehicleIds: ['s_v3'], unitIds: [], units: {}, seconds: 60, endsAt: Date.now() + 60000, incidentLog: [{ type: 'realarm', time: '10:06:00', actor: 'Sync-EL', vehicleIds: ['s_v3'], unitIds: [], units: {} }] });

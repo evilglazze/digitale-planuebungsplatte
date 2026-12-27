@@ -48,7 +48,7 @@ Im Einsatzdialog steht die Alarmstufe über dem Alarmstichwort. Wer eine Stufe w
 
 ## Prüfung
 
-Automatisch: U-14, U-15 (Rechte), K-140 bis K-142 (Browser).
+Automatisch: U-14, U-15 (Rechte), K-140 bis K-143 (Browser).
 
 - Rechte: Teilnehmende und Beobachtende können lesen, aber nicht schreiben; ungültige Listen werden abgelehnt.
 - Browser: hessische Stichworte eintragen, mit F2Y alarmieren, auf F3Y erhöhen, Rückschritt auf F2 wird abgelehnt, Neuladen behält alles, Debriefing zeigt F2Y und die Erhöhung.

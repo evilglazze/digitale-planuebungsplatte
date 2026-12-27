@@ -1556,9 +1556,12 @@ wss.on('connection', (ws, req) => {
       }
     }
     if(packet.type==='STATUS_REPORT_ADDED'){
-      const incoming=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog:[],allowedTypes=new Set(['status','alarmlevel','realarm']);
+      const incoming=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog:[],allowedTypes=new Set(['status','alarmlevel','realarm']);let raisedTo='';
       const known=new Set((session.incidentLog||[]).map(e=>`${e.type}|${e.time}|${e.actor||''}|${e.text||''}|${e.to||''}`));
-      for(const raw of incoming){if(!raw||!allowedTypes.has(raw.type))continue;const entry={...raw,actor:ws.meta.role==='student'?ws.meta.username:String(raw.actor||'Übungsleitung')};const key=`${entry.type}|${entry.time}|${entry.actor}|${entry.text||''}|${entry.to||''}`;if(!known.has(key)){session.incidentLog.push(entry);known.add(key)}}
+      for(const raw of incoming){if(!raw||!allowedTypes.has(raw.type))continue;const entry={...raw,actor:ws.meta.role==='student'?ws.meta.username:String(raw.actor||'Übungsleitung')};const key=`${entry.type}|${entry.time}|${entry.actor}|${entry.text||''}|${entry.to||''}`;if(!known.has(key)){session.incidentLog.push(entry);known.add(key);if(entry.type==='alarmlevel')raisedTo=String(entry.to||'').trim()}}
+      // Erhöht eine Führungskraft die Alarmstufe, gilt das neue Einsatzstichwort für alle, auch nach einem Neuladen.
+      const {keyword:raisedKeyword,...report}=packet.payload||{};packet.payload=report;
+      if(ws.meta.role==='student'&&raisedTo&&typeof raisedKeyword==='string'&&raisedKeyword.length<=200&&(raisedKeyword===raisedTo||raisedKeyword.startsWith(`${raisedTo} – `))){packet.payload.keyword=raisedKeyword;session.dispatchState={...(session.dispatchState||session.lastSnapshot?.payload?.dispatch||{}),keyword:raisedKeyword};}
       packet.payload={...(packet.payload||{}),incidentLog:[...session.incidentLog]};if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
     } else if (ws.meta.role === 'trainer') {
       // Übrige Pakete der Übungsleitung wurden oben bereits übernommen.
