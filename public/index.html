@@ -6,6 +6,7 @@
     <title>Digitale Planübungsplatte</title>
     
     <!-- Tailwind CSS -->
+    <script src="tour_uebung.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Google Fonts: Inter & JetBrains Mono -->
@@ -883,6 +884,8 @@
         body.observer-mode #wind-widget { pointer-events: none !important; cursor: default !important; }
         /* Ebenen gelten nur im eigenen Fenster, deshalb auch für Beobachtende bedienbar. */
         body.observer-mode #map-layer-control button, body.observer-mode #map-layer-control input { pointer-events: auto !important; }
+        body.observer-mode #header-student-help-menu { display: block; }
+        body.observer-mode #header-student-help-menu button { pointer-events: auto !important; }
         #btn-map-layers { display: flex; align-items: center; gap: .4rem; min-height: 2.25rem; padding: .4rem .75rem; border: 1px solid rgba(6,182,212,.6); border-radius: .75rem; background: rgba(2,6,23,.92); color: #E2E8F0; font-size: .75rem; font-weight: 700; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
         /* Neues von anderen in einer ausgeblendeten Ebene */
         .layers-news::after { content: ''; width: .7rem; height: .7rem; flex: none; border: 2px solid #FFFFFF; border-radius: 50%; background: #22D3EE; animation: layers-news 1.4s ease-out infinite; }
@@ -1364,6 +1367,10 @@
 <i class="w-3.5 h-3.5" data-lucide="book-open"></i>
 <span>Handbuch</span>
 </button>
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-cyan-500/60 text-cyan-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn" id="btn-tour-student" title="Zeigt nacheinander die wichtigsten Stellen der Anwendung" type="button">
+<i class="w-3.5 h-3.5" data-lucide="signpost"></i>
+<span>Rundgang</span>
+</button>
                     </div>
                 </div>
                 </div>
@@ -1426,6 +1433,10 @@
                     <button class="trainer-only bg-slate-800 hover:bg-slate-700 border border-amber-500/60 text-amber-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn ui-btn-secondary" id="btn-manual-trainer" title="Benutzerhandbuch als PDF in einem neuen Browsertab öffnen" type="button">
 <i class="w-3.5 h-3.5" data-lucide="book-open"></i>
 <span>Handbuch</span>
+</button>
+                    <button class="trainer-only bg-slate-800 hover:bg-slate-700 border border-cyan-500/60 text-cyan-200 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ui-btn" id="btn-tour-trainer" title="Zeigt nacheinander die wichtigsten Stellen der Anwendung" type="button">
+<i class="w-3.5 h-3.5" data-lucide="signpost"></i>
+<span>Rundgang</span>
 </button>
                     </div>
                 </div>
@@ -8811,7 +8822,7 @@
                 if (state.isStudentWindow && networkJoined) broadcastLiveSync('STUDENT_HELLO', {});
             }
             document.querySelectorAll('button, input, select, textarea').forEach(element => {
-                if (element.closest('#map-layer-control, #phone-top, #phone-mission, #phone-nav, #phone-sheet')) return; // wirkt nur auf die eigene Anzeige
+                if (element.closest('#map-layer-control, #header-student-help-menu, #plan-tour, #phone-top, #phone-mission, #phone-nav, #phone-sheet')) return; // wirkt nur auf die eigene Anzeige
                 if (active && element.id !== 'observer-participant-select') {
                     if (!element.disabled) element.dataset.observerForcedDisabled = 'true';
                     element.disabled = true;
@@ -10562,5 +10573,6 @@
     <script src="debriefing.js"></script>
     <script src="dialogs.js"></script>
     <script src="phone_view.js"></script>
+    <script src="tour.js"></script>
 </body>
 </html>

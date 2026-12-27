@@ -1684,6 +1684,113 @@ async function tabletQuer(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 
+// Rundgang durch eine laufende Netzwerkübung in allen Rollen und Größen (public/tour.js).
+async function rundgang(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [], schritte: {} };
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext(optionen)).newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`Rundgang: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && window.planTour, null, { timeout: 30000 }); await pause(400); return seite;
+  };
+  const GROSS = { viewport: { width: 1280, height: 800 } }, TABLET = { viewport: { width: 1194, height: 749 }, hasTouch: true }, TELEFON = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true };
+  const ul = await fenster('trainer', '', GROSS), tn = await fenster('student', '&username=Alex', GROSS), bo = await fenster('observer', '&username=Zuschauer', GROSS);
+  // Geht alle Schritte durch: Stelle vorhanden, Karte ganz im Fenster und nicht auf der Stelle. Kein Paket geht hinaus, nichts wird geöffnet.
+  const gehe = async (s, name) => {
+    await s.evaluate(() => { window.__pakete = []; window.__senden ||= broadcastLiveSync; broadcastLiveSync = (art, ...r) => { window.__pakete.push(art); return window.__senden(art, ...r); }; window.__vorher = JSON.stringify([document.body.dataset.mobileView, document.body.className.replace(/\s*phone-typing/, ''), state.tokens.length]); planTour.start(); });
+    const titel = [];
+    for (let i = 0; i < 20; i++) {
+      await pause(300);
+      // Rahmen und Karte gleiten an ihre Stelle, erst danach messen
+      await s.waitForFunction(() => { const lage = JSON.stringify([...document.querySelectorAll('#plan-tour .tour-frame, #plan-tour .tour-card')].map(e => e.getBoundingClientRect())), gleich = lage === window.__lage; window.__lage = lage; return gleich; }, null, { polling: 120, timeout: 8000 });
+      const l = await s.evaluate(() => { const d = document.getElementById('plan-tour'); if (!d) return null; const k = d.querySelector('.tour-card').getBoundingClientRect(), f = d.querySelector('.tour-frame'), r = f.getBoundingClientRect(); return { karte: [k.left, k.top, k.right, k.bottom].map(Math.round), rahmen: [r.left, r.top, r.right, r.bottom].map(Math.round), titel: d.querySelector('h2').textContent, zahl: d.querySelector('small').textContent, stelle: !f.hidden, drin: k.left >= 0 && k.top >= 0 && k.right <= innerWidth && k.bottom <= innerHeight, frei: r.width * r.height > innerWidth * innerHeight / 4 || k.left >= r.right || k.right <= r.left || k.top >= r.bottom || k.bottom <= r.top }; });
+      if (!l) break;
+      titel.push(l.titel); if (!l.stelle || !l.drin || !l.frei) erg.maengel.push(`${name}: ${JSON.stringify(l)}`);
+      if (bild) await s.screenshot({ path: `${bild}/tour_${name}_${String(i + 1).padStart(2, '0')}.png` });
+      await s.locator('#plan-tour [data-tour="next"]').click();
+    }
+    const nach = await s.evaluate(() => [!document.getElementById('plan-tour'), JSON.stringify([document.body.dataset.mobileView, document.body.className.replace(/\s*phone-typing/, ''), state.tokens.length]) === window.__vorher, window.__pakete.filter(art => !/STATE|HELLO|CAMERA/.test(art)).join()]);
+    if (!nach[0] || !nach[1] || nach[2]) erg.maengel.push(`${name} danach: ${JSON.stringify(nach)}`);
+    erg.schritte[name] = titel.join();
+  };
+  const groesse = async (s, g) => { await s.setViewportSize(g.viewport); await pause(500); };
+  // Nicht von selbst gestartet; vor dem Alarm ohne Status, Meldung und Auftrag
+  erg.vonSelbst = await Promise.all([ul, tn, bo].map(s => s.evaluate(() => !!document.querySelector('#plan-tour, #plan-practice'))));
+  await tn.locator('#header-student-help-menu > button').click(); await tn.locator('#btn-tour-student').click(); await pause(300); erg.ausHilfe = await tn.evaluate(() => !!document.getElementById('plan-tour'));
+  await tn.keyboard.press('ArrowRight'); await pause(200); erg.tasten = [await tn.locator('#plan-tour small').textContent()]; await tn.keyboard.press('Escape'); erg.tasten.push(await tn.waitForFunction(() => !document.getElementById('plan-tour'), null, { timeout: 5000 }).then(() => true, () => false));
+  await bo.locator('#header-student-help-menu > button').click(); await bo.locator('#btn-tour-student').click(); await pause(300); erg.beobachtung = await bo.evaluate(() => { const da = !!document.getElementById('plan-tour'); planTour.stop(); return da; });
+  await gehe(tn, 'tn_vorher');
+  // Der Alarm beendet einen laufenden Rundgang sofort
+  await tn.evaluate(() => planTour.start()); await pause(300);
+  await ul.evaluate(() => { state.dispatch = canonicalDispatch({ keyword: 'B3 – Rundgang', address: 'Hier 1', units: {}, unitIds: [], vehicleIds: [], isRealAlarm: true }); updateDispatchHudBanner(); startScenarioTimer(true); broadcastLiveSync('ALARM_RECEIVED', { dispatch: state.dispatch, notes: '', timerStartedAt: Date.now(), timerSpeed: 1, initialImages: [], camera: currentAlarmCameraSnapshot() }); });
+  await tn.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 8000 }); await pause(100);
+  erg.alarm = await tn.evaluate(() => [!document.getElementById('plan-tour'), document.getElementById('btn-confirm-student-alarm').contains(document.elementFromPoint(...(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('btn-confirm-student-alarm').getBoundingClientRect())))]);
+  await tn.evaluate(() => planTour.start()); erg.beiDialog = await tn.evaluate(() => !document.getElementById('plan-tour')); await tn.locator('#btn-confirm-student-alarm').click(); await pause(300);
+  await Promise.all([gehe(ul, 'ul_gross'), gehe(tn, 'tn_gross'), gehe(bo, 'bo_gross')]);
+  // Eingeklappte Leisten bleiben eingeklappt, der Schritt zeigt dann den Griff
+  await ul.locator('#btn-panel-left').click(); await ul.locator('#btn-panel-right').click(); await pause(400); await gehe(ul, 'ul_schmal');
+  await Promise.all([ul, tn, bo].map(s => s.context().close()));
+  const [t1, t2, t3] = await Promise.all([fenster('trainer', '', TABLET), fenster('student', '&username=Alex', TABLET), fenster('observer', '&username=Zuschauer', TABLET)]);
+  for (const s of [t2]) if (await s.locator('#btn-confirm-student-alarm').isVisible()) await s.locator('#btn-confirm-student-alarm').tap();
+  await Promise.all([gehe(t1, 'ul_tablet'), gehe(t2, 'tn_tablet'), gehe(t3, 'bo_tablet')]);
+  // Drehen während des Rundgangs: gleicher oder nächster Schritt an neuer Stelle
+  await t1.evaluate(() => planTour.start()); await pause(300); await t1.locator('#plan-tour [data-tour="next"]').click(); await pause(200); await t1.setViewportSize({ width: 749, height: 1194 }); await pause(900);
+  erg.gedreht = await t1.evaluate(() => { const d = document.getElementById('plan-tour'); return [!!d, d && !d.querySelector('.tour-frame').hidden]; });
+  await Promise.all([t1, t2, t3].map(s => s.context().close()));
+  const [p1, p2, p3] = await Promise.all([fenster('trainer', '', TELEFON), fenster('student', '&username=Alex', TELEFON), fenster('observer', '&username=Zuschauer', TELEFON)]);
+  if (await p2.locator('#btn-confirm-student-alarm').isVisible()) await p2.locator('#btn-confirm-student-alarm').tap();
+  // Aufruf auf dem Smartphone: „?“ oben, bei der Übungsleitung unter „Mehr“
+  await p2.locator('#phone-help').tap(); await p2.locator('#phone-sheet .phone-row', { hasText: 'Rundgang' }).tap(); await pause(300); erg.ausBlatt = await p2.evaluate(() => { const da = !!document.getElementById('plan-tour'); planTour.stop(); return da; }); await pause(200);
+  await Promise.all([gehe(p1, 'ul_telefon'), gehe(p2, 'tn_telefon'), gehe(p3, 'bo_telefon')]);
+  await Promise.all([p1, p2, p3].map(s => s.context().close()));
+  return erg;
+}
+
+// Einweisung zum Mitmachen (public/tour_uebung.js): löst jede Aufgabe wie ein Mensch über den gelben Rahmen.
+async function einweisung(browser, basis, fehlerImBrowser, bild) {
+  const GROSS = { viewport: { width: 1280, height: 800 } }, TABLET = { viewport: { width: 1194, height: 749 }, hasTouch: true }, TELEFON = { viewport: { width: 402, height: 714 }, hasTouch: true, isMobile: true };
+  const lauf = async (name, rolle, optionen, ueberspringen) => {
+    const kontext = await browser.newContext(optionen), seite = await kontext.newPage(), erg = { titel: [], anfragen: [], sockel: 0, verdeckt: [] }, touch = !!optionen.hasTouch, { width, height } = optionen.viewport;
+    seite.on('pageerror', e => fehlerImBrowser.push(`Einweisung ${name}: ${e.message}`)); seite.on('websocket', () => erg.sockel++);
+    seite.on('request', r => { const u = new URL(r.url()); if (u.origin === basis && u.pathname.startsWith('/api/')) erg.anfragen.push(`${r.method()} ${u.pathname}`); });
+    // Aufruf über die Startseite; vorhandene Daten dieses Browsers bleiben unberührt
+    await seite.goto(basis + '/start.html'); await seite.evaluate(() => localStorage.setItem('ffw_probe', 'eigene Daten'));
+    const speicher = () => seite.evaluate(() => JSON.stringify(Object.entries(localStorage).sort())); erg.anfragen.length = 0; const vorher = await speicher();
+    erg.trainerLink = await seite.locator('#learnTrainer').isVisible();
+    await seite.locator(rolle === 'trainer' ? '#learnTrainer' : 'a.learn:not(#learnTrainer)').click(); await seite.waitForSelector('#plan-practice .tour-card', { timeout: 25000 });
+    const tipp = (x, y) => touch ? seite.touchscreen.tap(x, y) : seite.mouse.click(x, y), ziehe = async (a, b) => { await seite.mouse.move(...a); await seite.mouse.down(); await seite.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 }); await seite.mouse.move(...b, { steps: 6 }); await seite.mouse.up(); };
+    for (const ende = Date.now() + 100000; Date.now() < ende;) {
+      await pause(700);
+      await seite.waitForFunction(() => { const lage = JSON.stringify([...document.querySelectorAll('#plan-practice .tour-frame, #plan-practice .tour-card')].map(e => e.getBoundingClientRect())), gleich = lage === window.__lage; window.__lage = lage; return gleich; }, null, { polling: 120, timeout: 8000 });
+      const l = await seite.evaluate(() => { const p = document.getElementById('plan-practice'), k = p.querySelector('.tour-card').getBoundingClientRect(), f = p.querySelector('.tour-frame'), r = f.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = document.elementFromPoint(x, y); return { titel: p.querySelector('h2').textContent, text: p.querySelector('.tour-text').innerText, fertig: !p.querySelector('.tour-done').hidden, rahmen: !f.hidden, dialog: [...document.querySelectorAll('.fixed.inset-0')].some(d => d.getClientRects().length), x, y, art: e?.tagName, id: e?.id, palette: !!e?.closest('#symbols-grid'), einheiten: !!e?.closest('#nm-units-grid'), verdeckt: !f.hidden && !!e?.closest('.tour-card'), drin: k.left >= 0 && k.top >= 0 && k.right <= innerWidth + 1 && k.bottom <= innerHeight + 1 }; });
+      if (erg.titel.at(-1) !== l.titel) erg.titel.push(l.titel);
+      // Während ein Dialog aufgeht oder der Inhalt rollt, zählt erst der zweite Befund
+      if (l.verdeckt || !l.drin) { const befund = `${l.titel}: ${l.text}`; if (erg.zuletzt === befund) erg.verdeckt.push(befund); else { erg.zuletzt = befund; continue; } } else erg.zuletzt = '';
+      if (l.titel === 'Das war’s') break; if (l.fertig) continue;
+      // Nach dem Überspringen steht kein Dialog mehr im Weg, und die letzte Aufgabe bleibt lösbar
+      if (ueberspringen && !l.rahmen && l.dialog) erg.verdeckt.push(`${l.titel}: offener Dialog`);
+      if (ueberspringen && !/Auftrag erledigt|Einsatz beenden/.test(l.titel) || /Willkommen|Meldung lesen/.test(l.titel)) { await seite.locator('#plan-practice [data-tour="next"]').click(); continue; }
+      if (l.titel === 'Karte bewegen') { await pause(600); await ziehe([width / 2, height * .45], [width / 2 + 90, height * .55]); }
+      else if (l.titel === 'Fahrzeug bewegen') await ziehe([l.x, l.y - 6], [l.x + 60, l.y + 34]);
+      else if (/Und jetzt auf die Karte/.test(l.text)) await tipp(width * .45, height * (width < 600 ? .35 : .5));
+      else if (/vom Hydranten/.test(l.text)) await ziehe(...await seite.evaluate(() => ['ein_hydrant', 'ein_hlf'].map(uid => { const r = document.querySelector(`#tokens-layer [data-uid=${uid}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 3]; })));
+      else if (!l.rahmen || l.verdeckt) continue;
+      else if (l.art === 'TEXTAREA' || l.art === 'INPUT' && l.id !== '') { await tipp(l.x, l.y); await seite.keyboard.type('Wohnungsbrand'); }
+      else if (l.art === 'SELECT') await seite.selectOption('#' + l.id, { label: 'B3' });
+      else if (l.einheiten) await seite.locator('#nm-units-grid input[type=checkbox]').first().click();
+      else if (l.palette && !touch) await seite.locator('#symbols-grid > div').first().click();
+      else await tipp(l.x, l.y);
+    }
+    if (bild) await seite.screenshot({ path: `${bild}/einweisung_${name}.png` });
+    const anfragen = [...new Set(erg.anfragen)].sort().join();
+    await seite.locator('#plan-practice [data-tour="next"]').click(); await seite.waitForURL(/start\.html/, { timeout: 8000 }).catch(() => {}); erg.zurueck = /start\.html/.test(seite.url()); erg.unberuehrt = await speicher() === vorher;
+    await kontext.close(); return { ...erg, anfragen };
+  };
+  const alle = {}, reihe = async liste => { for (const [name, ...rest] of liste) alle[name] = await lauf(name, ...rest).catch(e => ({ abbruch: e.message.split('\n')[0], titel: [] })); };
+  await Promise.all([reihe([['tn_gross', 'student', GROSS], ['tn_telefon', 'student', TELEFON], ['tn_weiter', 'student', TELEFON, true]]), reihe([['ul_gross', 'trainer', GROSS], ['ul_tablet', 'trainer', TABLET], ['ul_weiter', 'trainer', GROSS, true]])]);
+  return alle;
+}
+
 async function hauptprogramm() {
   const { chromium } = playwrightLaden();
   console.log('Browserprüfung Karte und Platzierung\nServer wird in einer temporären Kopie gestartet …\n');
@@ -2184,7 +2291,7 @@ async function hauptprogramm() {
     pruefung('K-79', 'Fahrzeuge haben keinen Größenregler und eine einheitliche Größe, andere Zeichen lassen sich weiter vergrößern', !u.abbruch && !u.groesse.dlk && !u.groesse.boot && u.groesse.trupp && u.groesse.dlkFaktor === 1 && Math.abs(u.groesse.truppFaktor - 1.5) < 0.01 && u.groesse.gespeichert === 1.8, u.abbruch || u.groesse);
     pruefung('K-81', 'Zoomknöpfe sind in 2D und 3D frei erreichbar, Zoomanzeige und Hervorhebung passen zur Ansicht', !u.abbruch && u.bedienung.every(b => b.frei.length >= 2 && b.frei.every(Boolean)) && u.bedienung.map(b => b.aktiv).join() === '2d,3d,3d,2d' && u.bedienung.map(b => /^Zoom ([\d,]+) /.exec(b.anzeige)?.[1]).join('|') === '20|20|19|19', u.abbruch || u.bedienung);
     const o = await oberflaechenPruefung, passt = f => f.karte && f.leinwand && f.zeichen;
-    pruefung('K-82', 'Kopfbereich bleibt ab 1280 Bildpunkten zweizeilig, alle Einträge der Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.every(h => h <= 100) && o.menues.map(m => m.length).join() === '2,3,2,2,3,2' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
+    pruefung('K-82', 'Kopfbereich bleibt ab 1280 Bildpunkten zweizeilig, alle Einträge der Menüs „Szenario“, „Verwaltung“ und „Hilfe“ sind erreichbar', !o.abbruch && o.kopf.every(h => h <= 100) && o.menues.map(m => m.length).join() === '2,3,3,2,3,3' && o.menues.flat().every(Boolean) && o.offen === 1 && o.zu === 0 && o.netzZu && o.netzImFenster && o.dialog, o.abbruch || { kopf: o.kopf, menues: o.menues, offen: o.offen, zu: o.zu, netzZu: o.netzZu, netzImFenster: o.netzImFenster, dialog: o.dialog });
     pruefung('K-83', 'Seitenleisten lassen sich einklappen, die Karte nutzt die Fläche; der Zustand übersteht das Neuladen und gilt nicht unter 1024 Bildpunkten', !o.abbruch && [...o.leisten, o.tnVorher, o.tnNachher, o.neuGeladen].every(passt) && o.leisten[1].breite - o.leisten[0].breite > 500 && o.leisten[1].streifen === 2 && o.neuGeladen.breite === o.leisten[1].breite && o.leisten[2].breite === o.leisten[0].breite && o.tnNachher.breite - o.tnVorher.breite > 500 && o.schmal.streifen === 0 && o.beobachter.streifen === 0, o);
     pruefung('K-84', 'Antippen eines Zeichens zeigt bei eingeklappter Leiste die Eigenschaften, ohne die Karte zu verschieben; beim Ziehen bleibt sie zu', !o.abbruch && !o.gezogen.inspektor && o.angetippt.inspektor && o.ruhig && o.angetippt.breite === o.gezogen.breite && !o.abgewaehlt.inspektor, o.abbruch || { gezogen: o.gezogen, angetippt: o.angetippt, ruhig: o.ruhig, abgewaehlt: o.abgewaehlt });
     pruefung('K-85', 'Einsatzleiste und 2D/3D-Umschalter überdecken sich nicht, der Steuerungshinweis in 3D verschwindet von selbst', !o.abbruch && o.frei.length === 6 && o.frei.every(Boolean) && o.hinweis.join() === 'true,false', o.abbruch || { frei: o.frei, hinweis: o.hinweis });
@@ -2244,6 +2351,11 @@ async function hauptprogramm() {
     pruefung('K-129', 'Tablet quer (1024, 1194 und 1366 Punkte), alle Rollen: Nichts ragt hinaus, wird verdeckt oder ist zu klein; mindestens 70 % des Fensters sind freie Karte', !tq.abbruch && tq.maengel.length === 0 && tq.frei.every(f => f >= 70) && tq.leisten.bo === 'Teilnehmer,Protokoll,Einsatz' && tq.leisten.ul.startsWith('Neuer Einsatz,Zeichen,Zeichnen,Lage,Teilnehmer,Wetter,Sicht') && tq.leisten.eh.startsWith('Melden,Auftrag,Status,Zeichen,Zeichnen,Lage'), tq.abbruch || tq);
     pruefung('K-130', 'Tablet quer: Zeichenauswahl, Eigenschaften und Lage öffnen und schließen neben der Karte; Aufstellen, Hineinziehen, Zeichnen, Messen und Rückgängig gehen', !tq.abbruch && tq.zeichen.join() === 'true,true,symbols,true,true,symbols,1,true,true,symbols,2' && tq.lage.join() === 'true/true,true/false,false/false' && tq.zeichnen.join() === '1,measure,select/0,0', tq.abbruch || tq);
     pruefung('K-131', 'Tablet quer: „Mehr“ passt ohne Rollen und enthält alles Übrige; Ortssuche, Fixieren, Präsentation und Dialoge gehen; hochkant, mit Maus und auf großen Bildschirmen gilt die bisherige Ansicht', !tq.abbruch && tq.mehrPasst && ['Ort suchen', 'Szenario', 'Teilnehmer beobachten', 'Kartenausschnitt übertragen', 'Lagebild speichern', 'Präsentation', 'Debriefings', 'Verwaltung', 'Hilfe', 'Einsatz beenden'].every(t => tq.mehr.includes(t)) && tq.suche && tq.fixiert.join() === 'true,true,false' && tq.praesentation.join() === 'false,false,board,true,true,board' && tq.meldung && tq.einsatz && tq.drehen.join() === 'false/false,true,true/true,true,false/false,true' && tq.maus === 'false,false,board', tq.abbruch || tq);
+    const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
+    pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 13 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
+    const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };
+    pruefung('K-134', 'Einweisung zum Mitmachen: von der Startseite aus sind alle Aufgaben mit Maus und Finger lösbar (Teilnehmende auch auf dem Smartphone) und lassen sich überspringen; die Karte verdeckt nie die gefragte Stelle', !ew.abbruch && ['tn_gross', 'tn_telefon', 'tn_weiter'].every(n => einw(n, 10)) && ['ul_gross', 'ul_tablet', 'ul_weiter'].every(n => einw(n, 10)) && ew.tn_telefon.trainerLink === false && ew.ul_tablet.trainerLink === true, ew.abbruch || ew);
+    pruefung('K-135', 'Einweisung: liest vom Server nur die beiden Kataloge, verbindet sich nicht und lässt die gespeicherten Daten des Browsers unberührt', !ew.abbruch && Object.values(ew).every(l => l.anfragen === 'GET /api/tactical-symbol-types,GET /api/vehicle-types' && l.sockel === 0 && l.unberuehrt), ew.abbruch || Object.entries(ew).map(([n, l]) => [n, l.anfragen, l.sockel, l.unberuehrt]));
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);
@@ -2253,7 +2365,7 @@ async function hauptprogramm() {
     pruefung('K-87', 'Ungespeicherte Eingaben werden erst nach Rückfrage verworfen, die Alarmierung bleibt bestätigungspflichtig', !dl.abbruch && dl.rueckfrage.length === 9 && dl.rueckfrage.every(Boolean) && dl.alarm.join() === 'true,0', dl.abbruch || { rueckfrage: dl.rueckfrage, alarm: dl.alarm });
     const [f1, f2, f3] = ['cancel,load,save,next', 'cancel,page2-back,page2-save,page2-next', 'cancel,review-back,review-save,review-alarm'];
     pruefung('K-89', 'Einsatzdialog: In allen drei Schritten stehen die Knöpfe in der Fußzeile, „Zurück“ geht einen Schritt zurück', !dl.abbruch && dl.fuss.join('|') === [f1, f2, f3, f2, f1].join('|'), dl.abbruch || dl.fuss);
-    pruefung('K-88', 'Werkzeug „Bereich“ wählt die Bereichsart, „Alle Zeichnungen löschen“ fragt nach, Werkzeugleiste ist vollständig sichtbar und per Finger bedienbar', !dl.abbruch && dl.bereich === 'cordon,true,true' && dl.gezeichnet === 'cordon' && dl.geloescht.join() === '1,0' && dl.leisteTn.ganz && dl.leisteTn.kleinste >= 36 && dl.leisteUl.every(l => l.ganz && l.kleinste >= 28) && dl.leisteUl[1].hoehe < 50 && dl.hilfe === 2, dl.abbruch || dl);
+    pruefung('K-88', 'Werkzeug „Bereich“ wählt die Bereichsart, „Alle Zeichnungen löschen“ fragt nach, Werkzeugleiste ist vollständig sichtbar und per Finger bedienbar', !dl.abbruch && dl.bereich === 'cordon,true,true' && dl.gezeichnet === 'cordon' && dl.geloescht.join() === '1,0' && dl.leisteTn.ganz && dl.leisteTn.kleinste >= 36 && dl.leisteUl.every(l => l.ganz && l.kleinste >= 28) && dl.leisteUl[1].hoehe < 50 && dl.hilfe === 3, dl.abbruch || dl);
 
     console.log('── Szenario und Browser');
     const vu = await ul.evaluate(() => { const p = getBuiltInPresets().find(s => (s.boardObjects || []).some(o => o.uid === 'rod_vu_3')); return p.boardObjects.map(o => Math.round(metersBetweenGeo(p.hazardLocation.lat, p.hazardLocation.lng, o.lat, o.lng))); });

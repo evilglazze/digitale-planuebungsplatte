@@ -45,6 +45,8 @@ Digitale Planübungsplatte/
 │   ├── layers.js                       # Ebenen der Karte im eigenen Fenster ein- und ausblenden
 │   ├── label_placement.js              # Beschriftungen auf der 2D-Karte ohne gegenseitige Überdeckung
 │   ├── phone_view.js                   # Ansicht aller Rollen auf Smartphone und Tablet quer
+│   ├── tour.js                         # Rundgang („Hilfe“) und Rahmen der Einweisung
+│   ├── tour_uebung.js                  # Einweisung zum Mitmachen (nur bei ?einweisung=)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
 │   ├── dialogs.js                      # Einheitliches Schließen der Dialoge (×, Esc) & Rückfragen
 │   ├── vehicle_top_views.js            # Draufsichten der Fahrzeugtypen für den maßstäblichen Umriss
@@ -97,6 +99,8 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`layers.js`:** Ein- und Ausblenden der Kartenebenen (Fahrzeuge, Einheiten, Gefahren, Leitungen, Beschriftungen usw.) je Fenster.
 * **`label_placement.js`:** Platz der Beschriftungen auf der 2D-Hauptkarte: ausweichen, bei Platzmangel zurücktreten.
 * **`phone_view.js`:** Ansicht aller Rollen auf dem Smartphone und auf dem Tablet im Querformat: eigene Anordnung, die vorhandenen Knöpfe werden ausgelöst.
+* **`tour.js`:** Rundgang durch die eigene Ansicht sowie gelber Rahmen und Karte, die auch die Einweisung nutzt.
+* **`tour_uebung.js`:** Einweisung zum Mitmachen mit erfundener Lage und gespielter Gegenseite; trennt das Fenster von Server und Browserspeicher.
 * **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
 * **`dialogs.js`:** Gleiches ×, Esc-Taste und Rückfrage bei ungespeicherten Eingaben für alle Dialoge.
 * **`debriefing.js`:** Chronologische Aufzeichnung aller Übungsereignisse, 2D/3D-Replay, Live-Übertragung an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Exporte.

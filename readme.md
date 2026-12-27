@@ -40,6 +40,10 @@ Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerw
 - Eigene Ansicht auf dem Tablet im Querformat: viel Karte, Knöpfe am Daumen, Seitenleisten bei Bedarf
 - Eigene Ansicht auf dem Smartphone, hoch und quer: mitüben als Teilnehmende, Überblick für Übungsleitung und Beobachtende
 
+### Einweisung
+- „Bedienung kennenlernen“ auf der Startseite: erfundene Übung zum Mitmachen für Übungsleitung und Teilnehmende, etwa 5 Minuten, ohne Übungscode, nichts wird gespeichert
+- Rundgang unter „Hilfe“: zeigt in der laufenden Übung die wichtigsten Stellen der eigenen Ansicht
+
 ### Taktische Zeichen und Zeichnungen
 - Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren
 - Verwaltung verfügbarer Fahrzeugtypen (Bezeichnung, Standardstärke, Länge und Breite, optionale eigene SVG-Darstellung bis 256 KiB sowie Löschschutz bei Verwendung)

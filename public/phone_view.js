@@ -332,7 +332,7 @@
     }
     function openHelp() {
         const trainer = role() === 'trainer', kind = trainer ? 'trainer' : 'student';
-        openSheet('Hilfe', () => rows([{ icon: 'circle-help', title: trainer ? 'Hilfe für die Übungsleitung' : 'Hilfe für Teilnehmende', note: 'Öffnet sich in einem neuen Tab', run: press(`btn-help-${kind}`) }, { icon: 'book-open', title: 'Handbuch', note: 'PDF in einem neuen Tab', run: press(`btn-manual-${kind}`) }]));
+        openSheet('Hilfe', () => rows([{ icon: 'circle-help', title: trainer ? 'Hilfe für die Übungsleitung' : 'Hilfe für Teilnehmende', note: 'Öffnet sich in einem neuen Tab', run: press(`btn-help-${kind}`) }, { icon: 'book-open', title: 'Handbuch', note: 'PDF in einem neuen Tab', run: press(`btn-manual-${kind}`) }, { icon: 'signpost', title: 'Rundgang', note: 'Zeigt die wichtigsten Stellen, etwa 2 Minuten', run: () => window.planTour?.start() }]));
     }
     function openOrder() {
         openSheet('Aktueller Auftrag', () => ({ html: facts([[text('assignment-current-source'), byId('assignment-current-text').textContent]]) + rows([{ icon: 'check', title: 'Erledigt melden', note: 'Mit kurzer Rückmeldung', color: '#34D399' }]).html, items: [{ run: () => byId('assignment-current-complete').click() }] }));
@@ -404,7 +404,7 @@
         const heading = headings[kind]();
         write(byId('phone-role'), escapeHtml(heading[0]));
         write(byId('phone-unit'), heading[1]);
-        byId('phone-help').hidden = kind !== 'student';
+        byId('phone-help').hidden = kind === 'trainer';
         const pause = byId('phone-pause'), paused = !state.timerRunning;
         pause.hidden = kind !== 'trainer';
         pause.classList.toggle('is-paused', paused && missionActive());
