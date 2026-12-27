@@ -909,6 +909,11 @@
         }
         #board-container.labels-hidden :is(#tokens-layer, #map-3d) :is(.token-label, .token-note) { display: none; }
 
+        /* Safari auf iPad und iPhone gibt Datumsfeldern eine feste Mindestbreite, sie ragen sonst aus dem Kasten. */
+        @supports (-webkit-touch-callout: none) {
+            input[type="datetime-local"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+            input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
+        }
         /* Responsive Mobile/Tablet-Ansicht (< 1024px) */
         @media (max-width: 1023px) {
             #left-sidebar,
@@ -4462,7 +4467,8 @@
             const sym = resolveSymbolDefinition(symbolId);
             if (!sym) return;
             cancelSymbolPlacement(false);
-            setMobileView('board');
+            // Auf dem Tablet liegt die Leiste neben der freien Karte und bleibt für das nächste Zeichen offen.
+            if (!document.body.classList.contains('tablet-view')) setMobileView('board');
             setActiveTool('select');
             selectToken(null);
             state.pendingSymbolPlacement = { symbolId, customProps: { ...customProps } };

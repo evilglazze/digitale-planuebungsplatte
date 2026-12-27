@@ -127,7 +127,7 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
     await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
     return seite;
   };
-  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Tablet', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Tablet', { viewport: { width: 1440, height: 834 }, hasTouch: true, isMobile: true });
   const id = await tn.evaluate(() => window.planRoleNetwork.senderId());
   await pause(300);
   await ul.evaluate(id => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId: id, role: 'incident_commander', targetId: null })), id);
@@ -542,7 +542,7 @@ async function messen(browser, basis, fehlerImBrowser, bild) {
     await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
     return seite;
   };
-  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Messen', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Messen', { viewport: { width: 1440, height: 834 }, hasTouch: true, isMobile: true });
   const rechnung = await ul.evaluate(() => [87.4, 90, 15.4, 3].map(measureText));
   await ul.evaluate(() => {
     const m = state.map.getCenter(), linie = { id: 'm_l', type: 'arrow', color: '#EF4444', ownerRole: 'trainer', points: [{ lat: m.lat + 0.0004, lng: m.lng }, { lat: m.lat + 0.0004, lng: m.lng + 0.0005 }] };
@@ -707,7 +707,7 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
     await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
     return seite;
   };
-  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Leisten', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true }), ob = await fenster('observer', '', { viewport: { width: 1280, height: 800 } });
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Leisten', { viewport: { width: 1440, height: 834 }, hasTouch: true, isMobile: true }), ob = await fenster('observer', '', { viewport: { width: 1280, height: 800 } });
   // Kopfbereich zweizeilig, jeder Menüeintrag frei erreichbar
   erg.kopf = []; for (const width of [1280, 1366, 1829]) { await ul.setViewportSize({ width, height: 1020 }); await pause(200); erg.kopf.push(await ul.evaluate(() => document.getElementById('top-navbar').offsetHeight)); }
   erg.menues = [];
@@ -760,7 +760,7 @@ async function dialoge(browser, basis, fehlerImBrowser) {
     await seite.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 });
     return seite;
   };
-  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Dialog', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
+  const ul = await fenster('trainer', ''), tn = await fenster('student', '&username=Dialog', { viewport: { width: 1440, height: 834 }, hasTouch: true, isMobile: true });
   const offen = (s, id) => s.evaluate(id => !document.getElementById(id).classList.contains('hidden'), id);
   // Jeder Dialog: × mit gleicher Größe und Lage, frei erreichbar, Esc schließt
   erg.dialoge = {};
@@ -1326,12 +1326,12 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   erg.leer = await zurueck(ul);
   // Teilnehmer tippt auf den Knopf: eigenes Zeichen löschen und zurückholen, danach bleibt es seines
   await tn.evaluate(() => { const r = document.getElementById('board-container').getBoundingClientRect(); addTokenToBoard('trupp', r.width / 2 + 90, r.height / 2, { label: 'tn_trupp', note: 'eigen' }); }); const mitTrupp = await beide();
-  await tn.evaluate(() => { selectToken(state.tokens.find(t => t.label === 'tn_trupp').uid); document.getElementById('btn-delete-token').click(); }); const ohne = await beide(); await tn.locator('#btn-undo-draw').tap();
+  await tn.evaluate(() => { selectToken(state.tokens.find(t => t.label === 'tn_trupp').uid); document.getElementById('btn-delete-token').click(); }); const ohne = await beide(); await tn.locator('#phone-stack [data-act="undo"]').tap();
   erg.tn = [ohne !== mitTrupp, await beide() === mitTrupp, await tn.evaluate(() => canOperateToken(state.tokens.find(t => t.label === 'tn_trupp')))]; if (bild) await tn.screenshot({ path: `${bild}/rtn.png` });
   // Inzwischen von jemand anderem bewegt: bleibt stehen
-  const trupp = await tn.evaluate(() => state.tokens.find(t => t.label === 'tn_trupp').uid); await ziehen(tn, await mitte(tn, trupp), 40, 0); await beide(); await ziehen(ul, await mitte(ul, trupp), 0, 50); const fremd = await beide(); await tn.locator('#btn-undo-draw').tap(); erg.fremd = [await beide() === fremd, await meldung(tn)];
+  const trupp = await tn.evaluate(() => state.tokens.find(t => t.label === 'tn_trupp').uid); await ziehen(tn, await mitte(tn, trupp), 40, 0); await beide(); await ziehen(ul, await mitte(ul, trupp), 0, 50); const fremd = await beide(); await tn.locator('#phone-stack [data-act="undo"]').tap(); erg.fremd = [await beide() === fremd, await meldung(tn)];
   // Nach einem Timerstart und einer Störung lässt sich der letzte Schritt weiter zurücknehmen
-  await ziehen(tn, await mitte(tn, trupp), 30, 10); await ul.evaluate(() => { startScenarioTimer(); }); await pause(400); await tn.evaluate(() => networkSocket.close()); await tn.waitForFunction(() => !networkJoined); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await pause(600); await tn.locator('#btn-undo-draw').tap(); erg.stoerung = await beide() === fremd;
+  await ziehen(tn, await mitte(tn, trupp), 30, 10); await ul.evaluate(() => { startScenarioTimer(); }); await pause(400); await tn.evaluate(() => networkSocket.close()); await tn.waitForFunction(() => !networkJoined); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await pause(600); await tn.locator('#phone-stack [data-act="undo"]').tap(); erg.stoerung = await beide() === fremd;
   // Ausgefahrener Leiterpark: erst einfahren, der Schritt bleibt gemerkt
   const vorDlk = await beide(); await ziehen(ul, await mitte(ul, 'r_dlk'), -50, 0); await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); const aus = await beide(); const hinweis = await zurueck(ul), gesperrt = await beide() === aus;
   await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); await beide(); await zurueck(ul); erg.leiter = [gesperrt, /Zuerst einfahren/.test(hinweis), await beide() === vorDlk];
@@ -1350,7 +1350,7 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   // Neue Lage: nichts mehr zurückzunehmen
   // auch dann nicht, wenn die Lage ersetzt wurde, während der Teilnehmer keine Verbindung hatte
   await tn.evaluate(() => { selectToken(state.tokens.find(t => t.label === 'tn_trupp').uid); document.getElementById('btn-delete-token').click(); }); await beide(); await tn.evaluate(() => networkSocket.close());
-  await ul.evaluate(() => { document.getElementById('btn-map-view-2d').click(); document.getElementById('btn-clear-all-board').click(); }); await tn.waitForFunction(() => !networkJoined, null, { timeout: 5000 }).catch(() => {}); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); erg.neueLage = [await beide(), await zurueck(ul), await beide()]; await tn.locator('#btn-undo-draw').tap(); await pause(200); erg.neueLage.push(await meldung(tn), await beide());
+  await ul.evaluate(() => { document.getElementById('btn-map-view-2d').click(); document.getElementById('btn-clear-all-board').click(); }); await tn.waitForFunction(() => !networkJoined, null, { timeout: 5000 }).catch(() => {}); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); erg.neueLage = [await beide(), await zurueck(ul), await beide()]; await tn.locator('#phone-stack [data-act="undo"]').tap(); await pause(200); erg.neueLage.push(await meldung(tn), await beide());
   for (const s of [ul, tn]) await s.context().close();
   return erg;
 }
@@ -1470,7 +1470,7 @@ function handyHilfen(erg, bild) {
     await foto(s, name);
     const m = await s.evaluate(() => {
       const frei = e => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }, offen = [...document.querySelectorAll('.fixed.inset-0')].filter(frei).pop();
-      const ansicht = document.body.dataset.mobileView, bereich = offen ? [...offen.querySelectorAll('button:not(:disabled), select, textarea')] : [...document.querySelectorAll(`#phone-top button, #phone-mission, #phone-nav button, ${ansicht === 'dispatch' ? '#right-inspector button' : ansicht === 'symbols' ? '#left-sidebar button' : '#phone-stack button, #map-corner button, #map-3d-controls button, #drawing-toolbar button, #measure-toolbar button'}`)];
+      const ansicht = document.body.dataset.mobileView, tablet = document.body.classList.contains('tablet-view'), bereich = offen ? [...offen.querySelectorAll('button:not(:disabled), select, textarea')] : [...document.querySelectorAll(`#phone-top button, #phone-mission, #phone-nav button, ${tablet ? '#right-inspector button, #left-sidebar button, #phone-stack button, #map-corner button, #map-3d-controls button, #drawing-toolbar button' : ansicht === 'dispatch' ? '#right-inspector button' : ansicht === 'symbols' ? '#left-sidebar button' : '#phone-stack button, #map-corner button, #map-3d-controls button, #drawing-toolbar button, #measure-toolbar button'}`)];
       return bereich.filter(frei).flatMap(e => {
         const r = e.getBoundingClientRect(), text = (e.innerText || e.title || e.id).trim().slice(0, 24), aus = [];
         const reihe = e.closest('#phone-forces, #drawing-toolbar, .overflow-x-auto'), rollt = e.closest('.overflow-y-auto, .overflow-auto, .dialog-panel, #phone-sheet > div') || offen;
@@ -1607,6 +1607,66 @@ async function smartphoneRollen(browser, basis, fehlerImBrowser, bild) {
   const id = await bo.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(participantId => networkSocket.send(JSON.stringify({ kind: 'ROLE_UNASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId })), id);
   erg.wiederTn = await bo.waitForFunction(() => document.body.dataset.phoneRole === 'student' && !document.getElementById('phone-help').disabled, null, { timeout: 6000 }).then(() => true, () => false);
   for (const s of [ul, tn, bo]) await s.context().close();
+  return erg;
+}
+
+// Tablet im Querformat: eine Kopfzeile, Knopfleiste rechts, Seitenleisten über der Karte, keine Funktion fehlt
+async function tabletQuer(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [] };
+  const { tippen, leiste, foto, schau } = handyHilfen(erg, bild && `${bild}`);
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz, optionen) => {
+    const seite = await (await browser.newContext({ viewport: { width: 1194, height: 749 }, hasTouch: true, isMobile: true, ...optionen })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Tablet quer: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ansicht = s => s.evaluate(() => ['phone-view', 'tablet-view'].map(k => document.body.classList.contains(k)).concat(document.body.dataset.mobileView).join());
+  const nav = (s, key) => tippen(s, `#phone-nav [data-nav="${key}"]`), blattzeile = (s, text) => s.locator('#phone-sheet .phone-row', { hasText: text }).first().tap().then(() => pause(250));
+  const ul = await fenster('trainer', ''), [el, eh, ff, bo] = await Promise.all(['Leitung', 'Einheit', 'Fahrzeug', 'Zuschauer'].map(n => fenster('student', `&username=${n}`)));
+  await pause(300); await schau(ul, 'tab_ul_leer');
+  for (const [s, role, targetId] of [[el, 'incident_commander', null], [eh, 'unit_leader', 'h_u1'], [ff, 'vehicle_leader', 'h_v1'], [bo, 'observer', null]]) { const id = await s.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(([participantId, role, targetId]) => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role, targetId })), [id, role, targetId]); }
+  await bo.waitForFunction(() => document.body.dataset.phoneRole === 'observer', null, { timeout: 8000 });
+  await ul.evaluate(() => { state.hazardLocation = { lat: 50.9255, lng: 6.9455 }; state.dispatch = { ...state.dispatch, keyword: 'B3 – Wohnungsbrand mit Menschenrettung', address: 'Wilhelmsstraße 12, 50321 Brühl-Musterstadt', datetime: '2026-12-01T10:30', unitIds: ['h_u1'], vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], isRealAlarm: true }; startScenarioTimer(false); broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch), notes: 'Rauch aus dem 2. OG.' }); updateDispatchHudBanner(); });
+  for (const s of [el, eh, ff]) { await s.locator('#btn-confirm-student-alarm').waitFor({ timeout: 8000 }); await schau(s, 'tab_alarm'); await s.locator('#btn-confirm-student-alarm').tap(); }
+  await pause(1200);
+  // Alle Rollen in allen gängigen Tabletgrößen: nichts ragt hinaus, wird verdeckt oder ist zu klein; die Karte behält den Platz
+  const rollen = [[ul, 'ul'], [el, 'el'], [eh, 'eh'], [ff, 'ff'], [bo, 'bo']]; erg.leisten = {}; erg.frei = [];
+  for (const [width, height] of [[1024, 680], [1366, 940], [1194, 749]]) for (const [s, name] of rollen) {
+    await s.setViewportSize({ width, height }); await pause(350); await schau(s, `tab_${name}_${width}`); erg.leisten[name] = (await leiste(s)).replace(/\s+/g, ' ');
+    erg.frei.push(await s.evaluate(() => { let frei = 0, alle = 0; for (let x = 6; x < innerWidth; x += 12) for (let y = 6; y < innerHeight; y += 12) { alle++; const e = document.elementFromPoint(x, y); if (e?.closest('#board-container') && !e.closest('button, #phone-stack, #map-corner, #map-3d-controls, .leaflet-control')) frei++; } return Math.round(frei / alle * 100); }));
+  }
+  // Zeichen: Leiste links bleibt beim Aufstellen offen, erneutes Antippen schließt; Ziehen auf die Karte geht weiter
+  const karte = await ul.evaluate(() => { const r = document.getElementById('board-container').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), anzahl = s => s.evaluate(() => state.tokens.length);
+  const erstes = '#left-sidebar #symbol-grid > *, #left-sidebar [draggable="true"]', vorher = await anzahl(ul);
+  await nav(ul, 'symbols'); await schau(ul, 'tab_ul_zeichen'); erg.zeichen = [await ansicht(ul)]; await ul.locator(erstes).first().tap(); await pause(200); erg.zeichen.push(await ansicht(ul)); await schau(ul, 'tab_ul_aufstellen');
+  await ul.touchscreen.tap(...karte); await pause(400); erg.zeichen.push(await anzahl(ul) - vorher, await ansicht(ul));
+  await ul.locator(erstes).nth(1).dragTo(ul.locator('#board-container'), { targetPosition: { x: karte[0] + 120, y: karte[1] - 130 } }); await pause(400); erg.zeichen.push(await anzahl(ul) - vorher);
+  // Eigenschaften rechts, danach „Lage“ an derselben Stelle, erneutes Antippen schließt
+  await tippen(ul, 'Eigenschaften'); await schau(ul, 'tab_ul_eigenschaften'); const teil = () => ul.evaluate(() => [document.getElementById('right-inspector').offsetWidth > 0, document.getElementById('inspector-selected-panel').offsetHeight > 0].join('/'));
+  erg.lage = [await teil()]; await nav(ul, 'log'); erg.lage.push(await teil()); await schau(ul, 'tab_ul_lage'); await nav(ul, 'log'); erg.lage.push(await teil());
+  await nav(el, 'log'); await schau(el, 'tab_el_lage'); await nav(el, 'log');
+  // Zeichnen mit eigener Leiste, dann mit dem Knopf auf der Karte zurücknehmen
+  await nav(eh, 'draw'); await schau(eh, 'tab_eh_zeichnen'); await eh.locator('[data-tool="arrow"]').tap(); await eh.mouse.move(400, 300); await eh.mouse.down(); await eh.mouse.move(560, 360, { steps: 4 }); await eh.mouse.up(); await pause(300);
+  erg.zeichnen = [await eh.evaluate(() => state.drawings.length)]; await eh.locator('[data-tool="measure"]').tap(); erg.zeichnen.push(await eh.evaluate(() => state.activeTool)); await schau(eh, 'tab_eh_messen'); await nav(eh, 'draw'); erg.zeichnen.push(await eh.evaluate(() => [state.activeTool, document.getElementById('drawing-toolbar').offsetHeight].join('/')));
+  await tippen(eh, '#phone-stack [data-act="undo"]'); await pause(300); erg.zeichnen.push(await eh.evaluate(() => state.drawings.length));
+  // „Mehr“ passt ohne Rollen; jede Funktion der großen Kopfleiste ist erreichbar
+  await nav(ul, 'more'); await schau(ul, 'tab_ul_mehr'); erg.mehr = (await ul.locator('#phone-sheet .phone-row b').allInnerTexts()).join(); erg.mehrPasst = await ul.evaluate(() => { const p = document.querySelector('#phone-sheet > div'); return p.scrollHeight <= p.clientHeight + 1; });
+  await ul.evaluate(() => { geocodeAddressQuery = async wo => ({ lat: 50.94, lng: 6.96, label: wo }); }); await blattzeile(ul, 'Ort suchen'); await schau(ul, 'tab_ul_suche'); await ul.fill('#phone-place', 'Domplatz'); await ul.keyboard.press('Enter'); await pause(400);
+  erg.suche = await ul.evaluate(() => { const c = state.map.getCenter(); return Math.abs(c.lat - 50.94) < 1e-3 && Math.abs(c.lng - 6.96) < 1e-3 && document.getElementById('phone-sheet').classList.contains('hidden'); });
+  await nav(ul, 'more'); await blattzeile(ul, 'Zur Einsatzstelle'); await pause(300);
+  await nav(ul, 'lock'); erg.fixiert = [await ul.evaluate(() => state.mapLocked), (await leiste(ul)).includes('Lösen')]; await nav(ul, 'lock'); erg.fixiert.push(await ul.evaluate(() => state.mapLocked));
+  await nav(ul, 'more'); await blattzeile(ul, 'Präsentation'); erg.praesentation = [await ansicht(ul)]; await foto(ul, 'tab_ul_praesentation'); await ul.locator('#btn-presentation-mode').tap(); await pause(300); erg.praesentation.push(await ansicht(ul));
+  // Dialoge: Bestätigen ohne Rollen erreichbar, Einsatzdialog vollständig im Bild
+  await nav(el, 'report'); await schau(el, 'tab_el_meldung'); erg.meldung = await el.evaluate(() => document.getElementById('btn-confirm-status-report').getBoundingClientRect().bottom <= innerHeight); await el.locator('#btn-cancel-status-report').tap();
+  await nav(ul, 'mission'); await foto(ul, 'tab_ul_einsatz'); erg.einsatz = await ul.evaluate(() => [...document.querySelectorAll('#new-mission-modal [data-nm-footer] button, #new-mission-modal .dialog-close, #btn-nm-cancel')].filter(e => e.offsetParent).every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === e; })); await ul.evaluate(() => document.getElementById('btn-nm-cancel').click()); await pause(200);
+  // Drehen: hochkant die bisherige Ansicht, Zeichen bleiben an ihrer Koordinate; Maus und große Touchbildschirme unverändert
+  const passt = () => ul.evaluate(() => { const b = document.getElementById('board-container').getBoundingClientRect(), g = state.map.getSize(), t = state.tokens.at(-1), k = document.querySelector(`#tokens-layer .tactical-token[data-uid="${t.uid}"]`).getBoundingClientRect(), p = geoToScreen(t.lat, t.lng); return Math.abs(g.x - b.width) <= 1 && Math.abs(g.y - b.height) <= 1 && Math.hypot(k.x + k.width / 2 - b.x - p.x, k.y + k.height / 2 - b.y - p.y) < 2; });
+  erg.drehen = []; for (const [width, height] of [[834, 1100], [1194, 749], [1440, 900]]) { await ul.setViewportSize({ width, height }); await pause(500); erg.drehen.push((await ansicht(ul)).split(',').slice(0, 2).join('/'), await passt()); }
+  const maus = await fenster('student', '&username=Notebook', { hasTouch: false, isMobile: false }); erg.maus = await ansicht(maus);
+  for (const s of [ul, el, eh, ff, bo, maus]) await s.context().close();
   return erg;
 }
 
@@ -2159,12 +2219,16 @@ async function hauptprogramm() {
     pruefung('K-122', 'Lagebild und 3D zeigen alle Beschriftungen unter dem Symbol; doppelte Leitungslängen und „gesetzt von …“ treten zurück, bis die Zeichnung ausgewählt ist', !bs.abbruch && bs.lagebild.join() === '40,0' && bs.nachBild && bs.drei === 0 && bs.zurueck2d === '0/0/0' && bs.vermerk[0].includes('s2-') && bs.vermerk[1].includes('s2+'), bs.abbruch || bs);
     const hy = await smartphone(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-123', 'Teilnehmende am Smartphone (402, 390 und 360 Punkte breit): In keiner Ansicht und keinem Dialog ragt etwas hinaus, wird verdeckt oder ist zu klein für den Finger', !hy.abbruch && hy.maengel.length === 0, hy.abbruch || hy.maengel);
-    pruefung('K-124', 'Smartphone: Untere Leiste passt zur Führungsfunktion; Auftrag, Rückmeldung, Meldung, Aufstellen und Zeichnen gehen allein mit dem Finger', !hy.abbruch && hy.ohneRolle === 'Zeichen,Lage,Mehr' && hy.leisten.join('|') === 'Melden,Auftrag,Status,Mehr|Melden,Auftrag,Status,Mehr|Melden,Status,Zeichen,Mehr' && hy.auftragstext && hy.erledigt === '0,true' && hy.meldung === 'Person gerettet' && hy.mehr[0] === 'Nachalarm' && hy.mehr.length === 6 && hy.fahrzeug === '1,1' && hy.steht === 'false,true' && hy.karteWiederDa === 'board' && hy.abgebrochen && hy.zeichnen === 'cordon,select,false,0' && hy.grund3d && /Einsatzmeldung\nRauch aus dem 2\. OG/.test(hy.einsatz), hy.abbruch || hy);
+    pruefung('K-124', 'Smartphone: Untere Leiste passt zur Führungsfunktion; Auftrag, Rückmeldung, Meldung, Aufstellen und Zeichnen gehen allein mit dem Finger', !hy.abbruch && hy.ohneRolle === 'Zeichen,Lage,Mehr' && hy.leisten.join('|') === 'Melden,Auftrag,Status,Mehr|Melden,Auftrag,Status,Mehr|Melden,Status,Zeichen,Mehr' && hy.auftragstext && hy.erledigt === '0,true' && hy.meldung === 'Person gerettet' && hy.mehr[0] === 'Nachalarm' && hy.mehr.length === 7 && hy.fahrzeug === '1,1' && hy.steht === 'false,true' && hy.karteWiederDa === 'board' && hy.abgebrochen && hy.zeichnen === 'cordon,select,false,0' && hy.grund3d && /Einsatzmeldung\nRauch aus dem 2\. OG/.test(hy.einsatz), hy.abbruch || hy);
     pruefung('K-125', 'Smartphone: Drehen behält Eingaben, an Tablet und Notebook gilt die bisherige Ansicht; Störung und Tastatur verdecken nichts', !hy.abbruch && hy.quer.join('|') === 'true|Entwurf' && /^true,\d+,false,false\|Entwurf$/.test(hy.zurueck.join('|')) && hy.uebungsleitung === false && hy.tablet === 'false,0,true,true' && hy.stoerung === 'true,0' && hy.tastatur === 'true,414,true', hy.abbruch || hy);
     const hr = await smartphone(browser, fehlerImBrowser, '', smartphoneRollen).catch(e => ({ abbruch: e.message }));
     pruefung('K-126', 'Smartphone, Übungsleitung: Teilnehmerliste mit Rollenzuweisung, Pause, Wind, Wetter und Einsatzende gehen mit dem Finger; nichts ragt hinaus oder ist zu klein', !hr.abbruch && hr.maengel.filter(m => !/^bo_/.test(m)).length === 0 && hr.leiste === 'Zeichen,Lage,Teilnehmer,Mehr' && ['Alex', 'Zuschauer'].every(n => hr.teilnehmer.includes(n)) && hr.pause.join() === 'false,true' && hr.wetter === 'true,true,rain' && hr.wetterTn && hr.dialoge.join() === 'true,true', hr.abbruch || hr);
     pruefung('K-127', 'Smartphone, Beobachtende: Teilnehmer auswählen, Protokoll und Einsatz lesen, sonst nichts bedienbar; ohne Rolle gilt wieder die Ansicht der Teilnehmenden', !hr.abbruch && hr.maengel.filter(m => /^bo_/.test(m)).length === 0 && hr.leisteBo === 'Teilnehmer,Protokoll,Einsatz' && hr.beobachtet === 'live,true,false' && hr.protokoll && hr.einsatzBo === 'true,0' && hr.nurAnsicht && hr.wiederTn, hr.abbruch || hr);
     pruefung('K-128', 'Smartphone im Querformat, alle Rollen: Die Karte behält mindestens 80 % der Höhe, „Bestätigen“ einer Lagemeldung ist ohne Rollen erreichbar, Zurückdrehen stellt das Hochformat her', !hr.abbruch && hr.karteQuer.split(',').every(h => Number(h) >= 80) && hr.quermeldung && hr.zurueck === 'true,false', hr.abbruch || hr);
+    const tq = await smartphone(browser, fehlerImBrowser, '', tabletQuer).catch(e => ({ abbruch: e.message }));
+    pruefung('K-129', 'Tablet quer (1024, 1194 und 1366 Punkte), alle Rollen: Nichts ragt hinaus, wird verdeckt oder ist zu klein; mindestens 70 % des Fensters sind freie Karte', !tq.abbruch && tq.maengel.length === 0 && tq.frei.every(f => f >= 70) && tq.leisten.bo === 'Teilnehmer,Protokoll,Einsatz' && tq.leisten.ul.startsWith('Neuer Einsatz,Zeichen,Zeichnen,Lage,Teilnehmer,Wetter,Sicht') && tq.leisten.eh.startsWith('Melden,Auftrag,Status,Zeichen,Zeichnen,Lage'), tq.abbruch || tq);
+    pruefung('K-130', 'Tablet quer: Zeichenauswahl, Eigenschaften und Lage öffnen und schließen neben der Karte; Aufstellen, Hineinziehen, Zeichnen, Messen und Rückgängig gehen', !tq.abbruch && tq.zeichen.join() === 'true,true,symbols,true,true,symbols,1,true,true,symbols,2' && tq.lage.join() === 'true/true,true/false,false/false' && tq.zeichnen.join() === '1,measure,select/0,0', tq.abbruch || tq);
+    pruefung('K-131', 'Tablet quer: „Mehr“ passt ohne Rollen und enthält alles Übrige; Ortssuche, Fixieren, Präsentation und Dialoge gehen; hochkant, mit Maus und auf großen Bildschirmen gilt die bisherige Ansicht', !tq.abbruch && tq.mehrPasst && ['Ort suchen', 'Szenario', 'Teilnehmer beobachten', 'Kartenausschnitt übertragen', 'Lagebild speichern', 'Präsentation', 'Debriefings', 'Verwaltung', 'Hilfe', 'Einsatz beenden'].every(t => tq.mehr.includes(t)) && tq.suche && tq.fixiert.join() === 'true,true,false' && tq.praesentation.join() === 'false,false,board,true,true,board' && tq.meldung && tq.einsatz && tq.drehen.join() === 'false/false,true,true/true,true,false/false,true' && tq.maus === 'false,false,board', tq.abbruch || tq);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);

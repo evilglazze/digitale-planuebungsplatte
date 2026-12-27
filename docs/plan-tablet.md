@@ -1,6 +1,6 @@
 # Plan: Oberfläche auf dem Tablet im Querformat
 
-Stand: 27.12.2026. Status: Entwurf, wartet auf Freigabe. Gehört zu `docs/todo.md` (Bedienoberfläche auf allen Geräten).
+Stand: 27.12.2026. Status: freigegeben und umgesetzt (K-129 bis K-131), Test auf dem iPad steht aus. Gehört zu `docs/todo.md` (Bedienoberfläche auf allen Geräten).
 
 ## Ausgangslage
 
@@ -22,6 +22,7 @@ Zwischenweg: Aufbau wie auf dem Smartphone quer, aber mit mehr Knöpfen und Seit
 - „Zeichen“ öffnet links, „Lage“ rechts, jeweils über der Karte. Erneutes Antippen schließt. Zeichen lassen sich weiter auf die Karte ziehen.
 - Zeichenwerkzeuge erscheinen erst über „Zeichnen“.
 - Alarmierte Kräfte und laufender Auftrag stehen unten auf der Karte.
+- Ergänzt bei der Umsetzung: „Fixieren“ in der Leiste, Rückgängig als Knopf unten rechts auf der Karte, die Zeichenauswahl bleibt beim Aufstellen offen, „Mehr“ ist zweispaltig.
 - Unter „Mehr“ kommen für die Übungsleitung dazu: Ortssuche, Teilnehmer beobachten, Kartenausschnitt übertragen, Lagebild, Präsentation. Auf dem Tablet darf keine Funktion fehlen.
 
 Gilt für Touchgeräte quer von 1024 bis 1399 Punkten Breite (alle iPads). Notebook, Beamer und Tablet hochkant bleiben unverändert. Technisch eine Erweiterung von `public/phone_view.js`, ohne Änderungen an Server, Rechten oder Datenformaten.

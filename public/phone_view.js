@@ -1,5 +1,7 @@
 /*
  * Oberfläche auf dem Smartphone (Klasse phone-view am body): hochkant schmaler als 768 Punkte, quer niedriger als 500 (phone-wide).
+ * Auf dem Tablet quer (1024 bis 1399 Punkte, nur Touchgeräte) dieselbe Anordnung mit mehr Knöpfen und Seitenleisten über der
+ * Karte: zusätzlich tablet-view (Plan: docs/plan-tablet.md). Dort darf keine Funktion der großen Ansicht fehlen.
  *
  * Oben Rolle, Zeit und Einsatz, darunter die Karte mit laufendem Auftrag und alarmierten Kräften, unten (quer: rechts) eine Leiste.
  * Die Rolle steht in body.dataset.phoneRole: student, trainer (Übersicht, führen am Notebook) oder observer (nur Ansicht).
@@ -8,7 +10,8 @@
  */
 (function () {
     'use strict';
-    const narrow = window.matchMedia('(max-width: 767px)'), wide = window.matchMedia('(min-width: 560px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)'), body = document.body, byId = id => document.getElementById(id);
+    const narrow = window.matchMedia('(max-width: 767px)'), wide = window.matchMedia('(min-width: 560px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)'),
+        tablet = window.matchMedia('(min-width: 1024px) and (max-width: 1399px) and (orientation: landscape) and (pointer: coarse)'), body = document.body, byId = id => document.getElementById(id);
     const icon = (name, size = 22) => `<i data-lucide="${name}" style="width:${size}px;height:${size}px"></i>`;
     const active = () => body.classList.contains('phone-view');
     const shown = el => !!el && !el.classList.contains('hidden');
@@ -113,6 +116,29 @@
         body.phone-view.phone-wide #student-status-report-modal .p-5 { padding: .75rem 1.25rem; }
         body.phone-view[data-phone-role=observer] #phone-time { padding-right: .6rem; }
         body.phone-wide #phone-sheet { justify-content: center; }
+        /* Tablet quer: Seitenleisten liegen über der Karte, damit sie sich beim Öffnen nicht verschiebt */
+        body.phone-view.phone-wide.tablet-view { grid-template-columns: minmax(0, 2fr) minmax(0, 5fr) 5.5rem; }
+        body.tablet-view #phone-top { min-height: 3.25rem; }
+        #phone-weather { display: flex; align-items: center; gap: .4rem; flex: none; font-size: .82rem; font-weight: 600; }
+        #phone-weather svg:nth-of-type(2) { margin-left: .8rem; }
+        body.tablet-view .panel-handle { display: none !important; }
+        body.tablet-view :is(#left-sidebar, #right-inspector) { display: none !important; position: absolute; top: 0; bottom: 0; z-index: 36; box-shadow: 0 0 24px rgba(2, 6, 23, .45); }
+        body.tablet-view #left-sidebar { left: 0; width: 18rem; }
+        body.tablet-view #right-inspector { right: 0; width: 21rem; }
+        body.tablet-view[data-mobile-view=symbols] #left-sidebar, body.tablet-view[data-mobile-view=dispatch] #right-inspector { display: flex !important; }
+        body.tablet-view.phone-view[data-mobile-view=symbols] #phone-stack { left: 18rem; }
+        body.tablet-view.phone-view[data-mobile-view=dispatch] #phone-stack { right: 21rem; }
+        body.tablet-view[data-mobile-view=dispatch] #map-corner { translate: -21rem 0; }
+        body.tablet-view.phone-view #drawing-toolbar { flex-wrap: nowrap; }
+        body.tablet-view #phone-nav button { padding: 0 .5rem; line-height: 1rem; }
+        /* Lange Listen zweispaltig, damit ohne Rollen alles zu sehen ist */
+        body.phone-view.phone-wide.tablet-view #phone-sheet:has(.phone-row:nth-of-type(8)) > * { max-width: 54rem !important; }
+        body.tablet-view #phone-sheet-body:has(.phone-row:nth-of-type(8)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5rem; }
+        body.phone-view.tablet-view #toast-container { top: 3.8rem; left: 25%; right: calc(25% + 5.5rem); align-items: center; }
+        #phone-stack .phone-undo { margin: 0 .6rem 0 auto; border: 1px solid #475569; background: rgba(15, 23, 42, .95); }
+        #phone-nav button.is-open { background: #155E75; color: #FFFFFF; }
+        body.phone-view.phone-wide.tablet-view :is(${SHEETS}) textarea { height: 7rem; }
+        #phone-place { width: 100%; min-height: 2.9rem; margin: .3rem 0 .6rem; padding: 0 .9rem; border: 1px solid #475569; border-radius: .75rem; background: #1E293B; color: #F1F5F9; }
     </style>`);
 
     byId('top-navbar').insertAdjacentHTML('beforebegin', `
@@ -141,7 +167,13 @@
         const from = (id, reason) => { const el = byId(id); return shown(el) ? { run: () => el.click(), off: el.disabled ? reason(el) : '' } : null; };
         const report = from('btn-communication-report', el => el.title), situation = from('btn-student-status-report', () => 'Derzeit nicht möglich');
         const reinforcement = from('btn-student-realarm', () => text('student-realarm-countdown') || 'Nachalarm läuft bereits');
-        const view = name => () => { selectToken(null); setMobileView(name); };
+        const view = name => () => {
+            // Auf dem Tablet schließt erneutes Antippen die Leiste; stehen dort Eigenschaften, erscheint erst die Lage.
+            const open = body.dataset.mobileView === name && !(name === 'dispatch' && state.selectedTokenId);
+            if (tablet.matches && body.classList.contains('phone-draw')) stopDrawing();
+            selectToken(null);
+            setMobileView(tablet.matches && open ? 'board' : name);
+        };
         const messages = [
             report && { ...report, icon: 'corner-left-up', title: 'Meldung abgeben', note: 'An die vorgesetzte Führungskraft', color: '#34D399' },
             situation && { ...situation, icon: 'message-square-plus', title: 'Neue Lagemeldung', note: 'An die Leitstelle, erscheint im Einsatzprotokoll', color: '#38BDF8' }
@@ -154,20 +186,21 @@
         if (reinforcement) list.reinforcement = { ...reinforcement, icon: 'radio-tower', title: 'Nachalarm', note: 'Weitere Kräfte anfordern', color: '#F59E0B' };
         list.log = { icon: 'clipboard-list', title: 'Lage & Protokoll', short: 'Lage', note: 'Einsatzdaten, Meldungen und Fahrzeuge', run: view('dispatch') };
         list.symbols = { icon: 'shield', title: 'Zeichen aufstellen', short: 'Zeichen', note: 'Trupps, Führung, Wasser und Gefahren', run: view('symbols') };
-        list.draw = { icon: 'pencil', title: 'Zeichnen und messen', note: 'Schläuche, Pfeile, Bereiche, Notizen', off: state.view3dActive ? 'Zeichnen und Messen gehen nur in der 2D-Ansicht.' : '', run: startDrawing };
+        list.draw = { icon: 'pencil', title: 'Zeichnen und messen', note: 'Schläuche, Pfeile, Bereiche, Notizen', off: state.view3dActive ? 'Zeichnen und Messen gehen nur in der 2D-Ansicht.' : '', run: () => tablet.matches && body.classList.contains('phone-draw') ? stopDrawing() : startDrawing() };
         list.locate = { icon: 'crosshair', title: 'Zur Einsatzstelle', note: 'Karte wieder auf den Einsatz richten', off: missionActive() ? '' : 'Kein laufender Einsatz.', run: () => locateActiveMissionFromHud() };
-        list.lock = { icon: state.mapLocked ? 'lock-open' : 'lock', title: state.mapLocked ? 'Karte lösen' : 'Karte fixieren', note: state.mapLocked ? 'Karte lässt sich wieder verschieben' : 'Karte verrutscht beim Aufstellen nicht', run: () => toggleMapLock() };
+        list.lock = { icon: state.mapLocked ? 'lock-open' : 'lock', short: state.mapLocked ? 'Lösen' : 'Fixieren', title: state.mapLocked ? 'Karte lösen' : 'Karte fixieren', note: state.mapLocked ? 'Karte lässt sich wieder verschieben' : 'Karte verrutscht beim Aufstellen nicht', run: () => toggleMapLock() };
+        list.search = { icon: 'search', title: 'Ort suchen', note: 'Adresse, Straße oder eigener Standort', run: openSearch };
         return role() === 'trainer' ? trainerActions(list) : list;
     }
     const press = id => () => byId(id).click();
     const submenu = (title, items) => () => openSheet(title, () => rows(items()));
-    function trainerActions({ log, symbols, draw, locate, lock }) {
+    function trainerActions({ log, symbols, draw, locate, lock, search }) {
         const network = shown(byId('network-menu-wrap')), code = text('network-session-code');
         const list = { symbols, log };
         if (network) list.people = { icon: 'users', title: 'Teilnehmer', note: '', run: () => openSheet(`Übung ${code}`, peopleSheet) };
         return Object.assign(list, {
-            mission: { icon: 'siren', title: 'Neuer Einsatz', note: 'Vorbereiten geht am Notebook oder Tablet besser', run: press('btn-new-mission'), color: '#F87171' },
-            draw, locate, lock,
+            mission: { icon: 'siren', title: 'Neuer Einsatz', note: tablet.matches ? 'Einsatz vorbereiten und alarmieren' : 'Vorbereiten geht am Notebook oder Tablet besser', run: press('btn-new-mission'), color: '#F87171' },
+            draw, locate, search, lock,
             view: { icon: 'eye', title: state.fogStudentView ? 'Alles anzeigen' : 'Sicht der Teilnehmenden', note: `Jetzt: ${text('fog-label')}`, run: press('btn-fog-mode') },
             weather: { icon: 'cloud-sun', title: 'Wind und Wetter', note: `${text('wind-dir-label')}, ${text('weather-label')}`, run: submenu('Wind und Wetter', weatherItems) },
             time: { icon: 'timer', title: 'Einsatzzeit', note: `Tempo ${text('btn-timer-speed')}`, run: submenu('Einsatzzeit', () => [
@@ -176,8 +209,14 @@
             scenario: { icon: 'map', title: 'Szenario', note: 'Laden oder speichern', run: submenu('Szenario', () => [
                 { icon: 'folder-open', title: 'Szenario laden', note: 'Gespeicherte Lage öffnen', run: press('btn-open-load-modal') },
                 { icon: 'save', title: 'Szenario speichern', note: 'Aktuelle Lage sichern', run: press('btn-open-save-modal') }]) },
+            ...(tablet.matches ? {
+                ...(shown(byId('btn-open-student-window')) ? { observe: { icon: 'external-link', title: 'Teilnehmer beobachten', note: 'Öffnet ein eigenes Fenster', run: press('btn-open-student-window') } } : {}),
+                camera: { icon: 'cast', title: 'Kartenausschnitt übertragen', note: 'Teilnehmende sehen denselben Ausschnitt', run: press('btn-sync-student-camera') },
+                picture: { icon: 'camera', title: 'Lagebild speichern', note: 'Karte als Bild (PNG)', run: press('btn-export-png-header') },
+                present: { icon: 'maximize-2', title: 'Präsentation', note: 'Große Karte für Beamer; derselbe Knopf oben beendet sie', run: press('btn-presentation-mode') }
+            } : {}),
             debriefs: { icon: 'history', title: 'Debriefings', note: 'Gespeicherte Übungen ansehen', run: press('btn-open-debrief-archive') },
-            admin: { icon: 'settings', title: 'Verwaltung', note: 'Am Notebook oder Tablet bequemer', run: submenu('Verwaltung', () => [
+            admin: { icon: 'settings', title: 'Verwaltung', note: tablet.matches ? 'Einheiten, Fahrzeugtypen und Zeichen' : 'Am Notebook oder Tablet bequemer', run: submenu('Verwaltung', () => [
                 { icon: 'network', title: 'Einheiten & Führung', note: 'Fahrzeuge, Einheiten, Funktionen', run: press('btn-open-organization') },
                 { icon: 'truck', title: 'Fahrzeugtypen', note: 'Symbole und Maße', run: press('btn-open-vehicle-types') },
                 { icon: 'shapes', title: 'Taktische Zeichen', note: 'Eigene Zeichen', run: press('btn-open-tactical-symbol-types') }]) },
@@ -211,8 +250,10 @@
         if (!content.items.length) content.html = facts([['Teilnehmende', 'Noch niemand beigetreten']]);
         return content;
     }
-    // Drei feste Plätze und „Mehr“; was eine Rolle nicht darf, rückt nach.
-    const navItems = list => (role() === 'observer' ? ['watch', 'protocol', 'mission'] : role() === 'trainer' ? ['symbols', 'log', 'people'] : ['report', 'order', 'status', 'symbols', 'log']).filter(key => list[key]).slice(0, 3);
+    // Drei feste Plätze und „Mehr“, auf dem Tablet alles Häufige; was eine Rolle nicht darf, rückt nach.
+    const TABLET_NAV = { trainer: ['mission', 'symbols', 'draw', 'log', 'people', 'weather', 'view', 'lock'], student: ['report', 'order', 'status', 'reinforcement', 'symbols', 'draw', 'log', 'lock'] };
+    const NAV_LABELS = { draw: 'Zeichnen', weather: 'Wetter', view: 'Sicht' };
+    const navItems = list => tablet.matches && TABLET_NAV[role()] ? TABLET_NAV[role()].filter(key => list[key]) : (role() === 'observer' ? ['watch', 'protocol', 'mission'] : role() === 'trainer' ? ['symbols', 'log', 'people'] : ['report', 'order', 'status', 'symbols', 'log']).filter(key => list[key]).slice(0, 3);
     const missionActive = () => shown(byId('hud-active-mission-state'));
 
     // ---- Blatt von unten ----
@@ -251,6 +292,15 @@
         content.html = facts([['Stichwort', missionActive() ? text('hud-keyword-badge') : 'Kein laufender Einsatz'], ['Adresse', dispatch.address], ['Alarmzeit', dispatch.datetime ? formatGermanDateTime(dispatch.datetime) : ''], ['Einsatzmeldung', notes.startsWith('ALARMIERUNG (') && !notes.includes(marker) ? '' : notes.split(marker).pop().trim()], ...weather()]) + content.html;
         return content;
     }
+    function openSearch() {
+        openSheet('Ort suchen', () => {
+            const content = rows([
+                { icon: 'search', title: 'Suchen', note: 'Karte auf die Adresse richten', run: () => { byId('location-search-input').value = byId('phone-place').value; byId('btn-search-location').click(); } },
+                { icon: 'locate-fixed', title: 'Eigener Standort', note: 'Ohne Freigabe die Wache', run: press('btn-gps-locate') }]);
+            content.html = `<input id="phone-place" type="search" enterkeyhint="search" autocomplete="off" aria-label="Ort, Straße oder Adresse" placeholder="Ort, Straße oder Adresse">${content.html}`;
+            return content;
+        });
+    }
     function openHelp() {
         const trainer = role() === 'trainer', kind = trainer ? 'trainer' : 'student';
         openSheet('Hilfe', () => rows([{ icon: 'circle-help', title: trainer ? 'Hilfe für die Übungsleitung' : 'Hilfe für Teilnehmende', note: 'Öffnet sich in einem neuen Tab', run: press(`btn-help-${kind}`) }, { icon: 'book-open', title: 'Handbuch', note: 'PDF in einem neuen Tab', run: press(`btn-manual-${kind}`) }]));
@@ -271,7 +321,7 @@
         if (pending) return card('Auf die Karte tippen', pending.customProps?.label || resolveSymbolDefinition(pending.symbolId)?.name || 'Zeichen', button('cancel', 'Abbrechen'));
         if (body.classList.contains('phone-draw')) return button('draw-done', 'Fertig', true);
         const token = role() !== 'observer' && state.selectedTokenId && state.tokens.find(item => item.uid === state.selectedTokenId);
-        if (token) return card('Ausgewählt', token.label || tokenSymbolDefinition(token)?.name || 'Zeichen', button('properties', 'Eigenschaften'));
+        if (token && !(tablet.matches && body.dataset.mobileView === 'dispatch')) return card('Ausgewählt', token.label || tokenSymbolDefinition(token)?.name || 'Zeichen', button('properties', 'Eigenschaften'));
         const order = shown(byId('assignment-current-hud')) ? `<div class="phone-card"><button type="button" class="phone-lines" data-act="order"><small>${escapeHtml(text('assignment-current-source').split(' · ')[0].replace(/^Von/, 'Auftrag von'))}</small><p>${escapeHtml(byId('assignment-current-text').textContent)}</p></button>${role() === 'observer' ? '' : button('order-done', 'Erledigt', true)}</div>` : '';
         const forces = missionActive() ? [...byId('hud-alarmed-units-bar').children].map((source, index) => {
             const parts = text2(source).match(/^(\S+)\s+(.*?)\s+(S\d)$/);
@@ -299,13 +349,14 @@
     };
     let shownLayout = '';
     function refresh() {
-        const on = (narrow.matches || wide.matches) && !body.classList.contains('presentation-mode'), kind = role();
-        const layout = on ? `${kind}${wide.matches ? ' quer' : ''}` : '';
+        const on = (narrow.matches || wide.matches || tablet.matches) && !body.classList.contains('presentation-mode'), kind = role();
+        const layout = on ? `${kind}${wide.matches ? ' quer' : tablet.matches ? ' tablet' : ''}` : '';
         if (layout !== shownLayout) {
             const sameRole = layout.split(' ')[0] === shownLayout.split(' ')[0];
             shownLayout = layout;
             body.classList.toggle('phone-view', on);
-            body.classList.toggle('phone-wide', on && wide.matches);
+            body.classList.toggle('phone-wide', on && (wide.matches || tablet.matches));
+            body.classList.toggle('tablet-view', on && tablet.matches);
             body.dataset.phoneRole = on ? kind : '';
             if (!sameRole) { body.classList.remove('phone-draw'); closeSheet(); }
         }
@@ -334,15 +385,17 @@
         const banner = byId('network-connection-banner'), offline = shown(banner);
         body.classList.toggle('phone-offline', offline);
         if (offline) byId('phone-connection').textContent = banner.textContent.replace(/\s+/g, ' ').trim();
-        const view = body.dataset.mobileView, mission = byId('phone-mission');
-        mission.classList.toggle('has-mission', view === 'board' && missionActive());
+        const view = body.dataset.mobileView, onMap = tablet.matches || view === 'board', mission = byId('phone-mission');
+        mission.classList.toggle('has-mission', onMap && missionActive());
         const lines = (main, small) => `<span class="phone-lines"><b>${escapeHtml(main)}</b>${small ? `<small>${escapeHtml(small)}</small>` : ''}</span>`;
-        write(mission, view === 'board'
-            ? (missionActive() ? lines(text('hud-keyword-badge'), text('hud-address-text')) : lines('Kein laufender Einsatz', kind === 'trainer' ? 'Neuer Einsatz oder Szenario unter „Mehr“' : 'Der Alarm erscheint hier von selbst')) + icon('chevron-down', 20)
+        write(mission, onMap
+            ? (missionActive() ? lines(text('hud-keyword-badge'), text('hud-address-text')) : lines('Kein laufender Einsatz', kind === 'trainer' ? 'Neuer Einsatz oder Szenario unter „Mehr“' : 'Der Alarm erscheint hier von selbst')) 
+                + (tablet.matches ? `<span id="phone-weather">${icon('wind', 18)}${escapeHtml(text('wind-dir-label'))}${icon('cloud-sun', 18)}${escapeHtml(text('weather-label'))}</span>` : '') + icon('chevron-down', 20)
             : icon('arrow-left', 20) + lines('Zurück zur Karte', ''));
-        const list = actions();
-        write(byId('phone-nav'), navItems(list).map(key => `<button type="button" data-nav="${key}" class="${list[key].off ? 'is-off' : ''}">${icon(list[key].icon, 23)}${list[key].short || list[key].title}</button>`).join('') + (Object.keys(list).length > 3 ? `<button type="button" data-nav="more">${icon('ellipsis', 23)}Mehr</button>` : ''));
-        write(byId('phone-stack'), stackMarkup());
+        const list = actions(), open = !tablet.matches ? [] : [{ symbols: 'symbols', dispatch: 'log' }[view], body.classList.contains('phone-draw') && 'draw', state.mapLocked && 'lock', state.fogStudentView && 'view'];
+        write(byId('phone-nav'), navItems(list).map(key => `<button type="button" data-nav="${key}" class="${[list[key].off && 'is-off', open.includes(key) && 'is-open'].filter(Boolean).join(' ')}">${icon(list[key].icon, 23)}${tablet.matches && NAV_LABELS[key] || list[key].short || list[key].title}</button>`).join('') + (Object.keys(list).length > 3 ? `<button type="button" data-nav="more">${icon('ellipsis', 23)}Mehr</button>` : ''));
+        const drawing = body.classList.contains('phone-draw') || state.pendingSymbolPlacement;
+        write(byId('phone-stack'), stackMarkup() + (tablet.matches && kind !== 'observer' && !drawing ? `<button type="button" class="phone-button phone-undo" data-act="undo" aria-label="Rückgängig" title="Letzten eigenen Schritt rückgängig machen">${icon('undo-2', 22)}</button>` : ''));
         if (shown(byId('phone-sheet'))) fillSheet();
     }
     let frame = null;
@@ -350,7 +403,7 @@
 
     byId('phone-help').addEventListener('click', openHelp);
     byId('phone-pause').addEventListener('click', () => byId('btn-timer-toggle').click());
-    byId('phone-mission').addEventListener('click', () => { if (body.dataset.mobileView === 'board') openMission(); else setMobileView('board'); });
+    byId('phone-mission').addEventListener('click', () => { if (tablet.matches || body.dataset.mobileView === 'board') openMission(); else setMobileView('board'); });
     byId('phone-nav').addEventListener('click', event => {
         const key = event.target.closest('[data-nav]')?.dataset.nav;
         if (key === 'more') openMore(); else if (key) runAction(actions()[key]);
@@ -360,6 +413,7 @@
         if (row) runAction(sheetActions[Number(row.dataset.row)]);
         else if (event.target === byId('phone-sheet')) closeSheet();
     });
+    byId('phone-sheet').addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.id === 'phone-place') { event.preventDefault(); event.target.blur(); runAction(sheetActions[0]); } });
     byId('phone-sheet-close').addEventListener('click', closeSheet);
     byId('phone-stack').addEventListener('click', event => {
         const force = event.target.closest('[data-force]'), act = event.target.closest('[data-act]')?.dataset.act;
@@ -367,6 +421,7 @@
         if (source?.disabled) showToast('Dieses Fahrzeug steht schon auf der Karte.', 'info'); else source?.click();
         if (act === 'cancel') cancelSymbolPlacement(false);
         if (act === 'draw-done') stopDrawing();
+        if (act === 'undo') byId('btn-undo-draw').click();
         if (act === 'properties') setMobileView('dispatch');
         if (act === 'order') openOrder();
         if (act === 'order-done') byId('assignment-current-complete').click();
@@ -393,7 +448,7 @@
     }).observe(body, { childList: true, attributes: true, attributeFilter: ['class', 'data-mobile-view'] });
     const banner = byId('network-connection-banner');
     if (banner) watch.observe(banner, content);
-    [narrow, wide].forEach(query => query.addEventListener('change', refreshSoon));
+    [narrow, wide, tablet].forEach(query => query.addEventListener('change', refreshSoon));
     window.addEventListener('plan-role-message', refreshSoon);
     window.lucide?.createIcons();
     refreshSoon();
