@@ -8805,7 +8805,7 @@
                 if (state.isStudentWindow && networkJoined) broadcastLiveSync('STUDENT_HELLO', {});
             }
             document.querySelectorAll('button, input, select, textarea').forEach(element => {
-                if (element.closest('#map-layer-control')) return; // wirkt nur auf die eigene Anzeige
+                if (element.closest('#map-layer-control, #phone-top, #phone-mission, #phone-nav, #phone-sheet')) return; // wirkt nur auf die eigene Anzeige
                 if (active && element.id !== 'observer-participant-select') {
                     if (!element.disabled) element.dataset.observerForcedDisabled = 'true';
                     element.disabled = true;

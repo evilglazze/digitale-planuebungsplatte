@@ -1451,30 +1451,16 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
 }
 
 // Teilnehmende auf dem Smartphone (public/phone_view.js): drei Rollen auf drei Bildschirmgrößen, alles per Finger
-async function smartphone(browser, fehlerImBrowser, bild) {
+async function smartphone(browser, fehlerImBrowser, bild, ablauf = smartphoneAblauf) {
   const srv = await serverStarten(); // eigener Server, weil die Organisation sonst andere Prüfungen beträfe
-  try { return await smartphoneAblauf(browser, srv.basis, fehlerImBrowser, bild); } finally { srv.proc.kill(); await pause(200); fs.rmSync(srv.tmp, { recursive: true, force: true }); }
+  try { return await ablauf(browser, srv.basis, fehlerImBrowser, bild); } finally { srv.proc.kill(); await pause(200); fs.rmSync(srv.tmp, { recursive: true, force: true }); }
 }
-async function smartphoneAblauf(browser, basis, fehlerImBrowser, bild) {
-  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [] };
+async function handyOrganisation(basis, trainerToken) {
   const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
   const organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 'h_v0' }, vehicles: [fahrzeug('h_v0', 'elw1', '1-11-1'), fahrzeug('h_v1', 'hlf20', '2-44-1'), fahrzeug('h_v2', 'dlk23', '2-33-1'), fahrzeug('h_v3', 'lf10', '2-42-1'), fahrzeug('h_v4', 'elw1', '2-11-1')], units: [{ id: 'h_u1', name: 'Löschzug Musterstadt-West (LZ 2)', type: 'Löschzug', vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], leaderEnabled: true }] };
-  erg.organisation = (await fetch(basis + '/api/organization', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken }, body: JSON.stringify({ organization }) })).status;
-  const fenster = async (rolle, zusatz, width = 1280, height = 850) => {
-    const seite = await (await browser.newContext({ viewport: { width, height }, ...(rolle === 'student' ? { hasTouch: true, isMobile: true, deviceScaleFactor: bild ? 2 : 1 } : {}) })).newPage();
-    seite.setDefaultTimeout(20000);
-    seite.on('pageerror', e => fehlerImBrowser.push(`Smartphone: ${e.message}`));
-    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
-    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
-    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
-    return seite;
-  };
-  const ul = await fenster('trainer', '');
-  const [el, eh, ff, ohne] = await Promise.all([['Leitung', 402, 714], ['Einheit', 390, 664], ['Fahrzeug', 360, 560], ['Neu', 402, 714]].map(([name, b, h]) => fenster('student', `&username=${name}`, b, h)));
-  const org = { einheit: 'h_u1', fahrzeuge: ['h_v1', 'h_v2', 'h_v3', 'h_v4'] };
-  const rolle = async (seite, role, targetId) => { const id = await seite.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(([participantId, role, targetId]) => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role, targetId })), [id, role, targetId]); };
-  await rolle(el, 'incident_commander', null); await rolle(eh, 'unit_leader', org.einheit); await rolle(ff, 'vehicle_leader', org.fahrzeuge[0]);
-  await ff.waitForFunction(() => window.planRoleAssignments.all().length === 3, null, { timeout: 8000 });
+  return (await fetch(basis + '/api/organization', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken }, body: JSON.stringify({ organization }) })).status;
+}
+function handyHilfen(erg, bild) {
   const knopf = (s, name) => s.locator('#phone-nav button, #phone-sheet button, #phone-stack button', { hasText: name }).first();
   const tippen = async (s, was) => { await (typeof was === 'string' && !was.startsWith('#') ? knopf(s, was) : s.locator(was)).tap({ timeout: 5000 }); await pause(200); };
   const leiste = s => s.locator('#phone-nav button').allInnerTexts().then(t => t.map(x => x.trim()).join());
@@ -1497,6 +1483,27 @@ async function smartphoneAblauf(browser, basis, fehlerImBrowser, bild) {
     });
     erg.maengel.push(...m.map(x => `${name}: ${x}`));
   };
+  return { tippen, leiste, foto, schau };
+}
+async function smartphoneAblauf(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [] };
+  erg.organisation = await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz, width = 1280, height = 850) => {
+    const seite = await (await browser.newContext({ viewport: { width, height }, ...(rolle === 'student' ? { hasTouch: true, isMobile: true, deviceScaleFactor: bild ? 2 : 1 } : {}) })).newPage();
+    seite.setDefaultTimeout(20000);
+    seite.on('pageerror', e => fehlerImBrowser.push(`Smartphone: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const ul = await fenster('trainer', '');
+  const [el, eh, ff, ohne] = await Promise.all([['Leitung', 402, 714], ['Einheit', 390, 664], ['Fahrzeug', 360, 560], ['Neu', 402, 714]].map(([name, b, h]) => fenster('student', `&username=${name}`, b, h)));
+  const org = { einheit: 'h_u1', fahrzeuge: ['h_v1', 'h_v2', 'h_v3', 'h_v4'] };
+  const rolle = async (seite, role, targetId) => { const id = await seite.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(([participantId, role, targetId]) => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role, targetId })), [id, role, targetId]); };
+  await rolle(el, 'incident_commander', null); await rolle(eh, 'unit_leader', org.einheit); await rolle(ff, 'vehicle_leader', org.fahrzeuge[0]);
+  await ff.waitForFunction(() => window.planRoleAssignments.all().length === 3, null, { timeout: 8000 });
+  const { tippen, leiste, foto, schau } = handyHilfen(erg, bild);
   await pause(400); await schau(ohne, 'ohne_rolle'); await schau(ff, 'vor_alarm'); erg.ohneRolle = await leiste(ohne);
   // Alarm
   await ul.evaluate(({ fahrzeuge, einheit }) => { state.hazardLocation = { lat: 50.9255, lng: 6.9455 }; state.dispatch = { ...state.dispatch, keyword: 'B3 – Wohnungsbrand mit Menschenrettung', address: 'Wilhelmsstraße 12, 50321 Brühl-Musterstadt', datetime: '2026-12-01T10:30', unitIds: [einheit], vehicleIds: fahrzeuge, isRealAlarm: true }; const notes = document.getElementById('scenario-notes-textarea').value = 'ALARMIERUNG (Sofort):\nStichwort: B3\n\nEinsatzmeldung / Lage:\nRauch aus dem 2. OG, eine Person vermisst.'; broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch), notes }); updateDispatchHudBanner(); }, org);
@@ -1532,16 +1539,74 @@ async function smartphoneAblauf(browser, basis, fehlerImBrowser, bild) {
   await tippen(eh, 'Fertig'); erg.zeichnen = await eh.evaluate(() => [state.drawings.map(d => d.type).join(), state.activeTool, document.body.classList.contains('phone-draw'), document.getElementById('drawing-toolbar').offsetHeight].join());
   // 3D: Zeichnen nennt den Grund
   await eh.evaluate(() => document.getElementById('btn-map-view-3d').click()); await pause(1500); await schau(eh, 'eh_3d'); await tippen(eh, 'Mehr'); erg.grund3d = (await eh.locator('#phone-sheet').innerText()).includes('nur in der 2D-Ansicht'); await tippen(eh, '#phone-sheet .dialog-close'); await eh.evaluate(() => document.getElementById('btn-map-view-2d').click());
-  // Drehen behält Eingaben; ab 768 Punkten gilt die bisherige Ansicht
+  // Drehen behält Eingaben; am Tablet gilt die bisherige Ansicht
   await tippen(el, 'Melden'); await el.fill('#student-status-report-text', 'Entwurf'); await el.setViewportSize({ width: 874, height: 330 }); await pause(400);
   const alt = () => el.evaluate(() => [document.body.classList.contains('phone-view'), document.getElementById('phone-nav').offsetHeight, document.getElementById('top-navbar').offsetHeight > 0, document.getElementById('map-hud').offsetHeight > 0].join());
-  erg.quer = [await alt(), await el.inputValue('#student-status-report-text')]; await el.setViewportSize({ width: 402, height: 714 }); await pause(400); erg.zurueck = [await alt(), await el.inputValue('#student-status-report-text')];
+  erg.quer = [await el.evaluate(() => document.body.classList.contains('phone-wide')), await el.inputValue('#student-status-report-text')]; await schau(el, 'el_quer_dialog'); await el.setViewportSize({ width: 402, height: 714 }); await pause(400); erg.zurueck = [await alt(), await el.inputValue('#student-status-report-text')];
   // Hinweis auf eine Störung steht als eigene Zeile, die Bildschirmtastatur (hier nachgestellt) verdeckt „Bestätigen“ nicht
   erg.stoerung = await el.evaluate(async () => { showNetworkConnectionBanner('Verbindung unterbrochen – neuer Versuch'); await new Promise(r => setTimeout(r, 200)); const e = document.getElementById('phone-connection'), da = e.offsetHeight > 20 && e.textContent.includes('unterbrochen'); hideNetworkConnectionBanner(); await new Promise(r => setTimeout(r, 200)); return [da, e.offsetHeight].join(); });
   erg.tastatur = await el.evaluate(() => { Object.defineProperty(visualViewport, 'height', { get: () => 414 }); visualViewport.dispatchEvent(new Event('resize')); const d = document.querySelector('#student-status-report-modal > div').getBoundingClientRect(); return [Math.round(d.top) >= 0, Math.round(d.bottom), Math.round(document.querySelector('#btn-confirm-status-report').getBoundingClientRect().bottom) <= 414].join(); }); await schau(el, 'el_tastatur');
-  await ul.setViewportSize({ width: 402, height: 714 }); await pause(300); erg.uebungsleitung = await ul.evaluate(() => document.body.classList.contains('phone-view'));
-  await rolle(ohne, 'observer', null); await pause(800); erg.beobachter = await ohne.evaluate(() => document.body.classList.contains('phone-view'));
+  // Notebook und Tablet behalten die bisherige Ansicht, auch die Übungsleitung im niedrigen Fenster mit Maus
+  await ul.setViewportSize({ width: 900, height: 480 }); await pause(300); erg.uebungsleitung = await ul.evaluate(() => document.body.classList.contains('phone-view'));
+  await el.setViewportSize({ width: 768, height: 1024 }); await pause(400); erg.tablet = await alt();
   for (const s of [ul, el, eh, ff, ohne]) await s.context().close();
+  return erg;
+}
+
+// Übungsleitung und Beobachtende auf dem Smartphone, dazu alle Rollen im Querformat
+async function smartphoneRollen(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [] };
+  const { tippen, leiste, foto, schau } = handyHilfen(erg, bild);
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz) => {
+    const seite = await (await browser.newContext({ viewport: { width: 402, height: 714 }, hasTouch: true, isMobile: true, deviceScaleFactor: bild ? 2 : 1 })).newPage();
+    seite.on('pageerror', e => fehlerImBrowser.push(`Smartphone Rollen: ${e.message}`));
+    if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [sessionCode, trainerToken]);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const drehen = async (s, quer) => { await s.setViewportSize(quer ? { width: 874, height: 340 } : { width: 402, height: 714 }); await pause(500); };
+  const blatt = s => s.locator('#phone-sheet').innerText(), zu = s => tippen(s, '#phone-sheet .dialog-close'), mehr = s => tippen(s, '#phone-nav [data-nav="more"]');
+  const ul = await fenster('trainer', ''), [tn, bo] = await Promise.all([fenster('student', '&username=Alex'), fenster('student', '&username=Zuschauer')]);
+  await pause(400); await schau(ul, 'ul_leer'); erg.leiste = await leiste(ul);
+  // Rollen vom Handy aus vergeben: Teilnehmer → Name → Funktion
+  await tippen(ul, 'Teilnehmer'); await schau(ul, 'ul_teilnehmer'); erg.teilnehmer = (await blatt(ul)).replace(/\s+/g, ' ');
+  await ul.locator('#phone-sheet .phone-row', { hasText: 'Zuschauer' }).tap(); await pause(300); await schau(ul, 'ul_rolle'); await ul.evaluate(() => document.getElementById('organization-role-cancel').click());
+  for (const [s, role] of [[tn, 'incident_commander'], [bo, 'observer']]) { const id = await s.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(([participantId, role]) => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role, targetId: null })), [id, role]); }
+  await bo.waitForFunction(() => document.body.dataset.phoneRole === 'observer', null, { timeout: 8000 });
+  await ul.evaluate(() => { state.hazardLocation = { lat: 50.9255, lng: 6.9455 }; state.dispatch = { ...state.dispatch, keyword: 'B3 – Wohnungsbrand', address: 'Wilhelmsstraße 12, Musterstadt', datetime: '2026-12-01T10:30', units: { hlf20: 1, dlk23: 1 }, isRealAlarm: true }; startScenarioTimer(false); broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch), notes: 'Rauch aus dem 2. OG.' }); updateDispatchHudBanner(); });
+  await tn.locator('#btn-confirm-student-alarm').tap(); await pause(500); await schau(ul, 'ul_karte');
+  // Pause, Wind und Wetter wirken wie die vorhandenen Knöpfe, das Blatt bleibt dafür offen und aktuell
+  await tippen(ul, '#phone-pause'); erg.pause = [await ul.evaluate(() => state.timerRunning)]; await tippen(ul, '#phone-pause'); erg.pause.push(await ul.evaluate(() => state.timerRunning));
+  await mehr(ul); await schau(ul, 'ul_mehr'); erg.mehr = (await ul.locator('#phone-sheet .phone-row b').allInnerTexts()).join();
+  await ul.locator('#phone-sheet .phone-row', { hasText: 'Wind und Wetter' }).tap(); await pause(200); const wind = await ul.evaluate(() => document.getElementById('wind-dir-label').textContent);
+  await ul.locator('#phone-sheet .phone-row', { hasText: 'Wind drehen' }).tap(); await ul.locator('#phone-sheet .phone-row', { hasText: 'Regen' }).first().tap(); await pause(400); await schau(ul, 'ul_wetter');
+  erg.wetter = await ul.evaluate(alt => { const neu = document.getElementById('wind-dir-label').textContent, b = document.getElementById('phone-sheet').innerText; return [neu !== alt, b.includes(neu), state.weatherId].join(); }, wind);
+  erg.wetterTn = await tn.waitForFunction(() => state.weatherId === 'rain', null, { timeout: 5000 }).then(() => true, () => false); await zu(ul);
+  await tippen(ul, 'Lage'); await schau(ul, 'ul_lage'); await tippen(ul, '#phone-mission'); await tippen(ul, 'Zeichen'); await schau(ul, 'ul_zeichen'); await tippen(ul, '#phone-mission');
+  for (const [name, dialog, schliessen] of [['Neuer Einsatz', 'new-mission-modal', 'btn-nm-cancel'], ['Einsatz beenden', 'end-exercise-choice-modal', 'end-choice-cancel']]) { await mehr(ul); await ul.locator('#phone-sheet .phone-row', { hasText: name }).tap(); await pause(300); await foto(ul, 'ul_' + dialog); (erg.dialoge ||= []).push(await ul.evaluate(d => !document.getElementById(d).classList.contains('hidden') && document.getElementById(d).scrollWidth <= innerWidth, dialog)); await ul.evaluate(k => document.getElementById(k).click(), schliessen); await pause(200); }
+  // Beobachtende: jemanden auswählen, Protokoll lesen, nichts verändern
+  await tn.evaluate(() => { openStatusReportModal(); document.getElementById('student-status-report-text').value = 'Zweiter Trupp geht vor'; document.getElementById('btn-confirm-status-report').click(); }); await pause(700);
+  await schau(bo, 'bo_karte'); erg.leisteBo = await leiste(bo); await tippen(bo, 'Teilnehmer'); await schau(bo, 'bo_auswahl'); await bo.locator('#phone-sheet .phone-row', { hasText: 'Alex' }).tap(); await pause(900);
+  erg.beobachtet = await bo.evaluate(() => [observerState.followStatus, document.getElementById('phone-unit').textContent.includes('Alex'), !!document.querySelector('#phone-stack [data-act]')].join());
+  await tippen(bo, 'Protokoll'); await schau(bo, 'bo_protokoll'); erg.protokoll = (await blatt(bo)).includes('Zweiter Trupp geht vor'); await zu(bo);
+  await tippen(bo, 'Einsatz'); erg.einsatzBo = [(await blatt(bo)).includes('Wilhelmsstraße 12'), await bo.locator('#phone-sheet .phone-row').count()].join(); await zu(bo);
+  erg.nurAnsicht = await bo.evaluate(() => [...document.querySelectorAll('#btn-new-mission, #btn-student-status-report, #btn-clear-all-board')].every(e => e.disabled));
+  // Querformat, alle Rollen
+  await Promise.all([ul, tn, bo].map(s => drehen(s, true)));
+  for (const [s, name] of [[ul, 'ul'], [tn, 'tn'], [bo, 'bo']]) await schau(s, `${name}_quer`);
+  erg.karteQuer = (await Promise.all([ul, tn, bo].map(s => s.evaluate(() => Math.round(document.getElementById('board-container').offsetHeight / innerHeight * 100))))).join();
+  await tippen(tn, 'Melden'); await schau(tn, 'tn_quer_meldung'); erg.quermeldung = await tn.evaluate(() => document.getElementById('btn-confirm-status-report').getBoundingClientRect().bottom <= innerHeight); await tn.locator('#btn-cancel-status-report').tap(); await pause(200);
+  await mehr(tn); await schau(tn, 'tn_quer_mehr'); await zu(tn); await mehr(ul); await schau(ul, 'ul_quer_mehr'); await zu(ul);
+  await mehr(tn); await tn.locator('#phone-sheet .phone-row', { hasText: 'Zeichnen und messen' }).tap(); await pause(300); await schau(tn, 'tn_quer_zeichnen'); await tippen(tn, 'Fertig');
+  await mehr(tn); await tn.locator('#phone-sheet .phone-row', { hasText: 'Zeichen aufstellen' }).tap(); await pause(300); await schau(tn, 'tn_quer_zeichen'); await tippen(tn, '#phone-mission');
+  await tippen(ul, 'Lage'); await schau(ul, 'ul_quer_lage'); await tippen(ul, '#phone-mission');
+  await drehen(ul, false); erg.zurueck = await ul.evaluate(() => [document.body.classList.contains('phone-view'), document.body.classList.contains('phone-wide')].join());
+  // Rolle entzogen: Aus der Beobachtung wird wieder die Ansicht der Teilnehmenden, die Knöpfe gehen
+  const id = await bo.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(participantId => networkSocket.send(JSON.stringify({ kind: 'ROLE_UNASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId })), id);
+  erg.wiederTn = await bo.waitForFunction(() => document.body.dataset.phoneRole === 'student' && !document.getElementById('phone-help').disabled, null, { timeout: 6000 }).then(() => true, () => false);
+  for (const s of [ul, tn, bo]) await s.context().close();
   return erg;
 }
 
@@ -2095,7 +2160,11 @@ async function hauptprogramm() {
     const hy = await smartphone(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-123', 'Teilnehmende am Smartphone (402, 390 und 360 Punkte breit): In keiner Ansicht und keinem Dialog ragt etwas hinaus, wird verdeckt oder ist zu klein für den Finger', !hy.abbruch && hy.maengel.length === 0, hy.abbruch || hy.maengel);
     pruefung('K-124', 'Smartphone: Untere Leiste passt zur Führungsfunktion; Auftrag, Rückmeldung, Meldung, Aufstellen und Zeichnen gehen allein mit dem Finger', !hy.abbruch && hy.ohneRolle === 'Zeichen,Lage,Mehr' && hy.leisten.join('|') === 'Melden,Auftrag,Status,Mehr|Melden,Auftrag,Status,Mehr|Melden,Status,Zeichen,Mehr' && hy.auftragstext && hy.erledigt === '0,true' && hy.meldung === 'Person gerettet' && hy.mehr[0] === 'Nachalarm' && hy.mehr.length === 6 && hy.fahrzeug === '1,1' && hy.steht === 'false,true' && hy.karteWiederDa === 'board' && hy.abgebrochen && hy.zeichnen === 'cordon,select,false,0' && hy.grund3d && /Einsatzmeldung\nRauch aus dem 2\. OG/.test(hy.einsatz), hy.abbruch || hy);
-    pruefung('K-125', 'Smartphone: Drehen behält Eingaben, ab 768 Punkten sowie für Übungsleitung und Beobachtende gilt die bisherige Ansicht; Störung und Tastatur verdecken nichts', !hy.abbruch && hy.quer.join('|') === 'false,0,true,true|Entwurf' && /^true,\d+,false,false\|Entwurf$/.test(hy.zurueck.join('|')) && hy.uebungsleitung === false && hy.beobachter === false && hy.stoerung === 'true,0' && hy.tastatur === 'true,414,true', hy.abbruch || hy);
+    pruefung('K-125', 'Smartphone: Drehen behält Eingaben, an Tablet und Notebook gilt die bisherige Ansicht; Störung und Tastatur verdecken nichts', !hy.abbruch && hy.quer.join('|') === 'true|Entwurf' && /^true,\d+,false,false\|Entwurf$/.test(hy.zurueck.join('|')) && hy.uebungsleitung === false && hy.tablet === 'false,0,true,true' && hy.stoerung === 'true,0' && hy.tastatur === 'true,414,true', hy.abbruch || hy);
+    const hr = await smartphone(browser, fehlerImBrowser, '', smartphoneRollen).catch(e => ({ abbruch: e.message }));
+    pruefung('K-126', 'Smartphone, Übungsleitung: Teilnehmerliste mit Rollenzuweisung, Pause, Wind, Wetter und Einsatzende gehen mit dem Finger; nichts ragt hinaus oder ist zu klein', !hr.abbruch && hr.maengel.filter(m => !/^bo_/.test(m)).length === 0 && hr.leiste === 'Zeichen,Lage,Teilnehmer,Mehr' && ['Alex', 'Zuschauer'].every(n => hr.teilnehmer.includes(n)) && hr.pause.join() === 'false,true' && hr.wetter === 'true,true,rain' && hr.wetterTn && hr.dialoge.join() === 'true,true', hr.abbruch || hr);
+    pruefung('K-127', 'Smartphone, Beobachtende: Teilnehmer auswählen, Protokoll und Einsatz lesen, sonst nichts bedienbar; ohne Rolle gilt wieder die Ansicht der Teilnehmenden', !hr.abbruch && hr.maengel.filter(m => /^bo_/.test(m)).length === 0 && hr.leisteBo === 'Teilnehmer,Protokoll,Einsatz' && hr.beobachtet === 'live,true,false' && hr.protokoll && hr.einsatzBo === 'true,0' && hr.nurAnsicht && hr.wiederTn, hr.abbruch || hr);
+    pruefung('K-128', 'Smartphone im Querformat, alle Rollen: Die Karte behält mindestens 80 % der Höhe, „Bestätigen“ einer Lagemeldung ist ohne Rollen erreichbar, Zurückdrehen stellt das Hochformat her', !hr.abbruch && hr.karteQuer.split(',').every(h => Number(h) >= 80) && hr.quermeldung && hr.zurueck === 'true,false', hr.abbruch || hr);
     const nst = await serverNeustart(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message })), alleVier = 'd_a,d_b,d_vorher,d_waehrend';
     pruefung('K-112', 'Neustart des Servers mitten in der Übung: Beide Fenster machen weiter, Ereignisse stehen genau einmal im Debriefing', !nst.abbruch && nst.lage.join('|') === `${alleVier}|d_a,d_vorher,d_waehrend` && nst.debriefing === '1,1', nst.abbruch || nst);
     pruefung('K-113', 'Startseite bietet die eigene Übung zum Fortsetzen an, fremden Browsern nicht; gelöschte Übungen verschwinden mit verständlicher Meldung', !nst.abbruch && nst.leer && nst.fremd && nst.knopf.includes(`Übung ${nst.code} fortsetzen`) && /B3 Dauerbrand · zuletzt \d\d:\d\d Uhr/.test(nst.knopf) && nst.fortgesetzt === alleVier && nst.debriefing2 === '1,1' && nst.stichwort === 'B3 Dauerbrand' && nst.meldung && nst.vergessen, nst.abbruch || nst);

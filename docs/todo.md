@@ -94,8 +94,8 @@ Stand: 26.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Rückgängig, Zeichnungen bearbeiten, Schläuche mit Kupplungen, Erkundungsradius und Kachelnachladen als Release 0.14 vorbereitet (`v0.14`)
 - [x] Ebenen ein- und ausblenden (Plan: `docs/plan-ebenen.md`, Etappe A; K-116 bis K-118); manuell getestet und bestätigt
 - [x] Hinweispunkt am Knopf „Ebenen“, wenn andere in einer ausgeblendeten Ebene etwas ergänzen (K-119); manuell getestet und bestätigt
-- [x] Beschriftungen ohne Überdeckung (Etappe B in `docs/plan-ebenen.md`, K-120 bis K-122); manueller Test steht aus
-- [ ] Bedienoberfläche insgesamt auf allen Geräten prüfen und verbessern: Notebook, Beamer, Tablet hoch und quer, Smartphone. Ziel auf dem Smartphone: für Teilnehmende halbwegs nutzbar (Alarm, Aufträge, Meldungen, Fahrzeugstatus, Karte ansehen), keine vollwertige Übungsleitung. Erst Bestandsaufnahme mit Bildern je Gerät und Rolle, dann Entwurf zur Freigabe, dann Umsetzung in Etappen. Smartphone: `docs/plan-smartphone.md`, Etappe 1 (Teilnehmende im Hochformat) umgesetzt und auf dem iPhone bestätigt, Etappe 2 offen
+- [x] Beschriftungen ohne Überdeckung (Etappe B in `docs/plan-ebenen.md`, K-120 bis K-122); auf dem iPhone getestet und bestätigt
+- [ ] Bedienoberfläche insgesamt auf allen Geräten prüfen und verbessern: Notebook, Beamer, Tablet hoch und quer, Smartphone. Ziel auf dem Smartphone: für Teilnehmende halbwegs nutzbar (Alarm, Aufträge, Meldungen, Fahrzeugstatus, Karte ansehen), keine vollwertige Übungsleitung. Erst Bestandsaufnahme mit Bildern je Gerät und Rolle, dann Entwurf zur Freigabe, dann Umsetzung in Etappen. Smartphone: `docs/plan-smartphone.md`, Etappe 1 (Teilnehmende im Hochformat) umgesetzt und auf dem iPhone bestätigt, Etappe 2 (Übungsleitung, Beobachtende, Querformat) umgesetzt, Test auf dem iPhone steht aus. Offen: Etappe 3, Bestandsaufnahme für Notebook, Beamer und Tablet
 
 ## 2. Schrittweise Modernisierung (Option B)
 

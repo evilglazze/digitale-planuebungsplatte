@@ -1,6 +1,6 @@
 # Plan: Oberfläche auf dem Smartphone
 
-Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt und auf dem iPhone bestätigt (`public/phone_view.js`, Prüfungen K-123 bis K-125).
+Stand: 27.12.2026. Status: freigegeben, Etappe 1 umgesetzt und auf dem iPhone bestätigt (`public/phone_view.js`, K-123 bis K-125). Etappe 2 umgesetzt (K-126 bis K-128), Test auf dem iPhone steht aus.
 
 ## Ausgangslage
 
@@ -46,10 +46,17 @@ Auf dem iPhone (402 Punkte breit) bleibt nach dem Alarm kaum Karte übrig:
 ## Etappen
 
 1. ✅ Teilnehmende im Hochformat, mit allen Dialogen, die sie brauchen (Alarm, Auftrag, Meldung, Status, Nachalarm).
-2. Übungsleitung, Beobachtende und Querformat.
+2. ✅ Übungsleitung, Beobachtende und Querformat.
 3. Bestandsaufnahme für Notebook, Beamer und Tablet, danach ein eigener Entwurf.
 
 Abweichungen vom Entwurf in Etappe 1: Fahrzeugführer haben „Zeichen“ statt „Karte“ in der Leiste, weil die Karte ohnehin zu sehen ist. „Mehr“ enthält zusätzlich „Karte fixieren“. Ohne Führungsfunktion stehen „Zeichen“ und „Lage“ in der Leiste.
+
+Festlegungen in Etappe 2:
+
+- Leiste der Übungsleitung: Zeichen, Lage, Teilnehmer, Mehr. „Teilnehmer“ zeigt Verbindung und Rollen, Antippen öffnet die Rollenzuweisung. Pause liegt in der Kopfzeile.
+- Leiste der Beobachtenden: Teilnehmer (wem zusehen), Protokoll, Einsatz. Nur Ansicht.
+- Querformat: eine Kopfzeile, die Leiste steht rechts. Gilt nur für Touchgeräte unter 500 Punkten Höhe, damit niedrige Fenster am Notebook unverändert bleiben.
+- Die Zeichenauswahl rollt auf dem Smartphone als Ganzes, Kartenwahl und Planquadrate stehen am Ende.
 
 ## Prüfung
 
