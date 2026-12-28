@@ -1,6 +1,6 @@
 # Plan: Update aus der Anwendung (Version 0.18)
 
-Stand: 28.12.2026. Status: umgesetzt (Etappen A und B), Test auf dem Windows-Server steht aus. Gehört zu `docs/todo.md`.
+Stand: 28.12.2026. Status: umgesetzt (Etappen A und B) und unter Windows getestet. Gehört zu `docs/todo.md`.
 
 ## Ziel
 
