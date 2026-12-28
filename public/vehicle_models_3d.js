@@ -197,7 +197,7 @@ const planVehicleModels = (() => {
     }
 
     // ---------------------------------------------------------------- Fahrzeugtypen
-    const LADDER_TOP = 23; // Nennrettungshöhe der DLK 23/12 bei 12 m Nennausladung
+    const LADDER_TOP = 14; // Korbhöhe bei 12 m Nennausladung, nur Darstellung: Mit 23 m Nennrettungshöhe wirkte der Leiterpark zu lang
     const PIVOT = 2.55;    // Drehpunkt des Leiterparks über dem Boden
     const VEHICLE_MODELS = {
         hlf20: { length: 8.5, width: 2.5, height: 3.4, build: s => {
