@@ -127,8 +127,6 @@ Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] `readme.md` neu gefasst, Stand als Release 0.17 vorbereitet (`v0.17`)
 - [x] Update aus der Anwendung (Plan: `docs/plan-update.md`; `npm run test:update`, U-16, K-151, K-152)
 - [x] Update unter Windows getestet: gelungenes Update und Rückkehr nach absichtlich defekter Version (28.12.2026)
-- [x] Skript für Versionen vor 0.18 (`Support/update-alte-versionen/`, U-26 bis U-29), mit den Archiven 0.2 bis 0.17 durchgespielt
-- [ ] Skript für alte Versionen unter Windows testen
 - [ ] Alarmstichworte auf Notebook und iPad testen, vor allem Sortieren per Finger
 - [ ] Neue große Ansicht auf Notebook, Beamer und iPad im Übungsbetrieb testen
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone

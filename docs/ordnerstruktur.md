@@ -61,7 +61,6 @@ Digitale Planübungsplatte/
 │   ├── update.js                       # Sucht, lädt und prüft neue Versionen
 │   └── session_storage.js              # Laufende Übungen speichern, laden und nach 24 Stunden löschen
 ├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
-│   ├── update-alte-versionen/          # Skript: bringt Version 0.2 bis 0.17 auf das neueste Release
 │   ├── dev-abgleich/                   # Hält einen Testserver (Windows) auf dem Stand des Entwicklungsbranches, nicht Teil des Release
 │   ├── feuerwehr_fahrzeuge_svg/        # Einzelne SVG-Grafiken der Feuerwehrfahrzeuge & Sammeldatei
 │   │   └── draufsicht/                 # Draufsichten der 28 Fahrzeugtypen (Vorlagen für vehicle_top_views.js)
