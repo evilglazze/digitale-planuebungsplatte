@@ -7,7 +7,7 @@
 ![Plattform](https://img.shields.io/badge/Server-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)
 ![Geräte](https://img.shields.io/badge/Ger%C3%A4te-Notebook%20%7C%20Tablet%20%7C%20Smartphone-blue.svg)
 
-**[▶ Demo im Browser ausprobieren](https://planuebung.glazzo.de)** · **[⬇ Neueste Version herunterladen](../../releases/latest)** · **[📖 Benutzerhandbuch (PDF)](<public/Benutzerhandbuch Digitale Planübungsplatte.pdf>)**
+**[⬇ Neueste Version herunterladen](../../releases/latest)** · **[📖 Benutzerhandbuch (PDF)](<public/Benutzerhandbuch Digitale Planübungsplatte.pdf>)**
 
 ![Ansicht der Übungsleitung mit Karte, Fahrzeugen, Zeichenauswahl und Einsatzprotokoll](docs/handbuch/bilder/hauptansicht.jpg)
 
@@ -160,7 +160,7 @@ Die Planübungsplatte ist ein **Vibecoding-Projekt**: viel Feuerwehrpraxis, viel
 
 | | Beitrag |
 |---|---|
-| **Claude** von Anthropic, mit [Claude Code](https://claude.com/claude-code) | Entwicklung seit Version 0.5: Fehleranalyse, Planung, Programmierung, automatische Tests, Handbuch und Hilfen, Demo-Website |
+| **Claude** von Anthropic, mit [Claude Code](https://claude.com/claude-code) | Entwicklung seit Version 0.5: Fehleranalyse, Planung, Programmierung, automatische Tests, Handbuch und Hilfen |
 | **Microsoft 365 Copilot** (GPT-5) | Erste Fassung bis Version 0.4, auf der alles Weitere aufbaut |
 
 Weil auch eine KI Fehler macht, prüfen automatische Tests Rechte, Synchronisation und Bedienung in echten Browserfenstern. Was Claude bei der Arbeit am Code beachten muss, steht offen in [`CLAUDE.md`](CLAUDE.md).
