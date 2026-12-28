@@ -184,7 +184,8 @@ const planVehicleModels = (() => {
 
     /*
      * Hängt die Fahrzeugkörper in eine 3D-Karte ein. items() liefert die zu zeichnenden Fahrzeuge:
-     * { id, lng, lat, rotation, type, dimensions, ladder (Winkel oder null), covered (verdecktes Zeichen der Übungsleitung) }
+     * { id, lng, lat, rotation, type, dimensions, ladder (Winkel oder null), covered (verdecktes Zeichen der Übungsleitung),
+     *   enlarge (1 = maßstäblich, darüber vergrößert wie ein Symbol) }
      */
     function attachVehicleModels(map, items) {
         let gl = null, program = null, shadow = null, quad = null, meshes = new Map(), view = null, broken = false;
@@ -201,7 +202,7 @@ const planVehicleModels = (() => {
 
         // Kartenmatrix für ein Fahrzeug: Modellkoordinaten (Meter, x nach vorn ab Mitte, y nach rechts, z nach oben) → Bild
         function placed(matrix, item) {
-            const at = maplibregl.MercatorCoordinate.fromLngLat([item.lng, item.lat]), m = at.meterInMercatorCoordinateUnits(), turn = (Number(item.rotation) || 0) * Math.PI / 180, c = Math.cos(turn), n = Math.sin(turn);
+            const at = maplibregl.MercatorCoordinate.fromLngLat([item.lng, item.lat]), m = at.meterInMercatorCoordinateUnits() * item.enlarge, turn = (Number(item.rotation) || 0) * Math.PI / 180, c = Math.cos(turn), n = Math.sin(turn);
             // Bei 0° zeigt die Front nach Westen; in Mercator wächst y nach Süden
             return multiply(matrix, [-c * m, -n * m, 0, 0, n * m, -c * m, 0, 0, 0, 0, m, 0, at.x, at.y, 0, 1]);
         }
@@ -231,6 +232,10 @@ const planVehicleModels = (() => {
             });
             gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
+            // Vergrößerte Körper ragen über Häuser hinaus. Sie stehen wie die übrigen Zeichen vor dem Kartenbild, nur untereinander verdecken sie sich.
+            const enlarged = list[0].enlarge > 1;
+            if (enlarged) { gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
+
             // 1. Schatten am Boden
             gl.useProgram(shadow.program); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
             gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
@@ -241,8 +246,10 @@ const planVehicleModels = (() => {
 
             // 2. Was hinter Gebäuden liegt, scheint als Umriss durch. Der Stencil-Puffer verhindert, dass sich Flächen dabei aufaddieren.
             gl.useProgram(program.program); gl.uniform1f(program.at.opacity, 1); gl.uniform4f(program.at.flat_color, 1, 0.62, 0.1, 0.5);
-            gl.clearStencil(0); gl.stencilMask(255); gl.clear(gl.STENCIL_BUFFER_BIT); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-            gl.depthFunc(gl.GREATER); ready.forEach(entry => all(entry)); gl.disable(gl.STENCIL_TEST);
+            if (!enlarged) {
+                gl.clearStencil(0); gl.stencilMask(255); gl.clear(gl.STENCIL_BUFFER_BIT); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+                gl.depthFunc(gl.GREATER); ready.forEach(entry => all(entry)); gl.disable(gl.STENCIL_TEST);
+            }
 
             // 3. Sichtbare Körper; verdeckte Zeichen durchscheinend, dafür erst nur die Tiefe
             gl.uniform4f(program.at.flat_color, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
@@ -294,11 +301,12 @@ const planVehicleModels = (() => {
 
     // Legt die Greiffläche über den Körper und blendet dafür den Umriss am Boden aus; ohne item gilt wieder der Umriss
     function fit(el, models, item) {
-        const active = !!item && el.classList.contains('as-outline') && models.ready(), points = active ? models.hull(item) : [];
+        const active = !!item && models.ready(), points = active ? models.hull(item) : [];
         el.classList.toggle('as-model', points.length > 2);
         let grip = el.querySelector('.token-grip');
         if (points.length < 3) { grip?.remove(); return; }
         if (!grip) { el.insertAdjacentHTML('afterbegin', '<svg class="token-grip" width="1" height="1"><polygon></polygon></svg>'); grip = el.firstElementChild; }
+        el.style.setProperty('--model-bottom', `${(Math.max(...points.map(p => p[1])) + 5).toFixed(1)}px`);
         const text = points.map(p => p.map(v => v.toFixed(1)).join(',')).join(' '), shapeEl = grip.firstElementChild;
         if (shapeEl.getAttribute('points') !== text) shapeEl.setAttribute('points', text);
     }

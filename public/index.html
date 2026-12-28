@@ -240,8 +240,16 @@
             stroke: none;
             pointer-events: all;
         }
+        .tactical-token.as-model {
+            width: 44px !important;
+            height: 44px !important;
+        }
+        .tactical-token.as-model .token-box,
         .tactical-token.as-model .token-outline {
             display: none;
+        }
+        .tactical-token.as-model .token-texts {
+            top: calc(50% + var(--model-bottom)) !important;
         }
         .tactical-token.as-model.selected .token-grip polygon {
             stroke: #F59E0B;
@@ -1721,7 +1729,7 @@
                     <button id="btn-map-view-2d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-700 text-white ui-btn ui-btn-compact" aria-pressed="true">2D</button>
                     <button id="btn-map-view-3d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="false">3D</button>
                     <button id="btn-map-3d-reset" type="button" title="Nordausrichtung und Draufsicht wiederherstellen" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact">Draufsicht</button>
-                    <button id="btn-map-3d-models" type="button" title="Fahrzeuge als Körper oder als flachen Umriss zeigen (HLF 20, DLK, RTW; nur beim Heranzoomen)" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="true">Körper</button>
+                    <button id="btn-map-3d-models" type="button" title="Fahrzeuge als Körper oder als flachen Umriss zeigen (HLF 20, DLK, RTW)" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="true">Körper</button>
                 </div>
                 <div id="map-3d-help" class="hidden bg-slate-950/85 border border-slate-700 rounded-lg px-3 py-2 text-[10px] text-slate-300 max-w-64">
                     Steuerung: rechte Maustaste + Ziehen zum Drehen/Neigen.
@@ -3818,11 +3826,14 @@
         function vehicleModelItem(uid, point) {
             const token = vehicleModelsOn && state.tokens.find(item => item.uid === uid), symbol = token && tokenSymbolDefinition(token);
             if (!symbol || !planVehicleModels.available(symbol)) return null;
-            return { lng: point.lng, lat: point.lat, rotation: token.rotation, type: symbol.id, dimensions: validDimensions(symbol.dimensions), ladder: ladderAngle(token), covered: !!token.hidden };
+            // Weiter herausgezoomt bleibt der Körper auf dem Bildschirm so groß wie an der Grenze zum Maßstab, sonst wäre er kaum zu erkennen.
+            // Ein ausgefahrener Leiterpark würde dabei eine falsche Reichweite zeigen und bleibt deshalb eingefahren.
+            const enlarge = Math.max(1, 2 ** (OUTLINE_ZOOM - fromGlZoom(state.map3d.getZoom())));
+            return { lng: point.lng, lat: point.lat, rotation: token.rotation, type: symbol.id, dimensions: validDimensions(symbol.dimensions), ladder: enlarge > 1 ? null : ladderAngle(token), covered: !!token.hidden, enlarge };
         }
         // Gezeichnet wird genau, was als Zeichen auf der 3D-Karte steht; beim Ziehen zählt die Stelle des Zeichens
         function vehicleModelItems() {
-            if (!state.view3dActive || !vehicleModelsOn || fromGlZoom(state.map3d.getZoom()) < OUTLINE_ZOOM) return [];
+            if (!state.view3dActive || !vehicleModelsOn) return [];
             return [...state.map3dMarkers].map(([uid, marker]) => vehicleModelItem(uid, marker.getLngLat())).filter(Boolean);
         }
         function setupVehicleModelSwitch() {
@@ -5036,8 +5047,9 @@
             if (!token) return;
             const project = pt => state.view3dActive ? state.map3d.project([pt.lng, pt.lat]) : geoToScreen(pt.lat, pt.lng);
             const zoom = state.view3dActive ? fromGlZoom(state.map3d.getZoom()) : state.map.getZoom();
-            const size = zoom >= OUTLINE_ZOOM ? validDimensions(tokenSymbolDefinition(token).dimensions) : null;
-            const center = project(token), front = project(vehiclePoint(token, size ? size.length / 2 : 5, 0));
+            const model = state.view3dActive && state.map3dModels?.ready() ? vehicleModelItem(token.uid, token) : null;
+            const size = model ? model.dimensions : zoom >= OUTLINE_ZOOM ? validDimensions(tokenSymbolDefinition(token).dimensions) : null;
+            const center = project(token), front = project(vehiclePoint(token, size ? size.length / 2 * (model?.enlarge || 1) : 5, 0));
             const length = Math.hypot(front.x - center.x, front.y - center.y) || 1, x = (front.x - center.x) / length, y = (front.y - center.y) / length;
             // Bei stark vergrößertem Fahrzeug bleibt der Griff am Rand des Kartenausschnitts erreichbar.
             const board = document.getElementById('board-container'), margin = 30;
