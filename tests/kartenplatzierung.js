@@ -2189,7 +2189,8 @@ async function einweisung(browser, basis, fehlerImBrowser, bild) {
   const lauf = async (name, rolle, optionen, ueberspringen) => {
     const kontext = await browser.newContext(optionen), seite = await kontext.newPage(), erg = { titel: [], anfragen: [], sockel: 0, verdeckt: [] }, touch = !!optionen.hasTouch, { width, height } = optionen.viewport;
     seite.on('pageerror', e => fehlerImBrowser.push(`Einweisung ${name}: ${e.message}`)); seite.on('websocket', () => erg.sockel++);
-    seite.on('request', r => { const u = new URL(r.url()); if (u.origin === basis && u.pathname.startsWith('/api/')) erg.anfragen.push(`${r.method()} ${u.pathname}`); });
+    // Die Startseite davor fragt selbst nach Updates, unter Last auch verspätet; gezählt wird nur die Einweisung
+    seite.on('request', r => { const u = new URL(r.url()); if (u.origin === basis && u.pathname.startsWith('/api/') && !/\/start\.html/.test(r.headers().referer || '')) erg.anfragen.push(`${r.method()} ${u.pathname}`); });
     // Aufruf über die Startseite; vorhandene Daten dieses Browsers bleiben unberührt
     await seite.goto(basis + '/start.html'); await seite.evaluate(() => localStorage.setItem('ffw_probe', 'eigene Daten'));
     const speicher = () => seite.evaluate(() => JSON.stringify(Object.entries(localStorage).sort())); erg.anfragen.length = 0; const vorher = await speicher();
