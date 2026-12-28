@@ -1637,6 +1637,41 @@ async function vertretung(browser, basis, fehlerImBrowser, bild) {
   await ul.context().close(); await tn.context().close();
   return erg;
 }
+// Einheitsführer kommt dazu, während der Fahrzeugführer noch einen Auftrag des Einsatzleiters hat; danach Nachalarm für alle sichtbar.
+async function dazugekommen(browser, basis, fehlerImBrowser) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, kopf = { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken };
+  await handyOrganisation(basis, trainerToken);
+  const antwort = await (await fetch(basis + '/api/organization', { headers: kopf })).json(), organization = antwort.organization || antwort;
+  organization.vehicles.push({ ...organization.vehicles[1], id: 'h_v9', callSign: '9-9-9' }); await fetch(basis + '/api/organization', { method: 'PUT', headers: kopf, body: JSON.stringify({ organization }) });
+  const fenster = async (rolle, name) => {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 800 } }), seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`dazugekommen: ${e.message}`));
+    await context.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [`ffw_trainer_token_v1_${sessionCode}`, rolle === 'trainer' ? trainerToken : '']);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}&username=${name}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); return seite;
+  };
+  const [ul, el, ff, ef] = await Promise.all([fenster('trainer', 'UL'), fenster('student', 'EL'), fenster('student', 'FF'), fenster('student', 'EF')]);
+  const rolle = async (s, role, targetId) => { const participantId = await s.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(m => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, ...m })), { participantId, role, targetId }); await s.waitForFunction(r => planRoleAssignments.own()?.role === r, role); await pause(200); };
+  await rolle(el, 'incident_commander', null); await rolle(ff, 'vehicle_leader', 'h_v1');
+  await ul.evaluate(() => document.getElementById('btn-new-mission').click()); await ul.waitForSelector('#new-mission-modal:not(.hidden)');
+  await ul.evaluate(() => { document.getElementById('nm-address').value = state.missionDraft.address = state.missionDraft.lastGeocodedAddress = 'Testweg 1'; document.getElementById('nm-keyword').value = 'Brand'; document.getElementById('nm-alarm-level').value = 'B2'; state.missionDraft.vehicleIds = ['h_v1', 'h_v2']; state.missionDraft.unitIds = []; return executeAlarmFromNewMissionModal(); });
+  for (const s of [el, ff, ef]) { await s.waitForSelector('#student-alarm-modal:not(.hidden)'); await s.click('#btn-confirm-student-alarm'); }
+  const senden = (s, text) => s.evaluate(text => { planCommunication.openOrderComposer(); document.getElementById('assignment-text').value = text; document.getElementById('assignment-compose-form').requestSubmit(); }, text), knopf = s => s.evaluate(() => { const b = document.getElementById('btn-assignment-create'); return b.disabled ? b.title : 'frei'; });
+  await senden(el, 'A'); await ff.waitForSelector('#assignment-receive-modal:not(.hidden)'); await ff.click('#assignment-popup-confirm');
+  await rolle(ef, 'unit_leader', 'h_u1'); erg.gesperrt = await knopf(ef);
+  // Gleichzeitig gesendet: Der Server lehnt ab, Auftrag und Protokolleintrag verschwinden wieder
+  await ef.evaluate(() => { const alt = planOrganization.getOpenOrders; planOrganization.getOpenOrders = () => []; planCommunication.openOrderComposer(); document.getElementById('assignment-text').value = 'B'; document.getElementById('assignment-compose-form').requestSubmit(); planOrganization.getOpenOrders = alt; }); await pause(500);
+  erg.abgelehnt = await ef.evaluate(() => [planCommunication.getMessages().length, state.incidentLog.some(e => e.text === 'B')].join());
+  await ff.evaluate(() => { document.getElementById('assignment-current-complete').click(); document.getElementById('assignment-complete-form').requestSubmit(); });
+  await el.waitForSelector('#assignment-receive-modal:not(.hidden)'); await el.click('#assignment-popup-confirm'); await pause(300); erg.frei = await knopf(ef);
+  await senden(ef, 'C'); await ff.waitForSelector('#assignment-receive-modal:not(.hidden)'); erg.angekommen = await ff.textContent('#assignment-popup-text'); await ff.click('#assignment-popup-confirm');
+  const uhr = async () => (await Promise.all([ul, el, ef, ff].map(s => s.evaluate(() => { const b = document.querySelector('.phone-alarm b'); return `${b ? /\d+ s/.test(b.textContent) : '-'}/${(document.getElementById('vehicle-status-overview').textContent.match(/Anfahrt/g) || []).length}${document.getElementById('student-alarm-modal').classList.contains('hidden') ? '' : '/Alarmfenster'}`; })))).join(' ');
+  await el.evaluate(() => { const alt = broadcastLiveSync; broadcastLiveSync = (typ, inhalt) => alt(typ, typ === 'REALARM_REQUESTED' ? { ...inhalt, seconds: 3 } : inhalt); });
+  const nachalarm = id => el.evaluate(id => { state.studentRealarmPending = { unitIds: [], vehicleIds: [id], units: {} }; startStudentRealarm(); }, id);
+  await nachalarm('h_v9'); await pause(800); erg.fremd = await uhr(); await pause(3500); erg.da = await uhr();
+  await nachalarm('h_v3'); await pause(800); erg.eigen = await uhr();
+  await Promise.all([ul, el, ff, ef].map(s => s.context().close()));
+  return erg;
+}
 async function handyOrganisation(basis, trainerToken) {
   const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
   const organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 'h_v0' }, vehicles: [fahrzeug('h_v0', 'elw1', '1-11-1'), fahrzeug('h_v1', 'hlf20', '2-44-1'), fahrzeug('h_v2', 'dlk23', '2-33-1'), fahrzeug('h_v3', 'lf10', '2-42-1'), fahrzeug('h_v4', 'elw1', '2-11-1')], units: [{ id: 'h_u1', name: 'Löschzug Musterstadt-West (LZ 2)', type: 'Löschzug', vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], leaderEnabled: true }] };
@@ -2608,6 +2643,9 @@ async function hauptprogramm() {
     pruefung('K-144', 'Kräfte: ab dem ersten Alarm gefüllt, Nachalarm mit Hinweis und „Anfahrt“ bis zum Eintreffen, Debriefing kennt alle Kräfte, ohne angelegte Fahrzeuge zählt die Übungsleitung Typen', !kr.abbruch && [kr.leer, ...kr.alarm, ...kr.nachalarm, ...kr.da].join('|') === '0;0;0;|2;2;0;|2;2;0;|3;3;1;Nachalarm durch Kraft: 1 Fahrzeug auf Anfahrt|3;3;1;|3;3;0;|3;3;0;' && kr.debrief[0] === 'ALARM_RECEIVED: h_v1,h_v2 dlk23=1,hlf20=1 | ' && kr.debrief.at(-1) === 'STATUS_REPORT_ADDED: h_v1,h_v2,h_v3 dlk23=1,hlf20=1,lf10=1 | h_v3' && kr.zaehlen === 'true,2,2', kr.abbruch || kr);
     const ve = await smartphone(browser, fehlerImBrowser, '', vertretung).catch(e => ({ abbruch: e.message })), { antippbar, von, an, punkt, empfaenger, debrief, ...schritte } = ve;
     pruefung('K-145', 'Übung mit Übungsleitung und einem Fahrzeugführer: Status unbesetzter Fahrzeuge, Aufträge, Meldungen und Rückmeldungen in „Offen“, Einsatzleiter kommt dazu und fällt aus, Nachalarm trifft ein', !ve.abbruch && Object.values(schritte).every(x => x === true) && antippbar === 'unit:h_u1,h_v2,h_v3' && punkt === 1 && empfaenger.length === 2 && von.includes('Übungsleitung') && an.includes('vertritt Einsatzleiter') && debrief.at(-1).startsWith('REALARM_ARRIVED|Leitstelle|Nachalarmierte Kräfte eingetroffen: 2-11-1') && debrief.filter(e => e.startsWith('REALARM_ARRIVED')).length === 1, ve.abbruch || ve);
+    const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
+    pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);
     const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
     pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 11 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
     const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };

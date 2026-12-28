@@ -388,7 +388,7 @@
 <h3>10.1 Hierarchische Aufträge und Meldungen (Befehlskette)</h3>
 <ul>
   <li><b>Aufträge erteilen (abwärts):</b> Einsatzleiter erteilen über <span class="ui">Auftrag erteilen</span> Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Im Dialog wählen Sie den Empfänger, legen fest, ob eine Bestätigung erforderlich ist, und formulieren den Auftrag.</li>
-  <li><b>Auftrag empfangen:</b> Der Empfänger erhält ein Popup „Neuer Auftrag“ und quittiert mit <span class="ui">Auftrag bestätigen</span>. Danach steht der Auftrag mit Absender auf der Karte und wird nach Durchführung mit <span class="ui">Erledigt</span> abgeschlossen. Der Auftraggeber erhält jeweils eine Rückmeldung. Fehlt der Einheitsführer, beauftragt der Einsatzleiter dessen Fahrzeugführer unmittelbar.</li>
+  <li><b>Auftrag empfangen:</b> Der Empfänger erhält ein Popup „Neuer Auftrag“ und quittiert mit <span class="ui">Auftrag bestätigen</span>. Danach steht der Auftrag mit Absender auf der Karte und wird nach Durchführung mit <span class="ui">Erledigt</span> abgeschlossen. Der Auftraggeber erhält jeweils eine Rückmeldung. Fehlt der Einheitsführer, beauftragt der Einsatzleiter dessen Fahrzeugführer unmittelbar. Je Führungskraft ist nur ein offener Auftrag möglich, auch wenn er von jemand anderem stammt; bis zum Abschluss ist sie als Empfänger gesperrt.</li>
   <li><b>Meldungen abgeben (aufwärts):</b> Fahrzeugführer senden über <span class="ui">Meldung abgeben</span> Rückmeldungen an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter. Der Empfänger bestätigt mit <span class="ui">Gelesen</span>.</li>
 </ul>
 <div class="paar">
@@ -412,7 +412,7 @@
 <ul>
   <li><b>Lagemeldung an Leitstelle:</b> Über <span class="ui">Neue Lagemeldung</span> melden berechtigte Führungskräfte an die Leitstelle, optional mit Alarmstufenerhöhung.</li>
   <li><b>Lagemeldung erfassen (Übungsleitung):</b> Per Funk eingegangene Meldungen dokumentiert die Übungsleitung über <span class="ui">Lagemeldung erfassen</span> mit meldender Stelle, Auslöser (Leitstelle oder Übungsleitung), optionaler Alarmstufenerhöhung und optional direkter Nachalarmierung.</li>
-  <li><b>Nachalarm (60 Sekunden):</b> Über <span class="ui">Nachalarm</span> werden ganze Einheiten oder Einzelfahrzeuge angefordert. Sie treffen nach einem 60-sekündigen Countdown ein (Anzeige „Nachalarm unterwegs … s“ auf der Karte) und erscheinen anschließend als Knöpfe zum Aufstellen.</li>
+  <li><b>Nachalarm (60 Sekunden):</b> Über <span class="ui">Nachalarm</span> werden ganze Einheiten oder Einzelfahrzeuge angefordert. Sie treffen nach einem 60-sekündigen Countdown ein (Anzeige „Nachalarm unterwegs … s“ auf der Karte bei allen Beteiligten; das Alarmfenster erhalten nur die Führungskräfte der nachalarmierten Fahrzeuge) und erscheinen anschließend als Knöpfe zum Aufstellen.</li>
   <li><b>Digitalfunk-Status &amp; Ausrückstärke:</b> Über <span class="ui">Status</span> übermitteln Führungskräfte den Status ihrer Fahrzeuge: 1 Einsatzbereit über Funk, 2 Einsatzbereit auf Wache, 3 Einsatz übernommen / Ausrücken, 4 Einsatzstelle an, 5 Sprechwunsch, 6 Nicht einsatzbereit, 0 Notruf. Bei Status 3 wird zusätzlich die Ausrückstärke (Führungskräfte / Mannschaft / PA-Träger, z. B. 1/5 (4PA)) erfasst und in der Fahrzeugübersicht angezeigt.</li>
 </ul>
 <div class="paar">

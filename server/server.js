@@ -289,7 +289,7 @@ function transferOpenMessages(session,org=readOrganization()){
   if(!affected.size)return;
   for(const client of session.clients){
     const id=client.meta?.role==='trainer'?TRAINER_PARTICIPANT_ID:client.meta?.role==='student'?client.meta.senderId:null;
-    if(id&&affected.has(id))send(client,{kind:'ROLE_ASSIGNMENTS',assignments:roleAssignmentsList(session),communicationMessages:participantCommunicationMessages(session,id)});
+    if(id&&affected.has(id))send(client,{...roleAssignmentsEnvelope(session),communicationMessages:participantCommunicationMessages(session,id)});
   }
 }
 function resolveMessageRecipients(session,senderContext,recipient={},org=readOrganization()){
@@ -836,8 +836,23 @@ function isObservableParticipant(session,participantId,observerId=null){const pa
 function roleAssignmentsList(session) {
   return [...session.roleAssignments.values()];
 }
+// Welche Funktion noch einen offenen Auftrag hat und von wem, ohne dessen Text: Wer als Vorgesetzter dazukommt, kennt ihn sonst nicht.
+function openOrderList(session) {
+  return [...session.messages.values()].filter(message => message?.type === 'order' && message.status !== 'closed' && message.recipient?.role)
+    .map(({ sender, recipient }) => ({ role: recipient.role, targetId: recipient.targetId ?? null, senderId: sender?.participantId || null, senderRoleLabel: sender?.roleLabel || null }));
+}
+function roleAssignmentsEnvelope(session) {
+  return { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session), openOrders: openOrderList(session) };
+}
+// Der Absender hat seinen Auftrag oder seine Meldung schon angezeigt. Nach einer Ablehnung erhält er den gültigen Stand.
+function rejectCommunication(session, ws, message) {
+  rejectPermission(ws, message);
+  const participantId = ws.meta.role === 'trainer' ? TRAINER_PARTICIPANT_ID : ws.meta.senderId;
+  send(ws, { ...roleAssignmentsEnvelope(session), communicationMessages: participantCommunicationMessages(session, participantId), correction: true });
+  send(ws, { kind: 'SYNC', packet: { senderId: 'server', senderRole: 'server', senderName: 'Server', messageId: `incident_log_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, type: 'INCIDENT_LOG_SYNC', payload: { incidentLog: [...session.incidentLog] }, ts: Date.now() } });
+}
 function broadcastRoleAssignments(session) {
-  const value = { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) };
+  const value = roleAssignmentsEnvelope(session);
   for (const client of session.clients) send(client, value);
 }
 function roleAssignmentSnapshot(assignment, org = readOrganization()) {
@@ -1457,7 +1472,7 @@ wss.on('connection', (ws, req) => {
         if (session.pendingVehicleIds?.length) joinAck.pendingRealarm = { vehicleIds: [...session.pendingVehicleIds], remainingMs: Math.max(0, session.pendingUntil - Date.now()) };
       }
       send(ws, joinAck);
-      if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) });
+      if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, roleAssignmentsEnvelope(session));
       if (msg.role === 'trainer' || msg.role === 'observer') {
         send(ws, { kind: 'PRESENCE_LIST', participants: participantList(session) });
       }
@@ -1606,10 +1621,10 @@ wss.on('connection', (ws, req) => {
     if (ws.meta.role === 'student' && !participantAllowed.has(packet.type)) { logSyncReject(session,ws,packet,'PERMISSION_DENIED'); return; }
     if (packet.type === 'CONTROL_CENTER_MESSAGE') { const authorization=authorizeControlCenterMessage(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
     if (packet.type === 'CONTROL_CENTER_ACK') { const authorization=authorizeControlCenterAck(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
-    if (packet.type === 'COMMUNICATION_REPORT_CREATED') { const authorization=authorizeCommunicationReport(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload;const m=packet.payload.communicationMessage;appendCommunicationLog(session,communicationLogEntry(packet.type,m));packet.payload={...packet.payload,incidentLog:[...session.incidentLog]}; }
+    if (packet.type === 'COMMUNICATION_REPORT_CREATED') { const authorization=authorizeCommunicationReport(session,ws,packet.payload||{}); if(!authorization.ok)return rejectCommunication(session,ws,authorization.error); packet.payload=authorization.payload;const m=packet.payload.communicationMessage;appendCommunicationLog(session,communicationLogEntry(packet.type,m));packet.payload={...packet.payload,incidentLog:[...session.incidentLog]}; }
     if (ASSIGNMENT_MESSAGE_EVENTS.has(packet.type)) {
       const authorization=authorizeAssignmentEvent(session,ws,packet.type,packet.payload||{});
-      if(!authorization.ok)return rejectPermission(ws,authorization.error);
+      if(!authorization.ok)return rejectCommunication(session,ws,authorization.error);
       packet.payload=storeCompatibilityMessage(session,packet.type,authorization.payload);const m=packet.payload.communicationMessage;appendCommunicationLog(session,communicationLogEntry(packet.type,m,packet.payload.actionActor||null));packet.payload={...packet.payload,incidentLog:[...session.incidentLog]};
     }
     if (packet.type === 'REALARM_REQUESTED' && ws.meta.role === 'trainer') {
@@ -1699,7 +1714,7 @@ wss.on('connection', (ws, req) => {
       const incomingLogs=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog.filter(e=>e&&e.type==='realarm'):[];for(const raw of incomingLogs){const entry={...raw,actor:String(raw.actor||(ws.meta.role==='student'?ws.meta.username:'Übungsleitung'))};const exists=(session.incidentLog||[]).some(e=>e.type==='realarm'&&e.time===entry.time&&e.actor===entry.actor);if(!exists)session.incidentLog.push(entry)}if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
       const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,remainingMs:Math.max(0,session.pendingUntil-Date.now()),addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
       const alertSeq=journalForTrainer(session,alert);
-      for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert,seq:client.meta?.role==='trainer'?alertSeq:undefined});}
+      for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}/* Den Countdown sehen alle; ob zusätzlich das Alarmfenster erscheint, entscheidet das Fenster. */send(client,{kind:'SYNC',packet:alert,seq:client.meta?.role==='trainer'?alertSeq:undefined});}
     }
     if(packet.type==='STUDENT_ALARM_ACK'&&ws.meta.role==='student'){
       const assignment=session.roleAssignments.get(ws.meta.senderId)||null,org=readOrganization();
@@ -1738,6 +1753,7 @@ wss.on('connection', (ws, req) => {
       logSyncDiagnostic('SERVER_SEND',session,client,outgoing,{originSenderId:packet.senderId||ws.meta.senderId,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null});
       send(client,{ kind: 'SYNC', packet: outgoing, seq: client.meta?.role === 'trainer' ? trainerSeq : undefined });
     }
+    if (packet.type === 'ASSIGNMENT_CREATED' || packet.type === 'ASSIGNMENT_COMPLETION_ACK') broadcastRoleAssignments(session);
   };
   // Eine Nachricht, die sich nicht verarbeiten lässt, darf den Server nicht beenden: Der Browser sendet sie nach jeder Wiederverbindung erneut.
   ws.on('message', raw => {

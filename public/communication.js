@@ -31,7 +31,14 @@ function notify(message){for(const fn of communicationSubscribers)try{fn(clone(m
     const functionKey=x=>`${x?.role||''}:${x?.targetId??''}`;
     const isOpenOrder=p=>!!p&&(p.type??'order')!=='report'&&p.communicationMessage?.type!=='report'&&p.status!=='closed';
     function openOrderForRecipient(to){return [...assignmentStore.values()].find(p=>isOpenOrder(p)&&(p.communicationMessage?.recipient?.role?functionKey(p.communicationMessage.recipient)===functionKey(to):p.recipientId===to.participantId));}
-    function eligibleAssignmentRecipients(){return(api()?.getDirectSubordinates?.(ownId())||[]).filter(to=>!openOrderForRecipient(to));}
+    // Warum ein Unterstellter gerade keinen Auftrag bekommen kann. Aufträge anderer kennt nur der Server (Einheitsführer kommt später dazu).
+    function busyReason(to){
+        const known=openOrderForRecipient(to),me=ownId(),other=known?null:(api()?.getOpenOrders?.()||[]).find(o=>o.senderId!==me&&functionKey(o)===functionKey(to));
+        if(!known&&!other)return'';
+        return known?.senderId===me?'hat noch einen offenen Auftrag von Ihnen':`hat noch einen Auftrag von: ${known?.senderRoleLabel||other?.senderRoleLabel||'andere Führungskraft'}`;
+    }
+    function assignmentRecipients(){return(api()?.getDirectSubordinates?.(ownId())||[]).map(to=>({...to,busy:busyReason(to)}));}
+    function eligibleAssignmentRecipients(){return assignmentRecipients().filter(to=>!to.busy);}
     const recipientValue=to=>to.participantId===api()?.trainerId?functionKey(to):to.participantId;
     function ensureAssignmentUi(){
         if(document.getElementById('btn-assignment-create'))return;
@@ -103,15 +110,15 @@ function notify(message){for(const fn of communicationSubscribers)try{fn(clone(m
     }
     function refreshAssignmentUi(){
         ensureAssignmentUi();
-        const b=document.getElementById('btn-assignment-create'),own=currentAssignment(),student=isStudent(),rec=eligibleAssignmentRecipients();
+        const b=document.getElementById('btn-assignment-create'),own=currentAssignment(),student=isStudent(),all=assignmentRecipients(),rec=all.filter(to=>!to.busy);
         const leaders=(api()?.getAssignments?.()||[]).filter(a=>a.role!=='observer');
         // Die Übungsleitung erteilt Aufträge nur, solange der Einsatzleiter fehlt.
         const mayAssign=window.isEffectiveObserver?.()!==true&&(student?['incident_commander','unit_leader'].includes(own?.role):leaders.length>0&&!leaders.some(a=>a.role==='incident_commander'));
-        if(b){b.classList.toggle('hidden',!mayAssign);b.disabled=mayAssign&&!rec.length;b.classList.toggle('opacity-40',b.disabled);b.title=!b.disabled?'Auftrag erteilen':'Derzeit ist keine unterstellte Führungsfunktion für einen neuen Auftrag verfügbar.';}
+        if(b){b.classList.toggle('hidden',!mayAssign);b.disabled=mayAssign&&!rec.length;b.classList.toggle('opacity-40',b.disabled);b.title=!b.disabled?'Auftrag erteilen':all.length?all.map(to=>`${to.participantName} ${to.busy}.`).join(' '):'Derzeit ist keine unterstellte Führungsfunktion für einen neuen Auftrag verfügbar.';}
         if(b&&!student)b.classList.add('col-span-2');
         refreshCurrentAssignmentHud();renderTrainerOpenList();
     }
-    function openAssignmentComposer(){const list=eligibleAssignmentRecipients();if(!list.length){refreshAssignmentUi();showToast('Keine unmittelbar unterstellte Führungsfunktion als Auftragsempfänger verfügbar.','error');return;}const s=document.getElementById('assignment-recipient');s.innerHTML=list.map(x=>`<option value="${escapeHtml(recipientValue(x))}">${escapeHtml(x.participantName)} · ${escapeHtml(x.roleLabel)}</option>`).join('');document.getElementById('assignment-text').value='';document.getElementById('assignment-compose-as').classList.toggle('hidden',isStudent());const ack=document.getElementById('assignment-requires-ack');if(ack)ack.checked=true;document.getElementById('assignment-compose-modal').classList.remove('hidden');}
+    function openAssignmentComposer(){const list=eligibleAssignmentRecipients();if(!list.length){refreshAssignmentUi();showToast('Keine unmittelbar unterstellte Führungsfunktion als Auftragsempfänger verfügbar.','error');return;}const s=document.getElementById('assignment-recipient');s.innerHTML=[...list,...assignmentRecipients().filter(x=>x.busy)].map(x=>`<option value="${escapeHtml(recipientValue(x))}"${x.busy?' disabled':''}>${escapeHtml(x.participantName)} · ${escapeHtml(x.roleLabel)}${x.busy?` (${escapeHtml(x.busy)})`:''}</option>`).join('');document.getElementById('assignment-text').value='';document.getElementById('assignment-compose-as').classList.toggle('hidden',isStudent());const ack=document.getElementById('assignment-requires-ack');if(ack)ack.checked=true;document.getElementById('assignment-compose-modal').classList.remove('hidden');}
 
     // ---- Offenes bei der Übungsleitung: Aufträge und Meldungen für unbesetzte Funktionen, getrennte Führungskräfte ----
     // Bewusst kein Fenster, das die Übungsleitung unterbricht; die Liste steht in der Lage über dem Einsatzprotokoll.
@@ -215,8 +222,8 @@ Erledigtmeldung: ${p.completionText}`;
         return handled;
     }
     // Nach Neuladen oder Wiederverbindung: offene Aufträge vom Server übernehmen und den Bearbeitungsstand wiederherstellen.
-    // handover: Eine Funktion hat gewechselt, die Liste ist vollständig.
-    function restoreMessages(messages,handover=false){
+    // handover: Eine Funktion hat gewechselt, die Liste ist vollständig. correction: Der Server hat etwas abgelehnt und nennt den gültigen Stand.
+    function restoreMessages(messages,handover=false,correction=false){
         if(!Array.isArray(messages))return 0;
         const me=ownId(),listed=new Set(messages.map(raw=>raw?.id)),before=currentReceivedAssignmentId;let restored=0,popupShown=false;
         for(const[id,p]of[...assignmentStore])if(isOpenOrder(p)&&!listed.has(id)&&(handover||p.recipientId===me)){
@@ -235,7 +242,7 @@ Erledigtmeldung: ${p.completionText}`;
             else if(p.senderId===me&&p.status==='completion_sent'&&!popupShown){popupShown=showAssignmentPopup(p,'Auftrag erledigt','Erledigtmeldung bestätigen','ASSIGNMENT_COMPLETION_ACK');}
         }
         refreshCurrentAssignmentHud();refreshAssignmentUi();
-        if(handover&&isStudent()&&currentReceivedAssignmentId&&currentReceivedAssignmentId!==before&&!popupShown)showToast('Sie haben mit der Funktion einen offenen Auftrag übernommen.','info');
+        if(handover&&!correction&&isStudent()&&currentReceivedAssignmentId&&currentReceivedAssignmentId!==before&&!popupShown)showToast('Sie haben mit der Funktion einen offenen Auftrag übernommen.','info');
         if(restored)notifyParticipantObserverUi('ASSIGNMENT_RESTORED');
         return restored;
     }

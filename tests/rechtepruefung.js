@@ -158,6 +158,8 @@ async function unbesetztPruefungen(srv, clients) {
   schlecht('N-47', 'Teilnehmer quittiert die Erledigtmeldung eines fremden Auftrags', a4 && await versuch(ez, 'ASSIGNMENT_COMPLETION_ACK', { id: a4.id }, el));
   await rolle(ef, 'unit_leader', 'u1');
   schlecht('N-48', 'Einsatzleiter übergeht den besetzten Einheitsführer', (await versuch(fz, 'ASSIGNMENT_ACK', { id: a2?.id }, el), await versuch(fz, 'ASSIGNMENT_COMPLETED', { id: a2?.id }, el), await versuch(el, 'ASSIGNMENT_COMPLETION_ACK', { id: a2?.id }, fz), await versuch(el, 'ASSIGNMENT_CREATED', auftrag(fz), fz)));
+  const korrektur = ef.nachrichten.length; await versuch(ef, 'ASSIGNMENT_CREATED', { ...auftrag(ez), id: 'u_abgelehnt' }, ez); const stand = await ef.warteAuf(m => m.kind === 'ROLE_ASSIGNMENTS' && m.correction, WARTEZEIT_POSITIV_MS, korrektur);
+  gut('P-28', 'Nach einer Ablehnung erhält der Absender den gültigen Stand seiner Aufträge und des Protokolls', 'Abgelehnter Auftrag fehlt', stand && !stand.communicationMessages.some(m => m.id === 'u_abgelehnt') && await ef.warteAuf(m => m.packet?.type === 'INCIDENT_LOG_SYNC', WARTEZEIT_POSITIV_MS, korrektur), stand);
   const falsch = new Client('Falsch', srv.basisWs); falsch.senderId = UL; await falsch.verbinden(); clients.push(falsch); const n49 = await falsch.beitreten(sessionCode, 'student', 'Falsch');
   pruefung('N-49', 'AT-07.09', 'Teilnehmer tritt mit der Kennung der Übungsleitung bei', 'Server lehnt ab', n49?.kind === 'ERROR' ? 'OK' : 'BEFUND', n49?.message || '');
 }

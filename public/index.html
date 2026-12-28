@@ -5716,6 +5716,7 @@
             const total=new Set(Array.isArray(vehicleIds)?vehicleIds:[]).size;
             if(!total){clearStudentRealarmSummary();return;}
             box.innerHTML=`<b class="text-amber-300">Nachalarm durch ${escapeHtml(actor||'Teilnehmer')}:</b> <span class="text-slate-100">${total} ${total===1?'Fahrzeug':'Fahrzeuge'} auf Anfahrt</span>`;
+            box.dataset.actor=actor||'Teilnehmer';
             box.classList.remove('hidden');
         }
 
@@ -9192,7 +9193,7 @@
         function closeTrainerSituationReport(){document.getElementById('trainer-situation-report-modal')?.classList.add('hidden');}
         function startTrainerSituationRealarm(selection,actor,logEntry,source){
             const normalized=window.planOrganizationDispatch?.normalize?.(selection)||selection;const ids=normalized.vehicleIds||[];if(!ids.length)return false;
-            const endsAt=Date.now()+60000;state.pendingAlarmVehicleIds=[...new Set([...(state.pendingAlarmVehicleIds||[]),...ids])];state.pendingAlarmEndsAt=endsAt;ids.forEach(id=>{if(state.vehicleStatuses[id]==null)state.vehicleStatuses[id]=2});renderVehicleStatusOverview();refreshVehicleStatusAction();renderStudentRealarmSummary(ids,actor);
+            const endsAt=Date.now()+60000;state.pendingAlarmVehicleIds=[...new Set([...(state.pendingAlarmVehicleIds||[]),...ids])];state.pendingAlarmEndsAt=endsAt;ids.forEach(id=>{if(state.vehicleStatuses[id]==null)state.vehicleStatuses[id]=2});renderVehicleStatusOverview();refreshVehicleStatusAction();renderStudentRealarmSummary(ids,actor);startIncomingRealarmCountdown();
             broadcastLiveSync('REALARM_REQUESTED',{units:{...(normalized.units||{})},unitIds:[...(normalized.unitIds||[])],vehicleIds:[...ids],seconds:60,endsAt,incidentLog:[logEntry],notifySenderIds:source?.senderId?[source.senderId]:[],sourceLabel:source?.label||''});
             if(trainerSituationRealarmTimer)clearInterval(trainerSituationRealarmTimer);trainerSituationRealarmTimer=setInterval(()=>{const remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));const el=document.getElementById('student-realarm-summary');if(el&&!el.classList.contains('hidden'))el.dataset.remaining=String(remaining);if(remaining>0)return;clearInterval(trainerSituationRealarmTimer);trainerSituationRealarmTimer=null;if(SYNC_MODE==='network')return; /* Eintreffen löst der Server aus */state.dispatch.unitIds=[...new Set([...(state.dispatch.unitIds||[]),...(normalized.unitIds||[])])];state.dispatch.vehicleIds=[...new Set([...(state.dispatch.vehicleIds||[]),...ids])];state.dispatch=canonicalDispatch(state.dispatch);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!ids.includes(id));state.pendingAlarmEndsAt=0;clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();renderVehicleStatusOverview();broadcastLiveSync('REALARM_ARRIVED',{dispatch:state.dispatch,addedUnitIds:[...(normalized.unitIds||[])],addedVehicleIds:[...ids],incidentLog:state.incidentLog});},1000);return true;
         }
@@ -9280,6 +9281,7 @@
             if (!requested.length) { showToast('Bitte mindestens ein Fahrzeug oder eine Einheit auswählen.', 'error'); return; }
             if (structuredRequest && !structuredRequest.legacy) state.studentRealarmPending = structuredRequest;
             closeStudentRealarmModal();
+            stopIncomingRealarmCountdown();
             state.studentRealarmEndsAt = Date.now() + 60000;
             const btn = document.getElementById('btn-student-realarm');
             const countdown = document.getElementById('student-realarm-countdown');
@@ -9331,6 +9333,7 @@
             const btn = document.getElementById('btn-student-realarm');
             if (btn) btn.disabled = false;
             setParticipantRealarmCountdownVisible(false, 'LOCAL_REALARM_COMPLETED');
+            if (state.pendingAlarmVehicleIds?.length) startIncomingRealarmCountdown(); // ein weiterer Nachalarm läuft noch
         }
         // Nach dem Neuladen: laufenden Nachalarm vom Server übernehmen.
         function resumePendingRealarm(pending) {
@@ -9339,7 +9342,7 @@
             state.pendingAlarmEndsAt = Date.now() + (Number(pending.remainingMs) || 0);
             renderVehicleStatusOverview();
             refreshVehicleStatusAction();
-            if (state.isStudentWindow && !state.studentRealarmEndsAt && isOwnRelevantAlarm(pending.vehicleIds)) startIncomingRealarmCountdown();
+            startIncomingRealarmCountdown();
         }
         function isOwnRelevantAlarm(vehicleIds=[]){const own=window.planRoleAssignments?.own?.();if(!state.isStudentWindow||!own)return false;if(own.role==='incident_commander')return true;const ids=new Set(vehicleIds||[]);if(own.role==='vehicle_leader')return ids.has(own.targetId);if(own.role==='unit_leader'){const org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[]},unit=org.units.find(u=>u.id===own.targetId);return !!unit?.vehicleIds.some(id=>ids.has(id))}return true}
 
@@ -9348,7 +9351,9 @@
             logParticipantObserverClient(next?'PARTICIPANT_REALARM_COUNTDOWN_VISIBLE':'PARTICIPANT_REALARM_COUNTDOWN_HIDDEN',{reason:reason||null,countdownVisibleLocally:next,rawPendingVehicleCount:(state.pendingAlarmVehicleIds||[]).length,endsAt:Number(state.pendingAlarmEndsAt)||0});
             scheduleParticipantObserverStateSync(next?'REALARM_COUNTDOWN_STARTED':'REALARM_COUNTDOWN_CLEARED',true);return true;
         }
-        function startIncomingRealarmCountdown(){const el=document.getElementById('student-realarm-countdown');if(!el)return;const btn=document.getElementById('btn-student-realarm');if(btn&&!btn.classList.contains('hidden'))btn.disabled=true;setParticipantRealarmCountdownVisible(true,'REALARM_ALERT');el.classList.remove('hidden');clearInterval(state.incomingRealarmTimer);const tick=()=>{const left=Math.max(0,Math.ceil((state.pendingAlarmEndsAt-Date.now())/1000));el.textContent=`Nachalarm: ${left} s`;if(left<=0){clearInterval(state.incomingRealarmTimer);state.incomingRealarmTimer=null;el.classList.add('hidden');if(btn)btn.disabled=false;setParticipantRealarmCountdownVisible(false,'LOCAL_COUNTDOWN_EXPIRED')}};tick();state.incomingRealarmTimer=setInterval(tick,1000)}
+        // Nachalarm anderer: Die Restzeit sehen alle, auch die Übungsleitung. Wer selbst angefordert hat, sieht die eigene. Weitere Nachalarme bleiben möglich.
+        function stopIncomingRealarmCountdown(){if(!state.incomingRealarmTimer)return;clearInterval(state.incomingRealarmTimer);state.incomingRealarmTimer=null;if(!state.studentRealarmEndsAt)document.getElementById('student-realarm-countdown')?.classList.add('hidden')}
+        function startIncomingRealarmCountdown(){const el=document.getElementById('student-realarm-countdown');if(!el||state.studentRealarmEndsAt||state.pendingAlarmEndsAt<=Date.now())return;setParticipantRealarmCountdownVisible(true,'REALARM_ALERT');el.classList.remove('hidden');clearInterval(state.incomingRealarmTimer);const tick=()=>{const left=Math.max(0,Math.ceil((state.pendingAlarmEndsAt-Date.now())/1000));el.textContent=`Nachalarm: ${left} s`;if(left<=0){clearInterval(state.incomingRealarmTimer);state.incomingRealarmTimer=null;el.classList.add('hidden');setParticipantRealarmCountdownVisible(false,'LOCAL_COUNTDOWN_EXPIRED')}};state.incomingRealarmTimer=setInterval(tick,1000);tick()}
 
         function showStudentAlarmModal(alarmData) {
             if (!state.isStudentWindow) return;
@@ -9547,6 +9552,13 @@
 
             state.suppressSyncBroadcast = true;
             try {
+                // Ohne Server gibt es kein REALARM_ALERT, die Restzeit beginnt dann mit der Anforderung.
+                if (msg.type === 'REALARM_REQUESTED' && SYNC_MODE !== 'network' && msg.payload?.vehicleIds?.length) {
+                    state.pendingAlarmVehicleIds = [...new Set([...(state.pendingAlarmVehicleIds || []), ...msg.payload.vehicleIds])];
+                    state.pendingAlarmEndsAt = Date.now() + 60000;
+                    renderVehicleStatusOverview();
+                    startIncomingRealarmCountdown();
+                }
                 if (msg.type === 'STUDENT_HELLO' && !state.isStudentWindow) {
                     setStudentConnectionIndicator(true);
                     setTimeout(() => broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), keepTokens: true }), 0);
@@ -9724,10 +9736,11 @@
                 } else if(msg.type==='REALARM_ALERT'&&msg.payload){
                     state.pendingAlarmVehicleIds=[...new Set([...(state.pendingAlarmVehicleIds||[]),...(msg.payload.addedVehicleIds||msg.payload.vehicleIds||[])])];state.pendingAlarmEndsAt=Date.now()+(Number(msg.payload.remainingMs)||60000);
                     (msg.payload.addedVehicleIds||msg.payload.vehicleIds||[]).forEach(id=>{if(state.vehicleStatuses[id]==null)state.vehicleStatuses[id]=2});
-                    renderDispatchUnitSelector();renderVehicleStatusOverview();refreshVehicleStatusAction();const alertIds=msg.payload.addedVehicleIds||msg.payload.vehicleIds||[],ownSenderId=window.planRoleNetwork?.senderId?.(),directlyNotified=(msg.payload.notifySenderIds||[]).includes(ownSenderId);if(isOwnRelevantAlarm(alertIds)||directlyNotified){showStudentAlarmModal({dispatch:{...state.dispatch,vehicleIds:alertIds},notes:msg.payload.sourceLabel?`Nachalarmierung nach Lagemeldung von ${msg.payload.sourceLabel}`:'Nachalarmierung'});startIncomingRealarmCountdown();}
+                    renderDispatchUnitSelector();renderVehicleStatusOverview();refreshVehicleStatusAction();const alertIds=msg.payload.addedVehicleIds||msg.payload.vehicleIds||[],ownSenderId=window.planRoleNetwork?.senderId?.(),directlyNotified=(msg.payload.notifySenderIds||[]).includes(ownSenderId);if(isOwnRelevantAlarm(alertIds)||directlyNotified){showStudentAlarmModal({dispatch:{...state.dispatch,vehicleIds:alertIds},notes:msg.payload.sourceLabel?`Nachalarmierung nach Lagemeldung von ${msg.payload.sourceLabel}`:'Nachalarmierung'});}startIncomingRealarmCountdown();
                 } else if (msg.type === 'REALARM_ARRIVED' && msg.payload?.dispatch) {
-                    state.dispatch=canonicalDispatch({...state.dispatch,...msg.payload.dispatch});const arrived=new Set(msg.payload.addedVehicleIds||[]);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!arrived.has(id));clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();window.planPermissions?.refresh?.();refreshVehicleStatusAction();renderVehicleStatusOverview();
+                    state.dispatch=canonicalDispatch({...state.dispatch,...msg.payload.dispatch});const arrived=new Set(msg.payload.addedVehicleIds||[]);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!arrived.has(id));if(state.pendingAlarmVehicleIds.length&&!state.isStudentWindow)renderStudentRealarmSummary(state.pendingAlarmVehicleIds,document.getElementById('student-realarm-summary')?.dataset.actor);else clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();window.planPermissions?.refresh?.();refreshVehicleStatusAction();renderVehicleStatusOverview();
                     if(state.isStudentWindow){if(state.studentRealarmEndsAt&&(!state.studentRealarmPending?.vehicleIds?.length||state.studentRealarmPending.vehicleIds.some(id=>arrived.has(id)))){finishStudentRealarm();showToast('Nachalarmierte Einheiten sind eingetroffen!','success');}else if(!state.pendingAlarmVehicleIds.length)setParticipantRealarmCountdownVisible(false,'REALARM_ARRIVED');}
+                    if(!state.pendingAlarmVehicleIds.length)stopIncomingRealarmCountdown();
                     if(!state.isStudentWindow)showToast('Nachalarmierte Einheiten sind eingetroffen.','success');
                 } else if (msg.type === 'CONTROL_CENTER_MESSAGE' && msg.payload && state.isStudentWindow && (msg.payload.resolvedRecipientIds||[]).includes(window.planRoleNetwork?.senderId?.())) {
                     if (Array.isArray(msg.payload.incidentLog)) { state.incidentLog = msg.payload.incidentLog; renderIncidentLog(); }

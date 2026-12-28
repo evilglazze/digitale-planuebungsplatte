@@ -61,6 +61,7 @@
 
     let organizationSaveQueue = Promise.resolve();
     const roleAssignments = new Map();
+    let openOrders = []; // Funktionen mit offenem Auftrag laut Server, auch wenn er von anderen stammt
     let selectedParticipant = null;
     state.organization = emptyOrganization();
 
@@ -409,8 +410,9 @@
             envelope.assignments.forEach(item => { if (item?.senderId) roleAssignments.set(item.senderId, item); });
         }
         if (envelope.assignment?.senderId) roleAssignments.set(envelope.assignment.senderId, envelope.assignment);
+        if (Array.isArray(envelope.openOrders)) openOrders = envelope.openOrders;
         // Nach einem Wechsel gehen offene Aufträge auf den Nachfolger oder die Übungsleitung über.
-        if (Array.isArray(envelope.communicationMessages)) window.planCommunication?.restoreMessages?.(envelope.communicationMessages, true);
+        if (Array.isArray(envelope.communicationMessages)) window.planCommunication?.restoreMessages?.(envelope.communicationMessages, true, envelope.correction === true);
         window.planRoleNetwork?.refreshParticipants?.();
         window.dispatchEvent(new CustomEvent('plan-effective-observer-role-changed', { detail: { ownAssignment: window.planRoleAssignments?.own?.() || null } }));
         if (document.getElementById('organization-modal') && !document.getElementById('organization-modal').classList.contains('hidden')) renderOrganization();
@@ -620,6 +622,7 @@
         getVehicle: vehicleId => clone(organization().vehicles.find(v => v.id === vehicleId) || null),
         findUnitForVehicle: vehicleId => clone(organization().units.find(u => u.vehicleIds.includes(vehicleId)) || null),
         trainerId: TRAINER_ID,
+        getOpenOrders: () => clone(openOrders),
         getFunctionContext: (role, targetId) => clone(functionContext(role, targetId)),
         getVehicleResponsible: vehicleId => clone(vehicleResponsible(vehicleId)),
         releaseRole: participantId => window.planRoleNetwork?.send?.({ kind: 'ROLE_UNASSIGN', participantId }) || false,
