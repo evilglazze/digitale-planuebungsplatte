@@ -3713,12 +3713,12 @@
                 maxPitch: 60,
                 antialias: true
             });
-            state.map3dModels = planVehicleModels.attach(state.map3d, vehicleModelItems);
+            state.map3dModels = planVehicleModels.attach(state.map3d, vehicleModelItems, () => state.view3dActive && vehicleModelsOn ? planVehicleModels.hosesOf(state.drawings.filter(drawingShown)) : []);
             state.map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
             state.map3d.on('move', () => { if (state.view3dActive) updateScaleBadge(); });
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
-            state.map3d.on('render', () => { if(state.view3dActive) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); } });
+            state.map3d.on('render', () => { if(state.view3dActive && !state.map3dModels.quiet()) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); } });
             ['move', 'zoom', 'rotate', 'pitch'].forEach(eventName => {
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(false); });
             });
@@ -3832,7 +3832,7 @@
         try { vehicleModelsOn = localStorage.getItem(VEHICLE_MODEL_KEY) !== '0'; } catch (_) { /* Speicher gesperrt */ }
         function vehicleModelItem(uid, point) {
             const token = vehicleModelsOn && state.tokens.find(item => item.uid === uid), symbol = token && tokenSymbolDefinition(token);
-            return token ? planVehicleModels.item(state.map3d, token, symbol, point) : null;
+            return token ? planVehicleModels.item(state.map3d, token, symbol, point, state) : null;
         }
         // Gezeichnet wird genau, was als Zeichen auf der 3D-Karte steht; beim Ziehen zählt die Stelle des Zeichens
         function vehicleModelItems() {
@@ -3954,7 +3954,8 @@
             if(bodies)content.setAttribute('mask','url(#map3d-vehicle-mask)');
             content.replaceChildren(...areas,...shown.map(d=>{
                 const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
-                const group=drawingShapesSvg([...shownDrawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
+                const forms=shownDrawingShapes(d,project),group=drawingShapesSvg([...forms,...(selected?drawingSelectionShapes(d,project):[])]);
+                if(HOSE_TYPES[d.type]&&vehicleModelsOn&&state.map3dModels?.ready())planVehicleModels.ghostHose(group,forms);
                 if(!state.isStudentWindow){
                     group.style.pointerEvents='visiblePainted';
                     group.addEventListener('click',ev=>{ev.stopPropagation();select3dItem('drawing',d.id);});
@@ -3969,6 +3970,7 @@
             if(!state.map3d||!state.view3dActive)return;
             ensureDrawingIds();
             alignHoseEnds(state.drawings,state.tokens);
+            state.map3d.triggerRepaint(); // Schläuche gehören zum Kartenbild
             if(state.map3d.isStyleLoaded())render3dDrawingOverlay();
             else state.map3d.once('load',render3dDrawingOverlay);
         }

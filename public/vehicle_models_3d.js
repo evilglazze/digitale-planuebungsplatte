@@ -9,8 +9,9 @@
  * Körper in der Farbe ihrer Seitenansicht (OWN_MODELS); ohne Maße behalten sie ihr Symbol.
  *
  * Alle übrigen Zeichen stehen als Schilder auf einem Pfosten (chooseSign()), der auf der Koordinate steht. Sie zeigen
- * immer zur Kamera und behalten ihre Bildschirmgröße; Brände stehen ohne Pfosten am Boden, Strahlrohre zeigen in ihre
- * Richtung auf der Karte. Was hinter Gebäuden oder Fahrzeugen liegt, scheint halb durch.
+ * immer zur Kamera und behalten ihre Bildschirmgröße; Strahlrohre zeigen in ihre Richtung auf der Karte. Was hinter
+ * Gebäuden oder Fahrzeugen liegt, scheint halb durch. Brände (FIRES) lodern in der geneigten Karte als Flammen, ihr
+ * Rauch zieht mit dem eingestellten Wind. Schläuche liegen als Rohre mit Kupplungen am Boden (hoseMesh()).
  */
 const planVehicleModels = (() => {
     const RED = '#AF2B1E', DARK = '#15191F', GLASS = '#24323F', WHITE = '#F4F6F8', GREY = '#C3CAD1', STEEL = '#59636E', BLUE = '#1F6BFF', SIGNAL = '#E8382B', TYRE = '#1B1F26', LIGHT = '#FFF3C4', TARP = '#8A1F16', YELLOW = '#F5C400', ORANGE = '#F57C1F';
@@ -384,7 +385,8 @@ const planVehicleModels = (() => {
     // ---------------------------------------------------------------- Schilder
     const POST = 34;                 // Länge des Pfostens in Bildpunkten; die Beschriftung hängt als Tafel daran
     const SIGN_IMAGE = 256;          // Kantenlänge des Schildbilds (Zweierpotenz für die Verkleinerungsstufen)
-    const STANDING = new Set(['brand_klein', 'vollbrand']);                  // stehen ohne Pfosten am Boden
+    const FIRES = { brand_klein: { tongues: 1, smoke: 0.55 }, vollbrand: { tongues: 3, smoke: 1 } }; // Flammen ohne Pfosten: Zahl der Zungen, Stärke des Rauchs
+    const FLAME = [[-0.42, 0], [-0.44, -0.3], [-0.26, -0.72], [0, -1], [0.26, -0.72], [0.44, -0.3], [0.42, 0]]; // Greiffläche der Flammen
     const POINTING = new Set(['crohr', 'drohr', 'brohr', 'schaum']);         // Pfeil zeigt auf der Karte in Strahlrichtung
     const FLAGPOLE = { befehlsstelle: 0.2, abschnittsleitung: 0.2 };         // Stelle des Fahnenmasts im Symbol, sonst die Mitte
     const signs = new Map();
@@ -418,7 +420,42 @@ const planVehicleModels = (() => {
             picture.src = url || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(symbol.svg.replace(/<svg\b[^>]*>/, tag => tag.replace(/\s(xmlns|width|height)=("[^"]*"|'[^']*')/g, '')).replace(/<svg\b/, `<svg xmlns="http://www.w3.org/2000/svg" width="${(box?.[1] || width) * 4}" height="${(box?.[2] || height) * 4}"`))}`;
         }
         const sign = signs.get(key);
-        return sign.image && { sign, post: STANDING.has(symbol.id) ? 0 : POST, pole: FLAGPOLE[symbol.id] ?? 0.5, pointing: POINTING.has(symbol.id) };
+        return sign.image && { sign, post: Object.hasOwn(FIRES, symbol.id) ? 0 : POST, fire: Object.hasOwn(FIRES, symbol.id) ? FIRES[symbol.id] : null, pole: FLAGPOLE[symbol.id] ?? 0.5, pointing: POINTING.has(symbol.id) };
+    }
+
+    // ---------------------------------------------------------------- Schläuche
+    // Durchmesser in Bildpunkten, damit die Leitung auch von weitem zu sehen ist; nie dünner als 16 cm
+    const HOSE_WIDTH = { hose_b: 5.5, hose_c: 4.2, hose: 3.6 }, HOSE_MIN = 0.16, HOSE_FLAT = 0.7;
+    const HOSE_STRIDE = 44;
+    const metersPerPixel = map => 40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
+    const hoseRadius = (map, item) => Math.max(HOSE_MIN, HOSE_WIDTH[item.type] * metersPerPixel(map)) / 2;
+
+    // Leitung als Rohr in Metern ab ihrem ersten Punkt (x Osten, y Norden). Je Ecke: Punkt auf dem Verlauf, Abstand dazu als
+    // Vielfaches des Halbmessers (den Halbmesser setzt der Shader), Normale und Farbe. Reihenfolge: Schatten, Mantel, Kupplungen.
+    function hoseMesh(item) {
+        const source = drawingGeoPoints(item), first = source[0], degree = 6371000 * Math.PI / 180, shrink = Math.cos(first.lat * Math.PI / 180), data = [];
+        const meters = p => [(p.lng - first.lng) * degree * shrink, (p.lat - first.lat) * degree], points = source.map(meters).filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.02);
+        if (points.length < 2) return null;
+        const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255), unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+        const corner = (at, offset, normal, color) => data.push(...at, ...offset, ...normal, ...color), quad = (a, b, c, d) => [a, b, c, a, c, d].forEach(p => corner(...p));
+        // Quer zum Verlauf, an Knicken auf der Winkelhalbierenden und dort entsprechend länger
+        const across = points.map((p, i) => { const before = unit(points[Math.max(0, i - 1)], points[Math.max(1, i)]), after = unit(points[Math.min(points.length - 2, i)], points[Math.min(points.length - 1, i + 1)]), n = [-(before[1] + after[1]), before[0] + after[0]], l = Math.hypot(...n); if (l < 0.3) return [-after[1], after[0]]; const long = Math.min(1.6, 2 / l); return [n[0] / l * long, n[1] / l * long]; });
+        const steps = 8, color = rgb(/^#[0-9a-f]{6}$/i.test(item.color) ? item.color : '#EF4444'), turns = Array.from({ length: steps }, (_, i) => [Math.cos((i + 0.5) * Math.PI * 2 / steps), Math.sin((i + 0.5) * Math.PI * 2 / steps)]);
+        const ring = (at, side, [c, n], size, ahead, along, paint) => [at, [side[0] * c * size + along[0] * ahead, side[1] * c * size + along[1] * ahead, HOSE_FLAT * (1 + n * size)], [side[0] * c, side[1] * c, n], paint];
+        for (let i = 1; i < points.length; i++) { const edge = (j, s) => [points[j], [across[j][0] * s * 1.7, across[j][1] * s * 1.7, 0.02], [0, 0, 1], [0, 0, 0]]; quad(edge(i - 1, -1), edge(i, -1), edge(i, 1), edge(i - 1, 1)); }
+        const shadow = data.length / 11;
+        for (let i = 1; i < points.length; i++) turns.forEach((turn, k) => { const next = turns[(k + 1) % steps]; quad(ring(points[i - 1], across[i - 1], turn, 1, 0, [0, 0], color), ring(points[i], across[i], turn, 1, 0, [0, 0], color), ring(points[i], across[i], next, 1, 0, [0, 0], color), ring(points[i - 1], across[i - 1], next, 1, 0, [0, 0], color)); });
+        const body = data.length / 11;
+        for (const coupling of hoseMeasure(item)?.couplings || []) {
+            const at = meters(coupling), along = unit(meters(coupling.from), meters(coupling.to)), side = [-along[1], along[0]];
+            // Einband, die beiden Kupplungshälften und ihre Trennfuge: von, bis, Halbmesser, Farbe
+            for (const [from, to, size, paint] of [[-3.4, 3.4, 1.14, '#94A3B8'], [-1.9, -0.25, 1.6, '#E2E8F0'], [-0.25, 0.25, 1.4, '#334155'], [0.25, 1.9, 1.6, '#E2E8F0']]) {
+                const tone = rgb(paint);
+                turns.forEach((turn, k) => { const next = turns[(k + 1) % steps]; quad(ring(at, side, turn, size, from, along, tone), ring(at, side, turn, size, to, along, tone), ring(at, side, next, size, to, along, tone), ring(at, side, next, size, from, along, tone)); });
+                for (const end of [from, to]) { const cap = turns.map(turn => { const p = ring(at, side, turn, size, end, along, tone); p[2] = [along[0] * Math.sign(end), along[1] * Math.sign(end), 0]; return p; }); for (let k = 1; k < steps - 1; k++) [cap[0], cap[k], cap[k + 1]].forEach(p => corner(...p)); }
+            }
+        }
+        return { data, first, shadow, body, total: data.length / 11 };
     }
 
     // ---------------------------------------------------------------- Zeichnen
@@ -440,16 +477,61 @@ const planVehicleModels = (() => {
     const SIGN_VERTEX = 'attribute vec2 corner; uniform vec4 foot; uniform vec2 screen; uniform vec2 offset; uniform vec2 along; uniform vec2 down; varying vec2 at; void main() { at = corner + 0.5; vec2 p = offset + corner.x * along + corner.y * down; gl_Position = vec4(foot.xy + vec2(p.x, -p.y) * 2.0 / screen * foot.w, foot.zw); }';
     const SIGN_FRAGMENT = 'precision mediump float; varying vec2 at; uniform sampler2D image; uniform vec4 paint; uniform float opacity; uniform float round_shape; void main() { if (paint.a == 0.0) gl_FragColor = texture2D(image, at) * opacity; else { float a = round_shape > 1.5 ? texture2D(image, at).a : round_shape > 0.5 ? smoothstep(0.5, 0.3, length(at - 0.5)) : 1.0; gl_FragColor = vec4(paint.rgb, 1.0) * paint.a * a * opacity; } }';
 
+    const HOSE_VERTEX = 'attribute vec2 position; attribute vec3 offset; attribute vec3 normal; attribute vec3 paint; uniform mat4 matrix; uniform float radius; varying vec3 color; void main() { gl_Position = matrix * vec4(vec3(position, 0.0) + offset * radius, 1.0); color = paint * (0.62 + 0.3 * max(0.0, dot(normalize(normal), normalize(vec3(-0.45, -0.6, 0.75)))) + 0.2 * max(0.0, normal.z)); }';
+    const HOSE_FRAGMENT = 'precision mediump float; varying vec3 color; uniform float opacity; void main() { gl_FragColor = vec4(color, 1.0) * opacity; }';
+    // Flammen und Rauch als bewegtes Rauschen auf einer Fläche zur Kamera; at läuft quer von -1 bis 1 und vom Boden 0 nach oben
+    const FIRE_FRAGMENT = `precision highp float;
+        varying vec2 at; uniform float time; uniform float seed; uniform float tongues; uniform float smoke; uniform vec2 drift; uniform float opacity;
+        float hash(vec2 p) { p = fract(p * vec2(0.3183, 0.3679) + 0.1); p += dot(p, p.yx + 19.19); return fract(p.x * p.y * 95.43); }
+        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float tongue(vec2 p, float x, float high, float wide, float n) {
+            float y = p.y / (high * (0.88 + 0.16 * noise(vec2(time * 1.7, n * 7.0 + seed))));
+            if (y < 0.0 || y > 1.0) return -1.0;
+            float sway = (noise(vec2(p.y * 3.0 - time * 2.2, n * 5.0 + seed)) - 0.5) * 0.55 * y;
+            return wide * pow(1.0 - y, 0.8) * sqrt(min(1.0, y * 5.0 + 0.35)) - abs(p.x - x - sway);
+        }
+        void main() {
+            vec2 p = vec2((at.x - 0.5) * 2.0, 1.0 - at.y);
+            if (smoke > 0.0) {
+                float clear = 1.0;
+                for (int i = 0; i < 9; i++) {
+                    float n = float(i), age = fract(n / 9.0 + time * 0.09), side = noise(vec2(n * 3.7 + seed, floor(n / 9.0 + time * 0.09))) - 0.5;
+                    vec2 middle = vec2(side * 0.14 * (1.0 + age), 0.06) + vec2(drift.x, 0.66 + drift.y) * age;
+                    float radius = 0.07 + 0.17 * age, d = length(p - middle) + (noise(p * 9.0 + n * 4.0 + time * 0.3) - 0.5) * 0.09;
+                    clear *= 1.0 - 0.5 * smoke * smoothstep(radius, radius * 0.35, d) * smoothstep(0.0, 0.12, age) * (1.0 - age);
+                }
+                gl_FragColor = vec4(vec3(0.2, 0.21, 0.23), 1.0) * (1.0 - clear) * opacity; return;
+            }
+            float d = tongue(p, 0.0, 1.0, tongues > 1.5 ? 0.42 : 0.5, 1.0);
+            if (tongues > 1.5) d = max(d, max(tongue(p, -0.45, 0.66, 0.34, 2.0), tongue(p, 0.45, 0.76, 0.34, 3.0)));
+            d += (noise(vec2(p.x * 5.0, p.y * 5.0 - time * 3.0) + seed) - 0.5) * 0.16 * p.y;
+            vec3 color = mix(vec3(0.86, 0.13, 0.08), vec3(0.98, 0.42, 0.06), smoothstep(0.05, 0.13, d));
+            color = mix(color, vec3(1.0, 0.76, 0.12), smoothstep(0.17, 0.25, d)); color = mix(color, vec3(1.0, 0.95, 0.68), smoothstep(0.3, 0.38, d));
+            gl_FragColor = vec4(color, 1.0) * smoothstep(0.0, 0.035, d) * opacity;
+        }`;
+    const FRAME = 80;                // Millisekunden zwischen zwei Bildern der Flammen
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
     function multiply(a, b) { const out = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return out; }
 
     /*
      * Hängt die Fahrzeugkörper in eine 3D-Karte ein. items() liefert die zu zeichnenden Fahrzeuge:
      * { lng, lat, rotation, type, color, dimensions (alle drei aus choose()), ladder (Winkel oder null), covered (verdecktes Zeichen der Übungsleitung),
      *   enlarge (1 = maßstäblich, darüber vergrößert wie ein Symbol) } oder als Schild
-     * { lng, lat, rotation, scale, covered, enlarge, sign, post, pole, pointing (alle vier aus chooseSign()) }
+     * { lng, lat, rotation, scale, covered, enlarge, sign, post, pole, pointing (alle vier aus chooseSign()) }, bei Bränden dazu
+     * fire (aus FIRES), grow (Vergrößerung beim Heranzoomen) und wind { angle (Herkunft in Grad), speed (km/h) }
+     * hoses() liefert die Schlauchleitungen (Zeichnungen).
      */
-    function attachVehicleModels(map, items) {
-        let gl = null, program = null, shadow = null, quad = null, board = null, corners = null, meshes = new Map(), images = new Map(), view = null, broken = false;
+    function attachVehicleModels(map, items, hoses = () => []) {
+        let gl = null, program = null, shadow = null, quad = null, board = null, corners = null, meshes = new Map(), images = new Map(), view = null, broken = false, hoseProgram = null, fireProgram = null, hoseMeshes = new Map();
+        // Die Flammen brauchen laufend neue Kartenbilder. quiet kennzeichnet solche, an denen sich sonst nichts geändert hat:
+        // Dann bleibt alles über der Karte unberührt (Rechenzeit, und Safari verwirft sonst ein gerade laufendes Antippen).
+        // Was MapLibre am Ende eines Bildes selbst nachfordert (Einblenden der Kartenschrift), zählt nicht als Änderung.
+        let quiet = false, wanted = true, internal = false, timer = null; const repaint = map.triggerRepaint.bind(map);
+        map.triggerRepaint = () => { if (!internal) wanted = true; return repaint(); };
+        map.on('render', () => { internal = true; queueMicrotask(() => { internal = false; }); });
+        const seen = () => { const box = map.getContainer(), r = box.getBoundingClientRect(); return !document.hidden && r.width > 0 && box.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+        const animate = () => { if (timer || still?.matches) return; timer = setTimeout(function next() { if (seen()) { timer = null; repaint(); } else timer = map.getContainer().isConnected ? setTimeout(next, 500) : null; }, FRAME); };
         const compile = (vertex, fragment, names) => {
             const made = gl.createProgram();
             for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const shader = gl.createShader(type); gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(made, shader); }
@@ -486,9 +568,17 @@ const planVehicleModels = (() => {
             const foot = toClip(matrix, item.lng, item.lat); if (foot[3] <= 0) return null;
             const { clientWidth: w, clientHeight: h } = map.getCanvas(), center = map.getCenter(), middle = toClip(matrix, center.lng, center.lat)[3];
             // Entfernte Schilder werden kleiner, aber nur halb so stark wie die Fahrzeuge, damit sie lesbar bleiben
-            const size = item.scale * Math.min(1.5, Math.max(0.6, Math.sqrt(middle / foot[3]))), width = item.sign.size.width * size, height = item.sign.size.height * size;
+            const flames = !!item.fire && Math.sin(map.getPitch() * Math.PI / 180) > 0.3;
+            const size = item.scale * (flames ? item.grow : 1) * Math.min(1.5, Math.max(0.6, Math.sqrt(middle / foot[3]))), width = item.sign.size.width * size, height = item.sign.size.height * size;
             let angle = item.rotation * Math.PI / 180;
             if (item.pointing) { const step = 1e-5, tip = toClip(matrix, item.lng + step * Math.cos(angle) / Math.cos(item.lat * Math.PI / 180), item.lat - step * Math.sin(angle)); angle = Math.atan2(-(tip[1] / tip[3] - foot[1] / foot[3]) * h, (tip[0] / tip[3] - foot[0] / foot[3]) * w); }
+            if (flames) {
+                // Wind als Verschiebung im Bild: der Rauch zieht in die dem Wind abgewandte Richtung
+                const wide = width * 1.1, high = height * 1.35, to = (item.wind.angle + 180) * Math.PI / 180, step = 1e-5, tip = toClip(matrix, item.lng + step * Math.sin(to) / Math.cos(item.lat * Math.PI / 180), item.lat + step * Math.cos(to));
+                const x = (tip[0] / tip[3] - foot[0] / foot[3]) * w, y = (tip[1] / tip[3] - foot[1] / foot[3]) * h, meters = step * 111195, strength = Math.min(0.75, item.wind.speed / 45), east = Math.hypot(x, y) || 1;
+                const flat = Math.min(1, east / (2 * meters / metersPerPixel(map)));
+                return { item, foot, flames: true, wide, high, size, drift: [x / east * flat * strength, y / east * flat * strength], shape: FLAME.map(([a, b]) => [a * wide, b * high]) };
+            }
             const c = Math.cos(angle), n = Math.sin(angle), turn = ([x, y]) => [x * width * c - y * height * n, x * width * n + y * height * c], shape = item.sign.hull.map(turn);
             // In der Draufsicht liegt das Zeichen wie in 2D mittig auf der Koordinate, beim Neigen richtet es sich auf
             const upright = Math.min(1, Math.sin(map.getPitch() * Math.PI / 180) / Math.sin(Math.PI / 4)), post = item.post * size * upright, low = Math.max(...shape.map(p => p[1])), pole = turn([item.pole - 0.5, 0])[0] * upright;
@@ -510,7 +600,9 @@ const planVehicleModels = (() => {
             gl.activeTexture(gl.TEXTURE0); gl.uniform1i(at.image, 0); gl.uniform2f(at.screen, clientWidth, clientHeight); gl.depthMask(false);
             const part = (offset, along, down, paint, round = 0) => { gl.uniform2f(at.offset, ...offset); gl.uniform2f(at.along, ...along); gl.uniform2f(at.down, ...down); gl.uniform4f(at.paint, ...paint); gl.uniform1f(at.round_shape, round); gl.drawArrays(gl.TRIANGLES, 0, 6); };
             // Von hinten nach vorn; jeweils erst der verdeckte Teil halb durchscheinend, dann der sichtbare
-            for (const { item, foot, offset, along, down, post, size, upright } of list.sort((a, b) => b.foot[3] - a.foot[3])) {
+            for (const entry of list.sort((a, b) => b.foot[3] - a.foot[3])) {
+                if (entry.flames) { drawFire(entry); gl.useProgram(board.program); continue; }
+                const { item, foot, offset, along, down, post, size, upright } = entry;
                 gl.bindTexture(gl.TEXTURE_2D, image(item.sign.image)); gl.uniform4f(at.foot, ...foot);
                 for (const [depth, opacity] of [[gl.GREATER, 0.45], [gl.LEQUAL, 1]]) {
                     gl.depthFunc(depth); gl.uniform1f(at.opacity, opacity * (item.covered ? 0.55 : 1));
@@ -524,9 +616,61 @@ const planVehicleModels = (() => {
             }
         }
 
+        function drawFire({ item, foot, wide, high, size, drift }) {
+            const at = fireProgram.at, { clientWidth, clientHeight } = map.getCanvas(), seed = Math.abs(item.lng * 7919 + item.lat * 6101) % 50;
+            // Fußpunkt als weicher Schein am Boden
+            gl.useProgram(board.program); gl.uniform4f(board.at.foot, ...foot); gl.uniform2f(board.at.offset, 0, 0); gl.uniform2f(board.at.along, wide * 1.15, 0); gl.uniform2f(board.at.down, 0, wide * 0.36); gl.uniform4f(board.at.paint, 0.12, 0.05, 0.02, 0.5); gl.uniform1f(board.at.round_shape, 1); gl.uniform1f(board.at.opacity, item.covered ? 0.5 : 1); gl.depthFunc(gl.LEQUAL); gl.drawArrays(gl.TRIANGLES, 0, 6);
+            gl.useProgram(fireProgram.program); gl.uniform4f(at.foot, ...foot); gl.uniform2f(at.screen, clientWidth, clientHeight);
+            gl.uniform1f(at.time, still?.matches ? 3 : performance.now() / 1000 % 3600); gl.uniform1f(at.seed, seed); gl.uniform1f(at.tongues, item.fire.tongues); gl.uniform2f(at.drift, ...drift);
+            const part = (offset, width, height, smoke) => {
+                gl.uniform2f(at.offset, ...offset); gl.uniform2f(at.along, width, 0); gl.uniform2f(at.down, 0, height); gl.uniform1f(at.smoke, smoke);
+                // Brände liegen meist in Gebäuden: Dort scheinen sie kräftiger durch als andere Zeichen
+                for (const [depth, opacity] of [[gl.GREATER, 0.65], [gl.LEQUAL, 1]]) { gl.depthFunc(depth); gl.uniform1f(at.opacity, opacity * (item.covered ? 0.5 : 1)); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+            };
+            const reach = high * 2.6; // Rauch: Fläche doppelt so breit wie hoch, in Einheiten der Höhe
+            part([0, -high * 0.45 - reach / 2], reach * 2, reach, item.fire.smoke); part([0, -high / 2], wide, high, 0);
+        }
+
+        // Schläuche: list aus Zeichnung und ihrem Körper; through = nur, was hinter Gebäuden liegt
+        function drawHoses(list, matrix, through) {
+            const at = hoseProgram.at, meters = metersPerPixel(map);
+            gl.useProgram(hoseProgram.program); gl.disable(gl.STENCIL_TEST);
+            for (const { item, mesh: { buffer, first, shadow: ground, body, total } } of list) {
+                const origin = maplibregl.MercatorCoordinate.fromLngLat([first.lng, first.lat]), m = origin.meterInMercatorCoordinateUnits(), radius = hoseRadius(map, item);
+                gl.bindBuffer(gl.ARRAY_BUFFER, buffer); [[0, 2, 0], [1, 3, 8], [2, 3, 20], [3, 3, 32]].forEach(([i, size, offset]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, HOSE_STRIDE, offset); });
+                gl.uniformMatrix4fv(at.matrix, false, multiply(matrix, [m, 0, 0, 0, 0, -m, 0, 0, 0, 0, m, 0, origin.x, origin.y, 0, 1])); gl.uniform1f(at.radius, radius);
+                // Weit herausgezoomt lägen die Kupplungen zu dicht beieinander
+                const end = HOSE_TYPES[item.type].length / meters < 22 ? body : total;
+                if (through) {
+                    gl.clear(gl.STENCIL_BUFFER_BIT); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+                    gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.uniform1f(at.opacity, 0.45); gl.drawArrays(gl.TRIANGLES, ground, end - ground); gl.disable(gl.STENCIL_TEST);
+                } else {
+                    gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.uniform1f(at.opacity, 0.3); gl.drawArrays(gl.TRIANGLES, 0, ground);
+                    gl.depthMask(true); gl.uniform1f(at.opacity, 1); gl.drawArrays(gl.TRIANGLES, ground, end - ground);
+                }
+            }
+            gl.disableVertexAttribArray(3);
+        }
+        // Körper der Leitungen; neu gebaut wird nur, was sich geändert hat
+        function hoseList() {
+            const list = [], used = new Set();
+            for (const item of hoses()) {
+                const points = drawingGeoPoints(item), id = item.id ?? points[0]?.lat, key = `${item.type}${item.color}${points.map(p => `${p.lat},${p.lng}`).join()}`;
+                if (points.length < 2) continue;
+                let cached = hoseMeshes.get(id);
+                if (cached?.key !== key) {
+                    if (cached?.mesh) gl.deleteBuffer(cached.mesh.buffer);
+                    const made = hoseMesh(item); cached = { key, mesh: made && { ...made, data: null, buffer: upload(made.data).buffer } }; hoseMeshes.set(id, cached);
+                }
+                used.add(id); if (cached.mesh) list.push({ item, mesh: cached.mesh });
+            }
+            for (const [id, { mesh: old }] of hoseMeshes) if (!used.has(id)) { if (old) gl.deleteBuffer(old.buffer); hoseMeshes.delete(id); }
+            return list;
+        }
+
         function draw(matrix) {
             const everything = items(), list = everything.filter(item => !item.sign), boards = everything.filter(item => item.sign).map(item => placedSign(matrix, item)).filter(Boolean);
-            if (!everything.length) return;
+            const lines = hoseList(); if (!everything.length && !lines.length) return;
             const ready = list.map(item => { const place = placed(matrix, item); return { item, place, parts: parts(item).map(part => ({ ...part, matrix: multiply(place, part.local) })) }; });
             const all = entry => entry.parts.forEach(part => {
                 bind(part.mesh); gl.uniformMatrix4fv(program.at.matrix, false, part.matrix);
@@ -539,7 +683,7 @@ const planVehicleModels = (() => {
             gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
             // Vergrößerte Körper ragen über Häuser hinaus. Sie stehen wie die übrigen Zeichen vor dem Kartenbild, nur untereinander verdecken sie sich.
-            const enlarged = everything[0].enlarge > 1;
+            const enlarged = fromGlZoom(map.getZoom()) < OUTLINE_ZOOM;
             if (enlarged) { gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
 
             // 1. Schatten am Boden
@@ -550,10 +694,13 @@ const planVehicleModels = (() => {
                 gl.uniformMatrix4fv(shadow.at.matrix, false, multiply(place, [x, 0, 0, 0, 0, y, 0, 0, 0, 0, 1, 0, 0, 0, 0.02, 1])); gl.uniform2f(shadow.at.fade, 0.8 / x, 0.8 / y); gl.drawArrays(gl.TRIANGLES, 0, 6);
             }
 
+            gl.clearStencil(0); gl.stencilMask(255);
+            if (lines.length && !enlarged) drawHoses(lines, matrix, true);
+
             // 2. Was hinter Gebäuden liegt, scheint als Umriss durch. Der Stencil-Puffer verhindert, dass sich Flächen dabei aufaddieren.
             gl.useProgram(program.program); gl.uniform1f(program.at.opacity, 1); gl.uniform4f(program.at.flat_color, 1, 0.62, 0.1, 0.5);
             if (!enlarged) {
-                gl.clearStencil(0); gl.stencilMask(255); gl.clear(gl.STENCIL_BUFFER_BIT); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+                gl.clear(gl.STENCIL_BUFFER_BIT); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
                 gl.depthFunc(gl.GREATER); ready.forEach(entry => all(entry)); gl.disable(gl.STENCIL_TEST);
             }
 
@@ -564,23 +711,27 @@ const planVehicleModels = (() => {
                 gl.uniform1f(program.at.opacity, entry.item.covered ? 0.5 : 1); all(entry);
             }
 
-            // 4. Schilder
+            // 4. Schläuche am Boden, 5. Schilder und Brände
+            if (lines.length) drawHoses(lines, matrix, false);
             if (boards.length) drawSigns(boards);
+            if (boards.some(entry => entry.flames)) animate();
         }
 
         const layer = {
             id: 'plan-vehicle-models', type: 'custom', renderingMode: '3d',
             onAdd(_, context) {
-                gl = context; meshes = new Map(); images = new Map();
+                gl = context; meshes = new Map(); images = new Map(); hoseMeshes = new Map();
                 try {
                     program = compile(VERTEX, FRAGMENT, ['position', 'normal', 'paint']); shadow = compile(SHADOW_VERTEX, SHADOW_FRAGMENT, ['position']); board = compile(SIGN_VERTEX, SIGN_FRAGMENT, ['corner']);
+                    hoseProgram = compile(HOSE_VERTEX, HOSE_FRAGMENT, ['position', 'offset', 'normal', 'paint']); fireProgram = compile(SIGN_VERTEX, FIRE_FRAGMENT, ['corner']);
                     corners = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), gl.STATIC_DRAW);
                     quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), gl.STATIC_DRAW);
                 } catch (error) { broken = true; console.warn('[3D] Fahrzeugkörper nicht verfügbar:', error.message); }
             },
-            onRemove() { meshes.forEach(({ buffer }) => gl.deleteBuffer(buffer)); meshes.clear(); images.forEach(texture => gl.deleteTexture(texture)); images.clear(); gl.deleteBuffer(quad); gl.deleteBuffer(corners); [program, shadow, board].forEach(item => item && gl.deleteProgram(item.program)); },
+            onRemove() { meshes.forEach(({ buffer }) => gl.deleteBuffer(buffer)); meshes.clear(); images.forEach(texture => gl.deleteTexture(texture)); images.clear(); gl.deleteBuffer(quad); gl.deleteBuffer(corners); hoseMeshes.forEach(({ mesh: old }) => old && gl.deleteBuffer(old.buffer)); hoseMeshes.clear(); quiet = false; clearTimeout(timer); timer = null; [program, shadow, board, hoseProgram, fireProgram].forEach(item => item && gl.deleteProgram(item.program)); },
             render(_, matrix) {
-                view = Array.from(matrix);
+                const before = view; view = Array.from(matrix);
+                quiet = !wanted && !!before && view.every((value, i) => value === before[i]); wanted = false;
                 if (broken) return;
                 // Ein Fehler hier darf die Karte nicht anhalten: Dann bleibt es bei den Umrissen
                 try { gl.bindVertexArray?.(null); draw(view); } catch (error) { broken = true; console.warn('[3D] Fahrzeugkörper abgeschaltet:', error.message); }
@@ -594,6 +745,8 @@ const planVehicleModels = (() => {
 
         return {
             ready: () => !broken && !!view,
+            // Nur die Flammen haben sich bewegt: Zeichen und Zeichnungen über der Karte brauchen keine neue Lage
+            quiet: () => quiet,
             // Umriss des Körpers in Bildpunkten relativ zum Bodenpunkt des Fahrzeugs; height am Modell ist der höchste Punkt ohne ausgefahrenen Leiterpark
             hull(item) {
                 if (item.sign) return placedSign(view, item)?.shape || [];
@@ -621,12 +774,13 @@ const planVehicleModels = (() => {
     }
 
     // Körper oder Schild zu einem Zeichen an der Stelle point, null ohne beides (Hauptkarte und Debriefing-Wiedergabe)
-    function item(map, token, symbol, point) {
+    function item(map, token, symbol, point, wind) {
         const model = choose(symbol) || chooseSign(symbol, () => map.triggerRepaint()); if (!model) return null;
         // Weiter herausgezoomt bleibt der Körper auf dem Bildschirm so groß wie an der Grenze zum Maßstab, sonst wäre er kaum zu erkennen.
         // Ein ausgefahrener Leiterpark würde dabei eine falsche Reichweite zeigen und bleibt deshalb eingefahren.
-        const enlarge = Math.max(1, 2 ** (OUTLINE_ZOOM - fromGlZoom(map.getZoom())));
-        return { lng: point.lng, lat: point.lat, rotation: Number(token.rotation) || 0, scale: tokenScale(token, symbol), ...model, ladder: enlarge > 1 ? null : ladderAngle(token), covered: !!token.hidden, enlarge };
+        const zoom = fromGlZoom(map.getZoom()), enlarge = Math.max(1, 2 ** (OUTLINE_ZOOM - zoom)), blow = [wind?.windAngle, wind?.windSpeed].map(Number);
+        return { lng: point.lng, lat: point.lat, rotation: Number(token.rotation) || 0, scale: tokenScale(token, symbol), ...model, ladder: enlarge > 1 ? null : ladderAngle(token), covered: !!token.hidden, enlarge,
+            grow: Math.min(2, Math.max(1, 2 ** (zoom - OUTLINE_ZOOM))), wind: { angle: Number.isFinite(blow[0]) ? blow[0] : 0, speed: Number.isFinite(blow[1]) ? blow[1] : 0 } };
     }
 
     // Umrisse aller Körper und Schilder auf der Karte in Bildpunkten: Zeichnungen liegen am Boden, also dahinter, und werden dort ausgespart
@@ -645,5 +799,9 @@ const planVehicleModels = (() => {
         return el;
     }
 
-    return { choose, chooseSign, item, outlines, mask, attach: attachVehicleModels, fit };
+    // Schläuche aus einer Liste von Zeichnungen; ihre Formen im SVG bleiben zum Antippen, sind als Körper aber unsichtbar
+    const hosesOf = drawings => (drawings || []).filter(drawing => HOSE_TYPES[drawing?.type]);
+    const ghostHose = (group, shapes) => [...group.children].slice(0, shapes.filter(form => form.kind === 'path').length).forEach(el => el.setAttribute('opacity', '0'));
+
+    return { choose, chooseSign, hosesOf, ghostHose, item, outlines, mask, attach: attachVehicleModels, fit };
 })();

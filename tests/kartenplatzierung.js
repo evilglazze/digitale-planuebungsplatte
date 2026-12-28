@@ -1793,6 +1793,20 @@ async function fahrzeugkoerper(browser, basis, fehlerImBrowser, bild) {
   const nachher = await schild('b_trupp'); erg.schilder.push(Math.hypot(nachher.x - trupp.x - 60, nachher.y - trupp.y + 40) < 10);
   await seite.evaluate(() => state.map3d.jumpTo({ bearing: 0 })); await pause(300); const quer = await schild('b_rohr'); await seite.evaluate(() => state.map3d.jumpTo({ bearing: 90 })); await pause(300); const laengs = await schild('b_rohr'); erg.schilder.push(quer.breit && !laengs.breit);
   await seite.evaluate(() => state.map3d.jumpTo({ pitch: 0, bearing: 0 })); await pause(300); erg.schilder.push(Math.abs((await schild('b_trupp')).mitte) <= 6);
+  // Brände und Schläuche: Flammen bewegen sich, ohne dass sich über der Karte etwas ändert (sonst verliert Safari das Antippen); der Schlauch ist im SVG
+  // unsichtbar, aber antippbar, erscheint in seiner Farbe auf der Karte und wird ohne Körper wieder gezeichnet
+  await seite.evaluate(([lat, lng]) => {
+    const an = (nord, ost) => ({ lat: lat + nord / 111320, lng: lng + ost / 70150 }); state.windAngle = 270; state.windSpeed = 30;
+    state.tokens = state.tokens.filter(t => t.uid === 'b_feuer'); Object.assign(state.tokens[0], an(-3, -4)); state.drawings = [{ id: 'b_schlauch', type: 'hose_b', color: '#16A34A', points: [an(-7, -14), an(-7, 14)] }];
+    renderAllTokens(); state.map3d.jumpTo({ center: [lng, lat], zoom: 19.6, pitch: 55, bearing: 0 }); refresh3dTacticalContent();
+  }, ort); await pause(2500);
+  const grün = p => p[1] > 90 && p[1] > p[0] * 1.6 && p[1] > p[2] * 1.4, mitteSchlauch = await seite.evaluate(([lat, lng]) => { const p = state.map3d.project([lng + 5 / 70150, lat - 7 / 111320]), r = document.getElementById('map-3d').getBoundingClientRect(); return { x: r.x + p.x, y: r.y + p.y - 1 }; }, ort);
+  if (bild) await seite.screenshot({ path: `${bild}/feuer.png` });
+  erg.feuer = [grün(await farbe([mitteSchlauch.x, mitteSchlauch.y])), await seite.evaluate(() => [...document.querySelectorAll('#map3d-drawings > g > path')].every(p => p.getAttribute('opacity') === '0'))];
+  erg.feuer.push(await seite.evaluate(async () => { let bilder = 0, dom = 0; const s = new MutationObserver(l => { dom += l.length; }), f = () => { bilder++; }; s.observe(document.getElementById('map-3d'), { childList: true, subtree: true, attributes: true }); state.map3d.on('render', f); await new Promise(r => setTimeout(r, 3000)); state.map3d.off('render', f); s.disconnect(); return bilder > 5 && dom === 0 || `${bilder} Bilder, ${dom} Änderungen`; }));
+  const flamme = await schild('b_feuer'), eins = await seite.screenshot({ clip: { x: flamme.x - 30, y: flamme.y - 40, width: 60, height: 60 } }); await pause(500); erg.feuer.push(!eins.equals(await seite.screenshot({ clip: { x: flamme.x - 30, y: flamme.y - 40, width: 60, height: 60 } })));
+  await seite.mouse.click(mitteSchlauch.x, mitteSchlauch.y); await pause(200); erg.feuer.push(await seite.evaluate(() => state.selected3dId === 'b_schlauch'));
+  await seite.click('#btn-map-3d-models'); await pause(500); erg.feuer.push(await seite.evaluate(() => ![...document.querySelectorAll('#map3d-drawings > g > path')].some(p => p.getAttribute('opacity') === '0'))); await seite.click('#btn-map-3d-models');
   await context.close(); return erg;
 }
 async function updateAblauf(browser, fehlerImBrowser, bild) {
@@ -2854,6 +2868,7 @@ async function hauptprogramm() {
     const fk = await fahrzeugkoerper(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-153', '3D-Körper für alle Fahrzeugtypen, auch eigene mit Maßen, übrige Zeichen als Schilder: abschaltbar, am Dach antippbar, folgen beim Ziehen, verdecken Zeichnungen, fehlen verdeckt in der Präsentation und überstehen die Ersatzkarte; herausgezoomt behalten sie ihre Bildschirmgröße', !fk.abbruch && fk.weit.every(([typen, breite, aus]) => typen === 'b_dlk,b_elw,b_hlf,b_rtw' && breite >= 50 && breite <= 120 && aus === ',true,true') && fk.typen === 'b_dlk,b_elw,b_hlf,b_rtw' && fk.ohneForm === '' && fk.eigene === 'eigen-pkw#1D4EA8,eigen-transporter#1D4EA8,eigen-lkw#1D4EA8,' && fk.maske === 4 && fk.aus.join() === ',0,true' && fk.wiederAn && fk.gewaehlt === 'b_hlf' && fk.gezogen.every(Boolean) && fk.versatz <= 12 && fk.praesentation.join() === '3,4' && fk.ersatz && fk.schilder.every(Boolean), fk);
     pruefung('K-154', 'Debriefing-Wiedergabe in 3D zeigt Körper und Schilder bei Übungsleitung und Teilnehmer, spart Zeichnungen dahinter aus und nimmt sie mit Beschriftung an derselben Stelle ins PNG', !w.abbruch && w.koerper.fenster.every(x => x === 'w_f,w_h,w_t,w_u|4|url(#debrief-vehicle-mask)') && w.koerper.png.schrift > 50 && w.koerper.png.rot > 15, w.abbruch || w.koerper);
+    pruefung('K-155', 'Schläuche liegen in 3D als Rohre am Boden und bleiben antippbar, Brände lodern, ohne dass sich über der Karte etwas ändert; ohne Körper wie bisher', !fk.abbruch && fk.feuer.every(x => x === true), fk.abbruch || fk.feuer);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);
