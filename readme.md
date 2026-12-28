@@ -7,7 +7,7 @@
 ![Plattform](https://img.shields.io/badge/Server-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)
 ![Geräte](https://img.shields.io/badge/Ger%C3%A4te-Notebook%20%7C%20Tablet%20%7C%20Smartphone-blue.svg)
 
-**[⬇ Neueste Version herunterladen](../../releases/latest)** · **[📖 Benutzerhandbuch (PDF)](<public/Benutzerhandbuch Digitale Planübungsplatte.pdf>)**
+**[⬇ Neueste Version herunterladen](../../releases/latest)** · **[📖 Benutzerhandbuch (PDF)](<public/Benutzerhandbuch Digitale Planübungsplatte.pdf>)** · **[▶ Demo im Browser ausprobieren](https://planuebung.info/)**
 
 ![Ansicht der Übungsleitung mit Karte, Fahrzeugen, Zeichenauswahl und Einsatzprotokoll](docs/handbuch/bilder/hauptansicht.jpg)
 
@@ -24,13 +24,16 @@ Es braucht dafür einen Rechner mit Node.js und für alle anderen nur einen Brow
 ## Das kann die Planübungsplatte
 
 ### 🗺️ Karte und Lage
-- Straßenkarte mit Gebäuden und Hausnummern, topografische Karte und 3D-Ansicht
+- Straßenkarte mit Gebäuden und Hausnummern, topografische Karte
+- 3D-Ansicht mit Fahrzeugen als Körper, Schläuchen, Flammen und Rauch zwischen den Gebäuden, auch zum Zeichnen und Messen
 - Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren platzieren, drehen und beschriften
 - beim Heranzoomen maßstäbliche Fahrzeugumrisse auf Straßen in wirklicher bzw. geschätzter Breite
 - B- und C-Leitungen mit Länge und Schlauchanzahl, die an Fahrzeugen, Hydranten und Verteilern einrasten
 - Drehleiter mit Platzbedarf nach HAUS-Regel, Leiterpark zum Ausfahren und Schwenken
 - Messwerkzeug, Pfeile, Bereiche, Freihandzeichnung, Notizen und Rückgängig
 - Ebenen im eigenen Fenster ausblenden
+
+![3D-Ansicht: Löschfahrzeug, Drehleiter, Schlauchleitung und Brand zwischen den Gebäuden](docs/handbuch/bilder/ansicht-3d.jpg)
 
 ### 👥 Rollen und Führung
 - Einsatzleiter, Einheitsführer, Fahrzeugführer und Beobachtende mit eigenen Rechten

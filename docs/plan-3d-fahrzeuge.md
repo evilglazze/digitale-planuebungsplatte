@@ -1,6 +1,6 @@
 # Plan: Fahrzeuge als einfache 3D-Körper
 
-Stand: 28.12.2026. Status: Etappe 1 vom Betreiber getestet und für gut befunden, Etappe 2 (alle Fahrzeuge) und Schilder für alle übrigen Zeichen umgesetzt, dazu räumliche Schläuche, Flammen und Rauch, alles auch in der Debriefing-Wiedergabe. Nur im Branch `claude/3d-ansicht`. Nicht Teil eines Release.
+Stand: 28.12.2026. Status: vollständig umgesetzt (Fahrzeuge, Schilder, Schläuche, Brände, Debriefing-Wiedergabe, Zeichnen, Messen und Bearbeiten in 3D), vom Betreiber getestet, in Release 0.19 enthalten.
 
 ## Umsetzung
 

@@ -14,9 +14,10 @@ Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte, Vertretung unbesetzter Funktionen, Wind und Wetter während der Übung, Debriefing auf Tablet und Smartphone | Umgesetzt und getestet, als `v0.17` vorbereitet |
 | Unbesetzte Funktionen | Übungsleitung vertritt unbesetzte Führungsfunktionen: Status, Aufträge, Rückmeldungen, Wechsel und Ausfall (`docs/plan-unbesetzte-funktionen.md`) | Umgesetzt und getestet, in 0.17 enthalten |
 | Release 0.18 | Update aus der Anwendung: Hinweis, Neuerungen, Aktualisieren per Knopf (`docs/plan-update.md`) | Umgesetzt und unter Windows getestet |
+| Release 0.19 | Räumliche 3D-Ansicht: Fahrzeuge als Körper, Schilder, Schläuche, Brände, Zeichnen und Messen (`docs/plan-3d-fahrzeuge.md`) | Umgesetzt und getestet, als `v0.19` vorbereitet |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
-| Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
+| Danach | `index.html` schrittweise aufteilen; TypeScript und MapLibre allein nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
 
 ## 0. Voraussetzung
 
