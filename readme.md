@@ -64,6 +64,9 @@ Notebook und Beamer, Tablet und Smartphone haben jeweils eine eigene Anordnung. 
 
 ![Smartphone-Ansicht eines Einheitsführers: laufender Auftrag, Menü und Zeichnen](docs/handbuch/bilder/smartphone.jpg)
 
+### 🔄 Updates aus der Anwendung
+Neue Versionen meldet die Planübungsplatte selbst, zeigt die Neuerungen und aktualisiert sich auf Knopfdruck.
+
 ### 🎓 Einstieg ohne Vorkenntnisse
 „Bedienung kennenlernen“ auf der Startseite führt in etwa fünf Minuten durch eine kleine erfundene Übung. In der laufenden Anwendung zeigt der Rundgang unter „Hilfe“ die wichtigsten Stellen.
 
@@ -83,7 +86,7 @@ Notebook und Beamer, Tablet und Smartphone haben jeweils eine eigene Anordnung. 
    | Linux | `./start-linux.sh` |
 
    Unter macOS und Linux kann einmalig `chmod +x start-macos.command` bzw. `chmod +x start-linux.sh` nötig sein.
-3. Im Browser `http://localhost:8080` öffnen.
+3. Der Browser öffnet sich von selbst. Falls nicht: unter Windows `http://localhost:8099`, unter macOS und Linux `http://localhost:8080` aufrufen.
 
 Alles Nötige liegt bei, `npm install` ist nicht erforderlich. Die Schnellstartanleitung `Quick-Start.html` im Archiv zeigt die Schritte mit Bildern und hilft bei der Fehlersuche.
 
@@ -102,11 +105,17 @@ cd digitale-planuebungsplatte
 npm start
 ```
 
-Ein anderer Port lässt sich über die Umgebungsvariable `PORT` einstellen.
+Der Server läuft dann auf Port 8080. Ein anderer Port lässt sich über die Umgebungsvariable `PORT` einstellen, unter Windows steht er in `start-windows.cmd`.
 </details>
 
+### Auf eine neue Version aktualisieren
+
+**Ab Version 0.18 per Knopf:** Gibt es ein neues Release, zeigt die Startseite und bei der Übungsleitung der Knopf „Mehr“ einen Hinweis. „Jetzt aktualisieren“ lädt die neue Version, prüft sie und startet den Server neu. Der Ordner `data/` und die Startskripte bleiben unverändert. Startet die neue Version nicht, kommt die bisherige zurück.
+
+Das funktioniert nur, wenn der Server über das Startskript oder `npm start` läuft. In einem Git-Ordner bleibt es beim Hinweis. Mit der Umgebungsvariable `PLAN_UPDATE=0` ist die Funktion ganz abgeschaltet.
+
 <details>
-<summary><b>Auf eine neue Version aktualisieren</b></summary>
+<summary><b>Von Hand aktualisieren (bis Version 0.17)</b></summary>
 
 1. Server beenden.
 2. Das neue Archiv in einen **neuen** Ordner entpacken.
@@ -145,6 +154,7 @@ Ein anderer Port lässt sich über die Umgebungsvariable `PORT` einstellen.
 - Die Anwendung ist für das **eigene, vertrauenswürdige Netz** gedacht. Eine Anmeldung mit Benutzerkonten gibt es nicht.
 - Die Übungsleitung lässt sich nur in dem Browser öffnen, in dem die Übung gestartet wurde, oder direkt am Server-Rechner. Szenarien, Bilder, Debriefings und Stammdaten sind für andere Geräte gesperrt.
 - **Hinter einem Reverse-Proxy auf demselben Rechner** erscheinen alle Zugriffe als lokale Zugriffe und erhielten damit die Rechte der Übungsleitung. In diesem Fall den Server unbedingt mit der Umgebungsvariable `PLAN_LOKAL_VERTRAUEN=0` starten.
+- Für die Suche nach neuen Versionen fragt der Server bei GitHub nach, ohne Angaben zu Übungen oder Personen. Sie lässt sich im Update-Dialog abschalten.
 - Übungsdaten bleiben auf dem eigenen Server im Ordner `data/`. Kartenausschnitte und Ortssuchen gehen an die jeweiligen Onlinedienste.
 - Vor dem Veröffentlichen eines Forks prüfen, ob `data/` eigene Szenarien, Bilder oder Debriefings enthält.
 
@@ -178,6 +188,7 @@ Fehlerberichte, Ideen und Pull Requests sind willkommen, gern auch aus der Ausbi
 | Syntax des Servers | `npm run check` |
 | Rechte, Rollen und Uploads | `npm run test:rechte` |
 | Synchronisation, Neuladen, Neustart, Debriefing-Archiv | `npm run test:sync` |
+| Update aus der Anwendung | `npm run test:update` |
 | Karte und Oberfläche im echten Browser | `npm run test:karte` |
 
 Die Tests laufen in einer temporären Kopie und lassen `data/` unberührt. `test:karte` braucht zusätzlich ein separat installiertes Playwright und Internetzugang.

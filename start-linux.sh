@@ -16,4 +16,4 @@ info "Abhaengigkeiten: vollstaendig; kein npm-Download erforderlich"
 info "Node.js: $(node -v)"
 info "Starte die Digitale Planuebungsplatte ..."
 printf '\nIm Browser oeffnen: http://localhost:8080\nZum Beenden Strg+C druecken.\n\n'
-exec node server/server.js
+exec node server/starter.js

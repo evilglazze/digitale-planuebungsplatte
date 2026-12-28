@@ -76,7 +76,7 @@
     <div class="unter">Funktionen, Führungsorganisation, Befehlskette und Praxisbetrieb für Übungsleitung, Teilnehmende und Observer – mit Bildschirmansichten zu jedem Arbeitsschritt.</div>
   </div>
   <img src="bilder/hauptansicht.jpg" alt="Hauptansicht der Übungsleitung mit Lagekarte, Fahrzeugen und Zeichnungen">
-  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 27.12.2026</div>
+  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 28.12.2026</div>
 </section>
 
 <main class="seite">
@@ -136,7 +136,7 @@
 </ol>
 
 <h3>2.3 Betrieb auf einem einzelnen Rechner (Beamer / Zweitbildschirm)</h3>
-<p>Für Übungen auf einem einzelnen Rechner starten Sie auf der Startseite ebenfalls eine Netzwerkübung und öffnen die Übungsleitung. Für eine Teilnehmer- oder Beamer-Ansicht öffnen Sie ein zweites Browserfenster mit der lokalen Adresse (<code>http://localhost:8080</code>) und treten mit eigenem Namen und Übungscode bei – oder nutzen in der Übungsleitung direkt <span class="ui">Teilnehmer beobachten</span> für ein passives Beobachtungsfenster.</p>
+<p>Für Übungen auf einem einzelnen Rechner starten Sie auf der Startseite ebenfalls eine Netzwerkübung und öffnen die Übungsleitung. Für eine Teilnehmer- oder Beamer-Ansicht öffnen Sie ein zweites Browserfenster mit der lokalen Adresse (Windows <code>http://localhost:8099</code>, Linux und macOS <code>http://localhost:8080</code>) und treten mit eigenem Namen und Übungscode bei – oder nutzen in der Übungsleitung direkt <span class="ui">Teilnehmer beobachten</span> für ein passives Beobachtungsfenster.</p>
 
 <h3>2.4 Schutz der Übungsleitung</h3>
 <p>Beim Start einer Netzwerkübung erzeugt der Server zusätzlich zum Übungscode einen geheimen Schlüssel für die Übungsleitung. Er wird nur in dem Browser gespeichert, in dem die Übung erstellt wurde, und nie in der Adresszeile angezeigt. Damit ist sichergestellt, dass Teilnehmende sich nicht selbst als Übungsleitung anmelden, Szenarien und Bilder einsehen oder Stammdaten verändern können.</p>
@@ -151,7 +151,7 @@
 <figure class="schmal"><img src="bilder/start.jpg" alt="Startseite mit Netzwerkadresse und den Bereichen Übungsleitung und Teilnehmende"><figcaption>Startseite der Anwendung mit Netzwerkadresse, Hilfe/Handbuch und den Bereichen für Übungsleitung und Teilnehmende.</figcaption></figure>
 <table>
   <tr><th>Bereich</th><th>Funktion</th></tr>
-  <tr><td>Netzwerkadresse</td><td>Zeigt automatisch alle erreichbaren IPv4-Adressen des Servers im lokalen Netz (z. B. http://192.168.x.x:8080) für Teilnehmergeräte an.</td></tr>
+  <tr><td>Netzwerkadresse</td><td>Zeigt automatisch alle erreichbaren IPv4-Adressen des Servers im lokalen Netz (z. B. http://192.168.x.x:8099, unter Linux und macOS mit 8080) für Teilnehmergeräte an.</td></tr>
   <tr><td>Hilfe &amp; Handbuch (oben rechts)</td><td><span class="ui">? Hilfe</span> öffnet die Hilfe zur Startseite; <span class="ui">Handbuch</span> öffnet dieses Benutzerhandbuch als PDF in einem neuen Browsertab.</td></tr>
   <tr><td>Übungsleitung</td><td>Erstellt über <span class="ui">Netzwerkübung starten</span> eine neue Sitzung mit 6-stelligem Übungscode und öffnet über <span class="ui">Übungsleitung öffnen</span> die Ausbilderansicht.</td></tr>
   <tr><td>Laufende Übungen</td><td>Erscheint, wenn in diesem Browser erstellte Übungen auf dem Server noch vorhanden sind. <span class="ui">Übung … fortsetzen</span> öffnet die Übungsleitung mit dem gespeicherten Stand, darunter stehen Einsatzstichwort und Zeitpunkt der letzten Änderung.</td></tr>
@@ -265,6 +265,16 @@
   <li><b>Schnellwahl:</b> Knöpfe beim Anlegen eines Einsatzes mit Stufe, Alarmstichwort und Gefahrensymbol.</li>
 </ul>
 <p>Änderungen werden sofort gespeichert. Vorhandene Szenarien und Debriefings behalten ihr Stichwort; unbekannte Stufen erscheinen beim Laden mit dem Zusatz „nicht in der Liste“. <span class="ui">Mitgelieferte Liste wiederherstellen</span> verwirft nach Rückfrage alle eigenen Einträge.</p>
+
+<h3>5.7 Auf eine neue Version aktualisieren</h3>
+<p>Gibt es eine neue Version, erscheinen bei der Übungsleitung ein Punkt am Knopf <span class="ui">Mehr</span> und dort <span class="ui">Update auf … verfügbar</span>, außerdem ein Hinweis auf der Startseite. Teilnehmende sehen davon nichts. Ohne neue Version finden Sie den Dialog unter <span class="ui">Mehr</span> &rarr; <span class="ui">Verwaltung</span> &rarr; <span class="ui">Version und Updates</span>.</p>
+<figure><img src="bilder/update.jpg" alt="Dialog Version und Updates"><figcaption>Der Dialog zeigt die Neuerungen aller Versionen, die noch fehlen.</figcaption></figure>
+<ol>
+  <li>Laufenden Einsatz beenden. Solange ein Einsatz läuft oder in einer anderen Übung jemand verbunden ist, ist das Update gesperrt.</li>
+  <li><span class="ui">Jetzt aktualisieren</span> wählen und bestätigen. Der Server lädt die Version von GitHub, prüft sie, tauscht die Dateien aus und startet neu.</li>
+  <li>Kurz warten: Alle Fenster verbinden sich von selbst wieder und laden sich neu. Eine Meldung nennt die neue Version.</li>
+</ol>
+<p>Szenarien, Debriefings, Bilder, Stammdaten, Übungen und Startskripte bleiben unverändert. Startet die neue Version nicht, stellt der Server die bisherige wieder her, und der Dialog nennt den Grund. Der Knopf erscheint nur, wenn der Server über das Startskript läuft; sonst führt der Dialog zum Download. Die automatische Suche lässt sich dort abschalten. Dabei fragt der Server nur bei GitHub nach, Angaben zu Übungen werden nicht übertragen.</p>
 
 <h2 class="neu">6. Neuen Einsatz anlegen &amp; Szenarien verwalten</h2>
 <h3>6.1 Neuen Einsatz anlegen und alarmieren</h3>

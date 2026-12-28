@@ -7,6 +7,7 @@ const { spawn } = require('node:child_process');
 const { WebSocketServer, WebSocket } = require('ws');
 const { createSessionStorage, newSession } = require('./session_storage');
 const { createAlarmKeywordStore } = require('./alarm_keywords');
+const { createUpdater } = require('./update');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -51,10 +52,23 @@ const alarmKeywordStore = createAlarmKeywordStore(DATA);
 function requiresTrainer(method, pathname) {
   if (!pathname.startsWith('/api/')) return false;
   // Lesend geschützt: Inhalte mit verdeckten Lageelementen bzw. Übungsauswertungen.
-  if (method === 'GET' || method === 'HEAD') return pathname === '/api/scenarios' || pathname === '/api/images' || pathname === '/api/debriefings' || pathname.startsWith('/api/debriefings/');
+  if (method === 'GET' || method === 'HEAD') return pathname === '/api/scenarios' || pathname === '/api/images' || pathname === '/api/debriefings' || pathname.startsWith('/api/debriefings/') || pathname === '/api/update';
   // Schreibend geschützt: alles außer dem Anlegen einer neuen Sitzung.
   return pathname !== '/api/sessions';
 }
+
+// Ein Update beendet kurz den Server. Es wartet, solange irgendwo ein Einsatz läuft oder in einer anderen Übung jemand dabei ist.
+function updateBlockedReason(req) {
+  const hash = trainerTokenHash(String(req.headers[TRAINER_TOKEN_HEADER] || ''));
+  let reason = '';
+  for (const session of sessions.values()) {
+    if (!session.clients.size) continue;
+    if (session.dispatchState?.keyword) return 'Es läuft ein Einsatz. Bitte zuerst den Einsatz beenden.';
+    if (!tokenMatches(session.trainerTokenHash, hash)) reason = 'In einer anderen Übung ist noch jemand verbunden.';
+  }
+  return reason;
+}
+const updater = createUpdater({ root: ROOT, blocked: updateBlockedReason, log: entry => writeServerLog(entry), quit: code => process.exit(code) });
 
 const LOG_DIR = path.join(DATA, 'logs');
 const LOG_MAX_BYTES = 25 * 1024 * 1024;
@@ -1268,6 +1282,13 @@ const server = http.createServer((req, res) => {
     const empty = !session.dispatchState?.keyword && !session.tokens.size && !session.drawings.length && !session.roleAssignments.size && session.clients.size <= (session.trainerId ? 1 : 0);
     return sendJson(res, 200, { sessionCode, empty, keyword: cleanText(session.dispatchState?.keyword, 200), changedAt: sessionStorage.changedAt(sessionCode), trainerConnected: !!session.trainerId });
   }
+  if (req.method === 'GET' && url.pathname === '/api/version') return sendJson(res, 200, updater.version());
+  if (url.pathname === '/api/update' || url.pathname.startsWith('/api/update/')) {
+    // Der eigene Header zwingt den Browser zur Vorabfrage: Fremde Webseiten können damit am Server-Rechner nichts anstoßen.
+    if (req.method !== 'GET' && !req.headers['x-plan-update']) { req.resume(); return sendJson(res, 403, { error: 'Ungültiger Aufruf.' }); }
+    return (req.method === 'PUT' ? readJsonBody(req) : (req.resume(), Promise.resolve(null))).then(body => updater.handle(req, url.pathname, body)).then(answer => answer ? sendJson(res, answer.status, answer.body) : sendJson(res, 404, { error: 'Nicht gefunden.' }))
+      .catch(error => { const invalid = ['json', 'large'].includes(error?.message); if (!invalid) console.error('Update-Anfrage fehlgeschlagen:', error); return sendJson(res, invalid ? 400 : 500, { error: invalid ? 'Ungültige Daten.' : 'Die Anfrage ist fehlgeschlagen.' }); });
+  }
   if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, sessions: sessions.size });
   if (req.method === 'GET' && url.pathname === '/api/network-info') {
     const addresses = [];
@@ -1807,5 +1828,11 @@ if(require.main===module)initializeVehicleTypes().then(()=>initializeTacticalSym
   const localUrl = `http://localhost:${PORT}`;
   console.log(`Planuebungsplatte gestartet: ${localUrl}`);
   addresses.forEach(a => console.log(`Im lokalen Netzwerk: ${a}`));
-  setTimeout(() => openDefaultBrowser(localUrl), 300);
+  updater.start();
+  if (process.env.PLAN_STARTER === '1' && process.send) {
+    process.send('bereit');
+    process.on('disconnect', () => process.exit(0)); // Startprogramm beendet: nicht allein weiterlaufen
+  }
+  // Nach einem Update ist der Browser schon offen
+  if (process.env.PLAN_NEUSTART !== '1') setTimeout(() => openDefaultBrowser(localUrl), 300);
 })).catch(error=>{console.error(`[CATALOGS] Initialisierung fehlgeschlagen: ${error.message}`);process.exitCode=1;});

@@ -13,7 +13,7 @@ Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.16 | Ebenen, ausweichende Beschriftungen, eigene Ansicht für Smartphone und Tablet quer, Rundgang und Einweisung zum Mitmachen | Umgesetzt, als `v0.16` vorbereitet; Einweisung auf echten Geräten noch offen |
 | Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte, Vertretung unbesetzter Funktionen, Wind und Wetter während der Übung, Debriefing auf Tablet und Smartphone | Umgesetzt und getestet, als `v0.17` vorbereitet |
 | Unbesetzte Funktionen | Übungsleitung vertritt unbesetzte Führungsfunktionen: Status, Aufträge, Rückmeldungen, Wechsel und Ausfall (`docs/plan-unbesetzte-funktionen.md`) | Umgesetzt und getestet, in 0.17 enthalten |
-| Release 0.18 | Update aus der Anwendung: Hinweis, Neuerungen, Aktualisieren per Knopf (`docs/plan-update.md`) | Plan liegt vor, noch nicht freigegeben |
+| Release 0.18 | Update aus der Anwendung: Hinweis, Neuerungen, Aktualisieren per Knopf (`docs/plan-update.md`) | Umgesetzt, Test auf dem Windows-Server steht aus |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
@@ -125,6 +125,8 @@ Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Windstärke und Temperatur während der Übung ändern, Änderungen mit vorherigen Bedingungen im Debriefing (K-148, K-149)
 - [x] Debriefing auf Tablet und Smartphone vollständig bedienbar (K-150)
 - [x] `readme.md` neu gefasst, Stand als Release 0.17 vorbereitet (`v0.17`)
+- [x] Update aus der Anwendung (Plan: `docs/plan-update.md`; `npm run test:update`, U-16, K-151, K-152)
+- [ ] Update auf dem Windows-Server testen
 - [ ] Alarmstichworte auf Notebook und iPad testen, vor allem Sortieren per Finger
 - [ ] Neue große Ansicht auf Notebook, Beamer und iPad im Übungsbetrieb testen
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone

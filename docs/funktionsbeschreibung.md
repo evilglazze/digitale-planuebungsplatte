@@ -21,7 +21,7 @@ Sie überträgt das klassische analoge Planübungskonzept (Lagekarte, Modellfahr
    - Die Übungsleitung startet auf `start.html` eine Übungssitzung und erhält einen **6-stelligen Übungscode** sowie die lokalen IPv4-Netzwerkadressen des Servers.
    - Teilnehmende treten über ihren Browser mit eindeutigem **Benutzernamen** und **Übungscode** bei.
 2. **Ein-PC- / Beamer-Betrieb:**
-   - Übungsleitung und zusätzliche Teilnehmer- oder Observer-Fenster laufen parallel auf demselben Rechner (über `http://localhost:8080` bzw. die Schaltfläche **Teilnehmer beobachten**).
+   - Übungsleitung und zusätzliche Teilnehmer- oder Observer-Fenster laufen parallel auf demselben Rechner (über `http://localhost:8099` unter Windows, sonst `http://localhost:8080`, bzw. die Schaltfläche **Teilnehmer beobachten**).
 
 **Internetverbindung:** Karten, Kartentechnik und Gestaltung werden online geladen. Fällt während einer Übung nur der Kartenserver aus, bleiben Zeichen, Zeichnungen und Positionen erhalten.
 
@@ -68,6 +68,8 @@ Vor oder zwischen Übungen pflegt die Übungsleitung dauerhaft gespeicherte Grun
    - Anlegen konkreter **Fahrzeuginstanzen** (Fahrzeugtyp, Funkrufname wie `5-44-1`, Standardstärke, Option *Fahrzeugführer*).
    - Zusammenfassen von Fahrzeugen zu **taktischen Einheiten** (z. B. Löschzug, Option *Einheitsführer*).
    - Optionale Aktivierung einer übergeordneten **Einsatzleitung** samt Führungsfahrzeug (z. B. KdoW / ELW).
+
+**Updates:** Die Übungsleitung erfährt in der Anwendung von neuen Versionen, liest die Neuerungen und stößt das Update an. Bei laufendem Einsatz ist es gesperrt. Eigene Daten bleiben unverändert, und schlägt der Start der neuen Version fehl, läuft die bisherige weiter.
 
 ---
 4. **Alarmstichworte (`alarm-keywords.json`):**

@@ -1,6 +1,6 @@
 # Plan: Update aus der Anwendung (Version 0.18)
 
-Stand: 28.12.2026. Status: Vorschlag, noch nicht freigegeben. Gehört zu `docs/todo.md`.
+Stand: 28.12.2026. Status: umgesetzt (Etappen A und B), Test auf dem Windows-Server steht aus. Gehört zu `docs/todo.md`.
 
 ## Ziel
 
@@ -35,8 +35,8 @@ Stand: 28.12.2026. Status: Vorschlag, noch nicht freigegeben. Gehört zu `docs/t
 - Neu ist ein kleines Startprogramm `server/starter.js`. Es startet den Server, tauscht nach dessen Ende ein vorbereitetes Update ein und startet ihn wieder. Die Startskripte rufen künftig dieses Programm auf.
 - **Vorbereiten bei laufendem Server:** Archiv in einen Zwischenordner laden, Prüfsumme vergleichen, entpacken, Vollständigkeit und Syntax prüfen, Mindestversion von Node.js, Schreibrechte und freien Platz prüfen. Erst danach wird der Server beendet.
 - **Eintauschen:** Bisherige Dateien werden gesichert, dann ersetzt. Startet der neue Server nicht, stellt das Startprogramm die alte Version wieder her.
-- **`data/` wird nie angefasst.** Gelöscht werden nur Dateien, die zur alten Version gehörten und in der neuen fehlen. Eigene Dateien im Ordner bleiben.
-- `start-windows.cmd` wird beim Update nicht überschrieben, weil Windows laufende Skripte zeilenweise nachliest. Sie bleibt deshalb bewusst kurz.
+- **`data/` wird nie angefasst.** Gelöscht werden nur Dateien, die ein früheres Update angelegt hat und die in der neuen Version fehlen. Eigene Dateien im Ordner bleiben.
+- Die Startskripte werden beim Update nicht überschrieben: Dort steht oft ein eigener Port, und Windows liest ein laufendes Skript zeilenweise nach.
 - Entpackt wird mit Bordmitteln von Node.js, ohne neue Abhängigkeit. Pfade, die aus dem Ordner herausführen, werden abgelehnt.
 
 ### Wer darf aktualisieren
@@ -58,7 +58,7 @@ Stand: 28.12.2026. Status: Vorschlag, noch nicht freigegeben. Gehört zu `docs/t
 
 ## Nebenbefund: Port unter Windows
 
-`start-windows.cmd` startet seit dem ersten Release auf Port 8099, README und Schnellstart nennen 8080. Vorschlag: Das Skript nutzt ab 0.18 ebenfalls 8080, mit Hinweis im Release-Text für alle, die 8099 in Lesezeichen, Firewall oder Proxy eingetragen haben.
+`start-windows.cmd` startet seit dem ersten Release auf Port 8099, README und Schnellstart nannten 8080. Entschieden: Der Port bleibt (vorhandene Weiterleitungen), die Texte sind berichtigt.
 
 ## Etappen
 

@@ -53,7 +53,7 @@ async function serverStarten() {
 }
 // Startet den Server in einem vorhandenen Ordner, auch wiederholt (Neustart).
 async function prozessStarten(tmp, port) {
-  const proc = spawn(process.execPath, ['--require', path.join(tmp, 'kein-browser.js'), path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: 'ignore' });
+  const proc = spawn(process.execPath, ['--require', path.join(tmp, 'kein-browser.js'), path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PLAN_UPDATE: '0', PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: 'ignore' });
   const basis = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(basis + '/api/health')).ok) return { tmp, proc, port, basis }; } catch (_) {} await pause(100); }
   proc.kill(); throw new Error('Server startete nicht.');
@@ -1722,6 +1722,70 @@ async function debriefAnsicht(browser, basis, fehlerImBrowser, bild) {
   }));
   return erg;
 }
+// Update: Hinweis, Neuerungen und Aktualisieren im Browser, mit eigenem Server samt Startprogramm und nachgebautem GitHub.
+async function updateAblauf(browser, fehlerImBrowser, bild) {
+  const { Installation, github, archiv } = require(path.join(PROJEKT, 'tests', 'update.js')), gh = await github(), inst = new Installation(gh.basis), erg = { maengel: [] }, kontexte = [];
+  try {
+    const text = '### Neu\n- **Fettes** und `Code` <img src=x onerror="window.boese=1">\n- [Verweis](javascript:alert(1))\n\n### Behoben\n• Zweites\n' + Array.from({ length: 40 }, (_, i) => `- Eintrag ${i}`).join('\n');
+    gh.releases = [gh.release('v0.19', archiv('0.19.0', { 'public/marke.txt': 'neu' }), { body: text }), gh.release('v0.18.1', archiv('0.18.1'), { body: '• Zwischenversion' })];
+    await inst.starten(); await inst.ruf('POST', '/search');
+    const fenster = async (rolle, name, optionen) => {
+      const kontext = await browser.newContext(optionen), seite = await kontext.newPage(); kontexte.push(kontext); seite.on('pageerror', e => fehlerImBrowser.push(`Update: ${e.message}`));
+      if (rolle === 'trainer') await seite.addInitScript(([c, t]) => localStorage.setItem('ffw_trainer_token_v1_' + c, t), [inst.code, inst.token]);
+      await seite.goto(rolle === 'start' ? inst.basis + '/start.html' : `${inst.basis}/index.html?sync=network&role=${rolle}&session=${inst.code}&username=${name}`, { waitUntil: 'domcontentloaded' });
+      if (rolle !== 'start') await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+      return seite;
+    };
+    const NOTEBOOK = { viewport: { width: 1366, height: 768 } }, HANDY = { viewport: { width: 393, height: 700 }, hasTouch: true, isMobile: true }, TABLET = { viewport: { width: 1194, height: 749 }, hasTouch: true };
+    const dialog = async (seite, name) => {
+      await seite.locator('#update-install').waitFor({ timeout: 8000 });
+      const m = await seite.evaluate(() => { const box = document.querySelector('#update-modal > div').getBoundingClientRect(), body = document.getElementById('update-body'), foot = document.getElementById('update-foot').getBoundingClientRect(), knopf = document.getElementById('update-install').getBoundingClientRect(), r = document.elementFromPoint(knopf.x + knopf.width / 2, knopf.y + knopf.height / 2); body.scrollTop = 1e5;
+        return { drin: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && foot.bottom <= innerHeight, frei: r?.id === 'update-install', rollt: body.scrollTop > 0, ueberlauf: body.scrollWidth <= body.clientWidth, titel: [...body.querySelectorAll('h3')].map(h => h.firstChild.textContent).join(), listen: body.querySelectorAll('li').length, bilder: body.querySelectorAll('img, a').length, boese: !!window.boese, hoehe: knopf.height }; });
+      if (!m.drin || !m.frei || !m.rollt || !m.ueberlauf || m.titel !== 'Neu in 0.19,Neu in 0.18.1' || m.listen !== 44 || m.bilder || m.boese || m.hoehe < 40) erg.maengel.push({ name, ...m });
+      await seite.evaluate(() => { document.getElementById('update-body').scrollTop = 0; });
+      if (bild) await seite.screenshot({ path: `${bild}/update-${name}.png` });
+    };
+    // Startseite: nur mit Schlüssel einer hier erstellten Übung
+    const fremd = await fenster('start', '', HANDY), start = await fenster('start', '', HANDY);
+    await start.evaluate(([c, t]) => { localStorage.setItem('ffw_trainer_token_v1_ABGELAUFEN', 'x'); localStorage.setItem('ffw_trainer_token_v1_' + c, t); }, [inst.code, inst.token]); await start.reload();
+    await start.locator('#update-note').click(); await dialog(start, 'startseite'); await start.click('#update-close');
+    erg.startseite = [await start.locator('#update-note span').innerText(), await start.locator('#update-modal').isHidden(), await fremd.locator('#update-note').isHidden()];
+
+    const tn = await fenster('student', 'Handy', HANDY);
+    for (const [name, optionen] of [['tablet', TABLET], ['smartphone', HANDY], ['mittel', { viewport: { width: 900, height: 700 } }]]) {
+      const seite = await fenster('trainer', 'UL', optionen); await seite.waitForFunction(() => window.planUpdate.available() === '0.19', null, { timeout: 8000 });
+      if (name === 'mittel') await seite.evaluate(() => document.getElementById('btn-open-update').click());
+      else { await seite.waitForFunction(() => !!document.querySelector('[data-nav="more"] .phone-news'), null, { timeout: 5000 }); await seite.click('[data-nav="more"]'); await seite.click('.phone-row:has-text("Update auf 0.19")'); }
+      await dialog(seite, name); await seite.context().close(); await pause(300);
+    }
+    const ul = await fenster('trainer', 'UL', NOTEBOOK); await ul.waitForFunction(() => networkJoined && window.planUpdate.available() === '0.19' && !!document.querySelector('[data-nav="more"] .phone-news'), null, { timeout: 30000 });
+    if (bild) await ul.screenshot({ path: `${bild}/update-punkt.png` });
+    await tn.click('[data-nav="more"]').catch(() => {}); erg.teilnehmer = await tn.evaluate(() => [document.getElementById('btn-open-update').getClientRects().length, /Update/.test(document.getElementById('phone-sheet-body').textContent), document.querySelectorAll('[data-nav="more"] .phone-news').length].join());
+
+    // Laufender Einsatz sperrt, danach geht es
+    const einsatz = stichwort => ul.evaluate(k => { state.dispatch = { ...state.dispatch, keyword: k, address: '' }; updateDispatchHudBanner(); broadcastLiveSync('DISPATCH_UPDATED', { dispatch: canonicalDispatch(state.dispatch) }); }, stichwort);
+    await einsatz('B2 – Probe'); await pause(400); await ul.click('[data-nav="more"]'); await ul.click('.phone-row:has-text("Update auf 0.19")'); await ul.waitForFunction(() => /Es läuft ein Einsatz/.test(document.getElementById('update-body').textContent), null, { timeout: 5000 }).catch(() => {});
+    erg.gesperrt = await ul.locator('#update-install').isDisabled(); if (bild) await ul.screenshot({ path: `${bild}/update-gesperrt.png` });
+    await ul.keyboard.press('Escape'); erg.escape = await ul.locator('#update-modal').isHidden(); await einsatz('');
+    await ul.evaluate(() => { const token = { uid: 'upd', symbolId: 'trupp', label: 'upd', lat: state.map.getCenter().lat, lng: state.map.getCenter().lng, rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }; state.tokens.push(token); renderAllTokens(); broadcastLiveSync('TOKEN_ADDED', { token }); }); await pause(500);
+    await ul.click('[data-nav="more"]'); await ul.click('.phone-row:has-text("Update auf 0.19")'); await dialog(ul, 'notebook');
+    await ul.waitForFunction(() => !document.getElementById('update-install').disabled, null, { timeout: 5000 }); await ul.click('#update-install'); if (bild) await ul.screenshot({ path: `${bild}/update-rueckfrage.png` });
+    gh.langsam = 1500; await tn.evaluate(() => { window.alteSeite = true; });
+    await ul.click('#update-confirm'); await ul.locator('#update-body progress').waitFor(); if (bild) { await pause(700); await ul.screenshot({ path: `${bild}/update-laeuft.png` }); }
+    await ul.locator('#update-toast').waitFor({ timeout: 40000 }); erg.fertig = await ul.locator('#update-toast').innerText(); if (bild) await ul.screenshot({ path: `${bild}/update-fertig.png` });
+    const wiederDa = s => s.waitForFunction(() => !window.alteSeite && typeof networkJoined !== 'undefined' && networkJoined && state.tokens.some(t => t.uid === 'upd'), null, { timeout: 30000 }).then(() => true, () => false);
+    erg.wieder = [await wiederDa(ul), await wiederDa(tn), (await inst.version()).version];
+    erg.danach = await ul.evaluate(() => [window.planUpdate.available(), document.querySelectorAll('[data-nav="more"] .phone-news').length].join());
+    // Fehlgeschlagenes Update: Der Dialog bleibt offen und nennt den Grund
+    gh.langsam = 0; gh.releases = [gh.release('v0.20', archiv('0.20.0', { 'server/server.js': 'process.exit(3);' }))]; await inst.stoppen(); await inst.starten(); await inst.ruf('POST', '/search');
+    await ul.waitForFunction(() => networkJoined, null, { timeout: 20000 }); await ul.evaluate(() => { window.planUpdate.open(); }); await ul.waitForFunction(() => document.getElementById('update-install') && !document.getElementById('update-install').disabled, null, { timeout: 8000 });
+    await ul.click('#update-install'); await ul.click('#update-confirm');
+    erg.zurueck = await ul.waitForFunction(() => /auf 0\.20 ist fehlgeschlagen, Version 0\.19 wurde wiederhergestellt/.test(document.getElementById('update-body')?.textContent || ''), null, { timeout: 40000 }).then(() => true, () => false);
+    if (bild) await ul.screenshot({ path: `${bild}/update-fehlgeschlagen.png` });
+    return erg;
+  } finally { await Promise.all(kontexte.map(k => k.close().catch(() => {}))); await inst.aufraeumen(); gh.ende(); }
+}
+
 async function handyOrganisation(basis, trainerToken) {
   const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
   const organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 'h_v0' }, vehicles: [fahrzeug('h_v0', 'elw1', '1-11-1'), fahrzeug('h_v1', 'hlf20', '2-44-1'), fahrzeug('h_v2', 'dlk23', '2-33-1'), fahrzeug('h_v3', 'lf10', '2-42-1'), fahrzeug('h_v4', 'elw1', '2-11-1')], units: [{ id: 'h_u1', name: 'Löschzug Musterstadt-West (LZ 2)', type: 'Löschzug', vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], leaderEnabled: true }] };
@@ -2709,6 +2773,9 @@ async function hauptprogramm() {
     const ve = await smartphone(browser, fehlerImBrowser, '', vertretung).catch(e => ({ abbruch: e.message })), { antippbar, von, an, punkt, empfaenger, debrief, ...schritte } = ve;
     pruefung('K-145', 'Übung mit Übungsleitung und einem Fahrzeugführer: Status unbesetzter Fahrzeuge, Aufträge, Meldungen und Rückmeldungen in „Offen“, Einsatzleiter kommt dazu und fällt aus, Nachalarm trifft ein', !ve.abbruch && Object.values(schritte).every(x => x === true) && antippbar === 'unit:h_u1,h_v2,h_v3' && punkt === 1 && empfaenger.length === 2 && von.includes('Übungsleitung') && an.includes('vertritt Einsatzleiter') && debrief.at(-1).startsWith('REALARM_ARRIVED|Leitstelle|Nachalarmierte Kräfte eingetroffen: 2-11-1') && debrief.filter(e => e.startsWith('REALARM_ARRIVED')).length === 1, ve.abbruch || ve);
     const da = await debriefAnsicht(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    const up = await updateAblauf(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-151', 'Update: Hinweis und Neuerungen auf Startseite, Notebook, Tablet und Smartphone, nur bei der Übungsleitung, Release-Text ohne fremdes HTML', !up.abbruch && up.maengel.length === 0 && up.startseite.join() === 'Update auf 0.19 verfügbar,true,true' && up.teilnehmer === '0,false,0', up.abbruch || up);
+    pruefung('K-152', 'Update: bei laufendem Einsatz gesperrt, danach per Knopf; alle Fenster laden sich neu, die Lage bleibt, ein Fehlschlag wird erklärt', !up.abbruch && up.gesperrt && up.escape && /Version 0\.19/.test(up.fertig) && up.wieder.join() === 'true,true,0.19' && up.danach === ',0' && up.zurueck, up.abbruch || up);
     pruefung('K-150', 'Debriefing auf Tablet, Smartphone und Notebook: Einträge antippbar, Karte bleibt bei jedem Ereignis sichtbar, alle Details per Finger erreichbar', !da.abbruch && da.maengel.length === 0, da.abbruch || da);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);

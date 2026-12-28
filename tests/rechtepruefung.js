@@ -101,7 +101,7 @@ class Client {
 async function serverStarten(lokalVertrauen = false) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-pruefung-'));
   fs.mkdirSync(path.join(tmp, 'server')); fs.mkdirSync(path.join(tmp, 'public')); fs.mkdirSync(path.join(tmp, 'data'));
-  for (const f of ['server.js', 'session_storage.js', 'alarm_keywords.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
+  for (const f of ['server.js', 'session_storage.js', 'alarm_keywords.js', 'update.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
   for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
     const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
   }
@@ -111,7 +111,7 @@ async function serverStarten(lokalVertrauen = false) {
   const stub = path.join(tmp, 'kein-browser.js');
   fs.writeFileSync(stub, "const cp=require('child_process');const orig=cp.spawn;cp.spawn=function(cmd,...a){if(['xdg-open','open','cmd'].includes(cmd)){const {EventEmitter}=require('events');const e=new EventEmitter();e.unref=()=>{};return e;}return orig.call(this,cmd,...a);};\n");
   const port = await freierPort();
-  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: lokalVertrauen ? '1' : '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PLAN_UPDATE: '0', PORT: String(port), PLAN_LOKAL_VERTRAUEN: lokalVertrauen ? '1' : '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = ''; proc.stdout.on('data', d => { ausgabe += d; }); proc.stderr.on('data', d => { ausgabe += d; });
   const basis = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
@@ -459,6 +459,9 @@ async function hauptprogramm() {
     const fremd = await masse({ length: 9, width: 2 }, 'PUT', null), danach = (await anfrage(srv.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.find(t => t.id === 'prueftyp_ok')?.dimensions;
     pruefung('U-13', 'AT-02.05', 'Fahrzeugmaße: nur gültige Werte und nur von der Übungsleitung, Änderungen ohne Maße behalten sie', 'HTTP 400 bzw. 401/403, Werte unverändert', gueltig.status === 200 && ohneAngabe.status === 200 && falsch.every(x => x === 400) && [401, 403].includes(fremd.status) && danach?.length === 8.5 && danach?.width === 2.5 && danach?.support === 1.4 ? 'OK' : 'BEFUND', JSON.stringify([gueltig.status, ohneAngabe.status, falsch, fremd.status, danach]));
     // Alarmstichworte
+    const updateRuf = async token => [(await anfrage(srv.basis, 'GET', '/api/update', undefined, token)).status, (await anfrage(srv.basis, 'POST', '/api/update/search', undefined, token)).status, (await anfrage(srv.basis, 'POST', '/api/update/install', undefined, token)).status, (await anfrage(srv.basis, 'PUT', '/api/update/settings', { automatic: true }, token)).status];
+    const updateFremd = await updateRuf(), updateUl = await updateRuf(trainerToken);
+    pruefung('U-16', 'Updates', 'Updates sieht und startet nur die Übungsleitung', '403 ohne Schlüssel; mit Schlüssel nur aus der Anwendung heraus', updateFremd.every(s => s === 403) && updateUl[0] === 200 && updateUl.slice(1).every(s => s === 403) ? 'OK' : 'BEFUND', JSON.stringify([updateFremd, updateUl]));
     const stich = (methode, inhalt, token = trainerToken) => anfrage(srv.basis, methode, '/api/alarm-keywords', inhalt === undefined ? undefined : { alarmKeywords: inhalt }, token);
     const hessen = { formatVersion: 1, categories: [{ code: 'F', name: 'Brand', levels: [{ code: 'F2', meaning: 'Wohnungsbrand' }, { code: 'F2Y', meaning: '' }] }], quick: [{ code: 'F2Y', text: 'Wohnungsbrand', hazard: 'vollbrand' }] };
     const leer = await stich('GET', undefined, null), gesetzt = await stich('PUT', hessen), gelesen = await stich('GET', undefined, null);

@@ -1464,6 +1464,10 @@
 <i class="w-3.5 h-3.5" data-lucide="siren"></i>
 <span>Alarmstichworte</span>
 </button>
+                    <button class="hidden trainer-only bg-sky-800 hover:bg-sky-700 border border-sky-400/50 text-sky-50 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition shrink-0 ui-btn ui-btn-admin" id="btn-open-update" title="Version, Neuerungen und Updates" type="button">
+<i class="w-3.5 h-3.5" data-lucide="download"></i>
+<span>Version und Updates</span>
+</button>
                     </div>
                 </div>
                 <div class="header-action-group header-evaluation-group trainer-only flex items-center gap-1">
@@ -8629,6 +8633,7 @@
                             const firstJoinOfPage = !networkEverJoined;
                             networkEverJoined = true;
                             hideNetworkConnectionBanner();
+                            if (!firstJoinOfPage) window.planUpdate?.checkVersion();
                             if (isEffectiveObserver() && observerState.observedParticipantId) {
                                 observerState.followStatus = 'connecting';
                                 observerState.lastViewParticipantId = observerState.observedParticipantId;
@@ -10677,6 +10682,7 @@
     <script src="communication.js"></script>
     <script src="poi_features.js"></script>
     <script src="debriefing.js"></script>
+    <script src="update.js"></script>
     <script src="dialogs.js"></script>
     <script src="phone_view.js"></script>
     <script src="tour.js"></script>

@@ -31,6 +31,7 @@
         'communication-report-modal': { close: 'communication-report-cancel', eingabe: true },
         'exploration-library-modal': { close: 'exploration-library-close' },
         'exploration-viewer': { close: 'exploration-viewer-close' },
+        'update-modal': { close: 'update-close' },
         'phone-sheet': { close: 'phone-sheet-close' },
         'confirm-dialog': { close: 'confirm-dialog-cancel' }
     };

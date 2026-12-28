@@ -326,7 +326,8 @@
     const submenu = (title, items) => () => openSheet(title, () => rows(items()));
     function trainerActions({ log, symbols, draw, locate, lock, search, order }) {
         const network = shown(byId('network-menu-wrap')), code = text('network-session-code');
-        const list = { symbols, log };
+        const update = window.planUpdate, updateItem = update?.enabled() && { icon: 'download', title: update.label(), note: update.available() ? 'Neuerungen ansehen und aktualisieren' : update.note(), run: press('btn-open-update') };
+        const list = { ...(update?.available() ? { update: { ...updateItem, news: true, color: '#38BDF8' } } : {}), symbols, log };
         if (network) list.people = { icon: 'users', title: 'Teilnehmer', note: '', run: () => openSheet(`Übung ${code}`, peopleSheet) };
         return Object.assign(list, {
             ...(order ? { order } : {}),
@@ -351,7 +352,8 @@
                 { icon: 'network', title: 'Einheiten & Führung', note: 'Fahrzeuge, Einheiten, Funktionen', run: press('btn-open-organization') },
                 { icon: 'truck', title: 'Fahrzeugtypen', note: 'Symbole und Maße', run: press('btn-open-vehicle-types') },
                 { icon: 'shapes', title: 'Taktische Zeichen', note: 'Eigene Zeichen', run: press('btn-open-tactical-symbol-types') },
-                { icon: 'siren', title: 'Alarmstichworte', note: 'Kategorien, Stufen und Schnellwahl', run: press('btn-open-alarm-keywords') }]) },
+                { icon: 'siren', title: 'Alarmstichworte', note: 'Kategorien, Stufen und Schnellwahl', run: press('btn-open-alarm-keywords') },
+                updateItem].filter(Boolean)) },
             help: { icon: 'circle-help', title: 'Hilfe', note: 'Hilfe und Handbuch', run: openHelp },
             end: { icon: 'circle-stop', title: 'Einsatz beenden', note: 'Mit Auswahl zum Debriefing', off: missionActive() ? '' : 'Kein laufender Einsatz.', run: press('btn-end-mission'), color: '#F87171' }
         });
@@ -580,6 +582,7 @@
         if (shown(byId('phone-sheet'))) fillSheet();
     }
     let frame = null;
+    window.addEventListener('plan-update', () => refreshSoon());
     const refreshSoon = () => { frame ??= requestAnimationFrame(() => { frame = null; refresh(); }); };
 
     byId('phone-help').addEventListener('click', openHelp);

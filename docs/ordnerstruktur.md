@@ -51,11 +51,14 @@ Digitale Planübungsplatte/
 │   ├── tour_uebung.js                  # Einweisung zum Mitmachen (nur bei ?einweisung=)
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
 │   ├── dialogs.js                      # Einheitliches Schließen der Dialoge (×, Esc) & Rückfragen
+│   ├── update.js                       # Hinweis auf neue Versionen, Neuerungen, Aktualisieren
 │   ├── vehicle_top_views.js            # Draufsichten der Fahrzeugtypen für den maßstäblichen Umriss
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
 ├── server/                             # Node.js-Backend
 │   ├── server.js                       # HTTP- & WebSocket-Server, REST-API, Validierung & Persistenz
 │   ├── alarm_keywords.js               # Eigene Alarmstichworte prüfen und speichern
+│   ├── starter.js                      # Startet den Server und tauscht vorbereitete Updates ein
+│   ├── update.js                       # Sucht, lädt und prüft neue Versionen
 │   └── session_storage.js              # Laufende Übungen speichern, laden und nach 24 Stunden löschen
 ├── Support/                            # Begleitdokumentation & SVG-Vorlagenbibliothek
 │   ├── dev-abgleich/                   # Hält einen Testserver (Windows) auf dem Stand des Entwicklungsbranches, nicht Teil des Release
@@ -63,8 +66,10 @@ Digitale Planübungsplatte/
 │   │   └── draufsicht/                 # Draufsichten der 28 Fahrzeugtypen (Vorlagen für vehicle_top_views.js)
 │   ├── Installationsanleitung Digitale Planübungsplatte.pdf
 │   └── Technische Dokumentation Digitale Planübungsplatte.html
+├── .update/                            # Zwischenablage für Updates – nach dem ersten Update vorhanden
 ├── tests/                              # Automatisierte Prüfungen
 │   ├── rechtepruefung.js               # Rechte-, Upload- und Pfadprüfung (npm run test:rechte)
+│   ├── update.js                       # Update aus der Anwendung mit nachgebautem GitHub (npm run test:update)
 │   ├── kartenplatzierung.js            # Platzieren und Ziehen in 2D/3D im echten Browser (npm run test:karte)
 │   └── synchronisation.js              # Neuladen, Wiederverbindung, Protokoll, Timer, Debriefing-Archiv (npm run test:sync)
 ├── CLAUDE.md                           # Arbeitsanweisungen & Leitplanken für Claude Code

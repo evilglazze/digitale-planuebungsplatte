@@ -88,7 +88,7 @@ class Client {
 async function serverStarten(vorbereiten) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'planuebung-sync-'));
   for (const d of ['server', 'public', 'data']) fs.mkdirSync(path.join(tmp, d));
-  for (const f of ['server.js', 'session_storage.js', 'alarm_keywords.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
+  for (const f of ['server.js', 'session_storage.js', 'alarm_keywords.js', 'update.js']) fs.copyFileSync(path.join(PROJEKT, 'server', f), path.join(tmp, 'server', f));
   for (const f of ['vehicle-types.json', 'tactical-symbol-types.json']) {
     const quelle = path.join(PROJEKT, 'data', f); if (fs.existsSync(quelle)) fs.copyFileSync(quelle, path.join(tmp, 'data', f));
   }
@@ -102,7 +102,7 @@ async function serverStarten(vorbereiten) {
 // Startet den Server in einem vorhandenen Ordner, auch wiederholt (Neustart).
 async function prozessStarten(tmp, port) {
   const stub = path.join(tmp, 'kein-browser.js');
-  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(process.execPath, ['--require', stub, path.join(tmp, 'server', 'server.js')], { cwd: tmp, env: { ...process.env, PLAN_UPDATE: '0', PORT: String(port), PLAN_LOKAL_VERTRAUEN: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = ''; proc.stdout.on('data', d => { ausgabe += d; }); proc.stderr.on('data', d => { ausgabe += d; });
   const basis = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
