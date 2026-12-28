@@ -44,6 +44,9 @@ Die Anwendung unterscheidet zwischen der steuernden **Übungsleitung** und den *
 ### Fachliche Rückfallberechtigung
 Ist in einer Übung **kein Einsatzleiter** besetzt, dürfen Einheitsführer alarmierter Einheiten (bzw. Fahrzeugführer alarmierter Fahrzeuge ohne besetzten Einheitsführer) ebenfalls Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen.
 
+### Vertretung unbesetzter Funktionen
+Jede Führungsfunktion ist immer vertreten: durch einen Teilnehmenden oder, wenn sie unbesetzt ist, durch die **Übungsleitung**. Sie setzt den Status unbesetzter Fahrzeuge (einzeln oder für die ganze Einheit), erteilt Aufträge, solange der Einsatzleiter fehlt, und empfängt Aufträge und Meldungen an unbesetzte Funktionen. An besetzten Vorgesetzten vorbei geht es nicht. Fällt eine Führungskraft aus, entscheidet die Übungsleitung selbst, ob sie vertritt; offene Aufträge gehen mit der Funktion über.
+
 ---
 
 ## 4. Stammdaten & Katalogverwaltung
@@ -135,9 +138,10 @@ Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezie
 1. **Hierarchische Auftragskommunikation (Befehlskette):**
    - **Abwärts (Aufträge):** Einsatzleiter erteilen Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Aufträge erscheinen beim Empfänger als bestätigungspflichtiges Pop-up sowie als *Aktueller Auftrag* und werden über **Erledigt melden** abgeschlossen.
    - **Aufwärts (Meldungen):** Fahrzeugführer melden an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter.
+   - **Fehlt eine Ebene:** Aufträge und Meldungen überspringen einen unbesetzten Vorgesetzten. Endet die Kette, tritt die Übungsleitung ein. Was auf sie wartet, steht in der Liste „Offen“ über dem Einsatzprotokoll.
 2. **Leitstellenkommunikation:**
    - **Meldung der Leitstelle:** Die Übungsleitung sendet Funksprüche oder Lagebilder entweder als Broadcast an alle oder gezielt an ausgewählte Teilnehmende (mit Empfangsbestätigung).
-   - **Lagemeldung & Nachalarm:** Berechtigte Führungskräfte senden Lagemeldungen (optional mit Alarmstufenerhöhung) und fordern Kräfte per **Nachalarm** an (60-Sekunden-Anfahrtscountdown bis zur Freigabe auf der Platte). Zusätzlich kann die Übungsleitung per Funk eingegangene Meldungen direkt im Einsatzprotokoll erfassen.
+   - **Lagemeldung & Nachalarm:** Berechtigte Führungskräfte senden Lagemeldungen (optional mit Alarmstufenerhöhung) und fordern Kräfte per **Nachalarm** an (60-Sekunden-Anfahrtscountdown bis zur Freigabe auf der Platte; ihn führt der Server, er läuft auch ohne den Anforderer weiter, das Eintreffen steht im Debriefing). Zusätzlich kann die Übungsleitung per Funk eingegangene Meldungen direkt im Einsatzprotokoll erfassen.
 3. **Digitalfunk-Status (0–6) & Ausrückstärke:**
    - Führungskräfte setzen für ihre Fahrzeuge die Status `0` bis `6` (`0` = Prioritärer Sprechwunsch, `1` = Einsatzbereit über Funk, `2` = Einsatzbereit auf Wache, `3` = Einsatz übernommen / Anfahrt, `4` = Einsatzstelle erreicht, `5` = Sprechwunsch, `6` = Nicht einsatzbereit).
    - Bei **Status 3** wird die konkrete **Ausrückstärke** (`Führer/Mannschaft (PA-Träger)`, z. B. `1/8 (4PA)`) erfasst und für den Einsatz festgeschrieben.

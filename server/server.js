@@ -222,43 +222,87 @@ function roleLabelForContext(role,targetId,org=readOrganization()){
   if(role==='observer')return'Observer';
   return null;
 }
+// Unbesetzte Führungsfunktionen vertritt die Übungsleitung. Feste Kennung, damit offene Aufträge ihr Neuladen überstehen.
+const TRAINER_PARTICIPANT_ID='uebungsleitung';
+const LEADERSHIP_ROLES=new Set(['incident_commander','unit_leader','vehicle_leader']);
+function leadershipContext(participantId,participantName,role,targetId=null,org=readOrganization()){
+  const context={participantId,participantName,role,roleLabel:roleLabelForContext(role,targetId,org),targetId:targetId??null,unitId:null,unitName:null,vehicleId:null,vehicleCallSign:null};
+  const unit=role==='unit_leader'?org.units.find(u=>u.id===targetId):role==='vehicle_leader'?org.units.find(u=>u.vehicleIds.includes(targetId)):null;
+  const vehicle=role==='vehicle_leader'?org.vehicles.find(v=>v.id===targetId):role==='incident_commander'?org.vehicles.find(v=>v.id===org.incidentCommand.vehicleId):null;
+  if(participantId!==TRAINER_PARTICIPANT_ID&&((role==='unit_leader'&&!unit)||(role==='vehicle_leader'&&!vehicle)))return null;
+  context.unitId=unit?.id||null;context.unitName=unit?.name||null;context.vehicleId=vehicle?.id||null;context.vehicleCallSign=vehicle?.callSign||null;
+  return cleanCommunicationContext(context);
+}
 function messageSenderContext(session,ws,org=readOrganization()){
   if(!session||!ws?.meta||ws.meta.role!=='student')return null;
   const assignment=session.roleAssignments.get(ws.meta.senderId);if(!assignment)return null;
-  const context={participantId:ws.meta.senderId,participantName:ws.meta.username,role:assignment.role,roleLabel:roleLabelForContext(assignment.role,assignment.targetId,org),targetId:assignment.targetId??null,unitId:null,unitName:null,vehicleId:null,vehicleCallSign:null};
-  if(assignment.role==='unit_leader'){const unit=org.units.find(u=>u.id===assignment.targetId);if(!unit)return null;context.unitId=unit.id;context.unitName=unit.name;}
-  if(assignment.role==='vehicle_leader'){const vehicle=org.vehicles.find(v=>v.id===assignment.targetId),unit=org.units.find(u=>u.vehicleIds.includes(assignment.targetId));if(!vehicle)return null;context.vehicleId=vehicle.id;context.vehicleCallSign=vehicle.callSign;context.unitId=unit?.id||null;context.unitName=unit?.name||null;}
-  if(assignment.role==='incident_commander'){const vehicle=org.vehicles.find(v=>v.id===org.incidentCommand.vehicleId);context.vehicleId=vehicle?.id||null;context.vehicleCallSign=vehicle?.callSign||null;}
-  return cleanCommunicationContext(context);
+  return leadershipContext(ws.meta.senderId,ws.meta.username,assignment.role,assignment.targetId,org);
 }
 function contextForParticipant(session,participantId,org=readOrganization()){
   const assignment=session?.roleAssignments?.get(participantId);if(!assignment)return null;
   const client=connectedStudent(session,participantId),fake={meta:{role:'student',senderId:participantId,username:client?.meta?.username||assignment.username||''}};
   return messageSenderContext(session,fake,org);
 }
+function assignmentOfFunction(session,role,targetId=null){return[...session.roleAssignments.values()].find(a=>a.role===role&&(a.targetId??null)===(targetId??null))||null;}
+// Wer die Funktion gerade ausübt: der zugeordnete Teilnehmende, sonst die Übungsleitung.
+function functionContext(session,role,targetId=null,org=readOrganization()){
+  const holder=assignmentOfFunction(session,role,targetId);
+  return(holder&&contextForParticipant(session,holder.senderId,org))||leadershipContext(TRAINER_PARTICIPANT_ID,'Übungsleitung',role,targetId,org);
+}
+const sameFunction=(a,b)=>!!a&&!!b&&a.role===b.role&&(a.targetId??null)===(b.targetId??null);
+// Gleichlautend in public/organization.js (directSuperiorContext, directSubordinateContexts); beide zusammen ändern.
 function directSuperior(session,context,org=readOrganization()){
-  if(!context)return null;const assignments=[...session.roleAssignments.values()];
-  if(context.role==='unit_leader'){const a=assignments.find(x=>x.role==='incident_commander');return a?contextForParticipant(session,a.senderId,org):null;}
-  if(context.role==='vehicle_leader'){const unit=org.units.find(u=>u.vehicleIds.includes(context.vehicleId));const a=unit&&assignments.find(x=>x.role==='unit_leader'&&x.targetId===unit.id);return a?contextForParticipant(session,a.senderId,org):null;}
-  return null;
+  if(context?.role==='unit_leader')return functionContext(session,'incident_commander',null,org);
+  if(context?.role!=='vehicle_leader')return null;
+  const unit=org.units.find(u=>u.vehicleIds.includes(context.targetId));
+  return unit&&assignmentOfFunction(session,'unit_leader',unit.id)?functionContext(session,'unit_leader',unit.id,org):functionContext(session,'incident_commander',null,org);
 }
 function directSubordinates(session,context,org=readOrganization()){
-  if(!context)return[];const assignments=[...session.roleAssignments.values()];
-  if(context.role==='incident_commander')return assignments.filter(x=>x.role==='unit_leader').map(x=>contextForParticipant(session,x.senderId,org)).filter(Boolean);
-  if(context.role==='unit_leader'){const unit=org.units.find(u=>u.id===context.unitId);if(!unit)return[];return assignments.filter(x=>x.role==='vehicle_leader'&&unit.vehicleIds.includes(x.targetId)).map(x=>contextForParticipant(session,x.senderId,org)).filter(Boolean);}
-  return[];
+  if(!context)return[];
+  // Aufträge nur an Kräfte im Einsatz. Ohne einzeln alarmierte Fahrzeuge (nur Typen gezählt) lässt sich das nicht prüfen.
+  const alarmed=new Set([...(session.vehicleIds||[]),...(session.pendingVehicleIds||[])]),active=id=>!alarmed.size||alarmed.has(id);
+  const assignments=[...session.roleAssignments.values()],led=id=>assignments.some(a=>a.role==='vehicle_leader'&&a.targetId===id);
+  const unitOf=id=>org.units.find(u=>u.vehicleIds.includes(id)),unitLed=unit=>!!unit&&!!assignmentOfFunction(session,'unit_leader',unit.id);
+  const contexts=list=>list.map(a=>contextForParticipant(session,a.senderId,org)).filter(Boolean);
+  if(context.role==='unit_leader')return contexts(assignments.filter(a=>a.role==='vehicle_leader'&&active(a.targetId)&&unitOf(a.targetId)?.id===context.targetId));
+  if(context.role!=='incident_commander')return[];
+  const result=contexts(assignments.filter(a=>a.role==='unit_leader'?!alarmed.size||org.units.find(u=>u.id===a.targetId)?.vehicleIds.some(active):a.role==='vehicle_leader'&&active(a.targetId)&&!unitLed(unitOf(a.targetId))));
+  if(context.participantId===TRAINER_PARTICIPANT_ID)return result;
+  const open=id=>alarmed.has(id)&&id!==org.incidentCommand.vehicleId&&!led(id);
+  for(const unit of org.units)if(!unitLed(unit)&&unit.vehicleIds.some(open))result.push(functionContext(session,'unit_leader',unit.id,org));
+  for(const vehicle of org.vehicles)if(open(vehicle.id)&&!unitOf(vehicle.id))result.push(functionContext(session,'vehicle_leader',vehicle.id,org));
+  return result;
+}
+// Offene Aufträge gehören zur Funktion, nicht zur Person: Nach einem Wechsel übernimmt der Nachfolger, sonst die Übungsleitung.
+function transferOpenMessages(session,org=readOrganization()){
+  const affected=new Set();
+  for(const message of session.messages.values()){
+    if(message?.type!=='order'||message.status==='closed')continue;
+    for(const side of['sender','recipient']){
+      const party=message[side];if(!LEADERSHIP_ROLES.has(party?.role))continue;
+      const next=functionContext(session,party.role,party.targetId,org);if(next.participantId===party.participantId)continue;
+      affected.add(party.participantId);affected.add(message.sender?.participantId);affected.add(message.recipient?.participantId);affected.add(next.participantId);
+      message[side]={...(side==='recipient'?{type:'participant'}:{}),...next};
+      if(side==='recipient')message.resolvedRecipientIds=[next.participantId];
+    }
+  }
+  if(!affected.size)return;
+  for(const client of session.clients){
+    const id=client.meta?.role==='trainer'?TRAINER_PARTICIPANT_ID:client.meta?.role==='student'?client.meta.senderId:null;
+    if(id&&affected.has(id))send(client,{kind:'ROLE_ASSIGNMENTS',assignments:roleAssignmentsList(session),communicationMessages:participantCommunicationMessages(session,id)});
+  }
 }
 function resolveMessageRecipients(session,senderContext,recipient={},org=readOrganization()){
   const requested=cleanRecipientContext(recipient),allowed=directSubordinates(session,senderContext,org),up=directSuperior(session,senderContext,org),matches=[];
   const add=c=>{if(c&&!matches.some(x=>x.participantId===c.participantId))matches.push(c)};
-  if(requested.type==='participant'){const c=contextForParticipant(session,requested.participantId,org);if(c)add(c);}
+  if(requested.type==='participant'){const c=requested.participantId===TRAINER_PARTICIPANT_ID?allowed.find(x=>x.participantId===TRAINER_PARTICIPANT_ID&&sameFunction(x,requested)):contextForParticipant(session,requested.participantId,org);if(c)add(c);}
   else if(requested.type==='role')for(const a of [...session.roleAssignments.values()].filter(x=>x.role===requested.role&&(requested.targetId==null||x.targetId===requested.targetId)))add(contextForParticipant(session,a.senderId,org));
   else if(requested.type==='unit')for(const a of [...session.roleAssignments.values()].filter(x=>(x.role==='unit_leader'&&x.targetId===requested.unitId)||(x.role==='vehicle_leader'&&org.units.find(u=>u.id===requested.unitId)?.vehicleIds.includes(x.targetId))))add(contextForParticipant(session,a.senderId,org));
   else if(requested.type==='broadcast')for(const c of allowed)add(c);
   return{requested,recipients:matches,directSubordinates:allowed,directSuperior:up};
 }
 function canSendOrder(session,senderContext,recipients,org=readOrganization()){
-  if(!senderContext||!Array.isArray(recipients)||recipients.length!==1)return false;const allowed=new Set(directSubordinates(session,senderContext,org).map(x=>x.participantId));return allowed.has(recipients[0].participantId);
+  if(!senderContext||!Array.isArray(recipients)||recipients.length!==1)return false;return directSubordinates(session,senderContext,org).some(x=>x.participantId===recipients[0].participantId&&sameFunction(x,recipients[0]));
 }
 function canSendReport(session,senderContext,recipients,org=readOrganization()){
   if(!senderContext||!Array.isArray(recipients)||recipients.length!==1)return false;const superior=directSuperior(session,senderContext,org);return !!superior&&recipients[0].participantId===superior.participantId;
@@ -268,15 +312,22 @@ function canSendMessage(session,senderContext,message,recipients,org=readOrganiz
 }
 function canAcknowledgeMessage(message,actorContext){return !!message&&!!actorContext&&message.requiresAck===true&&message.status==='sent'&&message.resolvedRecipientIds.includes(actorContext.participantId);}
 function canCompleteOrder(message,actorContext){return !!message&&!!actorContext&&message.type==='order'&&['acknowledged','active'].includes(message.status)&&message.resolvedRecipientIds.includes(actorContext.participantId);}
-function canAcknowledgeCompletion(message,actorContext){return !!message&&!!actorContext&&message.status==='completion_sent'&&message.sender?.participantId===actorContext.participantId;}
+function canAcknowledgeCompletion(message,actorContext){if(!message||!actorContext||message.sender?.participantId!==actorContext.participantId)return false;/* Vertritt die Übungsleitung beide Seiten, schließt sie den Auftrag unmittelbar ab. */return message.status==='completion_sent'||(message.status!=='closed'&&actorContext.participantId===TRAINER_PARTICIPANT_ID&&message.recipient?.participantId===TRAINER_PARTICIPANT_ID);}
 function authorizeAssignmentEvent(session,ws,eventType,payload={},org=readOrganization()){
-  const actor=messageSenderContext(session,ws,org);if(!actor)return{ok:false,error:'Für Kommunikationsaktionen ist eine gültige Führungsfunktion erforderlich.'};
   const id=cleanText(payload.id??payload.communicationMessage?.id,120);if(!id)return{ok:false,error:'Ungültige Auftrags-ID.'};
+  let actor=messageSenderContext(session,ws,org);
+  if(ws?.meta?.role==='trainer'&&session.trainerId===ws.meta.senderId){
+    // Die Übungsleitung handelt für die unbesetzte Funktion: beim Erteilen als Einsatzleiter, sonst für ihre Seite des Auftrags.
+    const known=session.messages.get(id),party=eventType==='ASSIGNMENT_CREATED'?functionContext(session,'incident_commander',null,org):eventType==='ASSIGNMENT_COMPLETION_ACK'?known?.sender:known?.recipient;
+    if(eventType==='ASSIGNMENT_CREATED'&&party.participantId!==TRAINER_PARTICIPANT_ID)return{ok:false,error:'Die Einsatzleitung ist besetzt. Aufträge erteilt der Einsatzleiter.'};
+    actor=party?.participantId===TRAINER_PARTICIPANT_ID?cleanCommunicationContext(party):null;
+  }
+  if(!actor)return{ok:false,error:'Für Kommunikationsaktionen ist eine gültige Führungsfunktion erforderlich.'};
   if(eventType==='ASSIGNMENT_CREATED'){
     if(session.messages.has(id))return{ok:false,error:'Diese Auftrags-ID ist bereits vergeben.'};
     const raw=legacyAssignmentMessage(eventType,payload);if(!raw||!raw.text)return{ok:false,error:'Der Auftrag enthält keinen gültigen Text.'};
     const resolved=resolveMessageRecipients(session,actor,raw.recipient,org);if(!canSendMessage(session,actor,raw,resolved.recipients,org))return{ok:false,error:'Dieser Kommunikationsweg ist für die Führungsfunktion nicht zulässig.'};
-    const recipient=resolved.recipients[0],existing=[...session.messages.values()].find(m=>m?.type==='order'&&m?.resolvedRecipientIds?.includes(recipient.participantId)&&m.status!=='closed');if(existing)return{ok:false,error:`${recipient.roleLabel||recipient.participantName||'Diese Führungsfunktion'} hat bereits einen offenen Auftrag.`};const message=normalizeCommunicationMessage({...raw,sender:actor,recipient:{type:'participant',...recipient},resolvedRecipientIds:[recipient.participantId],status:raw.requiresAck===false?'active':'sent',acknowledgedAt:null,completedAt:null});
+    const recipient=resolved.recipients[0],existing=[...session.messages.values()].find(m=>m?.type==='order'&&m.status!=='closed'&&sameFunction(m.recipient,recipient));if(existing)return{ok:false,error:`${recipient.roleLabel||recipient.participantName||'Diese Führungsfunktion'} hat bereits einen offenen Auftrag.`};const message=normalizeCommunicationMessage({...raw,sender:actor,recipient:{type:'participant',...recipient},resolvedRecipientIds:[recipient.participantId],status:raw.requiresAck===false?'active':'sent',acknowledgedAt:null,completedAt:null});
     session.messages.set(id,message);return{ok:true,payload:{...payload,id:message.id,text:message.text,senderId:actor.participantId,senderName:actor.participantName,senderRoleLabel:actor.roleLabel,recipientId:recipient.participantId,recipientName:recipient.participantName,recipientRoleLabel:recipient.roleLabel,status:message.status,communicationMessage:message}};
   }
   const previous=session.messages.get(id);if(!previous)return{ok:false,error:'Der ursprüngliche Auftrag wurde serverseitig nicht gefunden.'};
@@ -292,7 +343,7 @@ function authorizeCommunicationReport(session,ws,payload={},org=readOrganization
  const actor=messageSenderContext(session,ws,org);if(!actor)return{ok:false,error:'Für Meldungen ist eine gültige Führungsfunktion erforderlich.'};
  if(actor.role==='incident_commander')return{ok:false,error:'Der Einsatzleiter nutzt Neue Lagemeldung.'};
  const raw=normalizeCommunicationMessage(payload.communicationMessage||payload);if(!raw||raw.type!=='report'||!raw.text)return{ok:false,error:'Die Meldung enthält keinen gültigen Text.'};
- const superior=directSuperior(session,actor,org);if(!superior)return{ok:false,error:'Der unmittelbare Vorgesetzte ist nicht besetzt.'};
+ const superior=directSuperior(session,actor,org);if(!superior)return{ok:false,error:'Für diese Funktion gibt es keinen Vorgesetzten.'};
  const recipient=cleanRecipientContext({type:'direct_superior',...superior}),message=normalizeCommunicationMessage({...raw,sender:actor,recipient,resolvedRecipientIds:[superior.participantId],requiresAck:false,status:'closed'});session.messages.set(message.id,message);return{ok:true,payload:{...payload,communicationMessage:message}};
 }
 
@@ -624,7 +675,7 @@ function updateAuthoritativeState(session, packet) {
     if (timer) session.timer = timer;
     if (payload.camera && typeof payload.camera === 'object') session.lastCamera = { ...payload.camera };
     // Einsatz beendet oder durch einen neuen ersetzt: offene Aufträge und Nachalarme gehören zum alten Einsatz.
-    if (payload.missionReset === true) { session.messages.clear(); session.pendingVehicleIds = []; session.pendingUntil = 0; }
+    if (payload.missionReset === true) { session.messages.clear(); session.pendingVehicleIds = []; session.pendingUntil = 0; session.pendingRealarms = []; }
   }
   if ((packet.type === 'DISPATCH_UPDATED' || packet.type === 'ALARM_RECEIVED') && payload.dispatch) {
     session.dispatchUnits = cleanUnits(payload.dispatch.units);
@@ -886,6 +937,15 @@ function allowedStatusVehicleIds(session,senderId){
   if(assignment.role!=='unit_leader')return allowed;
   const occupied=new Set([...session.roleAssignments.values()].filter(a=>a.role==='vehicle_leader').map(a=>a.targetId));
   return allowed.filter(id=>!occupied.has(id));
+}
+// Die Übungsleitung setzt den Status alarmierter Fahrzeuge, die gerade kein verbundener Teilnehmender führt.
+function trainerStatusVehicleIds(session,org=readOrganization()){
+  const connected=(role,targetId=null)=>{const holder=assignmentOfFunction(session,role,targetId);return !!holder&&!!connectedStudent(session,holder.senderId)};
+  return[...new Set([...(session.vehicleIds||[]),...(session.pendingVehicleIds||[])])].filter(id=>{
+    if(assignmentOfFunction(session,'vehicle_leader',id))return !connected('vehicle_leader',id);
+    const unit=org.units.find(u=>u.vehicleIds.includes(id));
+    return !(unit&&connected('unit_leader',unit.id))&&!(id===org.incidentCommand.vehicleId&&connected('incident_commander'));
+  });
 }
 function canOperateVehicle(session,senderId,vehicleId){return !!vehicleId&&operationalVehicleIds(session,senderId).includes(vehicleId)}
 function rejectPermission(ws, message, reasonCode=syncRejectReasonCode(message), details={}) {
@@ -1237,7 +1297,7 @@ function isRepeatedPacket(session, packet) {
 // vermerkt; der vollständige Stand liegt der Antwort ohnehin bei.
 const TRAINER_JOURNAL_LIMIT = 2000;
 function journalForTrainer(session, packet) {
-  if (packet.senderRole !== 'student' || packet.type === 'STUDENT_HELLO' || (packet.type === 'TOKEN_MOVED' && packet.payload?.final !== true)) return undefined;
+  if (!['student', 'server'].includes(packet.senderRole) || packet.type === 'STUDENT_HELLO' || (packet.type === 'TOKEN_MOVED' && packet.payload?.final !== true)) return undefined;
   const { incidentLog, ...payload } = packet.payload || {};
   const entry = { seq: (session.trainerSeq = (session.trainerSeq || 0) + 1), at: Date.now(), packet: { ...packet, payload: JSON.parse(JSON.stringify(payload)) } };
   if (Array.isArray(incidentLog)) entry.logLength = session.incidentLog.length;
@@ -1246,6 +1306,51 @@ function journalForTrainer(session, packet) {
   if (journal.length > TRAINER_JOURNAL_LIMIT) journal.shift();
   return entry.seq;
 }
+/*
+ * Nachalarm: Die Fahrzeit läuft auf dem Server, damit die Kräfte auch eintreffen, wenn der Anforderer sein Fenster
+ * neu lädt oder ausfällt und wenn der Server zwischendurch neu startet. Mehrere Nachalarme laufen getrennt.
+ */
+const REALARM_SECONDS = 60;
+function scheduleRealarm(session, payload) {
+  const seconds = Number(payload.seconds), duration = seconds >= 1 && seconds <= 600 ? seconds : REALARM_SECONDS;
+  const vehicleIds = payload.vehicleIds.filter(id => !session.vehicleIds.includes(id));
+  if (!vehicleIds.length && (payload.vehicleIds.length || !Object.keys(payload.units || {}).length)) return;
+  (session.pendingRealarms ||= []).push({ endsAt: Date.now() + duration * 1000, unitIds: [...payload.unitIds], vehicleIds, units: { ...payload.units } });
+  session.pendingVehicleIds = [...new Set([...(session.pendingVehicleIds || []), ...vehicleIds])];
+  session.pendingUntil = Math.max(...session.pendingRealarms.map(item => item.endsAt));
+}
+function removePendingVehicles(session, vehicleIds) {
+  const arrived = new Set(vehicleIds);
+  session.pendingVehicleIds = (session.pendingVehicleIds || []).filter(id => !arrived.has(id));
+  session.pendingRealarms = (session.pendingRealarms || []).map(item => ({ ...item, left: item.vehicleIds.filter(id => !arrived.has(id)) })).filter(item => !item.vehicleIds.length || item.left.length).map(({ left, ...item }) => ({ ...item, vehicleIds: left }));
+  session.pendingUntil = session.pendingRealarms.length ? Math.max(...session.pendingRealarms.map(item => item.endsAt)) : 0;
+}
+function completeRealarm(code, session, realarm) {
+  const org = readOrganization(), units = { ...(session.dispatchUnits || {}) };
+  const add = (symbolId, count) => { if (symbolId) units[symbolId] = (units[symbolId] || 0) + count; };
+  if (realarm.vehicleIds.length) realarm.vehicleIds.filter(id => !session.vehicleIds.includes(id)).forEach(id => add(org.vehicles.find(v => v.id === id)?.symbolId, 1));
+  else Object.entries(realarm.units || {}).forEach(([symbolId, count]) => add(symbolId, count));
+  session.pendingRealarms = session.pendingRealarms.filter(item => item !== realarm);
+  removePendingVehicles(session, realarm.vehicleIds);
+  session.dispatchUnits = cleanUnits(units);
+  session.unitIds = [...new Set([...(session.unitIds || []), ...realarm.unitIds])];
+  session.vehicleIds = [...new Set([...(session.vehicleIds || []), ...realarm.vehicleIds])];
+  const packet = { senderId: 'server', senderRole: 'server', senderName: 'Server', messageId: `realarm_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, type: 'REALARM_ARRIVED', ts: Date.now(), payload: { actor: 'Leitstelle', addedUnitIds: realarm.unitIds, addedVehicleIds: realarm.vehicleIds, units: realarm.units, dispatch: { ...(session.dispatchState || session.lastSnapshot?.payload?.dispatch || {}), units: { ...session.dispatchUnits }, unitIds: [...session.unitIds], vehicleIds: [...session.vehicleIds] } } };
+  const seq = journalForTrainer(session, packet);
+  for (const client of session.clients) if (!isAuthorizedObserver(session, client)) send(client, { kind: 'SYNC', packet, seq: client.meta?.role === 'trainer' ? seq : undefined });
+  sessionStorage.markChanged(code);
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, session] of sessions) {
+    // Von einer älteren Version gespeicherte Übung: Dort gab es nur eine gemeinsame Liste.
+    if (!session.pendingRealarms && session.pendingVehicleIds?.length) session.pendingRealarms = [{ endsAt: session.pendingUntil || now, unitIds: [], vehicleIds: [...session.pendingVehicleIds], units: {} }];
+    for (const realarm of (session.pendingRealarms || []).filter(item => item.endsAt <= now)) {
+      try { completeRealarm(code, session, realarm); }
+      catch (error) { session.pendingRealarms = session.pendingRealarms.filter(item => item !== realarm); console.error('[NACHALARM] Eintreffen fehlgeschlagen:', error); }
+    }
+  }
+}, 500).unref();
 function confirmTrainerJournal(session, seq) {
   if (!session?.trainerJournal?.length || !Number.isFinite(seq)) return false;
   const before = session.trainerJournal.length;
@@ -1299,7 +1404,7 @@ wss.on('connection', (ws, req) => {
       const username = msg.role === 'student' ? safeUsername(msg.username) : '';
       if (msg.role === 'student' && !username) return send(ws, { kind: 'ERROR', message: 'Bitte einen Benutzernamen eingeben.' });
       const senderId = String(msg.senderId || '').slice(0, 100);
-      if (!senderId) return send(ws, { kind: 'ERROR', message: 'Ungültige Teilnehmer-ID.' });
+      if (!senderId || senderId === TRAINER_PARTICIPANT_ID) return send(ws, { kind: 'ERROR', message: 'Ungültige Teilnehmer-ID.' });
       const pageId = String(msg.pageId || '').slice(0, 100);
       // Zweiter Tab im selben Browser: gleiche Teilnehmer-ID, aber andere Seite. Nur wenn die bisherige
       // Verbindung nicht mehr antwortet (Neuladen, Absturz, Netzabbruch), darf sie ersetzt werden.
@@ -1323,6 +1428,7 @@ wss.on('connection', (ws, req) => {
           const [, assignment] = previous;
           session.roleAssignments.delete(previous[0]);
           session.roleAssignments.set(senderId, { ...assignment, senderId, username });
+          transferOpenMessages(session);
         }
       }
       // Eine noch offene Altverbindung desselben Fensters (z. B. nach Netzwerkabbruch oder Neuladen) wird ersetzt.
@@ -1346,7 +1452,10 @@ wss.on('connection', (ws, req) => {
         } else session.trainerJournal = [];
         joinAck.seq = session.trainerSeq || 0;
       }
-      if (msg.role === 'student') joinAck.communicationMessages = participantCommunicationMessages(session, senderId);
+      if (msg.role === 'student' || msg.role === 'trainer') {
+        joinAck.communicationMessages = participantCommunicationMessages(session, msg.role === 'trainer' ? TRAINER_PARTICIPANT_ID : senderId);
+        if (session.pendingVehicleIds?.length) joinAck.pendingRealarm = { vehicleIds: [...session.pendingVehicleIds], remainingMs: Math.max(0, session.pendingUntil - Date.now()) };
+      }
       send(ws, joinAck);
       if (msg.role === 'trainer' || msg.role === 'student' || msg.role === 'observer') send(ws, { kind: 'ROLE_ASSIGNMENTS', assignments: roleAssignmentsList(session) });
       if (msg.role === 'trainer' || msg.role === 'observer') {
@@ -1446,6 +1555,7 @@ wss.on('connection', (ws, req) => {
         session.roleAssignments.delete(participantId);
         broadcastRoleAssignments(session);
         broadcastRoleAssignmentChanged(session, previousAssignment, null, ws.meta.username || 'Übungsleitung');
+        transferOpenMessages(session);
         return;
       }
       const participant = connectedStudent(session, participantId);
@@ -1471,6 +1581,7 @@ wss.on('connection', (ws, req) => {
       send(participant, { kind: 'ROLE_ASSIGNED', assignment: newAssignment });
       if (newAssignment.role === 'observer') send(participant, { kind: 'PRESENCE_LIST', participants: participantList(session) });
       broadcastRoleAssignmentChanged(session, previousAssignment, newAssignment, ws.meta.username || 'Übungsleitung');
+      transferOpenMessages(session);
       return;
     }
     if (msg.kind !== 'SYNC' || !ws.meta) return;
@@ -1503,7 +1614,7 @@ wss.on('connection', (ws, req) => {
     }
     if (packet.type === 'REALARM_REQUESTED' && ws.meta.role === 'trainer') {
       packet.payload={...(packet.payload||{}),...canonicalStructuredDispatch(packet.payload||{}),units:cleanUnits(packet.payload?.units)};
-      session.pendingVehicleIds=[...new Set([...(session.pendingVehicleIds||[]),...packet.payload.vehicleIds])];session.pendingUntil=Number(packet.payload?.endsAt)||Date.now()+60000;
+      scheduleRealarm(session,packet.payload);
     }
     if (ws.meta.role === 'student') {
       const permissions = effectivePermissions(session, ws.meta.senderId);
@@ -1511,11 +1622,13 @@ wss.on('connection', (ws, req) => {
       if (packet.type === 'REALARM_REQUESTED' && !permissions.canRequestReinforcement) return rejectPermission(ws, 'Diese Führungsfunktion darf keine Nachalarmierung anfordern.');
       if (packet.type === 'REALARM_REQUESTED') {
         packet.payload={...(packet.payload||{}),...canonicalStructuredDispatch(packet.payload||{}),units:cleanUnits(packet.payload?.units)};
-        session.pendingVehicleIds=[...new Set([...(session.pendingVehicleIds||[]),...packet.payload.vehicleIds])];session.pendingUntil=Date.now()+60000;
+        scheduleRealarm(session,packet.payload);
       }
     }
     if (packet.type === 'REALARM_ARRIVED') {
+      // Das Eintreffen löst der Server aus (completeRealarm). Fenster aus älteren Versionen melden es noch selbst.
       const add=dispatchSelection(packet.payload||{});
+      if (add.vehicleIds.length && add.vehicleIds.every(id=>session.vehicleIds.includes(id))) return;
       if (ws.meta.role === 'student') {
         // Teilnehmende dürfen nur Kräfte als eingetroffen melden, für die tatsächlich ein Nachalarm vorgemerkt ist.
         if (!(Number(session.pendingUntil) > 0)) { logSyncReject(session,ws,packet,'REALARM_NOT_PENDING'); return send(ws,{kind:'ERROR',message:'Für diese Kräfte liegt kein Nachalarm vor.'}); }
@@ -1526,7 +1639,7 @@ wss.on('connection', (ws, req) => {
       session.unitIds=[...new Set([...(session.unitIds||[]),...add.unitIds])];
       session.vehicleIds=[...new Set([...(session.vehicleIds||[]),...add.vehicleIds])];
       if(packet.payload?.dispatch?.units)session.dispatchUnits=cleanUnits(packet.payload.dispatch.units);
-      const arrived=new Set(add.vehicleIds);session.pendingVehicleIds=(session.pendingVehicleIds||[]).filter(id=>!arrived.has(id));if(!session.pendingVehicleIds.length)session.pendingUntil=0;
+      removePendingVehicles(session,add.vehicleIds);
       if (ws.meta.role === 'student') {
         // Weitergegeben wird der serverseitig geprüfte Alarmumfang, nicht die Angabe des Teilnehmers.
         packet.payload={...(packet.payload||{}),addedUnitIds:add.unitIds,addedVehicleIds:add.vehicleIds,dispatch:{...(packet.payload?.dispatch||{}),units:{...(session.dispatchUnits||{})},unitIds:[...(session.unitIds||[])],vehicleIds:[...(session.vehicleIds||[])]}};
@@ -1563,15 +1676,15 @@ wss.on('connection', (ws, req) => {
       const {keyword:raisedKeyword,...report}=packet.payload||{};packet.payload=report;
       if(ws.meta.role==='student'&&raisedTo&&typeof raisedKeyword==='string'&&raisedKeyword.length<=200&&(raisedKeyword===raisedTo||raisedKeyword.startsWith(`${raisedTo} – `))){packet.payload.keyword=raisedKeyword;session.dispatchState={...(session.dispatchState||session.lastSnapshot?.payload?.dispatch||{}),keyword:raisedKeyword};}
       packet.payload={...(packet.payload||{}),incidentLog:[...session.incidentLog]};if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
-    } else if (ws.meta.role === 'trainer') {
+    } else if (ws.meta.role === 'trainer' && packet.type !== 'VEHICLE_STATUS_CHANGED') {
       // Übrige Pakete der Übungsleitung wurden oben bereits übernommen.
     } else if (packet.type === 'VEHICLE_STATUS_CHANGED') {
       const code = Number(packet.payload?.code), vehicleId=String(packet.payload?.vehicleId||'');
       if (![0,1,2,3,4,5,6].includes(code)) { logSyncReject(session,ws,packet,'INVALID_STATUS',{vehicleId:vehicleId||null}); return; }
-      const allowed=allowedStatusVehicleIds(session,ws.meta.senderId);
-      if(!vehicleId||!allowed.includes(vehicleId))return rejectPermission(ws,'Für dieses Fahrzeug darf kein Status gesetzt werden.');
+      const byTrainer=ws.meta.role==='trainer',allowed=byTrainer?trainerStatusVehicleIds(session):allowedStatusVehicleIds(session,ws.meta.senderId);
+      if(!vehicleId||!allowed.includes(vehicleId))return rejectPermission(ws,byTrainer?'Dieses Fahrzeug führt ein Teilnehmer. Den Status setzt er selbst.':'Für dieses Fahrzeug darf kein Status gesetzt werden.');
       const org=readOrganization(), vehicle=org.vehicles.find(v=>v.id===vehicleId); if(!vehicle){logSyncReject(session,ws,packet,'INVALID_STATUS',{vehicleId:vehicleId||null});return;}
-      const actor = ws.meta.username;
+      const actor = byTrainer ? 'Übungsleitung' : ws.meta.username;
       const previous=Number(session.vehicleStatuses[vehicleId]??2);
       session.vehicleStatuses[vehicleId]=code;
        if(code===3&&!session.vehicleStrengths[vehicleId]){const raw=packet.payload?.strength||vehicle.defaultStrength||{};session.vehicleStrengths[vehicleId]={leaders:Math.max(0,Math.min(99,Number(raw.leaders)||0)),crew:Math.max(0,Math.min(99,Number(raw.crew)||0)),pa:Math.max(0,Math.min(99,Number(raw.pa)||0))};}
@@ -1584,7 +1697,7 @@ wss.on('connection', (ws, req) => {
     }
     if(packet.type==='REALARM_REQUESTED'){
       const incomingLogs=Array.isArray(packet.payload?.incidentLog)?packet.payload.incidentLog.filter(e=>e&&e.type==='realarm'):[];for(const raw of incomingLogs){const entry={...raw,actor:String(raw.actor||(ws.meta.role==='student'?ws.meta.username:'Übungsleitung'))};const exists=(session.incidentLog||[]).some(e=>e.type==='realarm'&&e.time===entry.time&&e.actor===entry.actor);if(!exists)session.incidentLog.push(entry)}if(session.lastSnapshot?.payload)session.lastSnapshot.payload.incidentLog=[...session.incidentLog];
-      const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
+      const alert={...packet,type:'REALARM_ALERT',payload:{...packet.payload,endsAt:session.pendingUntil,remainingMs:Math.max(0,session.pendingUntil-Date.now()),addedUnitIds:packet.payload.unitIds,addedVehicleIds:packet.payload.vehicleIds,currentVehicleIds:[...(session.vehicleIds||[])]}};
       const alertSeq=journalForTrainer(session,alert);
       for(const client of session.clients){if(client.readyState!==WebSocket.OPEN||client===ws)continue;if(isAuthorizedObserver(session,client)){console.debug('[O4.1.2-OBSERVER-ROUTING]',{type:alert.type,targetSenderId:client.meta?.senderId||null,targetRole:client.meta?.role||null,reason:'OBSERVER_MIRROR_ONLY'});continue;}const direct=(alert.payload.notifySenderIds||[]).includes(client.meta?.senderId);const affected=client.meta?.role!=='student'||isRelevantForParticipant(session,client.meta?.senderId,alert.payload);if(!direct&&!affected)continue;send(client,{kind:'SYNC',packet:alert,seq:client.meta?.role==='trainer'?alertSeq:undefined});}
     }

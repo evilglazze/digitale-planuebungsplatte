@@ -317,11 +317,12 @@
     }
     const press = id => () => byId(id).click();
     const submenu = (title, items) => () => openSheet(title, () => rows(items()));
-    function trainerActions({ log, symbols, draw, locate, lock, search }) {
+    function trainerActions({ log, symbols, draw, locate, lock, search, order }) {
         const network = shown(byId('network-menu-wrap')), code = text('network-session-code');
         const list = { symbols, log };
         if (network) list.people = { icon: 'users', title: 'Teilnehmer', note: '', run: () => openSheet(`Übung ${code}`, peopleSheet) };
         return Object.assign(list, {
+            ...(order ? { order } : {}),
             mission: { icon: 'siren', title: 'Neuer Einsatz', note: roomy() ? 'Einsatz vorbereiten und alarmieren' : 'Vorbereiten geht am Notebook oder Tablet besser', run: press('btn-new-mission'), color: '#F87171' },
             ...(draw ? { draw } : {}), locate, search, lock,
             view: { icon: 'eye', title: state.fogStudentView ? 'Alles anzeigen' : 'Sicht der Teilnehmenden', note: `Jetzt: ${text('fog-label')}`, run: press('btn-fog-mode') },
@@ -375,8 +376,8 @@
         return content;
     }
     // Drei feste Plätze und „Mehr“, auf dem Tablet alles Häufige; was eine Rolle nicht darf, rückt nach.
-    const TABLET_NAV = { trainer: ['mission', 'symbols', 'draw', 'log', 'people', 'weather', 'view', 'lock'], student: ['report', 'order', 'status', 'reinforcement', 'symbols', 'draw', 'log', 'lock'] };
-    const DESK_NAV = { trainer: ['mission', 'symbols', 'log', 'people', 'view', 'lock', 'search'], student: ['report', 'order', 'status', 'reinforcement', 'symbols', 'log', 'lock', 'search'] };
+    const TABLET_NAV = { trainer: ['mission', 'order', 'symbols', 'draw', 'log', 'people', 'weather', 'view', 'lock'], student: ['report', 'order', 'status', 'reinforcement', 'symbols', 'draw', 'log', 'lock'] };
+    const DESK_NAV = { trainer: ['mission', 'order', 'symbols', 'log', 'people', 'view', 'lock', 'search'], student: ['report', 'order', 'status', 'reinforcement', 'symbols', 'log', 'lock', 'search'] };
     const NAV_LABELS = { draw: 'Zeichnen', weather: 'Wetter', view: 'Sicht', search: 'Suchen' };
     const roomyNav = () => (desk() ? DESK_NAV : TABLET_NAV)[role()];
     const navItems = list => roomy() && roomyNav() ? roomyNav().filter(key => list[key]) : (role() === 'observer' ? ['watch', 'protocol', 'mission'] : role() === 'trainer' ? ['symbols', 'log', 'people'] : ['report', 'order', 'status', 'symbols', 'log']).filter(key => list[key]).slice(0, 3);
@@ -400,7 +401,8 @@
             try { sessionStorage.setItem(seenKey, JSON.stringify([...seenLog])); } catch (_) {}
             return false;
         }
-        return unread.length > 0;
+        // Bei der Übungsleitung auch, solange in „Offen“ etwas auf sie wartet.
+        return unread.length > 0 || role() === 'trainer' && !logOpen() && window.planCommunication.openForTrainer() > 0;
     }
     const newsDot = '<span class="phone-news" role="img" aria-label="Neue Einträge"></span>';
 
@@ -615,6 +617,7 @@
     if (banner) watch.observe(banner, content);
     [narrow, wide, tablet, large].forEach(query => query.addEventListener('change', refreshSoon));
     window.addEventListener('plan-role-message', refreshSoon);
+    window.addEventListener('plan-trainer-open-changed', refreshSoon);
     window.lucide?.createIcons();
     showTab('lage');
 })();

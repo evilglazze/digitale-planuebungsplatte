@@ -380,6 +380,7 @@
             return `<label class="flex gap-3 p-3 rounded-lg border ${occupant ? 'border-slate-800 opacity-50' : 'border-slate-600 bg-slate-950'}"><input type="radio" name="organization-role-choice" value="${index}" ${checked ? 'checked' : ''} ${occupant ? 'disabled' : ''} class="mt-1 accent-indigo-500"><span><b class="text-white">${escapeHtml(option.label)}</b><small class="block text-slate-400">${escapeHtml(option.detail)}${occupant ? ` · bereits besetzt: ${escapeHtml(occupant.username)}` : ''}</small></span></label>`;
         }).join('') : '<p class="text-sm text-slate-500 italic">In Phase 5B ist derzeit keine Führungsfunktion aktiviert.</p>';
         document.getElementById('organization-role-unassign').classList.toggle('hidden', !current);
+        document.getElementById('organization-role-unassign').textContent = participant.connected === false ? 'Vertreten' : 'Zuordnung aufheben';
         document.getElementById('organization-role-modal').classList.remove('hidden');
     }
     function closeRoleAssignment() {
@@ -408,6 +409,8 @@
             envelope.assignments.forEach(item => { if (item?.senderId) roleAssignments.set(item.senderId, item); });
         }
         if (envelope.assignment?.senderId) roleAssignments.set(envelope.assignment.senderId, envelope.assignment);
+        // Nach einem Wechsel gehen offene Aufträge auf den Nachfolger oder die Übungsleitung über.
+        if (Array.isArray(envelope.communicationMessages)) window.planCommunication?.restoreMessages?.(envelope.communicationMessages, true);
         window.planRoleNetwork?.refreshParticipants?.();
         window.dispatchEvent(new CustomEvent('plan-effective-observer-role-changed', { detail: { ownAssignment: window.planRoleAssignments?.own?.() || null } }));
         if (document.getElementById('organization-modal') && !document.getElementById('organization-modal').classList.contains('hidden')) renderOrganization();
@@ -552,55 +555,59 @@
         unit: id => clone(organization().units.find(u => u.id === id) || null)
     };
 
-    function participantContext(senderId) {
-        const item = roleAssignments.get(senderId);
-        if (!item) return null;
+    // Unbesetzte Führungsfunktionen vertritt die Übungsleitung (gleiche Kennung wie TRAINER_PARTICIPANT_ID in server/server.js).
+    const TRAINER_ID = 'uebungsleitung';
+    function leadershipContext(participantId, participantName, role, targetId = null) {
         const org = organization();
-        const unit = item.role === 'unit_leader'
-            ? org.units.find(u => u.id === item.targetId)
-            : item.role === 'vehicle_leader'
-                ? org.units.find(u => u.vehicleIds.includes(item.targetId))
-                : null;
-        const vehicle = item.role === 'vehicle_leader'
-            ? org.vehicles.find(v => v.id === item.targetId)
-            : item.role === 'incident_commander'
-                ? org.vehicles.find(v => v.id === org.incidentCommand.vehicleId)
-                : null;
+        const unit = role === 'unit_leader' ? org.units.find(u => u.id === targetId) : role === 'vehicle_leader' ? org.units.find(u => u.vehicleIds.includes(targetId)) : null;
+        const vehicle = role === 'vehicle_leader' ? org.vehicles.find(v => v.id === targetId) : role === 'incident_commander' ? org.vehicles.find(v => v.id === org.incidentCommand.vehicleId) : null;
         return {
-            participantId: item.senderId,
-            participantName: item.username,
-            role: item.role,
-            roleLabel: assignmentLabel(item),
-            targetId: item.targetId ?? null,
-            unitId: unit?.id || null,
-            unitName: unit?.name || null,
-            vehicleId: vehicle?.id || null,
-            vehicleCallSign: vehicle?.callSign || null
+            participantId, participantName, role, roleLabel: assignmentLabel({ role, targetId }), targetId: targetId ?? null,
+            unitId: unit?.id || null, unitName: unit?.name || null, vehicleId: vehicle?.id || null, vehicleCallSign: vehicle?.callSign || null
         };
     }
+    function participantContext(senderId) {
+        const item = roleAssignments.get(senderId);
+        return item ? leadershipContext(item.senderId, item.username, item.role, item.targetId) : null;
+    }
+    const assignmentOfFunction = (role, targetId = null) => [...roleAssignments.values()].find(item => item.role === role && (item.targetId ?? null) === (targetId ?? null)) || null;
+    function functionContext(role, targetId = null) {
+        const holder = assignmentOfFunction(role, targetId);
+        return holder ? participantContext(holder.senderId) : leadershipContext(TRAINER_ID, 'Übungsleitung', role, targetId);
+    }
+    const unitOfVehicle = id => organization().units.find(u => u.vehicleIds.includes(id));
+    // Gleichlautend in server/server.js (directSuperior, directSubordinates); beide zusammen ändern.
     function directSuperiorContext(senderId) {
         const own = participantContext(senderId);
-        if (!own) return null;
-        if (own.role === 'unit_leader') {
-            const item = [...roleAssignments.values()].find(x => x.role === 'incident_commander');
-            return item ? participantContext(item.senderId) : null;
+        if (own?.role === 'unit_leader') return functionContext('incident_commander');
+        if (own?.role === 'vehicle_leader') {
+            const unit = unitOfVehicle(own.targetId);
+            return unit && assignmentOfFunction('unit_leader', unit.id) ? functionContext('unit_leader', unit.id) : functionContext('incident_commander');
         }
-        if (own.role === 'vehicle_leader') {
-            const item = [...roleAssignments.values()].find(x => x.role === 'unit_leader' && x.targetId === own.unitId);
-            return item ? participantContext(item.senderId) : null;
-        }
-        if (own.role === 'incident_commander') return { participantId:null, participantName:'Leitstelle', role:'control_center', roleLabel:'Leitstelle', targetId:null, unitId:null, unitName:null, vehicleId:null, vehicleCallSign:null };
+        if (own?.role === 'incident_commander') return { participantId:null, participantName:'Leitstelle', role:'control_center', roleLabel:'Leitstelle', targetId:null, unitId:null, unitName:null, vehicleId:null, vehicleCallSign:null };
         return null;
     }
+    // senderId: Teilnehmende oder TRAINER_ID (vertritt den Einsatzleiter, solange er fehlt)
     function directSubordinateContexts(senderId) {
-        const own = participantContext(senderId);
-        if (!own) return [];
-        if (own.role === 'incident_commander') return [...roleAssignments.values()].filter(x => x.role === 'unit_leader').map(x => participantContext(x.senderId));
-        if (own.role === 'unit_leader') {
-            const unit = organization().units.find(u => u.id === own.unitId);
-            return [...roleAssignments.values()].filter(x => x.role === 'vehicle_leader' && unit?.vehicleIds.includes(x.targetId)).map(x => participantContext(x.senderId));
-        }
-        return [];
+        const own = senderId === TRAINER_ID ? functionContext('incident_commander') : participantContext(senderId);
+        if (!own || own.participantId !== senderId) return [];
+        const org = organization(), items = [...roleAssignments.values()];
+        const alarmed = new Set([...(canonicalDispatch(state.dispatch)?.vehicleIds || []), ...(state.pendingAlarmVehicleIds || [])]), active = id => !alarmed.size || alarmed.has(id);
+        const unitLed = unit => !!unit && !!assignmentOfFunction('unit_leader', unit.id);
+        const contexts = list => list.map(item => participantContext(item.senderId));
+        if (own.role === 'unit_leader') return contexts(items.filter(x => x.role === 'vehicle_leader' && active(x.targetId) && unitOfVehicle(x.targetId)?.id === own.targetId));
+        if (own.role !== 'incident_commander') return [];
+        const result = contexts(items.filter(x => x.role === 'unit_leader' ? !alarmed.size || org.units.find(u => u.id === x.targetId)?.vehicleIds.some(active) : x.role === 'vehicle_leader' && active(x.targetId) && !unitLed(unitOfVehicle(x.targetId))));
+        if (senderId === TRAINER_ID) return result;
+        const open = id => alarmed.has(id) && id !== org.incidentCommand.vehicleId && !assignmentOfFunction('vehicle_leader', id);
+        org.units.filter(unit => !unitLed(unit) && unit.vehicleIds.some(open)).forEach(unit => result.push(functionContext('unit_leader', unit.id)));
+        org.vehicles.filter(vehicle => open(vehicle.id) && !unitOfVehicle(vehicle.id)).forEach(vehicle => result.push(functionContext('vehicle_leader', vehicle.id)));
+        return result;
+    }
+    // Wer ein Fahrzeug führt: Fahrzeugführer, sonst Einheitsführer, beim Führungsfahrzeug der Einsatzleiter; null = Übungsleitung.
+    function vehicleResponsible(vehicleId) {
+        const unit = unitOfVehicle(vehicleId);
+        return assignmentOfFunction('vehicle_leader', vehicleId) || (unit && assignmentOfFunction('unit_leader', unit.id)) || (organization().incidentCommand.vehicleId === vehicleId ? assignmentOfFunction('incident_commander') : null);
     }
     window.planOrganization = {
         getOrganization: () => clone(organization()),
@@ -612,6 +619,10 @@
         getUnit: unitId => clone(organization().units.find(u => u.id === unitId) || null),
         getVehicle: vehicleId => clone(organization().vehicles.find(v => v.id === vehicleId) || null),
         findUnitForVehicle: vehicleId => clone(organization().units.find(u => u.vehicleIds.includes(vehicleId)) || null),
+        trainerId: TRAINER_ID,
+        getFunctionContext: (role, targetId) => clone(functionContext(role, targetId)),
+        getVehicleResponsible: vehicleId => clone(vehicleResponsible(vehicleId)),
+        releaseRole: participantId => window.planRoleNetwork?.send?.({ kind: 'ROLE_UNASSIGN', participantId }) || false,
         getDirectSuperior: participantId => clone(directSuperiorContext(participantId)),
         getDirectSubordinates: participantId => directSubordinateContexts(participantId).map(clone),
         subscribe: listener => { const handler=()=>listener?.(); window.addEventListener('plan-role-message',handler); return()=>window.removeEventListener('plan-role-message',handler); }

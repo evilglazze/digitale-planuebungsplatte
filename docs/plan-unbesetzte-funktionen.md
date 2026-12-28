@@ -1,6 +1,6 @@
 # Plan: Unbesetzte Führungsfunktionen vertritt die Übungsleitung
 
-Stand: 28.12.2026, Vorschlag, noch nicht freigegeben.
+Stand: 28.12.2026, Etappen A bis C umgesetzt (für Version 0.17).
 
 ## Anlass
 

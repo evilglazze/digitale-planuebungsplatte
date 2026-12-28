@@ -121,6 +121,47 @@ async function serverStarten(lokalVertrauen = false) {
   proc.kill(); throw new Error(`Server startete nicht.\n${ausgabe}`);
 }
 
+/* --------------------------------------- Unbesetzte Führungsfunktionen */
+// Eigene Übung: Einheit U1 (V1, V2), U2 (V4, nicht alarmiert), Einzelfahrzeug V3. Wer fehlt, wird von der Übungsleitung vertreten.
+async function unbesetztPruefungen(srv, clients) {
+  console.log('\n── Unbesetzte Führungsfunktionen vertritt die Übungsleitung');
+  const { sessionCode, trainerToken } = (await anfrage(srv.basis, 'POST', '/api/sessions')).json;
+  const v = id => ({ id, symbolId: 'hlf20', callSign: id, leaderEnabled: true, defaultStrength: { leaders: 1, crew: 5, pa: 2 } }), u = (id, ...vehicleIds) => ({ id, name: id, type: 'zug', vehicleIds, leaderEnabled: true });
+  await anfrage(srv.basis, 'PUT', '/api/organization', { organization: { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: null }, vehicles: ['v1', 'v2', 'v3', 'v4'].map(v), units: [u('u1', 'v1', 'v2'), u('u2', 'v4')] } }, trainerToken);
+  const neu = async (name, rolle) => { const c = new Client(name, srv.basisWs); await c.verbinden(); clients.push(c); await c.beitreten(sessionCode, rolle, rolle === 'trainer' ? '' : name, undefined, rolle === 'trainer' ? trainerToken : undefined); return c; };
+  const ul = await neu('UL', 'trainer'), el = await neu('U-EL', 'student'), ef = await neu('U-EF', 'student'), fz = await neu('U-FZ', 'student'), ez = await neu('U-EZ', 'student'), UL = 'uebungsleitung';
+  const rolle = async (c, role, targetId = null) => { ul.roh(role ? { kind: 'ROLE_ASSIGN', participantId: c.senderId, role, targetId } : { kind: 'ROLE_UNASSIGN', participantId: c.senderId }); await pause(80); };
+  const dispatch = { keyword: 'B2', address: 'x', unitIds: ['u1'], vehicleIds: ['v1', 'v2', 'v3'], units: {} };
+  ul.paket('FULL_SYNC', { dispatch, tokens: [], drawings: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [] }); ul.paket('ALARM_RECEIVED', { dispatch }); await pause(100);
+  // Sendet und liefert das Paket beim Empfänger; null, wenn der Server es ablehnt
+  const versuch = async (von, typ, payload, an) => { const ab = an.nachrichten.length, abVon = von.nachrichten.length; von.paket(typ, payload); const ergebnis = await Promise.race([an.warteAuf(m => m.kind === 'SYNC' && m.packet?.type === typ, WARTEZEIT_POSITIV_MS, ab), von.warteAuf(m => m.kind === 'ERROR', WARTEZEIT_POSITIV_MS, abVon)]); return ergebnis?.kind === 'SYNC' ? ergebnis.packet.payload : null; };
+  let nr = 0; const auftrag = (an, text = 'Auftrag') => ({ id: `u_${++nr}`, text, requiresAck: true, recipientId: an.senderId || UL, ...(an.role ? { communicationMessage: { recipient: { participantId: UL, ...an } } } : {}) }), bericht = () => ({ communicationMessage: { id: `u_m${++nr}`, type: 'report', text: 'Meldung' } });
+  const gut = (id, titel, erwartung, ok, detail = '') => pruefung(id, 'AT-07.09', titel, erwartung, ok ? 'OK' : 'FEHLER', ok ? '' : JSON.stringify(detail)), schlecht = (id, titel, ergebnis) => pruefung(id, 'AT-07.09', titel, 'Server lehnt ab', ergebnis ? 'BEFUND' : 'OK', ergebnis ? 'Wurde angenommen.' : '');
+  const status = (von, vehicleId, code, an) => versuch(von, 'VEHICLE_STATUS_CHANGED', { vehicleId, code }, an);
+
+  await rolle(fz, 'vehicle_leader', 'v1');
+  const s1 = await status(ul, 'v2', 3, fz), s2 = await status(fz, 'v1', 4, ul);
+  gut('P-23', 'Übungsleitung setzt den Status eines unbesetzten Fahrzeugs', 'Wird verteilt, protokolliert und bleibt erhalten', s1?.actor === 'Übungsleitung' && s2?.vehicleStatuses?.v2 === 3 && s2.vehicleStrengths?.v2?.crew === 5 && s2.incidentLog.some(e => e.type === 'vehicle_status' && e.vehicleId === 'v2'), [s1, s2]);
+  schlecht('N-43', 'Übungsleitung setzt den Status eines besetzten Fahrzeugs', await status(ul, 'v1', 2, fz));
+  schlecht('N-44', 'Übungsleitung setzt den Status eines nicht alarmierten Fahrzeugs', await status(ul, 'v4', 3, fz));
+  const a1 = await versuch(ul, 'ASSIGNMENT_CREATED', auftrag(fz), fz), a1q = a1 && await versuch(fz, 'ASSIGNMENT_ACK', { id: a1.id }, ul), a1f = a1q && await versuch(fz, 'ASSIGNMENT_COMPLETED', { id: a1.id, completionText: 'Erledigt' }, ul), a1b = a1f && await versuch(ul, 'ASSIGNMENT_COMPLETION_ACK', { id: a1.id }, fz);
+  gut('P-24', 'Nur Übungsleitung und Fahrzeugführer: Auftrag, Bestätigung, Erledigtmeldung und deren Bestätigung', 'Alle vier Schritte kommen an', a1?.senderRoleLabel === 'Einsatzleiter' && a1f?.completionText === 'Erledigt' && a1b?.status === 'closed', [a1, a1q, a1f, a1b]);
+  const m1 = await versuch(fz, 'COMMUNICATION_REPORT_CREATED', bericht(), ul); gut('P-25', 'Meldung des Fahrzeugführers ohne Vorgesetzte', 'Geht an die Übungsleitung', m1?.communicationMessage?.recipient?.participantId === UL, m1);
+
+  await rolle(el, 'incident_commander'); await rolle(ez, 'vehicle_leader', 'v3');
+  const a2 = await versuch(el, 'ASSIGNMENT_CREATED', auftrag(fz), fz), a3 = await versuch(el, 'ASSIGNMENT_CREATED', auftrag(ez), ez), m2 = await versuch(fz, 'COMMUNICATION_REPORT_CREATED', bericht(), el), m3 = await versuch(ez, 'COMMUNICATION_REPORT_CREATED', bericht(), el);
+  gut('P-26', 'Einsatzleiter und Fahrzeugführer ohne Einheitsführer bzw. ohne Einheit', 'Aufträge und Meldungen gehen unmittelbar', !!(a2 && a3 && m2 && m3), [a2, a3, m2, m3]);
+  schlecht('N-45', 'Übungsleitung erteilt einen Auftrag am besetzten Einsatzleiter vorbei', await versuch(ul, 'ASSIGNMENT_CREATED', auftrag(ez), ez));
+  const u1 = { role: 'unit_leader', targetId: 'u1' }, a4 = await versuch(el, 'ASSIGNMENT_CREATED', auftrag(u1), ul), a4f = a4 && await versuch(ul, 'ASSIGNMENT_ACK', { id: a4.id }, el) && await versuch(ul, 'ASSIGNMENT_COMPLETED', { id: a4.id, completionText: 'Steht' }, el);
+  gut('P-27', 'Einsatzleiter beauftragt eine unbesetzte Einheit', 'Übungsleitung nimmt an und meldet erledigt', a4?.recipientId === UL && a4f?.completionText === 'Steht', [a4, a4f]);
+  schlecht('N-46', 'Einsatzleiter beauftragt eine nicht alarmierte Einheit', await versuch(el, 'ASSIGNMENT_CREATED', auftrag({ role: 'unit_leader', targetId: 'u2' }), ul));
+  schlecht('N-47', 'Teilnehmer quittiert die Erledigtmeldung eines fremden Auftrags', a4 && await versuch(ez, 'ASSIGNMENT_COMPLETION_ACK', { id: a4.id }, el));
+  await rolle(ef, 'unit_leader', 'u1');
+  schlecht('N-48', 'Einsatzleiter übergeht den besetzten Einheitsführer', (await versuch(fz, 'ASSIGNMENT_ACK', { id: a2?.id }, el), await versuch(fz, 'ASSIGNMENT_COMPLETED', { id: a2?.id }, el), await versuch(el, 'ASSIGNMENT_COMPLETION_ACK', { id: a2?.id }, fz), await versuch(el, 'ASSIGNMENT_CREATED', auftrag(fz), fz)));
+  const falsch = new Client('Falsch', srv.basisWs); falsch.senderId = UL; await falsch.verbinden(); clients.push(falsch); const n49 = await falsch.beitreten(sessionCode, 'student', 'Falsch');
+  pruefung('N-49', 'AT-07.09', 'Teilnehmer tritt mit der Kennung der Übungsleitung bei', 'Server lehnt ab', n49?.kind === 'ERROR' ? 'OK' : 'BEFUND', n49?.message || '');
+}
+
 /* ------------------------------------------------------------- Prüfungen */
 async function hauptprogramm() {
   const berichtIndex = process.argv.indexOf('--bericht');
@@ -475,6 +516,7 @@ async function hauptprogramm() {
     ul.schliessen(); await pause(300);
     const ulNeu = await neu('UL_neu'); const p12 = await ulNeu.beitreten(sessionCode, 'trainer', '', undefined, trainerToken);
     pruefung('P-12', 'AT-10.07', 'Übungsleitung lädt neu (neue Fensterkennung, gleiches Token)', 'Beitritt gelingt', p12?.kind === 'JOIN_ACK' ? 'OK' : 'FEHLER', p12?.kind === 'JOIN_ACK' ? '' : `Antwort: ${p12?.message || 'keine'}`);
+    await unbesetztPruefungen(srv, clients);
   } finally {
     clients.forEach(c => c.schliessen());
     srv.proc.kill();

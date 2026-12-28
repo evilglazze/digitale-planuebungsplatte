@@ -1562,9 +1562,11 @@ async function kraefte(browser, basis, fehlerImBrowser, bild) {
   await tn.waitForSelector('#student-alarm-modal:not(.hidden)'); await tn.click('#btn-confirm-student-alarm'); await pause(300);
   erg.alarm = [await sicht(ul), await sicht(tn)];
   const lage = async () => { await ul.locator('#phone-nav button', { hasText: 'Lage' }).click(); await pause(300); await ul.locator('.inspector-section-vehicles').scrollIntoViewIfNeeded(); }; await lage(); await foto('alarm');
+  // Fahrzeit für die Prüfung verkürzt; abgelaufen ist sie auf dem Server
+  await tn.evaluate(() => { const senden = broadcastLiveSync; broadcastLiveSync = (typ, inhalt) => senden(typ, typ === 'REALARM_REQUESTED' ? { ...inhalt, seconds: 3 } : inhalt); });
   await tn.evaluate(() => { state.studentRealarmPending = { unitIds: [], vehicleIds: ['h_v3'], units: {} }; startStudentRealarm(); }); await pause(500);
   erg.nachalarm = [await sicht(ul), await sicht(tn)]; await foto('nachalarm');
-  await tn.evaluate(() => { state.studentRealarmEndsAt = Date.now(); state.pendingAlarmEndsAt = Date.now(); }); await tn.waitForFunction(() => state.dispatch.vehicleIds.length === 3); await pause(900);
+  await tn.waitForFunction(() => state.dispatch.vehicleIds.length === 3); await pause(900);
   erg.da = [await sicht(ul), await sicht(tn)]; await foto('da');
   // Der nächste Eintrag im Debriefing trägt die eingetroffenen Kräfte
   await tn.evaluate(() => broadcastLiveSync('STATUS_REPORT_ADDED', { incidentLog: [{ type: 'status', time: '12:00:00', actor: 'Kraft', text: 'Alle da' }] })); await pause(400);
@@ -1572,6 +1574,66 @@ async function kraefte(browser, basis, fehlerImBrowser, bild) {
   await fetch(basis + '/api/organization', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Uebungsleitung-Token': trainerToken }, body: JSON.stringify({ organization: { incidentCommand: { enabled: false, leaderEnabled: false, vehicleId: null }, vehicles: [], units: [] } }) });
   await ul.evaluate(() => endMissionAndReturnHome()); await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); await pause(800); await lage();
   erg.zaehlen = await ul.evaluate(() => { const g = document.getElementById('dispatch-unit-selector-grid'), sichtbar = g.getClientRects().length > 0; g.firstElementChild?.click(); g.firstElementChild?.click(); return [sichtbar, document.getElementById('vehicle-overview-count').textContent, Object.values(state.dispatch.units).join()].join(); }); await foto('zaehlen');
+  await ul.context().close(); await tn.context().close();
+  return erg;
+}
+// Übung nur mit Übungsleitung und einem Fahrzeugführer, später kommt ein Einsatzleiter dazu und fällt aus.
+async function vertretung(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {};
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz, optionen) => {
+    const context = await browser.newContext(optionen), seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`vertretung: ${e.message}`));
+    await context.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [`ffw_trainer_token_v1_${sessionCode}`, rolle === 'trainer' ? trainerToken : '']);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const foto = async (s, name) => { if (bild) { await pause(400); await s.screenshot({ path: path.join(bild, `vertretung_${name}.png`) }); } };
+  const ipad = { viewport: { width: 1194, height: 790 }, hasTouch: true, isMobile: true }, [ul, tn] = await Promise.all([fenster('trainer', '', ipad), fenster('student', '&username=Robin', { viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true })]);
+  const zuordnen = async (s, role, targetId) => { const id = await s.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(m => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, ...m })), { participantId: id, role, targetId }); await s.waitForFunction(r => window.planRoleAssignments.own()?.role === r, role); };
+  await zuordnen(tn, 'vehicle_leader', 'h_v1');
+  await ul.evaluate(() => document.getElementById('btn-new-mission').click()); await ul.waitForSelector('#new-mission-modal:not(.hidden)');
+  await ul.evaluate(() => { document.getElementById('nm-address').value = state.missionDraft.address = state.missionDraft.lastGeocodedAddress = 'Testweg 1'; document.getElementById('nm-keyword').value = 'Brand'; document.getElementById('nm-alarm-level').value = 'B2'; state.missionDraft.vehicleIds = ['h_v1', 'h_v2', 'h_v3']; state.missionDraft.unitIds = []; return executeAlarmFromNewMissionModal(); });
+  await tn.waitForSelector('#student-alarm-modal:not(.hidden)'); await tn.tap('#btn-confirm-student-alarm'); await pause(300);
+  const lage = async s => { if (await s.evaluate(() => document.body.dataset.mobileView !== 'dispatch')) await s.locator('#phone-nav button', { hasText: 'Lage' }).tap(); await pause(300); };
+  const offen = s => s.evaluate(() => [...document.querySelectorAll('#trainer-open-list > .rounded-lg')].map(e => e.querySelector('button')?.textContent || '·').join());
+  const tippe = async knopf => { const b = ul.locator('#trainer-open-list button', { hasText: knopf }); await b.scrollIntoViewIfNeeded(); await b.tap(); };
+  const offenIst = (wert, s = ul) => s.waitForFunction(w => [...document.querySelectorAll('#trainer-open-list > .rounded-lg')].map(e => e.querySelector('button')?.textContent || '·').join() === w, wert, { timeout: 6000 }).then(() => true, async () => `${wert} erwartet, ${await offen(s)}`);
+  // Status: besetztes Fahrzeug nicht antippbar, einzelnes und alle übrigen der Einheit
+  await lage(ul); erg.antippbar = await ul.evaluate(() => [...document.querySelectorAll('#vehicle-status-overview [data-status-vehicle]')].map(e => e.dataset.statusVehicle).join());
+  await ul.locator('[data-status-vehicle="h_v2"]').tap(); await ul.locator('#vehicle-status-options button').nth(2).tap(); erg.staerke = await ul.isVisible('#vehicle-status-strength'); await foto(ul, 'status'); await ul.tap('#btn-send-vehicle-status');
+  await tn.waitForFunction(() => state.vehicleStatuses.h_v2 === 3);
+  await ul.locator('[data-status-vehicle^="unit:"]').tap(); await ul.locator('#vehicle-status-options button').nth(3).tap(); await foto(ul, 'status_alle'); await ul.tap('#btn-send-vehicle-status');
+  erg.status = await tn.waitForFunction(() => state.vehicleStatuses.h_v2 === 4 && state.vehicleStatuses.h_v3 === 4).then(() => true, () => false); await foto(ul, 'kraefte');
+  // Auftrag der Übungsleitung, Bestätigung, Erledigtmeldung
+  await ul.locator('#phone-nav button', { hasText: 'Auftrag' }).tap(); await ul.fill('#assignment-text', 'Riegelstellung aufbauen'); await foto(ul, 'auftrag'); await ul.locator('#assignment-compose-form button', { hasText: 'Auftrag senden' }).tap();
+  await tn.waitForSelector('#assignment-receive-modal:not(.hidden)'); await foto(tn, 'tn_auftrag'); erg.von = await tn.textContent('#assignment-popup-meta'); erg.laeuft = await offenIst('·');
+  await tn.tap('#assignment-popup-confirm'); await tn.locator('#phone-stack button', { hasText: 'Erledigt' }).tap(); await tn.fill('#assignment-complete-text', 'Riegelstellung steht'); await tn.locator('#assignment-complete-form button', { hasText: 'senden' }).tap();
+  erg.erledigt = await offenIst('Bestätigen');
+  // Meldung aufwärts geht an die Übungsleitung
+  await tn.evaluate(() => document.getElementById('btn-communication-report').click()); erg.an = await tn.textContent('#communication-report-to'); await tn.fill('#communication-report-text', 'Brauchen Atemschutz'); await tn.locator('#communication-report-form button', { hasText: 'Senden' }).tap();
+  erg.meldung = await offenIst('Bestätigen,Gelesen'); await foto(ul, 'offen');
+  await ul.evaluate(() => setMobileView('board')); await pause(400); erg.punkt = await ul.locator('#phone-nav button', { hasText: 'Lage' }).locator('.phone-news').count(); await lage(ul);
+  await tippe('Gelesen'); await tippe('Bestätigen'); erg.leer = await offenIst('');
+  // Einsatzleiter kommt dazu: kein Auftrag mehr durch die Übungsleitung, sie vertritt aber die Einheit
+  const el = await fenster('student', '&username=Kim', { viewport: { width: 1366, height: 900 } }); await zuordnen(el, 'incident_commander', null); await pause(300);
+  erg.knopfWeg = await ul.evaluate(() => document.getElementById('btn-assignment-create').classList.contains('hidden'));
+  await el.evaluate(() => { document.querySelectorAll('#student-alarm-modal').forEach(m => m.classList.add('hidden')); document.getElementById('btn-assignment-create').click(); });
+  erg.empfaenger = await el.evaluate(() => [...document.getElementById('assignment-recipient').options].map(o => o.textContent)); await foto(el, 'el_empfaenger');
+  await el.selectOption('#assignment-recipient', 'unit_leader:h_u1'); await el.fill('#assignment-text', 'Drehleiter in Stellung'); await el.locator('#assignment-compose-form button', { hasText: 'Auftrag senden' }).click();
+  erg.annehmen = await offenIst('Annehmen'); await foto(ul, 'annehmen'); await tippe('Annehmen'); await offenIst('Erledigt melden');
+  // Neuladen der Übungsleitung: Auftrag bleibt offen
+  await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable, null, { timeout: 30000 }); erg.neugeladen = await offenIst('Erledigt melden'); await lage(ul);
+  await tippe('Erledigt melden'); await ul.fill('#assignment-complete-text', 'Leiter steht'); await ul.locator('#assignment-complete-form button', { hasText: 'senden' }).tap();
+  erg.elErfaehrt = await el.waitForFunction(() => document.getElementById('assignment-popup-completion-text')?.textContent === 'Leiter steht', null, { timeout: 5000 }).then(() => true, () => false);
+  // Einsatzleiter fällt aus und wird vertreten: Seine Erledigtmeldung geht an die Übungsleitung
+  await el.context().close(); await ul.waitForFunction(() => window.planRoleNetwork.connectedIds().length === 1); await ul.evaluate(() => { const jetzt = Date.now; Date.now = () => jetzt() + 21000; window.planCommunication.refreshUi(); }); // Wartezeit von 20 Sekunden
+  erg.getrennt = await offenIst('Vertreten,·'); await foto(ul, 'getrennt'); await tippe('Vertreten'); await ul.locator('#confirm-dialog button', { hasText: 'Vertreten' }).tap();
+  erg.uebernommen = await offenIst('Abschließen'); await foto(ul, 'abschliessen'); await tippe('Abschließen'); erg.ende = await offenIst('');
+  // Nachalarm: Eintreffen steht im Debriefing
+  await ul.evaluate(() => { const senden = broadcastLiveSync; broadcastLiveSync = (typ, inhalt) => senden(typ, typ === 'REALARM_REQUESTED' ? { ...inhalt, seconds: 1 } : inhalt); startTrainerSituationRealarm({ unitIds: [], vehicleIds: ['h_v4'], units: {} }, 'Übungsleitung', { type: 'realarm', time: '12:00:00', actor: 'Übungsleitung', vehicleIds: ['h_v4'], unitIds: [], units: {} }, null); });
+  await ul.waitForFunction(() => state.dispatch.vehicleIds.includes('h_v4'), null, { timeout: 6000 }); await pause(500);
+  erg.debrief = await ul.evaluate(() => state.debrief.events.map(e => `${e.type}|${e.actor}|${e.label}`)); await foto(ul, 'ende');
   await ul.context().close(); await tn.context().close();
   return erg;
 }
@@ -1822,7 +1884,8 @@ async function grosseAnsicht(browser, basis, fehlerImBrowser, bild) {
   });
   for (const s of [tn, tab, tel]) { await s.waitForFunction(() => !document.getElementById('student-alarm-modal').classList.contains('hidden'), null, { timeout: 8000 }).catch(() => {}); await s.evaluate(() => document.getElementById('btn-confirm-student-alarm').click()); }
   // Vollständig im Fenster, frei erreichbar, nicht abgeschnitten, lesbar
-  const maengel = s => s.evaluate(() => {
+  // Kurz eingeblendete Hinweise liegen gewollt über der Oberfläche, gemessen wird danach
+  const maengel = async s => (await s.waitForFunction(() => !document.getElementById('toast-container')?.childElementCount, null, { timeout: 8000 }).catch(() => {}), s.evaluate(() => {
     const m = [], da = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', name = e => e.id || e.dataset.nav || e.title || e.textContent.trim().slice(0, 25), feste = document.querySelectorAll('#phone-top button, #phone-mission, #phone-nav button, #phone-stack button, #lage-tabs button, #category-tabs button, #btn-map-options, #drawing-toolbar button, #map-3d-controls button, #btn-map-layers, .leaflet-control-zoom a, #presentation-bar button');
     for (const e of feste) if (da(e)) {
       const r = e.getBoundingClientRect(), oben = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -1834,7 +1897,7 @@ async function grosseAnsicht(browser, basis, fehlerImBrowser, bild) {
     const t = document.getElementById('drawing-toolbar'); if (da(t) && t.offsetHeight > 70 && t.parentElement.offsetWidth > 600) m.push('Werkzeugleiste umgebrochen: ' + t.offsetHeight);
     if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) m.push('Seite rollt');
     return m;
-  });
+  }));
   const schau = async (s, name) => { await pause(350); if (bild) await s.screenshot({ path: `${bild}/gross_${name}.png` }); erg.maengel.push(...(await maengel(s)).map(x => `${name}: ${x}`)); };
   const alleGroessen = async (s, name) => { for (const [width, height] of [[1024, 640], [1280, 620], [1366, 768], [1920, 1080]]) { await s.setViewportSize({ width, height }); await schau(s, `${name}_${width}`); } await s.setViewportSize(NOTEBOOK.viewport); };
   await alleGroessen(ul, 'ul');
@@ -2543,6 +2606,8 @@ async function hauptprogramm() {
     pruefung('K-143', 'Nach einer Alarmstufenerhöhung durch Teilnehmende zeigt auch die Übungsleitung das neue Stichwort, ebenso nach dem Neuladen', !sw.abbruch && sw.balken.every(b => b === 'F3 – Wohnungsbrand,true,false'), sw.abbruch || sw.balken);
     const kr = await smartphone(browser, fehlerImBrowser, '', kraefte).catch(e => ({ abbruch: e.message }));
     pruefung('K-144', 'Kräfte: ab dem ersten Alarm gefüllt, Nachalarm mit Hinweis und „Anfahrt“ bis zum Eintreffen, Debriefing kennt alle Kräfte, ohne angelegte Fahrzeuge zählt die Übungsleitung Typen', !kr.abbruch && [kr.leer, ...kr.alarm, ...kr.nachalarm, ...kr.da].join('|') === '0;0;0;|2;2;0;|2;2;0;|3;3;1;Nachalarm durch Kraft: 1 Fahrzeug auf Anfahrt|3;3;1;|3;3;0;|3;3;0;' && kr.debrief[0] === 'ALARM_RECEIVED: h_v1,h_v2 dlk23=1,hlf20=1 | ' && kr.debrief.at(-1) === 'STATUS_REPORT_ADDED: h_v1,h_v2,h_v3 dlk23=1,hlf20=1,lf10=1 | h_v3' && kr.zaehlen === 'true,2,2', kr.abbruch || kr);
+    const ve = await smartphone(browser, fehlerImBrowser, '', vertretung).catch(e => ({ abbruch: e.message })), { antippbar, von, an, punkt, empfaenger, debrief, ...schritte } = ve;
+    pruefung('K-145', 'Übung mit Übungsleitung und einem Fahrzeugführer: Status unbesetzter Fahrzeuge, Aufträge, Meldungen und Rückmeldungen in „Offen“, Einsatzleiter kommt dazu und fällt aus, Nachalarm trifft ein', !ve.abbruch && Object.values(schritte).every(x => x === true) && antippbar === 'unit:h_u1,h_v2,h_v3' && punkt === 1 && empfaenger.length === 2 && von.includes('Übungsleitung') && an.includes('vertritt Einsatzleiter') && debrief.at(-1).startsWith('REALARM_ARRIVED|Leitstelle|Nachalarmierte Kräfte eingetroffen: 2-11-1') && debrief.filter(e => e.startsWith('REALARM_ARRIVED')).length === 1, ve.abbruch || ve);
     const [rt, ew] = await Promise.all([rundgang(browser, srv.basis, fehlerImBrowser), einweisung(browser, srv.basis, fehlerImBrowser)].map(p => p.catch(e => ({ abbruch: e.message }))));
     pruefung('K-133', 'Rundgang: startet nur auf Knopfdruck; jeder Schritt zeigt in jeder Rolle und Größe eine vorhandene Stelle, die Karte steht im Fenster daneben; ein Alarm beendet ihn sofort, er öffnet und überträgt nichts', !rt.abbruch && rt.maengel.length === 0 && Object.keys(rt.schritte).length === 11 && rt.schritte.ul_gross.split(',').length === 11 && rt.vonSelbst.every(x => !x) && rt.ausHilfe && rt.ausBlatt && rt.beobachtung && rt.beiDialog && rt.tasten[0].startsWith('Schritt 2') && [rt.tasten[1], ...rt.alarm, ...rt.gedreht].every(x => x === true), rt.abbruch || rt);
     const einw = (name, zahl) => { const l = ew[name]; return !!l && !l.abbruch && l.titel.length === zahl && l.titel.at(-1) === 'Das war’s' && l.verdeckt.length === 0 && l.zurueck; };

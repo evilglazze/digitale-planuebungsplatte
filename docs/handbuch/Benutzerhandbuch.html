@@ -124,7 +124,7 @@
   <tr><td>Fahrzeugführer</td><td>Beliebig oft (1× je Fahrzeug)</td><td>Stellt sein konkretes Fahrzeug auf, bewegt es auf der Platte, setzt dessen Digitalfunk-Status (inkl. Ausrückstärke bei Status 3), empfängt Aufträge vom Einheitsführer und meldet auf dem Dienstweg zurück.</td></tr>
   <tr><td>Observer</td><td>Beliebig oft</td><td>Passiver Beobachtungsmodus: wählt einen verbundenen Teilnehmer aus und verfolgt dessen Kartenausschnitt (2D/3D), Aufträge, Nachalarm-Countdowns und Popups live und schreibgeschützt.</td></tr>
 </table>
-<div class="hinweis info"><strong>Automatische Rückfallberechtigung</strong>Ist in einer Übung kein Einsatzleiter besetzt, dürfen Einheitsführer alarmierter Einheiten (bzw. Fahrzeugführer alarmierter Fahrzeuge ohne besetzten Einheitsführer) ebenfalls Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen.</div>
+<div class="hinweis info"><strong>Automatische Rückfallberechtigung</strong>Ist in einer Übung kein Einsatzleiter besetzt, dürfen Einheitsführer alarmierter Einheiten (bzw. Fahrzeugführer alarmierter Fahrzeuge ohne besetzten Einheitsführer) ebenfalls Lagemeldungen an die Leitstelle abgeben und Nachalarme auslösen. Alle übrigen Aufgaben unbesetzter Funktionen übernimmt die Übungsleitung (siehe 10.4).</div>
 
 <h3>2.2 Netzwerkübung (Standardbetrieb)</h3>
 <p>Im Netzwerkmodus läuft der Server auf dem Rechner der Übungsleitung, während Teilnehmende über eigene Laptops, Tablets, PCs oder Smartphones im selben WLAN/LAN per Browser beitreten.</p>
@@ -388,7 +388,7 @@
 <h3>10.1 Hierarchische Aufträge und Meldungen (Befehlskette)</h3>
 <ul>
   <li><b>Aufträge erteilen (abwärts):</b> Einsatzleiter erteilen über <span class="ui">Auftrag erteilen</span> Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Im Dialog wählen Sie den Empfänger, legen fest, ob eine Bestätigung erforderlich ist, und formulieren den Auftrag.</li>
-  <li><b>Auftrag empfangen:</b> Der Empfänger erhält ein Popup „Neuer Auftrag“ und quittiert mit <span class="ui">Auftrag bestätigen</span>. Danach steht der Auftrag mit Absender auf der Karte und wird nach Durchführung mit <span class="ui">Erledigt</span> abgeschlossen. Der Auftraggeber erhält jeweils eine Rückmeldung.</li>
+  <li><b>Auftrag empfangen:</b> Der Empfänger erhält ein Popup „Neuer Auftrag“ und quittiert mit <span class="ui">Auftrag bestätigen</span>. Danach steht der Auftrag mit Absender auf der Karte und wird nach Durchführung mit <span class="ui">Erledigt</span> abgeschlossen. Der Auftraggeber erhält jeweils eine Rückmeldung. Fehlt der Einheitsführer, beauftragt der Einsatzleiter dessen Fahrzeugführer unmittelbar.</li>
   <li><b>Meldungen abgeben (aufwärts):</b> Fahrzeugführer senden über <span class="ui">Meldung abgeben</span> Rückmeldungen an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter. Der Empfänger bestätigt mit <span class="ui">Gelesen</span>.</li>
 </ul>
 <div class="paar">
@@ -424,6 +424,19 @@
   <figure><img src="bilder/lagemeldung-erfassen.jpg" alt="Dialog Lagemeldung erfassen der Übungsleitung"><figcaption>Übungsleitung: „Lagemeldung erfassen“.</figcaption></figure>
 </div>
 <figure><img src="bilder/nachalarm-countdown.jpg" alt="Laufender Nachalarm mit Restzeit auf der Karte"><figcaption>Laufender Nachalarm mit Restzeit und offener Auftrag. Beides erscheint ebenso auf Tablet und Smartphone.</figcaption></figure>
+
+<h3>10.4 Unbesetzte Führungsfunktionen</h3>
+<p>Jede Führungsfunktion ist immer vertreten: durch einen Teilnehmenden oder, wenn sie unbesetzt ist, durch die Übungsleitung. So lässt sich auch mit nur einem Teilnehmenden üben.</p>
+<ul>
+  <li><b>Status:</b> Unter „Kräfte“ ein unbesetztes Fahrzeug anklicken oder <span class="ui">Status für alle</span> für alle unbesetzten Fahrzeuge der Einheit wählen. Besetzte Fahrzeuge melden selbst.</li>
+  <li><b>Aufträge:</b> Ohne Einsatzleiter erteilt die Übungsleitung Aufträge über <span class="ui">Auftrag</span>. Ist er besetzt, erteilt er sie.</li>
+  <li><b>„Offen“:</b> Über dem Einsatzprotokoll steht, was auf die Übungsleitung wartet: Erledigtmeldungen (<span class="ui">Bestätigen</span>), Meldungen (<span class="ui">Gelesen</span>) und Aufträge an unbesetzte Einheiten oder Fahrzeuge (<span class="ui">Annehmen</span>, danach <span class="ui">Erledigt melden</span>).</li>
+  <li><b>Wechsel und Ausfall:</b> Offene Aufträge gehen mit der Funktion an den Nachfolger über. Ist eine Führungskraft länger als 20 Sekunden getrennt, bietet „Offen“ <span class="ui">Vertreten</span> an; von selbst geschieht nichts.</li>
+</ul>
+<div class="paar">
+  <figure><img src="bilder/vertretung-kraefte.jpg" alt="Kräfte mit antippbaren unbesetzten Fahrzeugen"><figcaption>„Kräfte“: Unbesetzte Fahrzeuge lassen sich anklicken.</figcaption></figure>
+  <figure><img src="bilder/vertretung-offen.jpg" alt="Liste Offen über dem Einsatzprotokoll"><figcaption>„Offen“: Erledigtmeldung und Meldung an die Übungsleitung.</figcaption></figure>
+</div>
 
 <h2 class="neu">11. Timer, Wetter, Wind &amp; Beobachtungsfenster</h2>
 <ul>
@@ -470,7 +483,7 @@
   <tr><th>Problem / Frage</th><th>Lösung / Prüfung</th></tr>
   <tr><td>Teilnehmer erreicht Startseite nicht</td><td>Auf dem Teilnehmergerät die auf der Startseite angezeigte IPv4-Netzwerkadresse verwenden (nicht localhost) und WLAN/LAN-Verbindung prüfen.</td></tr>
   <tr><td>Übungsleitung lässt sich nicht öffnen („nur aus dem Browser möglich, in dem die Übung erstellt wurde“)</td><td>Die Übungsleitung im Browser öffnen, in dem „Netzwerkübung starten“ geklickt wurde, oder dort eine neue Netzwerkübung starten (siehe 2.4).</td></tr>
-  <tr><td>Button „Auftrag erteilen“ oder „Meldung abgeben“ fehlt</td><td>Prüfen, ob dem Teilnehmer unter „Teilnehmer“ eine Führungsfunktion zugewiesen wurde und ob ein direkter Unterstellter bzw. Vorgesetzter besetzt ist.</td></tr>
+  <tr><td>Button „Auftrag erteilen“ oder „Meldung abgeben“ fehlt</td><td>Prüfen, ob dem Teilnehmer unter „Teilnehmer“ eine Führungsfunktion zugewiesen wurde und ob Kräfte aus dem eigenen Bereich alarmiert sind. Bei der Übungsleitung erscheint „Auftrag“ nur, solange kein Einsatzleiter besetzt ist (siehe 10.4).</td></tr>
   <tr><td>Fahrzeug kann nicht aufgestellt werden</td><td>Prüfen, ob das Fahrzeug im Einsatz alarmiert wurde, dem Führungsbereich des Teilnehmers zugeordnet ist und nicht bereits einem eigenen Fahrzeugführer untersteht.</td></tr>
   <tr><td>Fahrzeugtyp oder taktisches Zeichen lässt sich nicht löschen</td><td>Prüfen, ob es sich um ein geschütztes Systemzeichen handelt oder der Eintrag noch in „Einheiten &amp; Führung“ bzw. einem gespeicherten Szenario referenziert wird; ggf. zuerst dort bereinigen.</td></tr>
   <tr><td>Fahrzeug oder Hydrant lässt sich nicht verschieben</td><td>Eine Schlauchleitung ist angeschlossen. Leitung in der 2D-Ansicht über „Auswahl“ anklicken und löschen.</td></tr>
@@ -496,14 +509,14 @@
   <tr><td>Rollen zuweisen</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
   <tr><td>Fahrzeuge aufstellen</td><td>Ja</td><td>Führungsfz.</td><td>Eigene Einheit*</td><td>Eigenes Fz.</td><td>Nein</td></tr>
   <tr><td>Freie takt. Zeichen &amp; Zeichnen</td><td>Ja</td><td>Ja</td><td>Ja</td><td>Ja</td><td>Nein</td></tr>
-  <tr><td>Digitalfunk-Status setzen</td><td>Anzeige</td><td>Führungsfz.</td><td>Eigene Einheit*</td><td>Eigenes Fz.</td><td>Nein</td></tr>
-  <tr><td>Auftrag erteilen (abwärts)</td><td>Nein</td><td>An EinFü</td><td>An FzFü</td><td>Nein</td><td>Nein</td></tr>
-  <tr><td>Meldung abgeben (aufwärts)</td><td>Nein</td><td>Nein</td><td>An EL</td><td>An EinFü</td><td>Nein</td></tr>
+  <tr><td>Digitalfunk-Status setzen</td><td>Unbesetzte Fz.</td><td>Führungsfz.</td><td>Eigene Einheit*</td><td>Eigenes Fz.</td><td>Nein</td></tr>
+  <tr><td>Auftrag erteilen (abwärts)</td><td>Nur ohne EL</td><td>An EinFü**</td><td>An FzFü</td><td>Nein</td><td>Nein</td></tr>
+  <tr><td>Meldung abgeben (aufwärts)</td><td>Nein</td><td>Nein</td><td>An EL**</td><td>An EinFü**</td><td>Nein</td></tr>
   <tr><td>Lagemeldung &amp; Nachalarm</td><td>Erfassen</td><td>Ja</td><td>Nur ohne EL</td><td>Nur ohne EL/EinFü</td><td>Nein</td></tr>
   <tr><td>Leitstellenmeldung senden</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
   <tr><td>Debriefing steuern</td><td>Ja</td><td>Folgt</td><td>Folgt</td><td>Folgt</td><td>Nein</td></tr>
 </table>
-<p style="font-size:8.5pt;color:var(--grau)">* Soweit das jeweilige Fahrzeug nicht einem eigenen Fahrzeugführer zugewiesen ist.</p>
+<p style="font-size:8.5pt;color:var(--grau)">* Soweit das jeweilige Fahrzeug nicht einem eigenen Fahrzeugführer zugewiesen ist.<br>** Ist die Funktion unbesetzt, an die nächste besetzte Ebene, zuletzt an die Übungsleitung (siehe 10.4).</p>
 
 <h2>Anhang B. Glossar</h2>
 <table>

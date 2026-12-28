@@ -1877,6 +1877,7 @@
 </div>
 <textarea class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-red-500 ui-input" id="scenario-notes-textarea" placeholder="Lagebeschreibung, Besonderheiten, Aufträge..." rows="3"></textarea>
 </div>
+                        <div class="trainer-only hidden space-y-1.5" id="trainer-open-list"></div>
                         <div class="space-y-1.5 bg-amber-950/30 border border-amber-700/50 rounded-xl p-2.5 ui-panel">
 <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-amber-300 uppercase tracking-wide">Einsatzprotokoll</span><span class="text-[10px] font-mono text-amber-200" id="incident-log-count">0 Einträge</span></div>
 <div class="trainer-only grid grid-cols-2 gap-2">
@@ -5746,6 +5747,7 @@
             ensureConcreteDispatch();
             renderParticipantMissionSummary();
             renderVehicleStatusOverview(); // Liste in der Lage und Knöpfe auf der Karte zeigen immer dieselben Kräfte
+            window.planCommunication?.refreshUi?.(); // Aufträge gehen nur an Kräfte im Einsatz
             const banner = document.getElementById('dispatch-hud-banner');
             const noMissionEl = document.getElementById('hud-no-mission-state');
             const activeMissionEl = document.getElementById('hud-active-mission-state');
@@ -8330,6 +8332,8 @@
                 window.dispatchEvent(new CustomEvent('plan-role-participant-selected', { detail: { senderId: button.dataset.roleParticipant, username: button.dataset.roleUsername || '', connected: button.dataset.roleConnected === 'true' } }));
             }));
             renderObserverParticipantSelect();
+            renderVehicleStatusOverview(); // wer führt welches Fahrzeug
+            window.planCommunication?.refreshUi?.();
         }
 
         function handlePresenceMessage(envelope) {
@@ -8606,6 +8610,8 @@
                             if (Number.isFinite(envelope.seq)) networkLastEventSeq = envelope.seq;
                             if (!IS_OBSERVER_WINDOW) [...queued, ...unconfirmed].forEach(packet => sendNetworkPacket(packet));
                             // Erst nach den aufgestauten Paketen, damit deren ältere Stände nicht das letzte Wort haben.
+                            if (!state.isStudentWindow && !IS_OBSERVER_WINDOW) window.planCommunication?.restoreMessages?.(envelope.communicationMessages);
+                            if (envelope.pendingRealarm && !IS_OBSERVER_WINDOW) resumePendingRealarm(envelope.pendingRealarm);
                             if (sendCurrentState) broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), ...(keepTokens ? { keepTokens: true } : {}) });
                         }
                         if (envelope.kind === 'SYNC' && envelope.packet && !IS_OBSERVER_WINDOW) {
@@ -8859,6 +8865,7 @@
             senderId: () => WINDOW_INSTANCE_ID,
             username: () => NETWORK_USERNAME,
             sessionCode: () => NETWORK_SESSION_CODE || null,
+            connectedIds: () => SYNC_MODE === 'network' && networkJoined ? [...connectedNetworkParticipants.keys()] : null,
             participants: () => [...connectedNetworkParticipants.entries()].map(([senderId, username]) => ({ senderId, username })),
             refreshParticipants: renderNetworkParticipants,
             send(message) {
@@ -9023,7 +9030,7 @@
         function selectedStatusVehicleId(){return document.getElementById('vehicle-status-vehicle')?.value||ownStatusVehicleIds()[0]||null}
         function refreshVehicleStatusAction(){const b=document.getElementById('btn-student-vehicle-status');if(b&&state.isStudentWindow)b.classList.toggle('hidden',ownStatusVehicleIds().length===0);renderVehicleStatusOverview()}
         window.refreshVehicleStatusAction=refreshVehicleStatusAction;
-        function renderVehicleStatusOverview(){const box=document.getElementById('vehicle-status-overview'),count=document.getElementById('vehicle-overview-count');if(!box)return;const counts=countsVehicleTypes();box.classList.toggle('hidden',counts);['hidden','grid'].forEach(name=>document.getElementById('dispatch-unit-selector-grid')?.classList.toggle(name,(name==='grid')===counts));if(counts){if(count)count.textContent=String(Object.values(state.dispatch.units||{}).reduce((sum,n)=>sum+n,0));return;}const dispatch=canonicalDispatch(state.dispatch),ids=[...new Set([...(dispatch.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])],org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],vehicles:[]};if(count)count.textContent=String(ids.length);const groups=[];for(const unit of org.units||[]){const vehicles=ids.filter(id=>unit.vehicleIds.includes(id));if(vehicles.length)groups.push({name:unit.name,ids:vehicles})}const assigned=new Set(groups.flatMap(g=>g.ids)),other=ids.filter(id=>!assigned.has(id));if(other.length)groups.unshift({name:'Einsatzleitung / Einzelfahrzeuge',ids:other});box.innerHTML=groups.length?groups.map(g=>`<div><div class="text-[10px] font-extrabold text-sky-300 uppercase mb-1">${escapeHtml(g.name)}</div>${g.ids.map(id=>{const v=organizationVehicle(id),d=vehicleStatusDefinition(state.vehicleStatuses[id]??2),pending=(state.pendingAlarmVehicleIds||[]).includes(id),strength=state.vehicleStrengths?.[id],strengthLabel=strength?vehicleStrengthText(strength):'';return `<div class="flex justify-between gap-2 px-2 py-1.5 mb-1 rounded bg-slate-900 border border-slate-700"><span class="text-[11px] text-white"><b>${escapeHtml(v?.callSign||id)}</b> · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}${strengthLabel?` <span class="text-amber-200 font-bold">· ${escapeHtml(strengthLabel)}</span>`:''}${pending?' <span class="text-amber-300">· Anfahrt</span>':''}</span><span class="text-[10px] font-bold text-emerald-300">S${d.code}</span></div>`}).join('')}</div>`).join(''):'<div class="text-[11px] text-slate-500 italic">Keine Fahrzeuge alarmiert.</div>'}
+        function renderVehicleStatusOverview(){const box=document.getElementById('vehicle-status-overview'),count=document.getElementById('vehicle-overview-count');if(!box)return;const counts=countsVehicleTypes();box.classList.toggle('hidden',counts);['hidden','grid'].forEach(name=>document.getElementById('dispatch-unit-selector-grid')?.classList.toggle(name,(name==='grid')===counts));if(counts){if(count)count.textContent=String(Object.values(state.dispatch.units||{}).reduce((sum,n)=>sum+n,0));return;}const dispatch=canonicalDispatch(state.dispatch),ids=[...new Set([...(dispatch.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])],org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],vehicles:[]};if(count)count.textContent=String(ids.length);const settable=new Set(trainerStatusVehicleIds()),openUnits=new Set(trainerStatusUnits([...settable]).map(unit=>unit.id)),leaderText=id=>{if(state.isStudentWindow||isEffectiveObserver())return'';const holder=window.planOrganization?.getVehicleResponsible?.(id);return`<small class="block text-[10px] ${settable.has(id)?'text-sky-300':'text-slate-400'}">${settable.has(id)&&holder?`${escapeHtml(holder.username)} getrennt, `:''}${settable.has(id)?'Übungsleitung · Status antippen':escapeHtml(holder?.username||'')}</small>`};const groups=[];for(const unit of org.units||[]){const vehicles=ids.filter(id=>unit.vehicleIds.includes(id));if(vehicles.length)groups.push({name:unit.name,ids:vehicles,all:openUnits.has(unit.id)?unit.id:''})}const assigned=new Set(groups.flatMap(g=>g.ids)),other=ids.filter(id=>!assigned.has(id));if(other.length)groups.unshift({name:'Einsatzleitung / Einzelfahrzeuge',ids:other});box.innerHTML=groups.length?groups.map(g=>`<div><div class="flex items-center justify-between gap-2 mb-1"><span class="text-[10px] font-extrabold text-sky-300 uppercase">${escapeHtml(g.name)}</span>${g.all?`<button type="button" data-status-vehicle="unit:${escapeHtml(g.all)}" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 px-2 py-1 rounded-lg text-[10px] font-bold ui-btn ui-btn-compact">Status für alle</button>`:''}</div>${g.ids.map(id=>{const v=organizationVehicle(id),d=vehicleStatusDefinition(state.vehicleStatuses[id]??2),pending=(state.pendingAlarmVehicleIds||[]).includes(id),strength=state.vehicleStrengths?.[id],strengthLabel=strength?vehicleStrengthText(strength):'';const tag=settable.has(id)?'button':'div';return `<${tag}${settable.has(id)?` type="button" data-status-vehicle="${escapeHtml(id)}" title="Status setzen"`:''} class="w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 mb-1 rounded bg-slate-900 border ${settable.has(id)?'border-sky-700 hover:bg-slate-800':'border-slate-700'}"><span class="text-[11px] text-white"><b>${escapeHtml(v?.callSign||id)}</b> · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}${strengthLabel?` <span class="text-amber-200 font-bold">· ${escapeHtml(strengthLabel)}</span>`:''}${pending?' <span class="text-amber-300">· Anfahrt</span>':''}${leaderText(id)}</span><span class="text-[10px] font-bold text-emerald-300">S${d.code}</span></${tag}>`}).join('')}</div>`).join(''):'<div class="text-[11px] text-slate-500 italic">Keine Fahrzeuge alarmiert.</div>'}
 
         window.updateDispatchHudBanner=updateDispatchHudBanner;
         window.renderDispatchUnitSelector=renderDispatchUnitSelector;
@@ -9056,25 +9063,43 @@
             ['vehicle-strength-leaders','vehicle-strength-crew','vehicle-strength-pa'].forEach(id=>{const el=document.getElementById(id);el.disabled=!!frozen;el.oninput=updateVehicleStrengthPreview});
             box.classList.remove('hidden'); updateVehicleStrengthPreview();
         }
-        function openVehicleStatusModal() {
-            if (!state.isStudentWindow) return;
-            const ids=ownStatusVehicleIds();
-            if(!ids.length){showToast('Für diese Führungsfunktion ist kein Fahrzeug zur Statusabgabe zugeordnet.','error');return;}
+        // Alarmierte Fahrzeuge, die gerade kein verbundener Teilnehmender führt: Ihren Status setzt die Übungsleitung (Server: trainerStatusVehicleIds).
+        function trainerStatusVehicleIds(){
+            if(state.isStudentWindow||isEffectiveObserver())return [];
+            const connected=window.planRoleNetwork?.connectedIds?.();
+            return [...new Set([...(canonicalDispatch(state.dispatch)?.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])].filter(id=>{const holder=window.planOrganization?.getVehicleResponsible?.(id);return !holder||!!connected&&!connected.includes(holder.senderId)});
+        }
+        function trainerStatusUnits(ids=trainerStatusVehicleIds()){return (window.planOrganizationDispatch?.organization?.().units||[]).map(unit=>({...unit,open:ids.filter(id=>unit.vehicleIds.includes(id))})).filter(unit=>unit.open.length>1)}
+        // Auswahl im Statusdialog: ein Fahrzeug oder „unit:…“ für alle unbesetzten Fahrzeuge einer Einheit
+        function selectedStatusVehicleIds(){const value=selectedStatusVehicleId();if(!value)return [];return value.startsWith('unit:')?trainerStatusUnits().find(unit=>`unit:${unit.id}`===value)?.open||[]:[value]}
+        function openVehicleStatusModal(preselect) {
+            const trainer=!state.isStudentWindow,ids=trainer?trainerStatusVehicleIds():ownStatusVehicleIds();
+            if(!ids.length){showToast(trainer?'Alle alarmierten Fahrzeuge führen Teilnehmende.':'Für diese Führungsfunktion ist kein Fahrzeug zur Statusabgabe zugeordnet.','error');return;}
             pendingVehicleStatusCode=null;
             const select=document.getElementById('vehicle-status-vehicle');
             select.innerHTML=ids.map(id=>{const v=organizationVehicle(id);return `<option value="${escapeHtml(id)}">${escapeHtml(v?.callSign||id)} · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}</option>`}).join('');
+            if(trainer)select.insertAdjacentHTML('beforeend',trainerStatusUnits(ids).map(unit=>`<option value="unit:${escapeHtml(unit.id)}">${escapeHtml(unit.name)} · alle ${unit.open.length} unbesetzten Fahrzeuge</option>`).join(''));
+            if(typeof preselect==='string'&&[...select.options].some(option=>option.value===preselect))select.value=preselect;
             document.getElementById('vehicle-status-vehicle-row').classList.toggle('hidden',ids.length===1);
+            const renderStatusButtons=(current,vehicleId)=>{
+                pendingVehicleStatusCode=null;document.getElementById('vehicle-status-strength').classList.add('hidden');
+                const box=document.getElementById('vehicle-status-options'); box.innerHTML='';
+                VEHICLE_STATUS_OPTIONS.forEach(option=>{const active=option.code===current?.code,btn=document.createElement('button');btn.type='button';btn.className=`${active?'border-emerald-400 bg-emerald-950/70':'border-slate-700 bg-slate-800 hover:bg-slate-700'} border rounded-xl px-3 py-2 text-left transition`;btn.innerHTML=`<span class="block text-sm font-extrabold ${option.code===0?'text-red-300':'text-white'}">Status ${option.code}</span><span class="block text-[11px] text-slate-300">${escapeHtml(option.label)}</span>`;btn.onclick=()=>{pendingVehicleStatusCode=option.code;box.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-amber-400'));btn.classList.add('ring-2','ring-amber-400');if(option.code===3&&vehicleId)showStatusThreeStrength(vehicleId);else document.getElementById('vehicle-status-strength').classList.add('hidden')};box.appendChild(btn)});
+            };
             const renderOptions=()=>{
+                const chosen=selectedStatusVehicleIds();
+                if(chosen.length>1){renderStatusButtons(null,null);document.getElementById('vehicle-status-current-modal').textContent=chosen.map(id=>`${organizationVehicle(id)?.callSign||id}: S${state.vehicleStatuses[id]??2}`).join(' · ');return;}
                 pendingVehicleStatusCode=null;document.getElementById('vehicle-status-strength').classList.add('hidden');
                 const vehicleId=selectedStatusVehicleId(), current=vehicleStatusDefinition(state.vehicleStatuses[vehicleId] ?? 2), vehicle=organizationVehicle(vehicleId);
                 document.getElementById('vehicle-status-current-modal').textContent=`${vehicle?.callSign||vehicleId}: Status ${current.code} · ${current.label}${state.vehicleStrengths?.[vehicleId]?` · ${vehicleStrengthText(state.vehicleStrengths[vehicleId])}`:''}`;
-                const box=document.getElementById('vehicle-status-options'); box.innerHTML='';
-                VEHICLE_STATUS_OPTIONS.forEach(option=>{const active=option.code===current.code,btn=document.createElement('button');btn.type='button';btn.className=`${active?'border-emerald-400 bg-emerald-950/70':'border-slate-700 bg-slate-800 hover:bg-slate-700'} border rounded-xl px-3 py-2 text-left transition`;btn.innerHTML=`<span class="block text-sm font-extrabold ${option.code===0?'text-red-300':'text-white'}">Status ${option.code}</span><span class="block text-[11px] text-slate-300">${escapeHtml(option.label)}</span>`;btn.onclick=()=>{pendingVehicleStatusCode=option.code;box.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-amber-400'));btn.classList.add('ring-2','ring-amber-400');if(option.code===3)showStatusThreeStrength(vehicleId);else document.getElementById('vehicle-status-strength').classList.add('hidden')};box.appendChild(btn)});
+                renderStatusButtons(current,vehicleId);
             };
             select.onchange=renderOptions;renderOptions();document.getElementById('student-vehicle-status-modal').classList.remove('hidden');
         }
         function closeVehicleStatusModal(){document.getElementById('student-vehicle-status-modal')?.classList.add('hidden');pendingVehicleStatusCode=null}
-        function sendSelectedVehicleStatus(){if(pendingVehicleStatusCode==null){showToast('Bitte zuerst einen Status auswählen.','info');return;}const vehicleId=selectedStatusVehicleId();const options={vehicleId};if(pendingVehicleStatusCode===3){const frozen=state.vehicleStrengths?.[vehicleId];options.strength=frozen||{leaders:normalizeStrengthValue(document.getElementById('vehicle-strength-leaders').value),crew:normalizeStrengthValue(document.getElementById('vehicle-strength-crew').value),pa:normalizeStrengthValue(document.getElementById('vehicle-strength-pa').value)}}setVehicleStatus(pendingVehicleStatusCode,options)}
+        function sendSelectedVehicleStatus(){if(pendingVehicleStatusCode==null){showToast('Bitte zuerst einen Status auswählen.','info');return;}const chosen=selectedStatusVehicleIds();
+            if(chosen.length>1){const code=pendingVehicleStatusCode;chosen.forEach(vehicleId=>setVehicleStatus(code,{vehicleId,quiet:true}));showToast(`${chosen.length} Fahrzeuge: Status ${code} – ${vehicleStatusDefinition(code).label} gesetzt.`,code===0?'error':'success');return;}
+            const vehicleId=chosen[0];const options={vehicleId};if(pendingVehicleStatusCode===3){const frozen=state.vehicleStrengths?.[vehicleId];options.strength=frozen||{leaders:normalizeStrengthValue(document.getElementById('vehicle-strength-leaders').value),crew:normalizeStrengthValue(document.getElementById('vehicle-strength-crew').value),pa:normalizeStrengthValue(document.getElementById('vehicle-strength-pa').value)}}setVehicleStatus(pendingVehicleStatusCode,options)}
         function setVehicleStatus(code,options={}){
             const vehicleId=options.vehicleId||selectedStatusVehicleId(); if(!vehicleId)return;
             const next=vehicleStatusDefinition(code), previous=vehicleStatusDefinition(state.vehicleStatuses[vehicleId] ?? 2), actor=currentActorName(), vehicle=organizationVehicle(vehicleId);
@@ -9082,7 +9107,7 @@
             if(next.code===3&&!strength){const x=options.strength||vehicleDefaultStrength(vehicleId);strength={leaders:normalizeStrengthValue(x.leaders),crew:normalizeStrengthValue(x.crew),pa:normalizeStrengthValue(x.pa)};state.vehicleStrengths[vehicleId]=strength;}
             state.vehicleStatuses[vehicleId]=next.code; state.ownVehicleStatus=next.code;
             renderVehicleStatusHud();renderVehicleStatusOverview();updateDispatchHudBanner();renderAllTokens();refresh3dTacticalContent();closeVehicleStatusModal();
-            if(!options.initial&&previous.code!==next.code){state.incidentLog.push({type:'vehicle_status',time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),actor,vehicleId,callSign:vehicle?.callSign||vehicleId,from:previous.code,to:next.code,label:next.label,strength:strength?{...strength}:null});renderIncidentLog();showToast(`${vehicle?.callSign||'Fahrzeug'}: Status ${next.code} – ${next.label}${next.code===3&&strength?` · ${vehicleStrengthText(strength)}`:''} gesendet.`,next.code===0?'error':'success')}
+            if(!options.initial&&previous.code!==next.code){state.incidentLog.push({type:'vehicle_status',time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),actor,vehicleId,callSign:vehicle?.callSign||vehicleId,from:previous.code,to:next.code,label:next.label,strength:strength?{...strength}:null});renderIncidentLog();if(!options.quiet)showToast(`${vehicle?.callSign||'Fahrzeug'}: Status ${next.code} – ${next.label}${next.code===3&&strength?` · ${vehicleStrengthText(strength)}`:''} gesendet.`,next.code===0?'error':'success')}
             broadcastLiveSync('VEHICLE_STATUS_CHANGED',{actor,vehicleId,callSign:vehicle?.callSign||vehicleId,code:next.code,previous:previous.code,initial:!!options.initial,strength:strength?{...strength}:null,vehicleStatuses:state.vehicleStatuses,vehicleStrengths:state.vehicleStrengths,incidentLog:state.incidentLog});
         }
 
@@ -9169,7 +9194,7 @@
             const normalized=window.planOrganizationDispatch?.normalize?.(selection)||selection;const ids=normalized.vehicleIds||[];if(!ids.length)return false;
             const endsAt=Date.now()+60000;state.pendingAlarmVehicleIds=[...new Set([...(state.pendingAlarmVehicleIds||[]),...ids])];state.pendingAlarmEndsAt=endsAt;ids.forEach(id=>{if(state.vehicleStatuses[id]==null)state.vehicleStatuses[id]=2});renderVehicleStatusOverview();refreshVehicleStatusAction();renderStudentRealarmSummary(ids,actor);
             broadcastLiveSync('REALARM_REQUESTED',{units:{...(normalized.units||{})},unitIds:[...(normalized.unitIds||[])],vehicleIds:[...ids],seconds:60,endsAt,incidentLog:[logEntry],notifySenderIds:source?.senderId?[source.senderId]:[],sourceLabel:source?.label||''});
-            if(trainerSituationRealarmTimer)clearInterval(trainerSituationRealarmTimer);trainerSituationRealarmTimer=setInterval(()=>{const remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));const el=document.getElementById('student-realarm-summary');if(el&&!el.classList.contains('hidden'))el.dataset.remaining=String(remaining);if(remaining>0)return;clearInterval(trainerSituationRealarmTimer);trainerSituationRealarmTimer=null;state.dispatch.unitIds=[...new Set([...(state.dispatch.unitIds||[]),...(normalized.unitIds||[])])];state.dispatch.vehicleIds=[...new Set([...(state.dispatch.vehicleIds||[]),...ids])];state.dispatch=canonicalDispatch(state.dispatch);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!ids.includes(id));state.pendingAlarmEndsAt=0;clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();renderVehicleStatusOverview();broadcastLiveSync('REALARM_ARRIVED',{dispatch:state.dispatch,addedUnitIds:[...(normalized.unitIds||[])],addedVehicleIds:[...ids],incidentLog:state.incidentLog});},1000);return true;
+            if(trainerSituationRealarmTimer)clearInterval(trainerSituationRealarmTimer);trainerSituationRealarmTimer=setInterval(()=>{const remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));const el=document.getElementById('student-realarm-summary');if(el&&!el.classList.contains('hidden'))el.dataset.remaining=String(remaining);if(remaining>0)return;clearInterval(trainerSituationRealarmTimer);trainerSituationRealarmTimer=null;if(SYNC_MODE==='network')return; /* Eintreffen löst der Server aus */state.dispatch.unitIds=[...new Set([...(state.dispatch.unitIds||[]),...(normalized.unitIds||[])])];state.dispatch.vehicleIds=[...new Set([...(state.dispatch.vehicleIds||[]),...ids])];state.dispatch=canonicalDispatch(state.dispatch);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!ids.includes(id));state.pendingAlarmEndsAt=0;clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();renderVehicleStatusOverview();broadcastLiveSync('REALARM_ARRIVED',{dispatch:state.dispatch,addedUnitIds:[...(normalized.unitIds||[])],addedVehicleIds:[...ids],incidentLog:state.incidentLog});},1000);return true;
         }
         function saveTrainerSituationReport(){
             if(state.isStudentWindow)return;const text=(document.getElementById('trainer-situation-text')?.value||'').trim();if(!text){showToast('Bitte eine Lagemeldung eingeben.','error');return;}const select=document.getElementById('trainer-situation-source'),source=(select?._options||[]).find(o=>o.value===select.value);if(!source){showToast('Bitte eine meldende Stelle auswählen.','error');return;}const triggeredBy=document.getElementById('trainer-situation-trigger').value||'Übungsleitung',targetLevel=document.getElementById('trainer-situation-alarm-level').value||'',realarm=document.getElementById('trainer-situation-realarm-enabled').checked;const normalized=window.planOrganizationDispatch?.normalize?.(trainerSituationRealarmSelection)||trainerSituationRealarmSelection;if(realarm&&!(normalized.vehicleIds||[]).length){showToast('Bitte Kräfte für die Nachalarmierung auswählen.','error');return;}const time=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),entries=[];const statusEntry={type:'status',time,actor:source.label,text,sourceKind:source.kind,sourceId:source.id||source.targetId||null,sourceRole:(source.senderId?window.planRoleAssignments?.labelForParticipant?.(source.senderId):null)||({incident_commander:'Einsatzleiter',unit_leader:'Einheitsführer',vehicle_leader:'Fahrzeugführer'}[source.role]||source.role||null),recordedBy:triggeredBy};state.incidentLog.push(statusEntry);entries.push(statusEntry);
@@ -9268,6 +9293,11 @@
                 const remaining = Math.max(0, Math.ceil((state.studentRealarmEndsAt - Date.now()) / 1000));
                 if (countdown) countdown.textContent = `Nachalarm: ${remaining} s`;
                 if (remaining <= 0) {
+                    if (SYNC_MODE === 'network') {
+                        // Das Eintreffen löst der Server aus (REALARM_ARRIVED). Ohne Verbindung kommt es mit dem Wiederverbinden.
+                        if (Date.now() - state.studentRealarmEndsAt > 5000) finishStudentRealarm();
+                        return;
+                    }
                     clearInterval(state.studentRealarmTimer);
                     setParticipantRealarmCountdownVisible(false,'LOCAL_REALARM_COMPLETED');
                     if (state.studentRealarmPending.vehicleIds) {
@@ -9292,6 +9322,25 @@
             state.studentRealarmTimer = setInterval(tick, 1000);
         }
 
+        // Eigene Nachforderung abgeschlossen: Knopf und Anzeige wieder freigeben.
+        function finishStudentRealarm() {
+            if (!state.studentRealarmEndsAt) return;
+            clearInterval(state.studentRealarmTimer);
+            state.studentRealarmTimer = null; state.studentRealarmEndsAt = null; state.studentRealarmPending = {};
+            document.getElementById('student-realarm-countdown')?.classList.add('hidden');
+            const btn = document.getElementById('btn-student-realarm');
+            if (btn) btn.disabled = false;
+            setParticipantRealarmCountdownVisible(false, 'LOCAL_REALARM_COMPLETED');
+        }
+        // Nach dem Neuladen: laufenden Nachalarm vom Server übernehmen.
+        function resumePendingRealarm(pending) {
+            if (!Array.isArray(pending?.vehicleIds) || !pending.vehicleIds.length) return;
+            state.pendingAlarmVehicleIds = [...pending.vehicleIds];
+            state.pendingAlarmEndsAt = Date.now() + (Number(pending.remainingMs) || 0);
+            renderVehicleStatusOverview();
+            refreshVehicleStatusAction();
+            if (state.isStudentWindow && !state.studentRealarmEndsAt && isOwnRelevantAlarm(pending.vehicleIds)) startIncomingRealarmCountdown();
+        }
         function isOwnRelevantAlarm(vehicleIds=[]){const own=window.planRoleAssignments?.own?.();if(!state.isStudentWindow||!own)return false;if(own.role==='incident_commander')return true;const ids=new Set(vehicleIds||[]);if(own.role==='vehicle_leader')return ids.has(own.targetId);if(own.role==='unit_leader'){const org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[]},unit=org.units.find(u=>u.id===own.targetId);return !!unit?.vehicleIds.some(id=>ids.has(id))}return true}
 
         function setParticipantRealarmCountdownVisible(visible,reason){
@@ -9673,12 +9722,12 @@
                     const total = Object.values(msg.payload?.units || {}).reduce((sum, n) => sum + n, 0);
                     showToast(`${msg.senderName || 'Teilnehmer'} hat ${total} Einheit(en) nachalarmiert. Eintreffen in 60 Sekunden.`, 'info');
                 } else if(msg.type==='REALARM_ALERT'&&msg.payload){
-                    state.pendingAlarmVehicleIds=[...new Set([...(state.pendingAlarmVehicleIds||[]),...(msg.payload.addedVehicleIds||msg.payload.vehicleIds||[])])];state.pendingAlarmEndsAt=Number(msg.payload.endsAt)||Date.now()+60000;
+                    state.pendingAlarmVehicleIds=[...new Set([...(state.pendingAlarmVehicleIds||[]),...(msg.payload.addedVehicleIds||msg.payload.vehicleIds||[])])];state.pendingAlarmEndsAt=Date.now()+(Number(msg.payload.remainingMs)||60000);
                     (msg.payload.addedVehicleIds||msg.payload.vehicleIds||[]).forEach(id=>{if(state.vehicleStatuses[id]==null)state.vehicleStatuses[id]=2});
                     renderDispatchUnitSelector();renderVehicleStatusOverview();refreshVehicleStatusAction();const alertIds=msg.payload.addedVehicleIds||msg.payload.vehicleIds||[],ownSenderId=window.planRoleNetwork?.senderId?.(),directlyNotified=(msg.payload.notifySenderIds||[]).includes(ownSenderId);if(isOwnRelevantAlarm(alertIds)||directlyNotified){showStudentAlarmModal({dispatch:{...state.dispatch,vehicleIds:alertIds},notes:msg.payload.sourceLabel?`Nachalarmierung nach Lagemeldung von ${msg.payload.sourceLabel}`:'Nachalarmierung'});startIncomingRealarmCountdown();}
                 } else if (msg.type === 'REALARM_ARRIVED' && msg.payload?.dispatch) {
-                    state.dispatch=canonicalDispatch(msg.payload.dispatch);const arrived=new Set(msg.payload.addedVehicleIds||[]);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!arrived.has(id));clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();window.planPermissions?.refresh?.();refreshVehicleStatusAction();renderVehicleStatusOverview();
-                    if(state.isStudentWindow) setParticipantRealarmCountdownVisible(false,'REALARM_ARRIVED');
+                    state.dispatch=canonicalDispatch({...state.dispatch,...msg.payload.dispatch});const arrived=new Set(msg.payload.addedVehicleIds||[]);state.pendingAlarmVehicleIds=(state.pendingAlarmVehicleIds||[]).filter(id=>!arrived.has(id));clearStudentRealarmSummary();updateDispatchHudBanner();renderDispatchUnitSelector();window.planPermissions?.refresh?.();refreshVehicleStatusAction();renderVehicleStatusOverview();
+                    if(state.isStudentWindow){if(state.studentRealarmEndsAt&&(!state.studentRealarmPending?.vehicleIds?.length||state.studentRealarmPending.vehicleIds.some(id=>arrived.has(id)))){finishStudentRealarm();showToast('Nachalarmierte Einheiten sind eingetroffen!','success');}else if(!state.pendingAlarmVehicleIds.length)setParticipantRealarmCountdownVisible(false,'REALARM_ARRIVED');}
                     if(!state.isStudentWindow)showToast('Nachalarmierte Einheiten sind eingetroffen.','success');
                 } else if (msg.type === 'CONTROL_CENTER_MESSAGE' && msg.payload && state.isStudentWindow && (msg.payload.resolvedRecipientIds||[]).includes(window.planRoleNetwork?.senderId?.())) {
                     if (Array.isArray(msg.payload.incidentLog)) { state.incidentLog = msg.payload.incidentLog; renderIncidentLog(); }
@@ -9991,7 +10040,8 @@
             document.getElementById('btn-cancel-realarm')?.addEventListener('click', closeStudentRealarmModal);
             document.getElementById('btn-confirm-realarm')?.addEventListener('click', startStudentRealarm);
             document.getElementById('btn-student-status-report')?.addEventListener('click', openStatusReportModal);
-            document.getElementById('btn-student-vehicle-status')?.addEventListener('click', openVehicleStatusModal);
+            document.getElementById('btn-student-vehicle-status')?.addEventListener('click', () => openVehicleStatusModal());
+            document.getElementById('vehicle-status-overview')?.addEventListener('click', event => { const target = event.target.closest('[data-status-vehicle]'); if (target) openVehicleStatusModal(target.dataset.statusVehicle); });
             document.getElementById('btn-cancel-vehicle-status')?.addEventListener('click', closeVehicleStatusModal);
             document.getElementById('btn-send-vehicle-status')?.addEventListener('click', sendSelectedVehicleStatus);
             document.getElementById('btn-cancel-status-report')?.addEventListener('click', closeStatusReportModal);

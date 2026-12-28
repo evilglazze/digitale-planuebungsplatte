@@ -12,7 +12,7 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.15 | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern, fehlerhafte Daten beenden den Server nicht mehr | Umgesetzt und getestet, als `v0.15` vorbereitet |
 | Release 0.16 | Ebenen, ausweichende Beschriftungen, eigene Ansicht für Smartphone und Tablet quer, Rundgang und Einweisung zum Mitmachen | Umgesetzt, als `v0.16` vorbereitet; Einweisung auf echten Geräten noch offen |
 | Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte | umgesetzt, Test auf den Geräten steht aus |
-| Unbesetzte Funktionen | Übungsleitung vertritt unbesetzte Führungsfunktionen: Status, Aufträge, Rückmeldungen, Wechsel und Ausfall (`docs/plan-unbesetzte-funktionen.md`) | Plan liegt vor, noch nicht freigegeben |
+| Unbesetzte Funktionen | Übungsleitung vertritt unbesetzte Führungsfunktionen: Status, Aufträge, Rückmeldungen, Wechsel und Ausfall (`docs/plan-unbesetzte-funktionen.md`) | Umgesetzt für 0.17, Gerätetest offen |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |

@@ -21,7 +21,7 @@ const TIMER_GRACE_MS = 10 * 60 * 1000;
 // die das Fenster der Übungsleitung bereits als erhalten führt, und fehlten im Debriefing.
 const SEQ_GAP = 1000;
 
-const PLAIN_FIELDS = ['trainerTokenHash', 'createdAt', 'dispatchUnits', 'unitIds', 'vehicleIds', 'vehicleStatuses', 'vehicleStrengths', 'incidentLog', 'drawings', 'pendingVehicleIds', 'pendingUntil', 'dispatchState', 'timer', 'lastCamera', 'tokenBaseId', 'trainerSeq', 'trainerJournal'];
+const PLAIN_FIELDS = ['trainerTokenHash', 'createdAt', 'dispatchUnits', 'unitIds', 'vehicleIds', 'vehicleStatuses', 'vehicleStrengths', 'incidentLog', 'drawings', 'pendingVehicleIds', 'pendingUntil', 'pendingRealarms', 'dispatchState', 'timer', 'lastCamera', 'tokenBaseId', 'trainerSeq', 'trainerJournal'];
 const MAP_FIELDS = ['tokens', 'roleAssignments', 'messages', 'controlCenterMessages'];
 const SET_FIELDS = ['removedDrawingIds', 'seenMessageIds'];
 

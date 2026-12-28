@@ -117,6 +117,40 @@ async function beenden(srv, signal) { const ende = new Promise(ok => srv.proc.on
 const uebungsdatei = (srv, code) => path.join(srv.tmp, 'data', 'sessions', code, 'uebung.json');
 const lesen = datei => JSON.parse(fs.readFileSync(datei, 'utf8'));
 
+// Rollenwechsel, Ausfall und Neuladen bei offenen Aufträgen und laufendem Nachalarm (eigener Server, einmal neu gestartet).
+async function vertretungPruefungen() {
+  console.log('── Unbesetzte Führungsfunktionen');
+  let srv = await serverStarten(); const { tmp, port } = srv, offen = [];
+  try {
+    const { sessionCode, trainerToken } = (await anfrage(srv.basis, 'POST', '/api/sessions')).json;
+    const v = id => ({ id, symbolId: 'hlf20', callSign: id, leaderEnabled: true, defaultStrength: { leaders: 1, crew: 5, pa: 2 } });
+    await anfrage(srv.basis, 'PUT', '/api/organization', { organization: { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: null }, vehicles: ['v1', 'v2', 'v3', 'v4', 'v5'].map(v), units: [{ id: 'u1', name: 'U1', type: 'zug', vehicleIds: ['v1', 'v2'], leaderEnabled: true }] } }, trainerToken);
+    const neu = async (name, rolle) => { const c = new Client(name, srv.basisWs, `v_${name}`); await c.verbinden(); offen.push(c); c.ack = await c.beitreten(sessionCode, rolle, name, rolle === 'trainer' ? trainerToken : undefined); return c; };
+    let ul = await neu('UL', 'trainer'); const el = await neu('V-EL', 'student'), ef = await neu('V-EF', 'student'), er = await neu('V-ER', 'student');
+    const rolle = async (c, role, targetId = null) => { ul.roh(role ? { kind: 'ROLE_ASSIGN', participantId: c.senderId, role, targetId } : { kind: 'ROLE_UNASSIGN', participantId: c.senderId }); await pause(120); };
+    const uebergeben = c => c.nachrichten.filter(m => m.kind === 'ROLE_ASSIGNMENTS' && m.communicationMessages).at(-1)?.communicationMessages.map(m => `${m.id}:${m.status}`).join() ?? null;
+    const dispatch = { keyword: 'B2', address: 'Prüfweg 3', unitIds: ['u1'], vehicleIds: ['v1', 'v2'], units: { hlf20: 2 } };
+    ul.paket('FULL_SYNC', { dispatch, tokens: [], drawings: [], vehicleStatuses: {}, vehicleStrengths: {}, incidentLog: [] }); ul.paket('ALARM_RECEIVED', { dispatch }); await pause(100);
+    await rolle(el, 'incident_commander'); await rolle(ef, 'unit_leader', 'u1');
+    let ab = ef.nachrichten.length; el.paket('ASSIGNMENT_CREATED', { id: 'v_1', text: 'Erkunden', recipientId: ef.senderId, requiresAck: true }); await ef.sync('ASSIGNMENT_CREATED', ab);
+    await rolle(ef, null); const s63 = [uebergeben(ef), uebergeben(ul)]; await rolle(er, 'unit_leader', 'u1'); s63.push(uebergeben(er), uebergeben(ul));
+    ab = el.nachrichten.length; er.paket('ASSIGNMENT_ACK', { id: 'v_1' }); s63.push((await el.sync('ASSIGNMENT_ACK', ab))?.packet.payload.recipientName);
+    pruefung('S-63', 'AT-07.09', 'Offener Auftrag geht mit der Funktion über: erst an die Übungsleitung, dann an den Nachfolger, der ihn quittiert', JSON.stringify(s63) === JSON.stringify(['', 'v_1:sent', 'v_1:sent', '', 'V-ER']), JSON.stringify(s63));
+    // Auftraggeber fällt aus: Die Übungsleitung vertritt ihn, erhält die Erledigtmeldung und behält sie nach dem Neuladen
+    el.abbrechen(); await pause(100); await rolle(el, null); er.paket('ASSIGNMENT_COMPLETED', { id: 'v_1', completionText: 'Fertig' }); await pause(150);
+    ul = await neu('UL', 'trainer'); const s64 = (ul.ack.communicationMessages || []).map(m => `${m.id}:${m.status}:${m.sender.participantId}`).join();
+    ab = er.nachrichten.length; ul.paket('ASSIGNMENT_COMPLETION_ACK', { id: 'v_1' }); const zu = await er.sync('ASSIGNMENT_COMPLETION_ACK', ab);
+    pruefung('S-64', 'AT-10.07', 'Einsatzleiter ausgefallen: Übungsleitung erhält die Erledigtmeldung, auch nach dem Neuladen, und bestätigt sie', s64 === 'v_1:completion_sent:uebungsleitung' && zu?.packet.payload.status === 'closed', s64);
+    // Zwei Nachalarme laufen getrennt, der Anforderer ist weg
+    const da = ab => ul.nachrichten.slice(ab).filter(m => m.packet?.type === 'REALARM_ARRIVED').map(m => m.packet.payload);
+    ab = ul.nachrichten.length; const nachalarm = (id, seconds) => er.paket('REALARM_REQUESTED', { vehicleIds: [id], unitIds: [], units: { hlf20: 1 }, seconds, incidentLog: [] });
+    nachalarm('v3', 1); nachalarm('v4', 3); await pause(150); er.abbrechen(); const tn = await neu('V-TN', 'student'); await pause(1700); const erste = da(ab), rest = tn.ack.pendingRealarm; await pause(1700); const alle = da(ab);
+    pruefung('S-65', 'AT-07.08', 'Nachalarm trifft auch ohne den Anforderer ein, mehrere laufen getrennt, wer beitritt, kennt den laufenden', erste.length === 1 && erste[0].addedVehicleIds.join() === 'v3' && alle.length === 2 && alle[1].dispatch.vehicleIds.join() === 'v1,v2,v3,v4' && alle[1].dispatch.units.hlf20 === 4 && alle[1].dispatch.keyword === 'B2' && rest?.vehicleIds.join() === 'v3,v4', JSON.stringify([alle, rest]));
+    ul.paket('REALARM_REQUESTED', { vehicleIds: ['v5'], unitIds: [], units: { hlf20: 1 }, seconds: 2, incidentLog: [] }); await pause(500); offen.splice(0).forEach(c => c.abbrechen()); await beenden(srv, 'SIGKILL'); await pause(1500); srv = await prozessStarten(tmp, port);
+    await pause(800); ul = await neu('UL', 'trainer'); const kraefte = ul.ack.restore?.payload?.dispatch?.vehicleIds?.join();
+    pruefung('S-66', 'AT-10.05', 'Nachalarm übersteht einen Neustart des Servers', kraefte === 'v1,v2,v3,v4,v5' && !ul.ack.pendingRealarm, kraefte);
+  } finally { offen.forEach(c => c.abbrechen()); srv.proc.kill(); await pause(200); fs.rmSync(tmp, { recursive: true, force: true }); }
+}
 // Laufende Übungen überstehen einen Neustart des Servers (eigener Server, hart beendet und wieder gestartet).
 async function neustartPruefungen() {
   console.log('── Neustart des Servers');
@@ -596,7 +630,7 @@ async function hauptprogramm() {
       const typen = (await anfrage(srvAlt3.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.map(t => JSON.stringify(t.dimensions)).join('|'), ordner = path.join(srvAlt3.tmp, 'data'), kopien = fs.readdirSync(ordner).filter(f => f.endsWith('.bak'));
       pruefung('S-49', '–', 'Fahrzeugtypen der Formatversion 3 behalten ihre Maße, die DLK erhält den Richtwert der Abstützung, die alte Datei bleibt als Kopie', typen === '{"length":9.8,"width":2.45,"support":1.5}|{"length":8,"width":2.5,"support":null}|null' && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen3, JSON.stringify([typen, kopien]));
     } finally { srvAlt3.proc.kill(); await pause(200); fs.rmSync(srvAlt3.tmp, { recursive: true, force: true }); }
-    await neustartPruefungen();
+    await Promise.all([neustartPruefungen(), vertretungPruefungen()]);
     pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {
     clients.forEach(c => c.schliessen());
