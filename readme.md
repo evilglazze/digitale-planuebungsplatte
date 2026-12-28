@@ -1,301 +1,191 @@
 # 🚒 Digitale Planübungsplatte
 
-Eine browserbasierte Planübungsplatte für die **Führungsausbildung der Feuerwehr**. Sie verbindet Einsatzdaten, Kartenlage, taktische Zeichen und Zeichnungen, Übungsleiter-/Teilnehmeransichten sowie eine zeitbezogene Auswertung in einer gemeinsamen Anwendung.
+**Führungsausbildung der Feuerwehr im Browser:** Lage auf echter Karte, Rollen nach Führungsorganisation, Aufträge und Meldungen auf dem Dienstweg, am Ende ein Debriefing, in dem sich jede Entscheidung noch einmal ansehen lässt.
 
 ![Lizenz](https://img.shields.io/badge/Lizenz-CC%20BY--NC--SA%204.0-lightgrey.svg)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2020-green.svg)
-![Plattform](https://img.shields.io/badge/Plattform-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)
+![Plattform](https://img.shields.io/badge/Server-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)
+![Geräte](https://img.shields.io/badge/Ger%C3%A4te-Notebook%20%7C%20Tablet%20%7C%20Smartphone-blue.svg)
 
-> **Projektstatus:** Das Projekt befindet sich in aktiver Weiterentwicklung. Für produktive Ausbildungsnutzung empfiehlt sich, neue Versionen zunächst in einer Testübung zu prüfen.
+**[▶ Demo im Browser ausprobieren](https://planuebung.glazzo.de)** · **[⬇ Neueste Version herunterladen](../../releases/latest)** · **[📖 Benutzerhandbuch (PDF)](<public/Benutzerhandbuch Digitale Planübungsplatte.pdf>)**
 
----
+![Ansicht der Übungsleitung mit Karte, Fahrzeugen, Zeichenauswahl und Einsatzprotokoll](docs/handbuch/bilder/hauptansicht.jpg)
 
-## 🤖 Entwicklung, KI & fachliche Grundlage
-
-> **Vibecoding-Projekt:** Die Anwendung und ein Großteil der Dokumentation wurden vollständig mittels künstlicher Intelligenz entwickelt. Konzeption, Anforderungen, fachliche Entscheidungen und laufende Tests wurden durch den Projektinitiator gesteuert; die technische Umsetzung, Code-Erstellung, Überarbeitung und ein großer Teil der Dokumentation erfolgten im intensiven Dialog mit **Microsoft 365 Copilot auf Basis von GPT-5**. Kurz gesagt: sehr viel Feuerwehrpraxis, sehr viele Anforderungen und sehr viel Vibecoding.
->
-> Die fachlichen Inhalte der Anwendung basieren auf **fast 20 Jahren aktivem Feuerwehrdienst**, über zehn davon als Führungskraft. Vor der Veröffentlichung wurden die Inhalte zudem **unabhängig voneinander von mehreren Führungskräften der Freiwilligen Feuerwehr geprüft**.
->
-> **KI-Credit:** Microsoft 365 Copilot (GPT-5) – technische Umsetzung, Code-Generierung, Debugging, Dokumentation und iterative Weiterentwicklung im Rahmen des Vibecoding-Prozesses.
+> **Projektstatus:** in aktiver Weiterentwicklung. Bitte neue Versionen vor dem Ausbildungsdienst in einer kurzen Testübung ausprobieren.
 
 ---
 
-## ✨ Funktionsumfang
+## Worum geht es?
 
-### Einsatz- und Übungssteuerung
-- Einsätze vorbereiten und alarmieren
-- Einsatzstichwort, Adresse, Lagebeschreibung und alarmierte Kräfte verwalten
-- Einsatz-Timer mit **1×, 5× und 15×**
-- Windrichtung und Wetterlage setzen
-- Einsatzprotokoll für Meldungen und Übungsverlauf
+Die Übungsleitung legt auf der Karte eine Lage an und alarmiert. Die Teilnehmenden sitzen mit eigenem Notebook, Tablet oder Smartphone daran und führen als Einsatzleiter, Einheitsführer oder Fahrzeugführer: Sie stellen Fahrzeuge auf, erkunden, erteilen Aufträge und melden zurück. Alle sehen dieselbe Karte, aber jeder nur das, was er in seiner Rolle wissen kann.
 
-### Karte und taktische Lage
-- 2D-Kartenansicht und 3D-Gebäudedarstellung
-- Straßenkarte mit Gebäuden und Hausnummern sowie topografische Karte (basemap.de, © GeoBasis-DE / BKG, CC BY 4.0)
-- Ortssuche und definierbarer Startpunkt / Gerätehaus
-- fixierbarer Kartenausschnitt
-- Planquadrate A1–H8
-- Ebenen (Fahrzeuge, Leitungen, Beschriftungen usw.) im eigenen Fenster ein- und ausblendbar
-- Beschriftungen weichen auf der 2D-Karte einander aus, statt sich zu überdecken
-- Einheitliche Oberfläche auf Notebook, Beamer und Tablet: eine Kopfzeile, Knopfleiste rechts, Zeichenauswahl und Lage einklappbar; Präsentation ohne verdeckte Zeichen
-- Eigene Ansicht auf dem Tablet im Querformat: viel Karte, Knöpfe am Daumen, Seitenleisten bei Bedarf
-- Eigene Ansicht auf dem Smartphone, hoch und quer: mitüben als Teilnehmende, Überblick für Übungsleitung und Beobachtende
+Es braucht dafür einen Rechner mit Node.js und für alle anderen nur einen Browser. Konten und Installation auf den Geräten der Teilnehmenden entfallen.
 
-### Einweisung
-- „Bedienung kennenlernen“ auf der Startseite: erfundene Übung zum Mitmachen für Übungsleitung und Teilnehmende, etwa 5 Minuten, ohne Übungscode, nichts wird gespeichert
-- Rundgang unter „Hilfe“: zeigt in der laufenden Übung die wichtigsten Stellen der eigenen Ansicht
+## Das kann die Planübungsplatte
 
-### Taktische Zeichen und Zeichnungen
-- Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren
-- Verwaltung verfügbarer Fahrzeugtypen (Bezeichnung, Standardstärke, Länge und Breite, optionale eigene SVG-Darstellung bis 256 KiB sowie Löschschutz bei Verwendung)
-- Zeichen platzieren, verschieben, drehen und skalieren, Fahrzeuge direkt am Drehgriff
-- Platzbedarf der Drehleiter nach HAUS-Regel einblenden (Abstützung, Drehbereich, Freiraum, Abstandskreise)
-- Leiterpark der Drehleiter ausfahren und schwenken (12 m Nennausladung)
-- Rückgängig für Zeichen und Zeichnungen (letzte eigene Schritte)
-- Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen im Abstand der Schlauchlängen
-- Erkundungsradius je verdecktem Element einstellbar (5 bis 150 m)
-- Bezeichnung sowie Auftrag / Zusatzinfo direkt am Zeichen
-- B- und C-Schlauchleitungen mit Länge und Anzahl der Schläuche; die Enden rasten an Fahrzeugen, Hydranten und Verteilern ein, angeschlossene Fahrzeuge bleiben stehen
-- Messwerkzeug für Entfernungen und Schlauchbedarf, nur im eigenen Fenster sichtbar
-- Maßstäblicher Fahrzeugumriss (Draufsicht) ab Zoomstufe 20, dazu Straßen in ihrer wirklichen bzw. geschätzten Breite
-- Pfeile
-- Arbeits-, Absperr- und äußere Bereiche
-- Freihandzeichnung und Textnotizen
-- einzelne Zeichnungen auswählen und löschen
+### 🗺️ Karte und Lage
+- Straßenkarte mit Gebäuden und Hausnummern, topografische Karte und 3D-Ansicht
+- Fahrzeuge, Einheiten, Führung, Wasser, Material und Gefahren platzieren, drehen und beschriften
+- beim Heranzoomen maßstäbliche Fahrzeugumrisse auf Straßen in wirklicher bzw. geschätzter Breite
+- B- und C-Leitungen mit Länge und Schlauchanzahl, die an Fahrzeugen, Hydranten und Verteilern einrasten
+- Drehleiter mit Platzbedarf nach HAUS-Regel, Leiterpark zum Ausfahren und Schwenken
+- Messwerkzeug, Pfeile, Bereiche, Freihandzeichnung, Notizen und Rückgängig
+- Ebenen im eigenen Fenster ausblenden
 
-### Übungsleiter- und Teilnehmeransicht
-- lokaler **Ein-PC-Modus** mit separatem Teilnehmerfenster
-- Netzwerkmodus mit Sitzungscode
-- verbundene Teilnehmende werden in der Übungsleiteransicht angezeigt
-- neu beitretende Teilnehmende erhalten den aktuellen Übungszustand
-- Teilnehmeransicht mit eingeschränkten Funktionen und eigener Zeichenberechtigung
+### 👥 Rollen und Führung
+- Einsatzleiter, Einheitsführer, Fahrzeugführer und Beobachtende mit eigenen Rechten
+- Aufträge abwärts, Meldungen aufwärts, jeweils mit Bestätigung
+- unbesetzte Führungsfunktionen vertritt die Übungsleitung, so lässt sich auch in kleiner Runde üben
+- Fahrzeuge, Einheiten und Führungsorganisation nach dem eigenen Standort anlegen
 
-### Kommunikation
-- bestätigungspflichtige Alarmierung
-- Leitstellenmeldungen, optional mit Bild
-- Lagemeldungen der Teilnehmenden
-- Nachalarmierungen
-- Digitalfunk-Status 0 bis 6
+### 📟 Einsatz steuern
+- Einsätze Schritt für Schritt vorbereiten, als Szenario speichern, weitergeben und wieder laden
+- frei einstellbare Alarmstichworte, passend zum eigenen Bundesland
+- Alarmierung, Nachalarm mit Anfahrtszeit, Funkstatus 0 bis 6 und Ausrückstärke
+- Leitstellenmeldungen, auf Wunsch mit Bild
+- Übungszeit mit 1-, 5- und 15-facher Geschwindigkeit
+- Wind, Temperatur und Wetterlage auch während der Übung ändern
 
-### POI, verdeckte Gefahren und Erkundungsbilder
-- vorbereitete, für Teilnehmende zunächst verdeckte Objekte
-- automatische Aufdeckung bei Annäherung
-- manuelle Aufdeckung durch die Übungsleitung
-- POI / Erkundungspunkte
-- dauerhaft gespeicherte Bildbibliothek
-- PNG, JPEG und WebP bis 8 MB
+### 🔎 Erkundung
+- Gefahren und Erkundungspunkte bleiben verdeckt, bis sich jemand nähert oder die Übungsleitung sie aufdeckt
+- Erkundungsradius je Element einstellbar, Bilder aus einer eigenen Bibliothek
+- verdeckte Elemente verlassen im Netzwerkbetrieb den Server nicht, sie lassen sich also auch nicht im Browser nachschlagen
 
-### Debriefing
-- chronologische Timeline des Übungsverlaufs
-- Filter nach Einsatz, Status, Meldungen und Lage
-- Rekonstruktion des Lagezustands zu einem Ereignis
-- Replay in 2D und, bei geeigneter Kartenansicht, in 3D
-- Live-Freigabe des Debriefings an Teilnehmende
-- Synchronisierung der 3D-Kamera inklusive Mittelpunkt, Zoom, Neigung und Drehung
-- PNG-, HTML- und PDF-/Druckausgabe
-- Debriefing-Archiv
+### 🎬 Debriefing
+- jede Handlung mit Übungszeit und Urheber im Zeitverlauf
+- Lage, Aufträge, Führungsorganisation und Wetter zu jedem Zeitpunkt rekonstruieren, in 2D und 3D
+- live mit den Teilnehmenden ansehen
+- Archiv sowie Ausgabe als PNG, HTML, PDF und JSON
 
-Der ausführliche Funktionsumfang ist im beiliegenden **Benutzerhandbuch** (`public/Benutzerhandbuch Digitale Planübungsplatte.pdf`, Quelle in `docs/handbuch/`) aus Anwendersicht und mit Bildschirmansichten dokumentiert.
+![Debriefing mit Zeitverlauf, rekonstruierter Lage und Ereignisdetails](docs/handbuch/bilder/debriefing.jpg)
+
+### 📱 Auf jedem Gerät
+Notebook und Beamer, Tablet und Smartphone haben jeweils eine eigene Anordnung. Teilnehmende können auf jedem Gerät mitüben; für die Übungsleitung empfiehlt sich ein Notebook oder Tablet.
+
+![Smartphone-Ansicht eines Einheitsführers: laufender Auftrag, Menü und Zeichnen](docs/handbuch/bilder/smartphone.jpg)
+
+### 🎓 Einstieg ohne Vorkenntnisse
+„Bedienung kennenlernen“ auf der Startseite führt in etwa fünf Minuten durch eine kleine erfundene Übung. In der laufenden Anwendung zeigt der Rundgang unter „Hilfe“ die wichtigsten Stellen.
 
 ---
 
-## 🧰 Voraussetzungen
+## 🚀 Installation und Start
 
-- **Node.js 20 oder neuer**
-- npm
-- ein aktueller Webbrowser
+**Voraussetzungen:** [Node.js](https://nodejs.org) 20 oder neuer auf dem Server-Rechner, ein aktueller Browser auf allen Geräten und eine Internetverbindung für alle. Karten, Kartentechnik und Gestaltung werden online geladen.
 
-Alle Geräte benötigen eine Internetverbindung: Kartendaten, Kartentechnik und Gestaltung der Oberfläche werden online geladen. Fällt während einer Übung nur der Kartenserver aus, bleiben Zeichen, Zeichnungen und Positionen erhalten.
+1. Das Archiv der [neuesten Version](../../releases/latest) herunterladen und vollständig entpacken.
+2. Das passende Startskript ausführen:
 
----
+   | System | Start |
+   |---|---|
+   | Windows | Doppelklick auf `start-windows.cmd` |
+   | macOS | `./start-macos.command` |
+   | Linux | `./start-linux.sh` |
 
-## 🚀 Installation & Start
+   Unter macOS und Linux kann einmalig `chmod +x start-macos.command` bzw. `chmod +x start-linux.sh` nötig sein.
+3. Im Browser `http://localhost:8080` öffnen.
 
-### Variante A: Fertiges Release-Archiv herunterladen (Empfohlen)
-1. Lade das aktuelle Archiv unter **[Releases](../../releases)** herunter und entpacke es in einen beliebigen Ordner.
-2. Starte die Anwendung direkt über das passende Startskript für dein Betriebssystem (siehe Schritt 2 unten).
+Alles Nötige liegt bei, `npm install` ist nicht erforderlich. Die Schnellstartanleitung `Quick-Start.html` im Archiv zeigt die Schritte mit Bildern und hilft bei der Fehlersuche.
 
-### Variante B: Repository klonen
+<details>
+<summary><b>Aus dem Repository starten</b></summary>
 
 ```bash
 git clone https://github.com/evilglazze/digitale-planuebungsplatte.git
+```
+
+```bash
 cd digitale-planuebungsplatte
 ```
 
-#### 1. Abhängigkeiten installieren (optional, wird von den Startskripten geprüft)
-
 ```bash
-npm install
+npm start
 ```
 
-#### 2. Anwendung starten
+Ein anderer Port lässt sich über die Umgebungsvariable `PORT` einstellen.
+</details>
 
-Plattformabhängig stehen Startskripte sowohl im Repository als auch im Release-Archiv zur Verfügung:
+<details>
+<summary><b>Auf eine neue Version aktualisieren</b></summary>
 
-- **Windows:** Doppelklick auf `start-windows.cmd` oder im Terminal ausführen:
-  ```cmd
-  start-windows.cmd
-  ```
-- **Linux:** *(ggf. vorher einmalig `chmod +x start-linux.sh` setzen)*
-  ```bash
-  ./start-linux.sh
-  ```
-- **macOS:** *(ggf. vorher einmalig `chmod +x start-macos.command` setzen)*
-  ```bash
-  ./start-macos.command
-  ```
-- **Alternativ direkt über npm:**
-  ```bash
-  npm start
-  ```
+1. Server beenden.
+2. Das neue Archiv in einen **neuen** Ordner entpacken.
+3. Den Inhalt des bisherigen Ordners `data/` übernehmen.
+4. Server starten und alle Browserfenster neu laden (Strg+F5).
+</details>
 
-Danach die Anwendung im Browser öffnen:
+## 🧭 So läuft eine Übung ab
 
-```text
-http://localhost:8080
-```
+1. **Übung starten:** Auf der Startseite „Netzwerkübung starten“ wählen. Übungscode und Netzwerkadresse gehen an die Teilnehmenden.
+2. **Rollen verteilen:** Die Teilnehmenden treten mit Name und Code bei, die Übungsleitung weist ihnen Führungsfunktionen zu.
+3. **Lage vorbereiten:** Über „Neuer Einsatz“ Stichwort, Ort, Kräfte, Gefahren und Wetter festlegen oder ein Szenario laden.
+4. **Alarmieren und führen:** Fahrzeuge aufstellen, erkunden, Aufträge erteilen, melden, nachalarmieren.
+5. **Auswerten:** „Einsatz beenden“ öffnet das Debriefing.
 
-#### Hinweis zum Linux-Starter
-Der Linux-Starter (`start-linux.sh`) prüft Node.js und npm, verlangt Node.js 20 oder neuer und kontrolliert, ob das benötigte Modul `ws` verfügbar ist. Fehlende oder unvollständige Abhängigkeiten werden automatisch installiert. Wenn eine `package-lock.json` vorhanden ist, wird zunächst `npm ci` verwendet und bei einem Fehlschlag auf `npm install` zurückgegriffen.
+**Ohne Netzwerk** genügt ein Rechner: Übungsleitung und Teilnehmerfenster laufen nebeneinander, zum Beispiel auf Notebook und Beamer.
 
----
-
-## 🖥️ Betriebsarten
-
-### Ein-PC-Modus
-Übungsleitung und Teilnehmeransicht laufen auf demselben Rechner. Über **Teilnehmer-Fenster** kann eine eigenständige Teilnehmeransicht für einen zweiten Bildschirm oder Beamer geöffnet werden. Ein Benutzername oder Übungscode ist hierfür nicht erforderlich.
-
-### Netzwerkmodus
-1. Auf der Startseite **Netzwerkübung starten** wählen.
-2. Den erzeugten Übungscode an die Teilnehmenden weitergeben.
-3. Zusätzlich die auf der Startseite angezeigte Netzwerkadresse weitergeben.
-4. Teilnehmende öffnen diese Adresse im Browser.
-5. Benutzername und Übungscode eingeben und **Beitreten** wählen.
-
-Die Übungsleitungsansicht zeigt Sitzungscode, Verbindungsstatus und verbundene Teilnehmende an.
-
-**Schutz der Übungsleitung:** Die Übungsleitung kann nur aus dem Browser geöffnet bzw. fortgesetzt werden, in dem die Netzwerkübung gestartet wurde (geheimer Schlüssel im Browser), oder direkt am Server-Rechner. Stammdaten, Kataloge, Szenarien, Bildbibliothek und Debriefings sind für andere Geräte im Netz gesperrt.
-
-**Neustart des Servers:** Der Server speichert die laufende Übung nach jeder Änderung. Wird er beendet, neu gestartet oder stürzt er ab, verbinden sich alle geöffneten Fenster danach von selbst wieder, und die Übung geht mit Lage, Protokoll, Rollen und offenen Aufträgen weiter. Bis 10 Minuten Unterbrechung läuft die Übungszeit weiter, danach steht sie und wird von der Übungsleitung wieder gestartet. Wurde das Fenster der Übungsleitung geschlossen, bietet die Startseite unter **Laufende Übungen** die Schaltfläche **Übung … fortsetzen** an, im selben Browser und unter derselben Adresse wie beim Erstellen. Angeboten wird die zuletzt benutzte Übung, ältere stehen eingeklappt darunter. Leere Übungen ohne Einsatz, Zeichen und Teilnehmende erscheinen nicht. 24 Stunden nach der letzten Änderung wird eine Übung gelöscht; gespeicherte Debriefings, Szenarien und Bilder bleiben.
-
----
-
-## 🧭 Typischer Übungsablauf
-
-1. Betriebsart wählen und ggf. Teilnehmende verbinden.
-2. Kartenbereich und Kartenebene vorbereiten.
-3. **Neuer Einsatz** öffnen und Einsatzdaten erfassen.
-4. Alarmierte Kräfte auswählen.
-5. Optional Gefahren, POI und Erkundungsbilder vorbereiten.
-6. Wind, Wetter und Raster einstellen.
-7. Einsatz alarmieren.
-8. Lage mit taktischen Zeichen, Zeichnungen, Meldungen, Status und Nachalarm weiterentwickeln.
-9. **Einsatz beenden** wählen und Debriefing starten.
-10. Timeline und Karten-Replay gemeinsam auswerten.
-11. Bei Bedarf PNG, HTML oder PDF erzeugen.
-12. Übung abschließen und Platte leeren.
-
----
-
-## 💾 Szenarien
-
-Vorbereitete Lagen können als Szenario gespeichert und später wieder geladen werden. Gespeichert werden unter anderem Einsatzdaten, Kartenstatus, Wetter, Wind, taktische Zeichen und Zeichnungen.
-
-Die Szenarioverwaltung unterstützt außerdem JSON-Import/-Export. Szenarien werden immer im Einsatzdialog geöffnet: „Vorschau & Alarm“ zeigt die Übersicht mit Kartenvorschau und alarmiert erst auf Knopfdruck, „Bearbeiten“ öffnet einen Bearbeitungsmodus ohne Alarmierung, in dem der vorhandene Stand überschrieben oder eine neue Variante gespeichert werden kann – ohne Auswirkung auf eine laufende Übung.
+**Wenn etwas ausfällt:** Der Server speichert die Übung nach jeder Änderung. Nach einem Neustart verbinden sich offene Fenster von selbst wieder, und es geht mit Lage, Protokoll, Rollen und Aufträgen weiter. Eine Übung wird 24 Stunden nach der letzten Änderung gelöscht; Debriefings, Szenarien und Bilder bleiben.
 
 ---
 
 ## 📚 Dokumentation
 
-Im Projekt und im Release-Archiv befinden sich zusätzliche Dokumentationen:
+| Dokument | Inhalt |
+|---|---|
+| [Benutzerhandbuch](<public/Benutzerhandbuch Digitale Planübungsplatte.pdf>) | Alle Funktionen mit Bildern, auch aus der Anwendung aufrufbar |
+| `Quick-Start.html` | Installation, Start, Beitritt und Fehlersuche |
+| Hilfen in `public/` | Kurzhilfen für Übungsleitung, Teilnehmende und Startseite |
+| [Funktionsbeschreibung](docs/funktionsbeschreibung.md) | Fachliches Konzept, Rollen und Übungsablauf |
+| Technische Dokumentation in `Support/` | Architektur, Datenformate, Schnittstellen |
+| [Ordnerstruktur](docs/ordnerstruktur.md) | Aufbau des Projekts |
+| [To-do-Liste](docs/todo.md) | Was erledigt ist und was ansteht |
 
-- Benutzerhandbuch der Digitalen Planübungsplatte
-- Technische Dokumentation der Digitalen Planübungsplatte
-- Hilfe zur Modusauswahl
-- Hilfe für Übungsleitung
-- Hilfe für Teilnehmende
+## 🔐 Sicherheit und Datenschutz
 
-Die Hilfe und das Benutzerhandbuch sind zusätzlich direkt aus der Anwendung erreichbar.
-
----
-
-## 📂 Projektstruktur
-
-```text
-digitale-planuebungsplatte/
-├── public/                 # Browser-Anwendung, Hilfen und Handbuch
-│   ├── index.html
-│   ├── start.html
-│   ├── map_rendering.js
-│   ├── dialogs.js
-│   ├── poi_features.js
-│   └── debriefing.js
-├── server/                 # Node.js-Server
-├── data/                   # Szenarien, Fahrzeugtypen, Bilder, Debriefings und Sitzungsdaten
-├── Quick-Start.html        # Schnellstartanleitung
-├── start-windows.cmd
-├── start-linux.sh
-├── start-macos.command
-├── package.json
-├── package-lock.json
-├── LICENSE
-└── README.md
-```
+- Die Anwendung ist für das **eigene, vertrauenswürdige Netz** gedacht. Eine Anmeldung mit Benutzerkonten gibt es nicht.
+- Die Übungsleitung lässt sich nur in dem Browser öffnen, in dem die Übung gestartet wurde, oder direkt am Server-Rechner. Szenarien, Bilder, Debriefings und Stammdaten sind für andere Geräte gesperrt.
+- **Hinter einem Reverse-Proxy auf demselben Rechner** erscheinen alle Zugriffe als lokale Zugriffe und erhielten damit die Rechte der Übungsleitung. In diesem Fall den Server unbedingt mit der Umgebungsvariable `PLAN_LOKAL_VERTRAUEN=0` starten.
+- Übungsdaten bleiben auf dem eigenen Server im Ordner `data/`. Kartenausschnitte und Ortssuchen gehen an die jeweiligen Onlinedienste.
+- Vor dem Veröffentlichen eines Forks prüfen, ob `data/` eigene Szenarien, Bilder oder Debriefings enthält.
 
 ---
 
-## 🔐 Vor einer öffentlichen Bereitstellung
+## 🤖 Wie dieses Projekt entsteht
 
-Wenn ein Fork oder eine angepasste Installation veröffentlicht wird, sollte geprüft werden, ob `data/` lokale Übungsszenarien, Debriefings oder Bilder enthält, die nicht für eine Veröffentlichung bestimmt sind.
+Die Planübungsplatte ist ein **Vibecoding-Projekt**: viel Feuerwehrpraxis, viele Anforderungen, und den Code schreibt die KI.
 
-Für Änderungen an Rechten, Rollen oder Uploads steht mit `npm run test:rechte` eine automatische Rechte- und Upload-Prüfung bereit (startet den Server in einer temporären Kopie; `data/` bleibt unberührt). `npm run test:sync` prüft auf dieselbe Weise Neuladen, Wiederverbindung, Einsatzprotokoll, Timer und das Debriefing-Archiv. `npm run test:karte` prüft Platzieren und Verschieben von Zeichen in echten Browserfenstern und benötigt dafür ein separat installiertes Playwright sowie Internetzugang.
+**Der Mensch** bringt fast 20 Jahre aktiven Feuerwehrdienst mit, davon über zehn als Führungskraft. Er gibt Ziele und Anforderungen vor, trifft die fachlichen Entscheidungen und testet auf echten Geräten. Die fachlichen Inhalte haben außerdem mehrere Führungskräfte der Freiwilligen Feuerwehr unabhängig voneinander geprüft.
 
-`node_modules/` sollte nicht in das Repository aufgenommen werden; die Node-Abhängigkeiten werden über `package.json` beziehungsweise `package-lock.json` installiert.
+**Die KI** setzt um:
 
----
+| | Beitrag |
+|---|---|
+| **Claude** von Anthropic, mit [Claude Code](https://claude.com/claude-code) | Entwicklung seit Version 0.5: Fehleranalyse, Planung, Programmierung, automatische Tests, Handbuch und Hilfen, Demo-Website |
+| **Microsoft 365 Copilot** (GPT-5) | Erste Fassung bis Version 0.4, auf der alles Weitere aufbaut |
 
-## 🤝 Mitwirken
+Weil auch eine KI Fehler macht, prüfen automatische Tests Rechte, Synchronisation und Bedienung in echten Browserfenstern. Was Claude bei der Arbeit am Code beachten muss, steht offen in [`CLAUDE.md`](CLAUDE.md).
 
-Fehlerberichte, Verbesserungsvorschläge und Pull Requests sind herzlich willkommen.
+## 🛠️ Mitwirken
 
-Für Änderungen empfiehlt sich:
+Fehlerberichte, Ideen und Pull Requests sind willkommen, gern auch aus der Ausbildungspraxis ohne eine Zeile Code.
 
-1. Repository forken.
-2. Einen eigenen Branch für die Änderung anlegen (`git checkout -b feature/meine-verbesserung`).
-3. Änderung lokal testen, nach Möglichkeit sowohl in der Übungsleiter- als auch in der Teilnehmeransicht.
-4. Pull Request mit einer kurzen Beschreibung des Problems und der vorgenommenen Änderung erstellen.
+**Fehler oder Wunsch melden:** bitte über [GitHub Issues](../../issues) mit Gerät, Browser, Rolle, den Schritten bis zum Fehler und möglichst einem Bildschirmfoto.
 
-Bei Änderungen an Synchronisierung, taktischen Zeichen oder Debriefing sollte insbesondere das Verhalten im Ein-PC- und Netzwerkmodus geprüft werden.
+**Code beitragen:** Repository forken, eigenen Branch anlegen, Änderung in den Ansichten von Übungsleitung und Teilnehmenden testen, Pull Request mit kurzer Beschreibung stellen. Der Aufbau ist bewusst schlicht: Node.js mit `ws`, im Browser reines JavaScript mit Leaflet und MapLibre, kein Build-Schritt.
 
----
+| Prüfung | Befehl |
+|---|---|
+| Syntax des Servers | `npm run check` |
+| Rechte, Rollen und Uploads | `npm run test:rechte` |
+| Synchronisation, Neuladen, Neustart, Debriefing-Archiv | `npm run test:sync` |
+| Karte und Oberfläche im echten Browser | `npm run test:karte` |
 
-## 🐛 Fehler und Feature-Wünsche
+Die Tests laufen in einer temporären Kopie und lassen `data/` unberührt. `test:karte` braucht zusätzlich ein separat installiertes Playwright und Internetzugang.
 
-Bitte **GitHub Issues** verwenden und nach Möglichkeit angeben:
+## ⚖️ Lizenz und Quellen
 
-- Betriebssystem
-- Browser
-- Ein-PC- oder Netzwerkmodus
-- reproduzierbare Schritte
-- erwartetes Verhalten
-- tatsächliches Verhalten
-- relevante Screenshots oder Fehlermeldungen
-- ggf. Server-Log und dazugehörige Debriefing.json
+[CC BY-NC-SA 4.0](LICENSE): Nutzen, Weitergeben und Anpassen ist kostenlos erlaubt, zum Beispiel für Feuerwehren, Hilfsorganisationen und Ausbildungseinrichtungen. Das ursprüngliche Projekt ist zu nennen, Bearbeitungen stehen unter derselben Lizenz. Kommerzielle Nutzung, etwa Verkauf oder kostenpflichtiges Hosting, ist nicht erlaubt.
 
----
+Kartendaten: © GeoBasis-DE / BKG, CC BY 4.0. Ersatzkarte: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap-Mitwirkende.
 
-## ⚖️ Lizenz
-
-Dieses Projekt steht unter der **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** Lizenz.
-
-- ✅ **Erlaubt:** Kostenlose Nutzung, Vervielfältigung, Anpassung und Weiterentwicklung (z. B. für Feuerwehren, Hilfsorganisationen und Ausbildungseinrichtungen).
-- ❌ **Nicht erlaubt:** Jegliche kommerzielle Nutzung, insbesondere der Verkauf der Software oder kostenpflichtige Hosting-Angebote.
-- ℹ️ **Bedingung:** Namensnennung des ursprünglichen Projekts und Weitergabe von Bearbeitungen unter derselben Lizenz.
-
-Weitere Details findest du in der Datei [LICENSE](LICENSE).
-
----
-
-## 🚒 Hintergrund
-
-Die Digitale Planübungsplatte ist als Werkzeug für die Feuerwehr-Führungsausbildung gedacht. Ziel ist es, Lageentwicklung, taktische Entscheidungen und anschließende Auswertung in einer gemeinsamen browserbasierten Arbeitsumgebung abzubilden.
+Platzbedarf der Drehleiter: Richtwerte der HAUS-Regel, Ausgabe 9 vom 15.03.2022 (Jan Ole Unger, Nils Beneke, DREHLEITER.info). Maßgeblich bleibt die Bedienungsanleitung des Fahrzeugs.

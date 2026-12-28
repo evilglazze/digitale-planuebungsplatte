@@ -1,6 +1,6 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
 ## Fahrplan (Vorschlag vom 24.12.2026, ab „Test mit mehreren Geräten“ noch nicht freigegeben)
 
@@ -11,8 +11,8 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 | Release 0.14 | Rückgängig für Zeichen, Zeichnungen nachträglich bearbeiten, Schläuche mit Kupplungen, Erkundungsradius je Element, einzelne Kachel nachladen | Umgesetzt und getestet, als `v0.14` vorbereitet |
 | Release 0.15 | Laufende Übungen überstehen einen Server-Neustart, verdeckte Zeichen serverseitig ausfiltern, fehlerhafte Daten beenden den Server nicht mehr | Umgesetzt und getestet, als `v0.15` vorbereitet |
 | Release 0.16 | Ebenen, ausweichende Beschriftungen, eigene Ansicht für Smartphone und Tablet quer, Rundgang und Einweisung zum Mitmachen | Umgesetzt, als `v0.16` vorbereitet; Einweisung auf echten Geräten noch offen |
-| Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte | umgesetzt, Test auf den Geräten steht aus |
-| Unbesetzte Funktionen | Übungsleitung vertritt unbesetzte Führungsfunktionen: Status, Aufträge, Rückmeldungen, Wechsel und Ausfall (`docs/plan-unbesetzte-funktionen.md`) | Umgesetzt für 0.17, Gerätetest offen |
+| Release 0.17 | Neue große Ansicht am Notebook, geführte Einweisung mit Markern und Textvorschlägen, konfigurierbare Alarmstichworte, Vertretung unbesetzter Funktionen, Wind und Wetter während der Übung, Debriefing auf Tablet und Smartphone | Umgesetzt und getestet, als `v0.17` vorbereitet |
+| Unbesetzte Funktionen | Übungsleitung vertritt unbesetzte Führungsfunktionen: Status, Aufträge, Rückmeldungen, Wechsel und Ausfall (`docs/plan-unbesetzte-funktionen.md`) | Umgesetzt und getestet, in 0.17 enthalten |
 | Test mit mehreren Geräten | Übungsleitung und mindestens drei Teilnehmende gleichzeitig | Bisher nur mit zwei Geräten geprüft |
 | 1.0 | Befunde aus dem Gerätetest | Erste Version für den regelmäßigen Einsatz |
 | Danach | `index.html` schrittweise aufteilen; TypeScript, MapLibre allein und 3D-Fahrzeuge nur bei Bedarf | Kein unmittelbarer Nutzen für die Ausbildung |
@@ -120,6 +120,10 @@ Stand: 27.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Oberfläche am Notebook und Monitor an Tablet und Smartphone angeglichen, Präsentation ohne verdeckte Zeichen, Nachalarm-Countdown auf allen Geräten (Plan: `docs/plan-desktop.md`; K-136 bis K-139)
 - [x] Alarmstichworte konfigurierbar: Kategorien, Stufen und Schnellwahl (Plan: `docs/plan-alarmstichworte.md`; U-14, U-15, K-140 bis K-143); die Stufe schlägt das Alarmstichwort vor
 - [x] Kräfte in der Lage: ein Feld statt zwei (Fahrzeuge mit Status und laufendem Nachalarm), ab dem ersten Alarm gefüllt (K-144)
+- [x] Übungsleitung vertritt unbesetzte Führungsfunktionen (Plan: `docs/plan-unbesetzte-funktionen.md`; K-145); abgelehnte Aufträge blockieren nicht mehr, Restzeit des Nachalarms sehen alle (K-146, K-147, P-28)
+- [x] Windstärke und Temperatur während der Übung ändern, Änderungen mit vorherigen Bedingungen im Debriefing (K-148, K-149)
+- [x] Debriefing auf Tablet und Smartphone vollständig bedienbar (K-150)
+- [x] `readme.md` neu gefasst, Stand als Release 0.17 vorbereitet (`v0.17`)
 - [ ] Alarmstichworte auf Notebook und iPad testen, vor allem Sortieren per Finger
 - [ ] Neue große Ansicht auf Notebook, Beamer und iPad im Übungsbetrieb testen
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone
