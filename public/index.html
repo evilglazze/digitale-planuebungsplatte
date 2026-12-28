@@ -1539,6 +1539,18 @@
                     <div id="weather-dropdown" class="trainer-only hidden absolute right-0 mt-1.5 w-60 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 space-y-1">
                         <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800">Wetterlage wählen</div>
                         <div id="weather-options-list" class="space-y-0.5"></div>
+                        <div class="environment-step flex items-center gap-1.5 px-2 text-[11px] text-slate-300">
+                            <span class="flex-1">Windstärke</span>
+                            <button id="btn-wind-weaker" type="button" aria-label="Wind schwächer" title="Wind schwächer" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-white transition">−</button>
+                            <span id="wind-speed-value" class="w-14 text-center font-mono font-bold text-white"></span>
+                            <button id="btn-wind-stronger" type="button" aria-label="Wind stärker" title="Wind stärker" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-white transition">+</button>
+                        </div>
+                        <div class="environment-step flex items-center gap-1.5 px-2 text-[11px] text-slate-300">
+                            <span class="flex-1">Temperatur</span>
+                            <button id="btn-temperature-down" type="button" aria-label="Temperatur niedriger" title="Temperatur niedriger" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-white transition">−</button>
+                            <span id="temperature-value" class="w-14 text-center font-mono font-bold text-white"></span>
+                            <button id="btn-temperature-up" type="button" aria-label="Temperatur höher" title="Temperatur höher" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-white transition">+</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -9865,6 +9877,18 @@
             const label = document.getElementById('wind-dir-label');
             if (arrow) arrow.style.transform = `rotate(${state.windAngle}deg)`;
             if (label) label.textContent = `${dirs[idx]} (${state.windAngle}°) · ${state.windSpeed} km/h`;
+            document.getElementById('wind-speed-value').textContent = `${state.windSpeed} km/h`;
+        }
+        // Windstärke in Schritten von 5 km/h, Temperatur von 2 °C; Grenzen wie im Einsatzdialog.
+        function stepEnvironment(field, direction) {
+            if (state.isStudentWindow || IS_OBSERVER_WINDOW) return;
+            const [step, min, max] = field === 'windSpeed' ? [5, 0, 200] : [2, -40, 60];
+            const next = (direction > 0 ? Math.floor(state[field] / step) : Math.ceil(state[field] / step)) * step + direction * step;
+            const value = Math.max(min, Math.min(max, next));
+            if (value === state[field]) return;
+            state[field] = value;
+            if (field === 'windSpeed') { updateWindUI(); broadcastLiveSync('WIND_UPDATED', { windAngle: state.windAngle, windSpeed: state.windSpeed }); }
+            else { updateWeatherUI(); broadcastLiveSync('WEATHER_UPDATED', { weatherId: state.weatherId, temperature: state.temperature }); }
         }
 
         function defaultTemperatureForWeather(weatherId) {
@@ -9933,6 +9957,7 @@
             if (widgetEl) {
                 widgetEl.title = `Wetterlage: ${opt.label} – ${opt.desc}`;
             }
+            document.getElementById('temperature-value').textContent = `${state.temperature} °C`;
             renderWeatherDropdownOptions();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
@@ -10445,6 +10470,10 @@
                 state.windAngle = (state.windAngle + 45) % 360;
                 updateWindUI();
                 broadcastLiveSync('WIND_UPDATED', { windAngle: state.windAngle, windSpeed: state.windSpeed });
+            });
+
+            [['btn-wind-weaker', 'windSpeed', -1], ['btn-wind-stronger', 'windSpeed', 1], ['btn-temperature-down', 'temperature', -1], ['btn-temperature-up', 'temperature', 1]].forEach(([id, field, direction]) => {
+                document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); stepEnvironment(field, direction); });
             });
 
             document.getElementById('weather-widget').addEventListener('click', (e) => {

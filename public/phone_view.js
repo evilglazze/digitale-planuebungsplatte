@@ -70,6 +70,13 @@
         .phone-row b { display: block; font-size: .95rem; line-height: 1.25rem; }
         .phone-row small { display: block; font-size: .8rem; line-height: 1.05rem; color: #A3B3C8; }
         .phone-row svg { flex: none; }
+        .phone-step { display: flex; align-items: center; gap: .5rem; min-height: 3.4rem; padding: .3rem .5rem; border-top: 1px solid #1E293B; color: #F1F5F9; }
+        .phone-step svg { flex: none; margin-right: .4rem; }
+        .phone-step > span { flex: 1; min-width: 0; }
+        .phone-step b { display: block; font-size: .95rem; line-height: 1.25rem; }
+        .phone-step small { display: block; font-size: .8rem; line-height: 1.05rem; color: #A3B3C8; }
+        .phone-step button { flex: none; width: 2.75rem; height: 2.75rem; border: 1px solid #334155; border-radius: .6rem; background: #1E293B; font-size: 1.3rem !important; font-weight: 700; touch-action: manipulation; }
+        .phone-step button:active { background: #334155; }
         .phone-fact { padding: .5rem; border-top: 1px solid #1E293B; }
         .phone-fact small { display: block; font-size: .78rem; color: #A3B3C8; }
         .phone-fact span { display: block; font-size: .95rem; line-height: 1.35rem; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -326,7 +333,7 @@
             mission: { icon: 'siren', title: 'Neuer Einsatz', note: roomy() ? 'Einsatz vorbereiten und alarmieren' : 'Vorbereiten geht am Notebook oder Tablet besser', run: press('btn-new-mission'), color: '#F87171' },
             ...(draw ? { draw } : {}), locate, search, lock,
             view: { icon: 'eye', title: state.fogStudentView ? 'Alles anzeigen' : 'Sicht der Teilnehmenden', note: `Jetzt: ${text('fog-label')}`, run: press('btn-fog-mode') },
-            weather: { icon: 'cloud-sun', title: 'Wind und Wetter', note: `${text('wind-dir-label')}, ${text('weather-label')}`, run: submenu('Wind und Wetter', weatherItems) },
+            weather: { icon: 'cloud-sun', title: 'Wind und Wetter', note: `${text('wind-dir-label')}, ${text('weather-label')}`, run: openWeather },
             time: { icon: 'timer', title: 'Einsatzzeit', note: `Tempo ${text('btn-timer-speed')}`, run: submenu('Einsatzzeit', () => [
                 { icon: 'gauge', title: 'Tempo wechseln', note: `Jetzt ${text('btn-timer-speed')}`, run: press('btn-timer-speed'), stay: true },
                 { icon: 'rotate-ccw', title: 'Zeit zurücksetzen', note: text('scenario-timer'), run: press('btn-timer-reset') }]) },
@@ -356,8 +363,18 @@
             mission: { icon: 'siren', title: 'Einsatz', note: '', run: openMission }
         };
     }
+    // Windstärke und Temperatur mit − und +, der Rest als Zeilen. Die Knöpfe lösen die im Wettermenü aus.
+    const openWeather = () => openSheet('Wind und Wetter', () => {
+        const content = rows(weatherItems());
+        const step = (name, value, symbol, less, more) => {
+            const knob = (id, sign) => { content.items.push({ run: press(id), stay: true }); return `<button type="button" data-row="${content.items.length - 1}" aria-label="${escapeHtml(byId(id).title)}">${sign}</button>`; };
+            return `<div class="phone-step">${icon(symbol, 24)}<span><b>${name}</b><small>${escapeHtml(text(value))}</small></span>${knob(less, '−')}${knob(more, '+')}</div>`;
+        };
+        content.html = step('Windstärke', 'wind-speed-value', 'wind', 'btn-wind-weaker', 'btn-wind-stronger') + step('Temperatur', 'temperature-value', 'thermometer', 'btn-temperature-down', 'btn-temperature-up') + content.html;
+        return content;
+    });
     function weatherItems() {
-        return [{ icon: 'wind', title: 'Wind drehen', note: `Jetzt ${text('wind-dir-label')}`, run: press('wind-widget'), stay: true },
+        return [{ icon: 'compass', title: 'Wind drehen', note: `Jetzt ${text('wind-dir-label')}`, run: press('wind-widget'), stay: true },
             ...WEATHER_OPTIONS.map((option, index) => ({ icon: option.icon, title: option.label, note: option.id === state.weatherId ? 'Aktuelle Wetterlage' : option.desc, color: option.id === state.weatherId ? '#FCD34D' : '', stay: true, run: () => byId('weather-options-list').children[index].click() }))];
     }
     // Verbindung und Teilnehmende; Antippen öffnet die Rollenzuweisung
@@ -438,7 +455,7 @@
     function missionSheet() {
         // Die Übungsleitung stellt der Meldung Stichwort, Ort und Zeit voran; die stehen hier schon.
         const notes = byId('scenario-notes-textarea').value.trim(), marker = 'Einsatzmeldung / Lage:';
-        const dispatch = canonicalDispatch(state.dispatch), content = role() === 'observer' ? { html: '' } : rows([actions().locate]);
+        const dispatch = canonicalDispatch(state.dispatch), content = role() === 'observer' ? { html: '' } : rows([role() === 'trainer' && { ...actions().weather, title: 'Wind und Wetter ändern', note: 'Richtung, Stärke, Temperatur und Wetterlage' }, actions().locate].filter(Boolean));
         content.html = facts([['Stichwort', missionActive() ? text('hud-keyword-badge') : 'Kein laufender Einsatz'], ['Adresse', dispatch.address], ['Alarmzeit', dispatch.datetime ? formatGermanDateTime(dispatch.datetime) : ''], ['Einsatzmeldung', notes.startsWith('ALARMIERUNG (') && !notes.includes(marker) ? '' : notes.split(marker).pop().trim()], ...weather()]) + content.html;
         return content;
     }
