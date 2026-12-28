@@ -24,11 +24,21 @@ function zeigeHilfe() {
   el('aufgaben').replaceChildren(...titel.map((t, i) => { const li = Object.assign(document.createElement('li'), { textContent: t, className: i < nr ? 'fertig' : '' }); if (i === nr) li.setAttribute('aria-current', 'step'); return li; }));
 }
 
+// Unsichtbare Fenster bleiben für Tastatur und Vorlesen gesperrt.
+function zeige(geraet, da) {
+  const rahmen = geraet.querySelector('iframe'), neu = da && !geraet.classList.contains('da');
+  geraet.classList.toggle('da', da);
+  rahmen.tabIndex = da ? 0 : -1; rahmen.setAttribute('aria-hidden', String(!da));
+  if (!neu || offen) return;
+  // Safari auf dem iPhone zeichnet den Inhalt sonst mitunter erst nach dem Drehen des Geräts.
+  rahmen.style.height = 'calc(100% - 1px)';
+  setTimeout(() => { rahmen.style.height = ''; }, 150);
+}
 function passe() {
   const b = el('flaeche').clientWidth, h = el('flaeche').clientHeight, rand = schmal.matches ? 0 : 24;
   const lege = (name, x, breite, hoehe, da) => {
     const g = el(`g-${name}`), [mb, mh] = wer === 'beide' ? NEBENEINANDER : MASSE[name];
-    g.classList.toggle('da', da);
+    zeige(g, da);
     // Verdeckte Fenster laufen in voller Größe weiter, damit beide verbunden bleiben.
     const f = schmal.matches ? 1 : Math.min(1, breite / (mb + rand), hoehe / (mh + rand));
     const [gb, gh] = schmal.matches ? [b, h] : [mb + rand, mh + rand];
@@ -50,8 +60,7 @@ function starte() {
   const kanal = `demo${Date.now()}`;
   offen = 2; el('stand').hidden = false; hilfeAn = true;
   delete stand.leitung; delete stand.teilnehmer; el('mehr').hidden = true;
-  document.querySelectorAll('.geraet').forEach(g => g.classList.remove('da'));
-  passe(); document.querySelectorAll('.geraet').forEach(g => g.classList.remove('da'));
+  passe(); document.querySelectorAll('.geraet').forEach(g => zeige(g, false));
   // Erst die Übungsleitung mit der Lage, danach tritt der Einsatzleiter bei.
   el('r-leitung').src = `demo/app/index.html?rolle=${rolle}&kanal=${kanal}`;
   el('r-teilnehmer').dataset.ziel = `demo/app/index.html?role=student&rolle=${rolle}&username=${encodeURIComponent(NAMEN[rolle])}&kanal=${kanal}`;
