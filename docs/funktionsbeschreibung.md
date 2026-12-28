@@ -151,6 +151,6 @@ Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezie
 ## 9. Übungsende & Debriefing (Nachbesprechung)
 
 Beim Beenden eines Einsatzes entscheidet die Übungsleitung zwischen **Platte leeren** oder **Debriefing starten**:
-- **Chronologische Timeline & 2D/3D-Replay:** Alle relevanten Ereignisse (Alarmierung, Aufträge, Meldungen, Statuswechsel, Rollenwechsel, Aufdeckungen, Bewegungen, Zeichnungen) werden mit Übungszeit aufgezeichnet. Jeder Eintrag rekonstruiert den damaligen Lage- und Kommunikationszustand und lässt sich per Zeitleiste oder Wiedergabe-Funktion in **2D und 3D** abspielen.
+- **Chronologische Timeline & 2D/3D-Replay:** Alle relevanten Ereignisse (Alarmierung, Aufträge, Meldungen, Statuswechsel, Rollenwechsel, Aufdeckungen, Bewegungen, Zeichnungen, Wind und Wetter) werden mit Übungszeit aufgezeichnet. Jeder Eintrag rekonstruiert den damaligen Lage- und Kommunikationszustand und lässt sich per Zeitleiste oder Wiedergabe-Funktion in **2D und 3D** abspielen.
 - **Mehrkriterien-Filter:** Filterung nach Ereignisart (*Führung, Aufträge, Meldungen, Status, Lage, Alarmierung*), Organisationsbezug (*Einsatzleitung, Einheit, Fahrzeug*) und *Nur Kommunikation*.
 - **Live-Übertragung & Exporte:** Die Übungsleitung kann die Debriefing-Ansicht inklusive Kameraposition live auf alle Teilnehmergeräte übertragen. Alle Erkundungs- und Leitstellenbilder werden eingebettet, und das Debriefing kann im Archiv gespeichert sowie als **PNG**, **JSON**, eigenständige **HTML-Datei** oder **PDF / Druckansicht** exportiert werden.

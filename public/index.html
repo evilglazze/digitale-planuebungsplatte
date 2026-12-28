@@ -6704,7 +6704,7 @@
             const d=state.missionDraft;
             Object.assign(d,window.planAlarmKeywords.readMission());d.datetime=document.getElementById('nm-datetime')?.value||d.datetime;d.address=document.getElementById('nm-address')?.value.trim()||'';d.notes=document.getElementById('nm-notes')?.value||'';readNewMissionEnvironmentControls();normalizeMissionDraft(d);
         }
-        function nmWeatherLabel(id){return({sunny:'Trocken',cloudy:'Bewölkt',rain:'Regen',storm:'Starkregen / Böen',fog:'Dichter Nebel',snow:'Schnee / Glätte',heat:'Hitze / Trocken'})[id]||id||'Keine Angabe';}
+        function nmWeatherLabel(id){return({sunny:'Trocken',cloudy:'Bewölkt',rain:'Regen',heavy_rain:'Starkregen / Böen',storm:'Starkregen / Böen',fog:'Dichter Nebel',snow:'Schnee / Glätte',heat:'Hitze / Trocken'})[id]||id||'Keine Angabe';}
         function nmWindLabel(angle){const n=((Number(angle)||0)%360+360)%360,dirs=['N','NO','O','SO','S','SW','W','NW'];return `${dirs[Math.round(n/45)%8]} (${n}°)`;}
         function formatMissionDateTime(value){if(!value)return'Keine Angabe';const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);return m?`${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}`:value;}
         function nmReviewSelectedNames(){const grid=document.getElementById('nm-units-grid'),result=[];grid?.querySelectorAll('input[type="checkbox"]:checked').forEach(input=>{const box=input.closest('label,button,[class*="border"]')||input.parentElement,text=([...(box?.querySelectorAll('b,small')||[])].map(e=>e.textContent.trim()).filter(Boolean).join(' · ')||box?.innerText||'').replace(/\s+/g,' ').trim();if(text&&!result.includes(text))result.push(text)});if(!result.length){(state.missionDraft.unitIds||[]).forEach(id=>result.push(`Einheit: ${id}`));(state.missionDraft.vehicleIds||[]).forEach(id=>result.push(`Fahrzeug: ${id}`));}return result;}
@@ -9892,7 +9892,7 @@
         }
 
         function defaultTemperatureForWeather(weatherId) {
-            return ({ sunny:18, cloudy:14, rain:11, storm:9, fog:6, snow:-2, heat:32 })[weatherId] ?? 18;
+            return ({ sunny:18, cloudy:14, rain:11, heavy_rain:9, storm:9, fog:6, snow:-2, heat:32 })[weatherId] ?? 18;
         }
         const WEATHER_OPTIONS = [
             { id: 'sunny', label: 'Trocken', desc: 'Gute Sicht, trockene Fahrbahn', icon: 'sun', colorClass: 'text-amber-300' },
