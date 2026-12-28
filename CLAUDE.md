@@ -79,7 +79,7 @@ Browserbasierte Planübungsplatte für die Führungsausbildung der Feuerwehr (No
    - Teilnehmer-Ansicht (`?role=student` / `body.student-window-mode`)
    - Passiver Observer-Modus (`?role=observer` / `body.observer-mode` / zugewiesene Observer-Rolle – strikt schreibgeschützt)
    - Präsentationsmodus (`body.presentation-mode`, nie verdeckte Zeichen zeigen: `coveredHidden()`) sowie Responsive-Layout (`< 1024px`)
-4. **2D- und 3D-Konsistenz:** Zeichenwerkzeuge sind nur in 2D aktiv; 3D projiziert vorhandene Tokens und Zeichnungen georeferenziert über MapLibre GL + SVG-Overlay.
+4. **2D- und 3D-Konsistenz:** Zeichnen und Messen gehen in 2D und 3D, die Griffe zum Nachbearbeiten (`drawing_edit.js`) nur in 2D. Beide Karten teilen sich `attachDrawSurface()`; Zeichenwerkzeuge rechnen mit `viewToGeo()`/`geoToView()` (in 3D der Punkt am Boden), die 2D-Zeichenfläche mit `geoToScreen()`. 3D zeigt Zeichnungen aus `drawingsFor3d()` (samt der entstehenden) über MapLibre GL + SVG-Overlay (K-156).
 5. **Sicherheit & Validierung:** SVG-Uploads (max. 256 KiB) und Bild-Uploads (max. 8 MB) unterliegen strikten lokalen und serverseitigen Prüfungen – keine Lockerungen vornehmen.
 
 ## Arbeitsweise für Änderungen

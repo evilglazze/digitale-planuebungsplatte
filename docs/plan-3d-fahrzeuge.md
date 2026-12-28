@@ -18,8 +18,10 @@ Stand: 28.12.2026. Status: Etappe 1 vom Betreiber getestet und für gut befunden
 - **Ausgefahrener Leiterpark:** aufgerichtet, Korb 14 m hoch bei 12 m Nennausladung. Die 23 m Nennrettungshöhe der DLK 23/12 wirkten auf der Karte zu lang; die Höhe ist reine Darstellung. Das weicht von „Nicht enthalten“ unten ab, weil ein waagerechter Leiterpark in 3D durch Häuser ragen würde.
 - **Alle Zoomstufen:** Unterhalb von `OUTLINE_ZOOM` behalten die Körper ihre Bildschirmgröße (`enlarge`), stehen dann vor den Gebäuden, und der Leiterpark bleibt eingefahren, weil er vergrößert eine falsche Reichweite zeigen würde. Ohne „Körper“ und in 2D bleibt alles beim Alten.
 - **Schalter:** Knopf „Körper“ neben „Draufsicht“, gilt nur im eigenen Fenster.
-- **Offen:** Debriefing-Wiedergabe und Bildexport zeigen weiter den Umriss. Bisher nur ohne Grafikkarte gemessen (Zeit je Bild mit und ohne Körper: 4 Fahrzeuge 26 und 12 ms, 30 Fahrzeuge 41 und 33 ms, 100 Fahrzeuge 61 und 51 ms).
-- **Prüfung:** K-153 in `npm run test:karte`.
+- **Zeichnen und Messen:** Alle Werkzeuge der Leiste gehen auch in 3D (`attachDrawSurface()` in `index.html`). Punkte liegen am Boden unter dem Zeiger, auch wenn dort ein Dach zu sehen ist. Leitungen entstehen schon beim Ziehen als Rohr und rasten am sichtbaren Körper oder Schild ein (`hoseDockDistance3d()`). Beim Zeichnen steht die Karte, rechte Maustaste und Mausrad bewegen sie weiter; beim Messen lässt sie sich verschieben.
+- **Offen:** Griffe zum nachträglichen Bearbeiten von Zeichnungen in 3D (Etappe 2, bis dahin nur in 2D).
+- **Leistung:** auf dem PC, dem iPhone 17 Pro und einem Notebook mit Intel UHD 620 flüssig (dort höchstens 80 % Auslastung bei 20 Vollbränden). Das iPad ist noch zu testen.
+- **Prüfung:** K-153 bis K-156 in `npm run test:karte`.
 
 Die folgenden Abschnitte sind der ursprüngliche Plan vom 24.12.2026.
 

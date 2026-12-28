@@ -303,7 +303,7 @@
         list.log = { icon: 'clipboard-list', title: 'Lage & Protokoll', short: 'Lage', note: 'Einsatzdaten, Meldungen und Fahrzeuge', run: view('dispatch') };
         list.log.news = logNews();
         list.symbols = { icon: 'shield', title: 'Zeichen aufstellen', short: 'Zeichen', note: 'Trupps, Führung, Wasser und Gefahren', run: view('symbols') };
-        list.draw = { icon: 'pencil', title: 'Zeichnen und messen', note: 'Schläuche, Pfeile, Bereiche, Notizen', off: state.view3dActive ? 'Zeichnen und Messen gehen nur in der 2D-Ansicht.' : '', run: () => tablet.matches && body.classList.contains('phone-draw') ? stopDrawing() : startDrawing() };
+        list.draw = { icon: 'pencil', title: 'Zeichnen und messen', note: 'Schläuche, Pfeile, Bereiche, Notizen', off: '', run: () => tablet.matches && body.classList.contains('phone-draw') ? stopDrawing() : startDrawing() };
         if (desk()) delete list.draw; // die Werkzeugleiste ist immer da
         list.locate = { icon: 'crosshair', title: 'Zur Einsatzstelle', note: 'Karte wieder auf den Einsatz richten', off: missionActive() ? '' : 'Kein laufender Einsatz.', run: () => locateActiveMissionFromHud() };
         list.lock = { icon: state.mapLocked ? 'lock-open' : 'lock', short: state.mapLocked ? 'Lösen' : 'Fixieren', title: state.mapLocked ? 'Karte lösen' : 'Karte fixieren', note: state.mapLocked ? 'Karte lässt sich wieder verschieben' : 'Karte verrutscht beim Aufstellen nicht', run: () => toggleMapLock() };

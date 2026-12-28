@@ -268,7 +268,7 @@ index.html  ──────────────── Hauptanwendung, Fah
 #home-station-overlay  (z-index: 18)   → Fest verankertes Gerätehaus-Symbol
 #drawing-canvas        (z-index: 810)  → 2D-Zeichenfläche, in derselben Leaflet-Ebene wie #tokens-layer
 #tokens-layer          (z-index: 820)  → Container der DOM-basierten taktischen Zeichen</pre>
-  <p>Sobald ein Zeichenwerkzeug aktiv ist (<code>body.drawing-mode-active</code>), erhält <code>#drawing-canvas</code> <code>pointer-events: auto</code>, während <code>.tactical-token</code> auf <code>pointer-events: none</code> geschaltet wird, um Konflikte zwischen Dragging und Zeichnen zu vermeiden.</p>
+  <p>Sobald ein Zeichenwerkzeug aktiv ist (<code>body.drawing-mode-active</code>), erhält <code>#drawing-canvas</code> <code>pointer-events: auto</code>, während <code>.tactical-token</code> auf <code>pointer-events: none</code> geschaltet wird, um Konflikte zwischen Dragging und Zeichnen zu vermeiden. In der 3D-Ansicht nimmt stattdessen die MapLibre-Karte die Eingaben an (<code>attachDrawSurface()</code>); die Punkte liegen dort am Boden unter dem Zeiger.</p>
 
   <h3>4.2 Rollenabhängige UI-Modi</h3>
   <ul>

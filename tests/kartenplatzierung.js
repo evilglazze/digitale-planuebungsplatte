@@ -1375,7 +1375,7 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   // 3D: verschieben und mit dem Knopf zurück
   await ul.evaluate(() => { document.activeElement.blur(); document.getElementById('btn-map-view-3d').click(); }); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.has('r_hlf'), null, { timeout: 30000 }).catch(() => {}); await pause(600); const vor3d = await beide();
   const p3 = await ul.evaluate(() => { const r = document.querySelector('#map-3d [data-uid=r_hlf] .token-grip polygon').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ziehen(ul, p3, 50, 30); const nach3d = await beide(); if (bild) await ul.screenshot({ path: `${bild}/r3d.png` });
-  await ul.click('#btn-undo-draw'); erg.dreiD = [nach3d !== vor3d, await beide() === vor3d, await ul.evaluate(() => { const p = state.map3dMarkers.get('r_hlf').getLngLat(), t = state.tokens.find(t => t.uid === 'r_hlf'); return Math.abs(p.lat - t.lat) + Math.abs(p.lng - t.lng) < 1e-9; }), await ul.locator('#btn-clear-draw').isDisabled()];
+  await ul.click('#btn-undo-draw'); erg.dreiD = [nach3d !== vor3d, await beide() === vor3d, await ul.evaluate(() => { const p = state.map3dMarkers.get('r_hlf').getLngLat(), t = state.tokens.find(t => t.uid === 'r_hlf'); return Math.abs(p.lat - t.lat) + Math.abs(p.lng - t.lng) < 1e-9; }), await ul.locator('#btn-clear-draw').isEnabled()];
   await pause(1300); erg.verlauf = await ul.evaluate(() => state.debrief.events.map(e => e.label));
   // Neue Lage: nichts mehr zurückzunehmen
   // auch dann nicht, wenn die Lage ersetzt wurde, während der Teilnehmer keine Verbindung hatte
@@ -1477,6 +1477,63 @@ async function beschriftungen(browser, basis, fehlerImBrowser, bild) {
   const tnWeg = await tn.evaluate(() => { const e = [...document.querySelectorAll('#tokens-layer .tactical-token')].find(n => { const r = n.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return n.querySelector('.is-away') && document.elementFromPoint(x, y)?.closest('.tactical-token') === n; }); if (!e) return null; const r = e.getBoundingClientRect(); return [e.dataset.uid, r.left + r.width / 2, r.top + r.height / 2]; });
   if (tnWeg) { await tn.touchscreen.tap(tnWeg[1], tnWeg[2]); await tn.waitForTimeout(500); erg.tippen = (await messe(tn)).wer.includes(tnWeg[0]); }
   await Promise.all([ul, tn].map(s => s.context().close()));
+  return erg;
+}
+
+// Zeichnen und Messen direkt in der gedrehten 3D-Karte, mit Maus (Übungsleitung) und Finger (Teilnehmer).
+async function zeichnen3d(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ort = [50.93585, 6.9479];
+  const fenster = async (rolle, optionen) => {
+    const context = await browser.newContext(optionen); await context.addInitScript(([k, v, r]) => { if (r === 'trainer') localStorage.setItem(k, v); }, [`ffw_trainer_token_v1_${sessionCode}`, trainerToken, rolle]);
+    const seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`Zeichnen 3D ${rolle}: ${e.message}`));
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}&username=Zeichnerin`, { waitUntil: 'domcontentloaded' }); await seite.waitForFunction(() => networkJoined && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); return seite;
+  };
+  const ul = await fenster('trainer', { viewport: { width: 1280, height: 800 } });
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 20, { animate: false }); const an = (nord, ost) => ({ lat: lat + nord / 111320, lng: lng + ost / 70150 });
+    for (const [uid, symbolId, ...wo] of [['z_hlf', 'hlf20', 0, 0], ['z_uh', 'uhydrant', -9, 5]]) { const token = { uid, symbolId, ...an(...wo), label: uid, note: '', rotation: 20, scale: 1, hidden: false, revealMode: 'auto' }; state.tokens.push(token); broadcastLiveSync('TOKEN_ADDED', { token }); } renderAllTokens();
+  }, ort);
+  const tn = await fenster('student', { viewport: { width: 1194, height: 760 }, hasTouch: true }); await tn.waitForFunction(() => state.tokens.length === 2, null, { timeout: 15000 });
+  await tn.evaluate(() => document.querySelectorAll('.fixed.inset-0:not(.hidden)').forEach(e => e.classList.add('hidden')));
+  const drei = async s => { await s.evaluate(() => enterPrototype3d()); await s.waitForFunction(() => state.map3d?.isStyleLoaded() && document.querySelectorAll('#map-3d .as-model').length === 2, null, { timeout: 30000 }).catch(() => {}); await s.evaluate(ort => state.map3d.jumpTo({ center: [ort[1], ort[0]], zoom: 20, pitch: 55, bearing: 35 }), ort); await pause(1200); };
+  await Promise.all([ul, tn].map(drei));
+  // Fensterpunkt einer Stelle am Boden (Meter nach Norden und Osten) und umgekehrt
+  const punkt = (s, n, o) => s.evaluate(([lat, lng, n, o]) => { const r = document.getElementById('map-3d').getBoundingClientRect(), p = state.map3d.project([lng + o / 70150, lat + n / 111320]); return [p.x + r.x, p.y + r.y]; }, [...ort, n, o]);
+  const meter = (p, n, o) => Math.hypot((p.lat - ort[0]) * 111320 - n, (p.lng - ort[1]) * 70150 - o), dach = (s, uid) => s.evaluate(uid => { const r = state.map3dMarkers.get(uid).getElement().querySelector('.token-grip polygon').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.25]; }, uid);
+  const blick = s => s.evaluate(() => [state.map3d.getCenter().toArray(), state.map3d.getZoom(), state.map3d.getBearing()].join()), zeichnungen = s => s.evaluate(() => JSON.parse(JSON.stringify(state.drawings)));
+  const werkzeug = (s, name) => s.evaluate(name => document.querySelector(`.tool-btn[data-tool="${name}"]`).click(), name), ziehen = async (von, nach) => { await ul.mouse.move(...von); await ul.mouse.down(); await ul.mouse.move((von[0] + nach[0]) / 2, (von[1] + nach[1]) / 2, { steps: 4 }); await ul.mouse.move(...nach, { steps: 4 }); };
+  const start = await blick(ul), startTn = await blick(tn);
+  // Leitung vom Hydranten zum Fahrzeug: am Dach gegriffen, entsteht schon beim Ziehen als Rohr und rastet an beiden Enden ein
+  await werkzeug(ul, 'hose_b'); await ziehen(await punkt(ul, -9, 5), await dach(ul, 'z_hlf')); await pause(200);
+  erg.vorschau = await ul.evaluate(() => [drawingsFor3d().length, state.drawings.length, document.querySelectorAll('#map3d-drawings > g').length, [...document.querySelectorAll('#map-3d .hose-dock-target')].map(e => e.dataset.uid).join()].join('|')); if (bild) await ul.screenshot({ path: `${bild}/zeichnen3d_schlauch.png` });
+  await ul.mouse.up(); await pause(300); const [schlauch] = await zeichnungen(ul); erg.schlauch = [schlauch?.type, schlauch?.startUid, schlauch?.endUid].join(); erg.markiert = await ul.evaluate(() => document.querySelectorAll('.hose-dock-target').length);
+  // Pfeil und Bereich liegen genau dort, wo gezogen wurde; die Karte bleibt dabei stehen
+  await werkzeug(ul, 'arrow'); await ziehen(await punkt(ul, 6, -8), await punkt(ul, 12, 4)); await ul.mouse.up(); await werkzeug(ul, 'cordon'); await ziehen(await punkt(ul, 2, 2), await punkt(ul, 2, 12)); await ul.mouse.up(); await pause(300);
+  const [, pfeil, kreis] = await zeichnungen(ul); erg.pfeil = Math.max(meter(pfeil.points[0], 6, -8), meter(pfeil.points.at(-1), 12, 4)) < 0.1; erg.kreis = Math.abs(kreis.radiusMeters - 10) < 0.1; erg.stand = await blick(ul) === start;
+  // Notiz bleibt an ihrer Stelle, auch wenn die Karte vor dem Bestätigen gedreht wird
+  await werkzeug(ul, 'note'); await ul.mouse.click(...await punkt(ul, -4, -8)); await ul.evaluate(() => state.map3d.jumpTo({ bearing: 60 })); await ul.fill('#inp-inline-note', 'Zugang'); await ul.click('#btn-confirm-inline-note'); await pause(300);
+  erg.notiz = meter((await zeichnungen(ul)).find(d => d.type === 'note') || { lat: 0, lng: 0 }, -4, -8) < 0.1;
+  // Rechte Maustaste dreht auch mit Zeichenwerkzeug und zeichnet nicht; ein Klick wählt dabei nichts aus
+  await werkzeug(ul, 'pen'); await ul.mouse.move(500, 300); await ul.mouse.down({ button: 'right' }); await ul.mouse.move(600, 300, { steps: 5 }); await ul.mouse.up({ button: 'right' }); await pause(500); await ul.mouse.click(...await dach(ul, 'z_hlf')); await pause(200);
+  erg.rechts = await ul.evaluate(() => [Math.abs(state.map3d.getBearing() - 60) > 5, state.drawings.length, state.selected3dId].join());
+  // Messen: zwei Punkte, auch schnell hintereinander; Ziehen verschiebt die Karte, die Messung bleibt am Ort
+  await werkzeug(ul, 'measure'); const vorher = await ul.evaluate(() => state.map3d.getZoom()); await ul.mouse.click(...await punkt(ul, -3, -6)); await ul.mouse.click(...await punkt(ul, -3, 6)); await pause(400);
+  const messung = () => ul.evaluate(() => [document.getElementById('measure-label').textContent, measurePoints.length, document.querySelector('#measure-overlay circle')?.getBoundingClientRect().x.toFixed(0)]); erg.messen = await messung(); erg.meter = await ul.evaluate(() => measureMeters(measurePoints)); if (bild) await ul.screenshot({ path: `${bild}/zeichnen3d_messen.png` });
+  await ul.mouse.move(400, 300); await ul.mouse.down(); await ul.mouse.move(480, 300, { steps: 6 }); await pause(200); await ul.mouse.up(); await pause(900); const danach = await messung(); erg.mitgewandert = danach[1] === 2 && danach[0] === erg.messen[0] && Math.abs(danach[2] - erg.messen[2]) > 30; erg.zoom = await ul.evaluate(() => state.map3d.getZoom()) === vorher;
+  await ul.keyboard.press('Escape'); erg.ende = await ul.evaluate(() => [state.activeTool, document.getElementById('measure-overlay').classList.contains('hidden'), state.map3d.doubleClickZoom.isEnabled()].join());
+  // Danach ist das Fahrzeug wieder anwählbar; Rückgängig und Alle löschen gehen in 3D
+  await ul.mouse.click(...await dach(ul, 'z_hlf')); await pause(300); erg.gewaehlt = await ul.evaluate(() => state.selected3dId); await ul.evaluate(() => document.getElementById('btn-undo-draw').click()); await pause(300); erg.zurueck = (await zeichnungen(ul)).map(d => d.type).join();
+  // Teilnehmer per Finger: Leitung rastet ein, Karte bleibt stehen, beide Fenster haben denselben Stand
+  const cdp = await tn.context().newCDPSession(tn), finger = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] }), von = await dach(tn, 'z_hlf'), nach = await punkt(tn, 8, 10);
+  await werkzeug(tn, 'hose_c'); await finger('touchStart', von); for (let i = 1; i <= 8; i++) { await finger('touchMove', [von[0] + (nach[0] - von[0]) * i / 8, von[1] + (nach[1] - von[1]) * i / 8]); await pause(30); } await finger('touchEnd'); await pause(700);
+  const c = d => d.find(x => x.type === 'hose_c'), beimTn = c(await zeichnungen(tn)), beiUl = c(await zeichnungen(ul)); erg.finger = [beimTn?.startUid, !!beimTn && meter(beimTn.points.at(-1), 8, 10) < 0.3, !!beiUl && beiUl.id === beimTn?.id, await blick(tn) === startTn].join(); if (bild) await tn.screenshot({ path: `${bild}/zeichnen3d_tn.png` });
+  // Messen per Finger: Antippen setzt Punkte
+  await werkzeug(tn, 'measure'); await tn.touchscreen.tap(...await punkt(tn, -5, -5)); await tn.touchscreen.tap(...await punkt(tn, 5, -5)); await pause(300); erg.fingerMessen = await tn.evaluate(() => measureMeters(measurePoints));
+  // Zurück in 2D ist wieder „Auswahl“ aktiv
+  await tn.evaluate(() => document.getElementById('btn-map-view-2d').click()); await pause(300); erg.zweiD = await tn.evaluate(() => [state.activeTool, document.body.classList.contains('drawing-mode-active')].join());
+  // Ohne Körper rasten Leitungen am flachen Fahrzeug ein
+  await ul.evaluate(() => { state.drawings = []; redrawCanvas(); }); await ul.click('#btn-map-3d-models'); await pause(400); await werkzeug(ul, 'hose_b'); await ziehen(await punkt(ul, 1.2, -2.5), await punkt(ul, -8, -8)); await ul.mouse.up(); await pause(300); erg.flach = (await zeichnungen(ul))[0]?.startUid;
+  await ul.context().close(); await tn.context().close();
   return erg;
 }
 
@@ -1954,8 +2011,8 @@ async function smartphoneAblauf(browser, basis, fehlerImBrowser, bild) {
   const m = await eh.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await eh.mouse.move(...m); await eh.mouse.down(); await eh.mouse.move(m[0] + 50, m[1], { steps: 3 }); await eh.mouse.up(); await pause(400);
   await schau(eh, 'eh_gezeichnet'); await eh.locator('#drawing-toolbar [data-tool="measure"]').tap(); await eh.touchscreen.tap(m[0] - 60, m[1] - 60); await eh.touchscreen.tap(m[0] + 60, m[1] - 60); await pause(200); await schau(eh, 'eh_messen');
   await tippen(eh, 'Fertig'); erg.zeichnen = await eh.evaluate(() => [state.drawings.map(d => d.type).join(), state.activeTool, document.body.classList.contains('phone-draw'), document.getElementById('drawing-toolbar').offsetHeight].join());
-  // 3D: Zeichnen nennt den Grund
-  await eh.evaluate(() => document.getElementById('btn-map-view-3d').click()); await pause(1500); await schau(eh, 'eh_3d'); await tippen(eh, 'Mehr'); erg.grund3d = (await eh.locator('#phone-sheet').innerText()).includes('nur in der 2D-Ansicht'); await tippen(eh, '#phone-sheet .dialog-close'); await eh.evaluate(() => document.getElementById('btn-map-view-2d').click());
+  // 3D: Zeichnen ist auch dort frei
+  await eh.evaluate(() => document.getElementById('btn-map-view-3d').click()); await pause(1500); await schau(eh, 'eh_3d'); await tippen(eh, 'Mehr'); erg.grund3d = !(await eh.locator('#phone-sheet').innerText()).includes('nur in der 2D-Ansicht'); await tippen(eh, '#phone-sheet .dialog-close'); await eh.evaluate(() => document.getElementById('btn-map-view-2d').click());
   // Drehen behält Eingaben; am Tablet gilt die bisherige Ansicht
   await tippen(el, 'Melden'); await el.fill('#student-status-report-text', 'Entwurf'); await el.setViewportSize({ width: 874, height: 330 }); await pause(400);
   const alt = () => el.evaluate(() => [document.body.classList.contains('phone-view'), document.getElementById('phone-nav').offsetHeight, document.getElementById('top-navbar').offsetHeight > 0, document.getElementById('map-hud').offsetHeight > 0].join());
@@ -2869,6 +2926,8 @@ async function hauptprogramm() {
     pruefung('K-153', '3D-Körper für alle Fahrzeugtypen, auch eigene mit Maßen, übrige Zeichen als Schilder: abschaltbar, am Dach antippbar, folgen beim Ziehen, verdecken Zeichnungen, fehlen verdeckt in der Präsentation und überstehen die Ersatzkarte; herausgezoomt behalten sie ihre Bildschirmgröße', !fk.abbruch && fk.weit.every(([typen, breite, aus]) => typen === 'b_dlk,b_elw,b_hlf,b_rtw' && breite >= 50 && breite <= 120 && aus === ',true,true') && fk.typen === 'b_dlk,b_elw,b_hlf,b_rtw' && fk.ohneForm === '' && fk.eigene === 'eigen-pkw#1D4EA8,eigen-transporter#1D4EA8,eigen-lkw#1D4EA8,' && fk.maske === 4 && fk.aus.join() === ',0,true' && fk.wiederAn && fk.gewaehlt === 'b_hlf' && fk.gezogen.every(Boolean) && fk.versatz <= 12 && fk.praesentation.join() === '3,4' && fk.ersatz && fk.schilder.every(Boolean), fk);
     pruefung('K-154', 'Debriefing-Wiedergabe in 3D zeigt Körper und Schilder bei Übungsleitung und Teilnehmer, spart Zeichnungen dahinter aus und nimmt sie mit Beschriftung an derselben Stelle ins PNG', !w.abbruch && w.koerper.fenster.every(x => x === 'w_f,w_h,w_t,w_u|4|url(#debrief-vehicle-mask)') && w.koerper.png.schrift > 50 && w.koerper.png.rot > 15, w.abbruch || w.koerper);
     pruefung('K-155', 'Schläuche liegen in 3D als Rohre am Boden und bleiben antippbar, Brände lodern, ohne dass sich über der Karte etwas ändert; ohne Körper wie bisher', !fk.abbruch && fk.feuer.every(x => x === true), fk.abbruch || fk.feuer);
+    const zd = await zeichnen3d(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-156', 'Zeichnen und Messen direkt in 3D: Leitungen rasten am Körper ein, Punkte liegen am Boden unter dem Zeiger, die Karte bleibt beim Zeichnen stehen und dreht mit der rechten Maustaste; beim Teilnehmer ebenso per Finger', !zd.abbruch && zd.vorschau === '1|0|1|z_hlf' && zd.schlauch === 'hose_b,z_uh,z_hlf' && zd.markiert === 0 && zd.pfeil && zd.kreis && zd.stand && zd.notiz && zd.rechts === 'true,4,' && zd.messen[1] === 2 && Math.abs(zd.meter - 12) < 0.1 && zd.mitgewandert && zd.zoom && zd.ende === 'select,true,true' && zd.gewaehlt === 'z_hlf' && zd.zurueck === 'hose_b,arrow,cordon' && zd.finger === 'z_hlf,true,true,true' && Math.abs(zd.fingerMessen - 10) < 0.3 && zd.zweiD === 'select,false' && zd.flach === 'z_hlf', zd.abbruch || zd);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);

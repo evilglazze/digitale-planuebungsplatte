@@ -150,6 +150,14 @@
         body.drawing-mode-active #tokens-layer .tactical-token * {
             pointer-events: none !important;
         }
+        /* Dasselbe in 3D: Zeichen und Zeichnungen lassen alles zur Karte durch, dort nimmt attachDrawSurface() die Eingaben an. */
+        body.drawing-mode-active #map-3d :is(.maplibregl-marker, .maplibregl-marker *, #map3d-drawings-overlay *) {
+            pointer-events: none !important;
+        }
+        body.drawing-mode-active #map-3d .maplibregl-canvas-container {
+            cursor: crosshair;
+            touch-action: none;
+        }
 
         /* Container für platzierte taktische Zeichen */
         #tokens-layer {
@@ -544,8 +552,6 @@
             #drawing-toolbar { gap: .125rem; }
             #drawing-toolbar .tool-btn { padding-left: .4rem; padding-right: .4rem; }
         }
-        /* In 3D wird nicht gezeichnet: Farben ausblenden, damit die Leiste einzeilig bleibt */
-        #drawing-toolbar-3d-badge:not(.hidden) ~ .color-swatch, #drawing-toolbar-3d-badge:not(.hidden) ~ div .color-swatch { display: none; }
         @media (min-width: 1024px) and (pointer: coarse) {
             #drawing-toolbar .tool-btn { min-height: 2.5rem; }
             #drawing-toolbar .drawing-toolbar-separator { display: none; }
@@ -1879,7 +1885,6 @@
 
             <!-- UNTERE ZEICHEN-WERKZEUGLEISTE -->
             <div id="drawing-toolbar" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 backdrop-blur border border-slate-700/90 rounded-2xl px-2 py-1.5 shadow-2xl flex items-center gap-1 max-w-[96%] overflow-x-auto">
-                <span id="drawing-toolbar-3d-badge" class="hidden shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-cyan-200 bg-cyan-950/90 border border-cyan-600/60 px-2 py-1 rounded-lg whitespace-nowrap" title="Zeichnen ist nur in der 2D-Ansicht möglich">3D · Nur Auswahl</span>
                 <button type="button" data-tool="select" title="Auswählen & Verschieben" class="tool-btn active bg-red-600 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition">
                     <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Auswahl</span>
                 </button>
@@ -3613,6 +3618,19 @@
             const pt=state.map.latLngToContainerPoint([lat,lng]);
             return { x: pt.x, y: pt.y };
         }
+        // Dasselbe für die gerade sichtbare Karte: In 3D gilt der Punkt am Boden, auch hinter Dächern und Fahrzeugen.
+        // Nur für Zeichenwerkzeuge und Messen; die 2D-Zeichenfläche rechnet weiter mit geoToScreen().
+        function viewToGeo(x, y) {
+            if (!state.view3dActive) return screenToGeo(x, y);
+            const at = state.map3d.unproject([x, y]);
+            return { lat: at.lat, lng: at.lng };
+        }
+        function geoToView(lat, lng) {
+            if (!state.view3dActive) return geoToScreen(lat, lng);
+            const at = state.map3d.project([lng, lat]);
+            return { x: at.x, y: at.y };
+        }
+        function viewRect() { return (state.view3dActive ? state.map3d.getContainer() : state.map?.getContainer() || document.getElementById('drawing-canvas')).getBoundingClientRect(); }
         // Zeichen und Zeichnungen speichern ausschließlich Koordinaten (lat/lng). Bildschirmpunkte entstehen
         // erst hier bei der Anzeige und werden weder gespeichert noch übertragen.
         function geoToTokenScreen(lat,lng){if(!isGeoAnchoredMode()||typeof lat!=='number'||typeof lng!=='number')return null;const pt=state.map.latLngToLayerPoint([lat,lng]);return{x:pt.x,y:pt.y}}
@@ -3689,6 +3707,7 @@
                 const handler = map3d[name];
                 if (handler && typeof handler[method] === 'function') handler[method]();
             });
+            if (state.activeTool !== 'select') map3d.doubleClickZoom.disable(); // zwei schnelle Messpunkte sind kein Zoomen
             const controls = map3d.getContainer?.().querySelectorAll?.('.maplibregl-ctrl-group button') || [];
             controls.forEach(button => {
                 button.disabled = state.mapLocked;
@@ -3713,12 +3732,13 @@
                 maxPitch: 60,
                 antialias: true
             });
-            state.map3dModels = planVehicleModels.attach(state.map3d, vehicleModelItems, () => state.view3dActive && vehicleModelsOn ? planVehicleModels.hosesOf(state.drawings.filter(drawingShown)) : []);
+            state.map3dModels = planVehicleModels.attach(state.map3d, vehicleModelItems, () => state.view3dActive && vehicleModelsOn ? planVehicleModels.hosesOf(drawingsFor3d()) : []);
+            attachDrawSurface(state.map3d.getCanvasContainer());
             state.map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
             state.map3d.on('move', () => { if (state.view3dActive) updateScaleBadge(); });
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
-            state.map3d.on('render', () => { if(state.view3dActive && !state.map3dModels.quiet()) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); } });
+            state.map3d.on('render', () => { if(state.view3dActive && !state.map3dModels.quiet()) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); if (state.activeTool === 'measure') renderMeasure(); } });
             ['move', 'zoom', 'rotate', 'pitch'].forEach(eventName => {
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(false); });
             });
@@ -3726,7 +3746,7 @@
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(true); });
             });
             state.map3d.on('click', e => {
-                if (e.defaultPrevented) return;
+                if (e.defaultPrevented || state.activeTool !== 'select') return;
                 if (state.pendingSymbolPlacement) {
                     const pending={...state.pendingSymbolPlacement,customProps:{...(state.pendingSymbolPlacement.customProps||{})}};
                     const sym=resolveSymbolDefinition(pending.symbolId);
@@ -3942,6 +3962,8 @@
             }
             return svg;
         }
+        // Alle sichtbaren Zeichnungen, dazu die gerade entstehende
+        function drawingsFor3d(){ const path=currentDrawing(); return [...state.drawings.filter(drawingShown),...(path?[path]:[])]; }
         function render3dDrawingOverlay(){
             if(!state.map3d||!state.view3dActive)return;
             const svg=ensure3dDrawingOverlay();if(!svg)return;
@@ -3949,7 +3971,7 @@
             const areas=fromGlZoom(state.map3d.getZoom())>=OUTLINE_ZOOM?visibleLadderAreas().map(item=>drawingShapesSvg(drawingShapes(item,project))):[];
             const reveal=revealCircleToken();
             if(reveal)areas.push(drawingShapesSvg(revealRadiusShapes(reveal,revealRadius(reveal),project)));
-            const shown=state.drawings.filter(drawingShown),content=document.createElementNS('http://www.w3.org/2000/svg','g'),bodies=areas.length+shown.length?vehicleModelMask():null;
+            const shown=drawingsFor3d(),content=document.createElementNS('http://www.w3.org/2000/svg','g'),bodies=areas.length+shown.length?vehicleModelMask():null;
             content.id='map3d-drawings';
             if(bodies)content.setAttribute('mask','url(#map3d-vehicle-mask)');
             content.replaceChildren(...areas,...shown.map(d=>{
@@ -4046,6 +4068,7 @@
                 state.map.setView([c.lat, c.lng], fromGlZoom(state.map3d.getZoom()), { animate: false });
             }
             state.view3dActive = false;
+            setActiveTool('select');
             updateDrawingToolbarForMapMode();
             document.getElementById('map-3d').classList.add('hidden');
             document.getElementById('map3d-drawings-overlay')?.replaceChildren();
@@ -5321,37 +5344,9 @@
             updateScaleBadge();
             updateRotateHandle();
             const bar = document.getElementById('drawing-toolbar');
-            const badge = document.getElementById('drawing-toolbar-3d-badge');
             if (!bar) return;
             bar.classList.toggle('border-cyan-500/70', in3d);
             bar.classList.toggle('bg-slate-950/98', in3d);
-            badge?.classList.toggle('hidden', !in3d);
-
-            document.querySelectorAll('.tool-btn').forEach(btn => {
-                const isSelect = btn.dataset.tool === 'select';
-                const disabled = in3d && !isSelect;
-                btn.disabled = disabled;
-                btn.classList.toggle('opacity-35', disabled);
-                btn.classList.toggle('cursor-not-allowed', disabled);
-                btn.classList.toggle('grayscale', disabled);
-                if (disabled) btn.title = 'Zeichnen ist nur in der 2D-Ansicht möglich.';
-                else if (btn.dataset.originalTitle) btn.title = btn.dataset.originalTitle;
-            });
-            document.querySelectorAll('.color-swatch').forEach(sw => {
-                sw.disabled = in3d;
-                sw.classList.toggle('opacity-30', in3d);
-                sw.classList.toggle('cursor-not-allowed', in3d);
-                sw.title = in3d ? 'Farbauswahl ist nur zum Zeichnen in 2D verfügbar.' : 'Zeichenfarbe auswählen';
-            });
-            // Rückgängig gilt auch für Zeichen und bleibt deshalb in 3D bedienbar.
-            ['btn-clear-draw'].forEach(id => {
-                const btn=document.getElementById(id); if(!btn)return;
-                btn.disabled=in3d;
-                btn.classList.toggle('opacity-30',in3d);
-                btn.classList.toggle('cursor-not-allowed',in3d);
-                btn.title=in3d?'Zeichnungsbearbeitung ist nur in der 2D-Ansicht möglich.':'Alle Zeichnungen löschen';
-            });
-            if (in3d && state.activeTool !== 'select') setActiveTool('select');
         }
 
         // „Bereich“ in der Werkzeugleiste klappt die drei Bereichsarten auf.
@@ -5370,18 +5365,16 @@
         }
 
         function setActiveTool(toolName) {
-            if (state.view3dActive && toolName !== 'select') {
-                showToast('Zeichnen ist nur in der 2D-Ansicht möglich.', 'info');
-                toolName = 'select';
-            }
             if (toolName !== 'measure') resetMeasure();
             state.activeTool = toolName;
             if (toolName !== 'select') {
                 cancelSymbolPlacement(false);
                 if (state.selectedDrawingId) selectDrawing(null);
                 if (state.selectedTokenId) selectToken(null);
+                if (state.view3dActive && state.selected3dKind) select3dItem(null, null);
             }
             markHoseDock(null);
+            applyMap3dLockState();
             const canvas = document.getElementById('drawing-canvas');
             if (toolName === 'select') {
                 document.body.classList.remove('drawing-mode-active');
@@ -5426,19 +5419,19 @@
             bar.classList.toggle('flex', active);
             if (!active) { svg.replaceChildren(); return; }
             const preview = measurePoints.length ? measurePreview : null, meters = measureMeters(preview ? [...measurePoints, preview] : measurePoints);
-            svg.replaceChildren(drawingShapesSvg(measureShapes(measurePoints.map(projectDrawingPoint), preview && projectDrawingPoint(preview), meters)));
+            svg.replaceChildren(drawingShapesSvg(measureShapes(measurePoints.map(pt => geoToView(pt.lat, pt.lng)), preview && geoToView(preview.lat, preview.lng), meters)));
             document.getElementById('measure-label').textContent = measurePoints.length > 1 ? measureText(measureMeters(measurePoints)) : measurePoints.length ? 'Nächsten Punkt setzen' : 'Ersten Punkt setzen';
             document.getElementById('btn-measure-undo').disabled = document.getElementById('btn-measure-reset').disabled = !measurePoints.length;
             const tools = document.getElementById('drawing-toolbar');
             bar.style.bottom = `${tools?.offsetHeight ? tools.parentElement.clientHeight - tools.offsetTop + 10 : 22}px`;
         }
-        function setupMeasureEvents() {
-            const canvas = document.getElementById('drawing-canvas'), pressed = new Map();
-            if (!canvas) return;
+        // Nimmt Punkte auf der Zeichenfläche (2D) oder auf der 3D-Karte an
+        function attachMeasureSurface(surface) {
+            const pressed = new Map();
             let severalFingers = false;
             const measuring = () => state.activeTool === 'measure';
-            const geoOf = e => { const rect = (state.map?.getContainer() || canvas).getBoundingClientRect(); return screenToGeo(e.clientX - rect.left, e.clientY - rect.top); };
-            canvas.addEventListener('pointerdown', e => {
+            const geoOf = e => { const rect = viewRect(); return viewToGeo(e.clientX - rect.left, e.clientY - rect.top); };
+            surface.addEventListener('pointerdown', e => {
                 if (!measuring() || (e.pointerType === 'mouse' && e.button !== 0)) return;
                 if (!pressed.size) severalFingers = false;
                 pressed.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -5456,14 +5449,17 @@
                 renderMeasure();
             });
             window.addEventListener('pointercancel', e => pressed.delete(e.pointerId));
-            canvas.addEventListener('pointermove', e => {
+            surface.addEventListener('pointermove', e => {
                 if (!measuring() || e.pointerType !== 'mouse' || pressed.size || !measurePoints.length) return;
                 measurePreview = geoOf(e);
                 renderMeasure();
             });
-            canvas.addEventListener('pointerleave', () => { if (measuring() && measurePreview) { measurePreview = null; renderMeasure(); } });
+            surface.addEventListener('pointerleave', () => { if (measuring() && measurePreview) { measurePreview = null; renderMeasure(); } });
             // Zwei schnelle Punkte sind kein Doppelklick zum Zoomen
-            canvas.addEventListener('dblclick', e => { if (measuring()) e.stopPropagation(); });
+            surface.addEventListener('dblclick', e => { if (measuring()) e.stopPropagation(); });
+        }
+        function setupMeasureEvents() {
+            const measuring = () => state.activeTool === 'measure';
             document.getElementById('btn-measure-undo').addEventListener('click', undoMeasurePoint);
             document.getElementById('btn-measure-reset').addEventListener('click', () => { resetMeasure(); renderMeasure(); });
             document.getElementById('btn-measure-close').addEventListener('click', () => setActiveTool('select'));
@@ -5486,7 +5482,7 @@
 
         // Mit note wird der Text einer vorhandenen Notiz geändert, sonst entsteht eine neue.
         function openInlineNoteInput(x, y, note = null) {
-            state.pendingNotePos = { x, y };
+            state.pendingNotePos = { x, y, geo: viewToGeo(x, y) };
             editingNoteId = note?.id || null;
             document.getElementById('inline-note-title').textContent = note ? 'Text der Notiz ändern:' : 'Taktische Textnotiz platzieren:';
             document.getElementById('btn-confirm-inline-note').textContent = note ? 'Übernehmen' : 'Setzen';
@@ -5526,6 +5522,7 @@
         }
         // Liegt der Punkt auf dem Zeichen oder dicht daneben? Liefert den Abstand zur Mitte, sonst null.
         function hoseDockDistance(token, pos, touch) {
+            if (state.view3dActive) return hoseDockDistance3d(token, pos, touch);
             const at = geoToScreen(token.lat, token.lng);
             if (!at) return null;
             const symbol = tokenSymbolDefinition(token), outline = state.map.getZoom() >= OUTLINE_ZOOM && symbol.category === 'vehicles' ? validDimensions(symbol.dimensions) : null;
@@ -5534,6 +5531,18 @@
             const dx = pos.x - at.x, dy = pos.y - at.y, distance = Math.hypot(dx, dy), margin = touch ? 16 : 8;
             const x = Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)), y = Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle));
             return distance <= (touch ? 40 : 28) || (x <= size.width * scale / 2 + margin && y <= size.height * scale / 2 + margin) ? distance : null;
+        }
+        // In 3D zählt, was zu sehen ist: der Umriss des Körpers oder Schilds, ohne Körper das Symbol
+        function hoseDockDistance3d(token, pos, touch) {
+            const at = geoToView(token.lat, token.lng), distance = Math.hypot(pos.x - at.x, pos.y - at.y), margin = touch ? 16 : 8;
+            if (distance <= (touch ? 40 : 28)) return distance;
+            const item = state.map3dModels?.ready() ? vehicleModelItem(token.uid, token) : null, hull = (item ? state.map3dModels.hull(item) : []).map(([x, y]) => ({ x: x + at.x, y: y + at.y }));
+            if (hull.length > 2) {
+                const sides = hull.map((a, i) => [a, hull[(i + 1) % hull.length]]), turns = sides.map(([a, b]) => (b.x - a.x) * (pos.y - a.y) - (b.y - a.y) * (pos.x - a.x));
+                return turns.every(v => v >= 0) || turns.every(v => v <= 0) || sides.some(([a, b]) => pointSegmentDistance(pos.x, pos.y, a, b) <= margin) ? distance : null;
+            }
+            const look = [...state.map3dMarkers.get(token.uid)?.getElement().querySelectorAll('.token-outline, .token-box') || []].map(el => el.getBoundingClientRect()).find(box => box.width > 0), rect = viewRect(), x = pos.x + rect.left, y = pos.y + rect.top;
+            return look && x >= look.left - margin && x <= look.right + margin && y >= look.top - margin && y <= look.bottom + margin ? distance : null;
         }
         // Nächstes passendes Zeichen. Verdeckte Zeichen bleiben außen vor, das Einrasten würde ihre Lage verraten.
         function hoseDockAt(pos, touch, exceptUid = null) {
@@ -5547,12 +5556,12 @@
             return best;
         }
         function markHoseDock(uid) {
-            document.querySelectorAll('#tokens-layer .tactical-token').forEach(node => node.classList.toggle('hose-dock-target', !!uid && node.dataset.uid === uid));
+            document.querySelectorAll(':is(#tokens-layer, #map-3d) .tactical-token').forEach(node => node.classList.toggle('hose-dock-target', !!uid && node.dataset.uid === uid));
         }
         // Leitung mit eingerasteten Enden. Der Verlauf unter dem Zeichen entfällt, die Leitung führt gerade zu dessen Mitte.
         function dockedHosePath(path, touch) {
             const { touch: _, ...item } = path, points = [...path.points], find = uid => uid && state.tokens.find(t => t.uid === uid && !t.hidden);
-            const under = (token, pt) => { const p = geoToScreen(pt.lat, pt.lng); return !!p && hoseDockDistance(token, p, touch) !== null; };
+            const under = (token, pt) => { const p = geoToView(pt.lat, pt.lng); return !!p && hoseDockDistance(token, p, touch) !== null; };
             const start = find(path.startUid), end = find(path.endUid);
             if (!start) delete item.startUid;
             if (!end) delete item.endUid;
@@ -5562,6 +5571,12 @@
             if (start) points.unshift({ lat: start.lat, lng: start.lng });
             if (end) points.push({ lat: end.lat, lng: end.lng });
             return { ...item, points };
+        }
+
+        // Gerade entstehende Zeichnung, Leitungen mit eingerasteten Enden
+        function currentDrawing() {
+            const path = state.isDrawing && state.currentPath;
+            return path ? isHoseTool(path.type) ? dockedHosePath(path, path.touch) : path : null;
         }
 
         function drawingScreenPoints(item) {
@@ -5616,7 +5631,7 @@
                 editingNoteId = null;
                 redrawCanvas();
             } else if (text && state.pendingNotePos) {
-                const geo = screenToGeo(state.pendingNotePos.x, state.pendingNotePos.y);
+                const geo = state.pendingNotePos.geo;
                 if (geo) state.drawings.push({
                     id: createDrawingId(),
                     type: 'note',
@@ -5642,18 +5657,26 @@
             const canvas = document.getElementById('drawing-canvas');
             if (!canvas) return;
             setupMeasureEvents();
+            attachDrawSurface(canvas);
+        }
+
+        // Zeichnen und Messen auf einer Fläche: #drawing-canvas in 2D oder die 3D-Karte. Dort kommen die Eingaben vor MapLibre an
+        // (Fangphase), rechte Maustaste und Mausrad bleiben der Karte.
+        function attachDrawSurface(surface) {
+            const in3d = surface.id !== 'drawing-canvas', drawing = () => state.activeTool !== 'select' && state.activeTool !== 'measure' && !document.body.classList.contains('observer-mode');
+            attachMeasureSurface(surface);
 
             const getPos = (e) => {
-                const rect = (state.map?.getContainer() || canvas).getBoundingClientRect();
+                const rect = viewRect();
                 const clientX = e.touches ? e.touches[0].clientX : e.clientX;
                 const clientY = e.touches ? e.touches[0].clientY : e.clientY;
                 const x = clientX - rect.left;
                 const y = clientY - rect.top;
-                return { x, y, geo: screenToGeo(x, y) };
+                return { x, y, geo: viewToGeo(x, y) };
             };
 
             const startDraw = (e) => {
-                if (state.activeTool === 'select' || state.activeTool === 'measure') return;
+                if (!drawing() || (in3d && (e.button > 0 || e.ctrlKey))) return;
                 e.preventDefault();
                 e.stopPropagation();
                 const pos = getPos(e);
@@ -5734,12 +5757,12 @@
                 redrawCanvas();
             };
 
-            canvas.addEventListener('mousedown', startDraw);
-            canvas.addEventListener('mousemove', moveDraw);
+            surface.addEventListener('mousedown', startDraw, in3d);
+            surface.addEventListener('mousemove', moveDraw, in3d);
             window.addEventListener('mouseup', endDraw);
 
-            canvas.addEventListener('touchstart', startDraw, { passive: false });
-            canvas.addEventListener('touchmove', moveDraw, { passive: false });
+            surface.addEventListener('touchstart', startDraw, { passive: false, capture: in3d });
+            surface.addEventListener('touchmove', moveDraw, { passive: false, capture: in3d });
             window.addEventListener('touchend', endDraw);
         }
 
@@ -5774,7 +5797,8 @@
             });
             const selected = state.drawings.find(item => item.id === state.selectedDrawingId);
             if (selected) drawDrawingSelection(ctx, shownDrawing(selected));
-            if (state.isDrawing && state.currentPath) drawSingleItem(ctx, isHoseTool(state.currentPath.type) ? dockedHosePath(state.currentPath, state.currentPath.touch) : state.currentPath);
+            const drawn = !state.view3dActive && currentDrawing();
+            if (drawn) drawSingleItem(ctx, drawn);
             updateDrawingSelectionToolbar();
             if (state.activeTool === 'measure') renderMeasure();
         }
@@ -10354,7 +10378,6 @@
 
             // Zeichenwerkzeuge & Farben
             document.querySelectorAll('.tool-btn').forEach(btn => {
-                if (!btn.dataset.originalTitle) btn.dataset.originalTitle = btn.title || '';
                 if (btn.dataset.tool) btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
             });
             initZoneTools();
