@@ -1233,7 +1233,6 @@
             background: rgba(15, 23, 42, .74);
             border-right-color: rgba(51, 65, 85, .9) !important;
         }
-        #debrief-modal > div.flex-1 > main { padding: .75rem; background: rgba(2, 6, 23, .62); }
         #debrief-modal b.text-xs.uppercase { font-size: .65rem; line-height: .9rem; letter-spacing: .065em; font-weight: 800; }
         #debrief-modal label {
             color: #94a3b8 !important;
@@ -1285,14 +1284,65 @@
             font-variant-numeric: tabular-nums;
         }
         #debrief-range { accent-color: #d97706; }
-        @media (max-width: 1023px) {
-            #debrief-modal > header { align-items: flex-start; }
-            #debrief-modal > div.flex-1 > aside { border-right: 0; border-bottom: 1px solid rgba(51, 65, 85, .9); }
+        /* Aufbau: Verlauf, Karte und Details nebeneinander. Verlauf und Details scrollen jeweils für sich, die Karte bleibt stehen. */
+        #debrief-modal { padding-bottom: env(safe-area-inset-bottom); }
+        #debrief-modal .debrief-main { display: contents; }
+        #debrief-modal .debrief-layout {
+            display: grid; gap: .75rem; padding-right: .75rem; background: rgba(2, 6, 23, .62);
+            grid-template: "side map detail" minmax(0, 1fr) "side bar bar" auto / clamp(14rem, 23vw, 20.5rem) minmax(0, 1fr) clamp(14rem, 23vw, 20rem);
         }
-        @media (max-width: 640px) {
-            #debrief-modal > header { padding: .65rem .75rem; }
-            #debrief-modal > header > div:last-child { gap: .35rem; }
-            #debrief-modal button { min-height: 2.15rem; }
+        #debrief-modal .debrief-side { grid-area: side; }
+        #debrief-modal .debrief-map-box { grid-area: map; min-width: 0; min-height: 0; margin-top: .75rem; }
+        #debrief-modal .debrief-detail-box { grid-area: detail; min-width: 0; min-height: 0; margin-top: .75rem; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+        #debrief-modal .debrief-bar { grid-area: bar; min-width: 0; margin-bottom: .75rem; }
+        #debrief-timeline { min-height: 0; overscroll-behavior: contain; }
+        #debrief-range { min-width: 0; }
+        #debrief-modal > header { min-width: 0; }
+        @media (pointer: coarse) {
+            #debrief-modal button:not(.debrief-event), #debrief-modal select { min-height: 2.5rem; }
+            #debrief-modal summary { min-height: 2.75rem; }
+        }
+        /* Schmale Fenster: Knöpfe oben in einer Zeile zum Schieben, „Schließen“ bleibt stehen */
+        @media (max-width: 1150px) {
+            #debrief-modal .debrief-actions { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; }
+            #debrief-modal .debrief-actions button { flex: none; }
+            #debrief-close { position: sticky; right: 0; box-shadow: -.75rem 0 .75rem #0f172a; }
+        }
+        @media (max-width: 1023px) {
+            #debrief-modal > header { min-height: 0; flex-wrap: wrap; padding: .6rem .75rem; gap: .5rem; }
+        }
+        /* Tablet hoch: Karte oben über die ganze Breite, darunter Verlauf und Details */
+        @media (min-width: 640px) and (max-width: 1023px) and (min-height: 501px) {
+            #debrief-modal .debrief-layout { padding: .75rem; grid-template: "map map" minmax(0, 1.1fr) "bar bar" auto "side detail" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+            #debrief-modal .debrief-layout > * > *, #debrief-modal .debrief-layout section { margin-top: 0; }
+            #debrief-modal .debrief-bar { margin: 0; }
+            #debrief-modal .debrief-layout > .debrief-side { border: 1px solid rgba(71, 85, 105, .9); border-radius: var(--ui-radius-panel); }
+            #debrief-modal .debrief-filters { grid-template-columns: 1fr 1fr; }
+        }
+        /* Smartphone quer: wenig Höhe, der Verlauf scrollt samt Filtern */
+        @media (min-width: 640px) and (max-height: 500px) {
+            #debrief-modal > header { flex-wrap: nowrap; padding: .35rem .75rem; }
+            #debrief-modal > header > div:first-child { min-width: 7rem; }
+            #debrief-modal > header > div:first-child > div:first-child, #debrief-subtitle { display: none; }
+            #debrief-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #debrief-modal .debrief-layout { gap: .5rem; }
+            #debrief-modal .debrief-layout section { margin-top: .5rem; }
+            #debrief-modal .debrief-side { display: block; overflow-y: auto; }
+            #debrief-timeline { overflow: visible; }
+            #debrief-modal .debrief-bar { margin-bottom: .5rem; padding: .35rem .6rem; }
+        }
+        /* Smartphone hoch: eine Spalte zum Scrollen, die Karte bleibt oben stehen */
+        @media (max-width: 639px) {
+            #debrief-modal .debrief-layout { display: flex; flex-direction: column; padding: 0 .6rem .75rem; overflow-y: auto; }
+            #debrief-modal .debrief-layout > *, #debrief-modal .debrief-layout section, #debrief-modal .debrief-bar { flex: none; margin: 0; }
+            #debrief-modal .debrief-map-box { position: sticky; top: 0; z-index: 5; height: max(37vh, 14rem); }
+            #debrief-modal .debrief-bar { order: 1; }
+            #debrief-modal .debrief-side { order: 2; padding: 0; border: 0; background: none; }
+            #debrief-modal .debrief-detail-box { order: 3; overflow: visible; }
+            #debrief-modal .debrief-filters { grid-template-columns: 1fr 1fr; }
+            #debrief-timeline { flex: none; max-height: 15rem; overscroll-behavior: auto; }
+            #debrief-modal .debrief-bar > div { flex-wrap: wrap; }
+            #debrief-finish { flex: 1 0 100%; }
         }
     </style>
 </head>
@@ -2467,8 +2517,8 @@
     </div>
 
     <div id="debrief-modal" class="hidden fixed inset-0 z-[170] bg-slate-950/95 flex flex-col text-slate-100">
-      <header class="px-4 py-3 bg-slate-900 border-b border-slate-700 flex items-center justify-between gap-3"><div><div class="text-[10px] uppercase font-bold tracking-widest text-amber-300">Übungsauswertung</div><h2 id="debrief-title" class="text-lg font-black">Debriefing</h2><div id="debrief-subtitle" class="text-xs text-slate-400"></div><div id="debrief-follow-badge" class="hidden mt-1 text-[10px] font-bold uppercase tracking-wider text-violet-300">Live-Ansicht der Übungsleitung</div></div><div class="flex flex-wrap gap-2"><button id="debrief-share" class="trainer-only bg-violet-700 hover:bg-violet-600 px-3 py-2 rounded-lg text-xs font-bold" title="Debriefing an verbundene Teilnehmer senden">An Teilnehmer senden</button><button id="debrief-png" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">PNG</button><button id="debrief-json" class="bg-amber-700 hover:bg-amber-600 px-3 py-2 rounded-lg text-xs font-bold">JSON herunterladen</button><button id="debrief-html" class="bg-sky-700 hover:bg-sky-600 px-3 py-2 rounded-lg text-xs font-bold">HTML exportieren</button><button id="debrief-print" class="bg-emerald-700 hover:bg-emerald-600 px-3 py-2 rounded-lg text-xs font-bold">PDF / Drucken</button><button id="debrief-close" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">Schließen</button></div></header>
-      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[330px_1fr]"><aside class="border-r border-slate-700 p-3 min-h-0 flex flex-col"><div class="mb-2 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-xs uppercase text-amber-300">Chronologische Timeline</b><span id="debrief-filter-count" class="text-[10px] text-slate-400 whitespace-nowrap">0 Ereignisse</span></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"><label class="text-[10px] uppercase font-bold text-slate-400">Ereignisart<select id="debrief-filter" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"><option value="all">Alle</option><option value="leadership">Führung</option><option value="orders">Aufträge</option><option value="messages">Meldungen</option><option value="status">Status</option><option value="situation">Lage</option><option value="alarm">Alarmierung</option></select></label><label class="text-[10px] uppercase font-bold text-slate-400">Organisationsbezug<select id="debrief-org-level" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"><option value="all">Alle</option><option value="incident_command">Einsatzleitung</option><option value="unit">Einheit</option><option value="vehicle">Fahrzeug</option></select></label></div><label id="debrief-org-id-wrap" class="hidden block text-[10px] uppercase font-bold text-slate-400">Konkreter Bezug<select id="debrief-org-id" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"></select></label><label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="debrief-communication-only" type="checkbox" class="accent-emerald-500"><span>Nur Kommunikation</span></label></div><div id="debrief-timeline" class="flex-1 overflow-y-auto space-y-2"></div></aside><main class="p-3 min-h-0 grid grid-rows-[1fr_auto] gap-3"><div class="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-3 min-h-0"><section class="bg-slate-900 border border-slate-700 rounded-xl overflow-hidden relative"><div class="absolute top-2 right-2 z-[500] flex gap-1 bg-slate-950/90 border border-slate-600 rounded-lg p-1 shadow-xl"><button id="debrief-view-2d" type="button" aria-pressed="true" class="bg-sky-700 text-white px-2.5 py-1.5 rounded text-[11px] font-bold">2D</button><button id="debrief-view-3d" type="button" aria-pressed="false" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-[11px] font-bold">3D</button><button id="debrief-view-reset" type="button" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-[11px] font-bold">Draufsicht</button></div><button id="debrief-view-recorded" type="button" title="Zum Kartenausschnitt zurück, der bei diesem Ereignis eingestellt war" class="hidden absolute top-2 left-14 z-[500] bg-slate-950/90 hover:bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-2 rounded-lg shadow-xl text-[11px] font-bold">Aufgezeichneter Ausschnitt</button><div id="debrief-replay-map" class="w-full h-full min-h-[360px] bg-slate-950"></div><div id="debrief-replay-map-3d" class="hidden absolute inset-0 bg-slate-950"></div></section><section class="bg-slate-900 border border-slate-700 rounded-xl p-3"><div class="text-xs uppercase text-slate-500 font-bold mb-2">Ereignisdetails</div><div id="debrief-detail" class="text-sm text-slate-300">Ereignis auswählen</div></section></div><div class="bg-slate-900 border border-slate-700 rounded-xl p-3"><div class="flex items-center gap-3"><button id="debrief-play" title="Wiedergabe starten oder pausieren" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg font-bold">▶</button><span id="debrief-current-time" class="font-mono text-amber-300">00:00:00</span><input id="debrief-range" type="range" min="0" max="0" value="0" class="flex-1 accent-amber-500"><button id="debrief-finish" class="bg-red-700 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Übung abschließen & Platte leeren</button></div></div></main></div>
+      <header class="px-4 py-3 bg-slate-900 border-b border-slate-700 flex items-center justify-between gap-3"><div><div class="text-[10px] uppercase font-bold tracking-widest text-amber-300">Übungsauswertung</div><h2 id="debrief-title" class="text-lg font-black">Debriefing</h2><div id="debrief-subtitle" class="text-xs text-slate-400"></div><div id="debrief-follow-badge" class="hidden mt-1 text-[10px] font-bold uppercase tracking-wider text-violet-300">Live-Ansicht der Übungsleitung</div></div><div class="debrief-actions flex flex-wrap gap-2"><button id="debrief-share" class="trainer-only bg-violet-700 hover:bg-violet-600 px-3 py-2 rounded-lg text-xs font-bold" title="Debriefing an verbundene Teilnehmer senden">An Teilnehmer senden</button><button id="debrief-png" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">PNG</button><button id="debrief-json" class="bg-amber-700 hover:bg-amber-600 px-3 py-2 rounded-lg text-xs font-bold">JSON herunterladen</button><button id="debrief-html" class="bg-sky-700 hover:bg-sky-600 px-3 py-2 rounded-lg text-xs font-bold">HTML exportieren</button><button id="debrief-print" class="bg-emerald-700 hover:bg-emerald-600 px-3 py-2 rounded-lg text-xs font-bold">PDF / Drucken</button><button id="debrief-close" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold">Schließen</button></div></header>
+      <div class="debrief-layout flex-1 min-h-0"><aside class="debrief-side border-r border-slate-700 p-3 min-h-0 flex flex-col"><div class="mb-2 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-xs uppercase text-amber-300">Chronologische Timeline</b><span id="debrief-filter-count" class="text-[10px] text-slate-400 whitespace-nowrap">0 Ereignisse</span></div><div class="debrief-filters grid gap-2"><label class="text-[10px] uppercase font-bold text-slate-400">Ereignisart<select id="debrief-filter" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"><option value="all">Alle</option><option value="leadership">Führung</option><option value="orders">Aufträge</option><option value="messages">Meldungen</option><option value="status">Status</option><option value="situation">Lage</option><option value="alarm">Alarmierung</option></select></label><label class="text-[10px] uppercase font-bold text-slate-400">Organisationsbezug<select id="debrief-org-level" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"><option value="all">Alle</option><option value="incident_command">Einsatzleitung</option><option value="unit">Einheit</option><option value="vehicle">Fahrzeug</option></select></label></div><label id="debrief-org-id-wrap" class="hidden block text-[10px] uppercase font-bold text-slate-400">Konkreter Bezug<select id="debrief-org-id" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs normal-case"></select></label><label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="debrief-communication-only" type="checkbox" class="accent-emerald-500"><span>Nur Kommunikation</span></label></div><div id="debrief-timeline" class="flex-1 overflow-y-auto space-y-2"></div></aside><main class="debrief-main"><div class="debrief-main"><section class="debrief-map-box bg-slate-900 border border-slate-700 rounded-xl overflow-hidden relative"><div class="absolute top-2 right-2 z-[500] flex gap-1 bg-slate-950/90 border border-slate-600 rounded-lg p-1 shadow-xl"><button id="debrief-view-2d" type="button" aria-pressed="true" class="bg-sky-700 text-white px-2.5 py-1.5 rounded text-[11px] font-bold">2D</button><button id="debrief-view-3d" type="button" aria-pressed="false" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-[11px] font-bold">3D</button><button id="debrief-view-reset" type="button" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-[11px] font-bold">Draufsicht</button></div><button id="debrief-view-recorded" type="button" title="Zum Kartenausschnitt zurück, der bei diesem Ereignis eingestellt war" class="hidden absolute top-2 left-14 z-[500] bg-slate-950/90 hover:bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-2 rounded-lg shadow-xl text-[11px] font-bold">Aufgezeichneter Ausschnitt</button><div id="debrief-replay-map" class="w-full h-full bg-slate-950"></div><div id="debrief-replay-map-3d" class="hidden absolute inset-0 bg-slate-950"></div></section><section class="debrief-detail-box bg-slate-900 border border-slate-700 rounded-xl p-3"><div class="text-xs uppercase text-slate-500 font-bold mb-2">Ereignisdetails</div><div id="debrief-detail" class="text-sm text-slate-300">Ereignis auswählen</div></section></div><div class="debrief-bar bg-slate-900 border border-slate-700 rounded-xl p-3"><div class="flex items-center gap-3"><button id="debrief-play" title="Wiedergabe starten oder pausieren" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg font-bold">▶</button><span id="debrief-current-time" class="font-mono text-amber-300">00:00:00</span><input id="debrief-range" type="range" min="0" max="0" value="0" class="flex-1 accent-amber-500"><button id="debrief-finish" class="bg-red-700 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Übung abschließen & Platte leeren</button></div></div></main></div>
     </div>
 
     <!-- PHASE C1: FAHRZEUGTYPENVERWALTUNG -->

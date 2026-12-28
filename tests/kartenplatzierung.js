@@ -1672,6 +1672,56 @@ async function dazugekommen(browser, basis, fehlerImBrowser) {
   await Promise.all([ul, el, ff, ef].map(s => s.context().close()));
   return erg;
 }
+// Debriefing auf allen Geräten: Bei jedem Ereignis bleibt die Karte sichtbar, und alle Details sind mit dem Finger erreichbar.
+const DEBRIEF_GERAETE = [['ipad11', 1194, 703, true], ['ipad_hoch', 834, 1040, true], ['ipad_tabs', 1024, 640, true], ['ipad13', 1366, 890, true], ['notebook', 1366, 650, false], ['pc', 1720, 950, false], ['handy', 390, 664, true], ['handy_quer', 844, 340, true]];
+async function debriefAnsicht(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [], karte: {} };
+  await Promise.all(DEBRIEF_GERAETE.map(async ([name, width, height, hasTouch]) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch, isMobile: hasTouch, acceptDownloads: true }), ul = await context.newPage(), mangel = text => erg.maengel.push(`${name}: ${text}`);
+    ul.setDefaultTimeout(15000); ul.on('pageerror', e => fehlerImBrowser.push(`Debriefing ${name}: ${e.message}`));
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), [`ffw_trainer_token_v1_${sessionCode}`, trainerToken]);
+    await ul.goto(`${basis}/index.html?role=trainer&username=UL`, { waitUntil: 'domcontentloaded' });
+    await ul.waitForFunction(() => state.mapAvailable && TACTICAL_SYMBOLS.length > 30 && window.Debriefing, null, { timeout: 30000 });
+    await ul.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d'); x.fillStyle = '#b45309'; x.fillRect(0, 0, 900, 700); const url = c.toDataURL('image/jpeg');
+      const lang = 'Dachstuhl im Vollbrand, zwei Personen am Fenster im zweiten Obergeschoss, Treppenraum verraucht. '.repeat(6);
+      Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'B3 – Wohnungsbrand', address: 'Testweg 1', units: { hlf20: 2, dlk23: 1 } } });
+      Debriefing.record('STATUS_REPORT_ADDED', { text: lang, incidentLog: [{ type: 'status', text: lang, actor: 'Alex' }] }, 'Alex');
+      Debriefing.record('MANUAL_REVEAL', { label: 'Erkundungsbild aufgedeckt.', image: { url, label: 'Rückseite' } });
+      state.windAngle = 270; state.windSpeed = 40; state.weatherId = 'heavy_rain'; state.temperature = 8; broadcastLiveSync('WIND_UPDATED', {}); broadcastLiveSync('WEATHER_UPDATED', {}); window.dispatchEvent(new Event('pagehide'));
+      for (let i = 0; i < 14; i++) Debriefing.record('REALARM_REQUESTED', { vehicleIds: [], units: { hlf20: 1 }, seconds: 60 });
+      Debriefing.openDebriefing();
+    });
+    await pause(900); const cdp = await context.newCDPSession(ul);
+    const wischen = async (selector, weg) => {
+      const punkt = await ul.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(), oben = Math.max(r.top, 0), unten = Math.min(r.bottom, innerHeight); return [r.left + r.width / 2, unten - oben > 40 ? oben + (unten - oben) * .6 : innerHeight * .85]; }, selector);
+      if (hasTouch) {
+        const finger = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: punkt[0], y }] }), strecke = Math.min(weg, punkt[1] - 5);
+        await finger('touchStart', punkt[1]); for (let n = 1; n <= 8; n++) { await finger('touchMove', punkt[1] - strecke * n / 8); await pause(16); } await finger('touchEnd');
+      } else { await ul.mouse.move(...punkt); await ul.mouse.wheel(0, weg); } await pause(150);
+    };
+    const karte = () => ul.evaluate(() => { const r = document.getElementById('debrief-replay-map').getBoundingClientRect(), k = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))); return [Math.round(Math.min(r.right, innerWidth) - Math.max(r.left, 0)), Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)), !!k?.closest('#debrief-replay-map')]; });
+    const anzahl = await ul.evaluate(() => state.debrief.events.length);
+    for (let i = 0; i < Math.min(anzahl, 6); i++) {
+      const eintrag = ul.locator('#debrief-timeline .debrief-event').nth(i); await eintrag.scrollIntoViewIfNeeded(); if (!await (hasTouch ? eintrag.tap({ timeout: 8000 }) : eintrag.click({ timeout: 8000 })).then(() => true, () => false)) { mangel(`Ereignis ${i + 1} lässt sich nicht antippen`); break; } await pause(150);
+      const [b, h, frei] = await karte(); erg.karte[name] = Math.min(erg.karte[name] || 1e9, h); if (b < 280 || h < (height < 500 ? 150 : 220) || !frei) mangel(`Ereignis ${i + 1}: Karte ${b}×${h}${frei ? '' : ' verdeckt'}`);
+      if (bild && [1, 2, 3].includes(i)) await ul.screenshot({ path: `${bild}/db_${name}_${i}.png` });
+      if (i === 3 && !await ul.evaluate(() => { const t = document.getElementById('debrief-detail').textContent; return /Bis zur ÄnderungWind: SW \(225°\), 10 km\/hWetter: Trocken, 18 °C/.test(t.replace(/\s*\n\s*/g, '')) && /Bisheriger Wind galt/.test(t); })) mangel('Bedingungen vor der Windänderung fehlen');
+      // Alles aufklappen und bis ans Ende wischen
+      for (const auf of await ul.locator('#debrief-detail summary').all()) await auf.evaluate(e => e.click());
+      let erreicht = false; for (let n = 0; n < 25 && !erreicht; n++) { erreicht = await ul.evaluate(() => { const e = [...document.querySelectorAll('#debrief-detail .debrief-detail-field')].at(-1), r = e.getBoundingClientRect(), o = document.elementFromPoint(r.left + 20, r.bottom - 4); return r.bottom <= innerHeight && !!o && e.contains(o); }); if (!erreicht) await wischen('#debrief-detail', 300); }
+      if (!erreicht) mangel(`Ereignis ${i + 1}: Ende der Details nicht erreichbar`);
+      const nachher = await karte(); if (nachher[1] < 140 || !nachher[2]) mangel(`Ereignis ${i + 1}: Karte beim Lesen der Details weg (${nachher})`);
+      if (bild && i === 3) await ul.screenshot({ path: `${bild}/db_${name}_ende.png` });
+    }
+    // Bedienung unten und oben: im Fenster und nicht verdeckt
+    await ul.evaluate(() => { document.querySelector('.debrief-layout').scrollTop = 0; });
+    const knoepfe = await ul.evaluate(() => ['debrief-close', 'debrief-play', 'debrief-range', 'debrief-finish', 'debrief-view-2d', 'debrief-view-3d'].filter(id => { const e = document.getElementById(id); let r = e.getBoundingClientRect(); const o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top < 0 || r.bottom > innerHeight || r.right > innerWidth || !(e === o || e.contains(o)); }));
+    if (knoepfe.length) mangel(`nicht erreichbar: ${knoepfe}`);
+    await context.close();
+  }));
+  return erg;
+}
 async function handyOrganisation(basis, trainerToken) {
   const staerke = { leaders: 1, crew: 5, pa: 4 }, fahrzeug = (id, symbolId, callSign) => ({ id, symbolId, callSign, leaderEnabled: id !== 'h_v0', defaultStrength: staerke });
   const organization = { incidentCommand: { enabled: true, leaderEnabled: true, vehicleId: 'h_v0' }, vehicles: [fahrzeug('h_v0', 'elw1', '1-11-1'), fahrzeug('h_v1', 'hlf20', '2-44-1'), fahrzeug('h_v2', 'dlk23', '2-33-1'), fahrzeug('h_v3', 'lf10', '2-42-1'), fahrzeug('h_v4', 'elw1', '2-11-1')], units: [{ id: 'h_u1', name: 'Löschzug Musterstadt-West (LZ 2)', type: 'Löschzug', vehicleIds: ['h_v1', 'h_v2', 'h_v3', 'h_v4'], leaderEnabled: true }] };
@@ -2658,6 +2708,8 @@ async function hauptprogramm() {
     pruefung('K-144', 'Kräfte: ab dem ersten Alarm gefüllt, Nachalarm mit Hinweis und „Anfahrt“ bis zum Eintreffen, Debriefing kennt alle Kräfte, ohne angelegte Fahrzeuge zählt die Übungsleitung Typen', !kr.abbruch && [kr.leer, ...kr.alarm, ...kr.nachalarm, ...kr.da].join('|') === '0;0;0;|2;2;0;|2;2;0;|3;3;1;Nachalarm durch Kraft: 1 Fahrzeug auf Anfahrt|3;3;1;|3;3;0;|3;3;0;' && kr.debrief[0] === 'ALARM_RECEIVED: h_v1,h_v2 dlk23=1,hlf20=1 | ' && kr.debrief.at(-1) === 'STATUS_REPORT_ADDED: h_v1,h_v2,h_v3 dlk23=1,hlf20=1,lf10=1 | h_v3' && kr.zaehlen === 'true,2,2', kr.abbruch || kr);
     const ve = await smartphone(browser, fehlerImBrowser, '', vertretung).catch(e => ({ abbruch: e.message })), { antippbar, von, an, punkt, empfaenger, debrief, ...schritte } = ve;
     pruefung('K-145', 'Übung mit Übungsleitung und einem Fahrzeugführer: Status unbesetzter Fahrzeuge, Aufträge, Meldungen und Rückmeldungen in „Offen“, Einsatzleiter kommt dazu und fällt aus, Nachalarm trifft ein', !ve.abbruch && Object.values(schritte).every(x => x === true) && antippbar === 'unit:h_u1,h_v2,h_v3' && punkt === 1 && empfaenger.length === 2 && von.includes('Übungsleitung') && an.includes('vertritt Einsatzleiter') && debrief.at(-1).startsWith('REALARM_ARRIVED|Leitstelle|Nachalarmierte Kräfte eingetroffen: 2-11-1') && debrief.filter(e => e.startsWith('REALARM_ARRIVED')).length === 1, ve.abbruch || ve);
+    const da = await debriefAnsicht(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-150', 'Debriefing auf Tablet, Smartphone und Notebook: Einträge antippbar, Karte bleibt bei jedem Ereignis sichtbar, alle Details per Finger erreichbar', !da.abbruch && da.maengel.length === 0, da.abbruch || da);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);
