@@ -87,10 +87,13 @@ function validDimensions(value) {
     return length >= 1 && length <= 30 && width >= 0.5 && width <= 10 ? { length, width, support: support >= 0.5 && support <= 3 ? support : null } : null;
 }
 
+// Farbe eines eigenen Fahrzeugtyps, abgelesen aus seiner Seitenansicht
+function vehicleColor(symbol) { return /fill="(#[0-9A-F]{6})" stroke="#15191F" stroke-width="1\.6"/i.exec(symbol.svg || '')?.[1] || '#AF2B1E'; }
+
 // Draufsicht des Fahrzeugs, Front links. Eigene Fahrzeugtypen ohne Vorlage erhalten eine einfache in der Farbe ihrer Seitenansicht.
 function topViewMarkup(symbol, withoutLadder = false) {
     const view = Object.hasOwn(VEHICLE_TOP_VIEWS, symbol.id) ? VEHICLE_TOP_VIEWS[symbol.id] : null;
-    const color = /fill="(#[0-9A-F]{6})" stroke="#15191F" stroke-width="1\.6"/i.exec(symbol.svg || '')?.[1] || '#AF2B1E';
+    const color = vehicleColor(symbol);
     const simple = `<rect width="140" height="42" rx="4" fill="${color}" stroke="#FFFFFF" stroke-width="5"/><rect width="140" height="42" rx="4" fill="${color}" stroke="#15191F" stroke-width="1.6"/><rect x="5" y="4" width="7" height="34" rx="1" fill="#24323F"/><path d="M42 1V41" stroke="#15191F" stroke-width="1.6"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view?.box || '0 0 140 42'}" preserveAspectRatio="none">${withoutLadder && view ? view.svg.replace(/<g class="ladder">.*?<\/g>/g, '') : view?.svg || simple}</svg>`;
 }

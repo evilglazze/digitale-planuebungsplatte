@@ -5,14 +5,15 @@
  * hinten, y nach rechts ab Fahrzeugmitte, z ab Boden. Länge und Breite werden auf die Maße des Fahrzeugtyps gebracht.
  * attachVehicleModels() zeichnet sie als eigene MapLibre-Ebene in dieselbe Karte wie die Gebäude. Die Zeichen selbst
  * bleiben im DOM: Beschriftung, Antippen und Ziehen laufen weiter über sie, fit() legt dafür eine unsichtbare
- * Greiffläche (.token-grip) genau über den Körper. Typen ohne Modell behalten ihren Umriss am Boden.
+ * Greiffläche (.token-grip) genau über den Körper. Eigene Fahrzeugtypen mit eingetragenen Maßen erhalten einen einfachen
+ * Körper in der Farbe ihrer Seitenansicht (OWN_MODELS); ohne Maße behalten sie ihr Symbol.
  */
 const planVehicleModels = (() => {
-    const RED = '#AF2B1E', DARK = '#15191F', GLASS = '#24323F', WHITE = '#F4F6F8', GREY = '#C3CAD1', STEEL = '#59636E', BLUE = '#1F6BFF', SIGNAL = '#E8382B', TYRE = '#1B1F26', LIGHT = '#FFF3C4';
+    const RED = '#AF2B1E', DARK = '#15191F', GLASS = '#24323F', WHITE = '#F4F6F8', GREY = '#C3CAD1', STEEL = '#59636E', BLUE = '#1F6BFF', SIGNAL = '#E8382B', TYRE = '#1B1F26', LIGHT = '#FFF3C4', TARP = '#8A1F16', YELLOW = '#F5C400', ORANGE = '#F57C1F';
     const GLOW = 1; // leuchtet unabhängig vom Lichteinfall
 
     // ---------------------------------------------------------------- Formen
-    function shape() {
+    function shape(paint = RED) {
         const data = []; let move = p => p;
         const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255);
         // Ebene Fläche; die Flächennormale zeigt von inside weg
@@ -41,14 +42,19 @@ const planVehicleModels = (() => {
         // Fläche knapp außen auf beiden Fahrzeugseiten (Fenster, Rollläden, Streifen); profile als [[x, z], …]
         const decal = (profile, y, color, lift = 0.012, glow = 0) => both(y, at => side(profile, at, at + Math.sign(at) * lift, color, {}, glow));
         const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-        return { data, face, side, box, wheel, both, decal, rect, middle, within: (transform, draw) => { const before = move; move = p => before(transform(p)); draw(); move = before; } };
+        // Körper aus Ringen quer zur Fahrtrichtung, je [x, halbe Breite, Mitte z, halbe Höhe]; look(Abschnitt, Höhe von -1 bis 1) liefert die Farbe
+        const loft = (rings, look) => {
+            const steps = 16, points = rings.map(([x, w, z, h]) => Array.from({ length: steps }, (_, i) => [x, w * Math.cos((i + 0.5) * Math.PI * 2 / steps), z + h * Math.sin((i + 0.5) * Math.PI * 2 / steps)]));
+            for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < steps; i++) { const j = (i + 1) % steps, [a, b] = [rings[k], rings[k + 1]]; face([points[k][i], points[k][j], points[k + 1][j], points[k + 1][i]], look(k, Math.sin((i + 1) * Math.PI * 2 / steps)), [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]); }
+        };
+        return { data, paint, loft, face, side, box, wheel, both, decal, rect, middle, within: (transform, draw) => { const before = move; move = p => before(transform(p)); draw(); move = before; } };
     }
 
     // ---------------------------------------------------------------- Bauteile
     // Fahrerhaus eines Lkw mit schräger Scheibe: x0 Front, x1 Rückwand, h Dachhöhe
     function truckCab(s, x1, half, h, doors) {
         const y = half - 0.02, belt = 1.62, lean = 0.42, front = z => 0.03 + Math.max(0, z - belt) / (h - belt) * lean;
-        s.side([[0.03, 0.55], [x1, 0.55], [x1, h], [lean + 0.03, h], [0.03, belt]], -y, y, RED);
+        s.side([[0.03, 0.55], [x1, 0.55], [x1, h], [lean + 0.03, h], [0.03, belt]], -y, y, s.paint);
         // Frontscheibe in der Schräge, darunter Grill, Stoßfänger und Scheinwerfer
         const z0 = belt + 0.12, z1 = h - 0.2, pane = (dx, z) => [front(z) - dx, z];
         s.side([pane(0.02, z0), pane(-0.05, z0), pane(-0.05, z1), pane(0.02, z1)], -y + 0.14, y - 0.14, GLASS);
@@ -78,30 +84,223 @@ const planVehicleModels = (() => {
         s.box(x0 - 0.01, x0 + 0.06, -half, half, z + 0.2, z + 0.34, SIGNAL);
     }
 
+    const antenna = (s, x, y, z, height = 1) => s.box(x - 0.015, x + 0.015, y - 0.015, y + 0.015, z, z + height, DARK);
+    const roofBox = (s, x0, x1, half, z, color = GREY, height = 0.12) => s.box(x0, x1, -half, half, z, z + height, color);
+    // Steckleiter oder Schiebleiter auf dem Dach, neben der Fahrzeugmitte
+    const roofLadder = (s, x0, x1, y, z, half = 0.24) => s.within(([a, b, c]) => [a, b + y, c], () => ladder(s, x0, x1, half, z, 0.12));
+    const wheels = (s, places, y, r = 0.5, arch = 0) => places.forEach(x => { s.both(y, at => s.wheel(x, at, r, r * 0.6)); if (arch) s.decal(s.rect(x - r - 0.05, x + r + 0.05, r, r * 2 + 0.05), y, DARK, arch); });
+    // Wasserzeichen der Löschfahrzeuge: weißer Kreis mit Tropfen, seitlich (y) und auf dem Dach (Höhe roof)
+    function drop(s, x, z, r, y, roof = 0) {
+        const disc = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)]), tear = [[0, 0.72], [0.24, 0.3], [0.4, -0.08], [0.36, -0.36], [0.18, -0.55], [-0.18, -0.55], [-0.36, -0.36], [-0.4, -0.08], [-0.24, 0.3]];
+        if (y) { s.decal(disc.map(([a, b]) => [x + a * r, z + b * r]), y, WHITE, 0.022); s.decal(tear.map(([a, b]) => [x + a * r, z + b * r]), y, '#1B7FD4', 0.03); }
+        if (roof) { s.face(disc.map(([a, b]) => [x + a * r, b * r, roof + 0.012]), WHITE, [x, 0, 0]); s.face(tear.map(([a, b]) => [x - b * r, a * r, roof + 0.02]), '#1B7FD4', [x, 0, 0]); }
+    }
+    // Rettungszeichen, auf dem Dach in Höhe roof oder auf beiden Seiten im Abstand y
+    const star = (s, cx, cz, size, roof, y = 0) => [0, 60, 120].forEach(angle => {
+        const c = Math.cos(angle * Math.PI / 180), n = Math.sin(angle * Math.PI / 180), lift = 0.012 + angle / 30000, points = [[-size, -size * 0.24], [size, -size * 0.24], [size, size * 0.24], [-size, size * 0.24]].map(([a, b]) => [cx + a * n + b * c, cz + a * c - b * n]);
+        if (roof) s.face(points.map(([a, b]) => [a, b, roof + lift]), '#1D4EA8', [cx, 0, 0]); else s.decal(points, y, '#1D4EA8', lift);
+    });
+    // Dachmonitor (Wasserwerfer)
+    const monitor = (s, x, z) => { s.box(x - 0.1, x + 0.1, -0.1, 0.1, z, z + 0.32, SIGNAL); s.side([[x + 0.1, z + 0.24], [x + 0.1, z + 0.38], [x - 0.95, z + 0.56], [x - 0.95, z + 0.46]], -0.07, 0.07, SIGNAL); };
+    const rearLights = (s, x, y, z0 = 0.8, z1 = 1.15) => s.both(y, at => s.box(x, x + 0.03, at - 0.09, at + 0.09, z0, z1, SIGNAL, GLOW));
+    // Gefahrgut: orangefarbene Tafel an beiden Seiten
+    const hazardPlate = (s, x0, x1, z0, z1, y) => { s.decal(s.rect(x0 - 0.05, x1 + 0.05, z0 - 0.05, z1 + 0.05), y, DARK, 0.016); const m = (z0 + z1) / 2; for (const [a, b] of [[z0, m - 0.02], [m + 0.02, z1]]) s.decal(s.rect(x0, x1, a, b), y, ORANGE, 0.024); };
+    // Plane oder Container mit Spriegeln
+    function tarp(s, x0, x1, y, z0, z1, ribs, color = TARP) {
+        s.box(x0, x1, -y, y, z0, z1, color);
+        for (let i = 1; i <= ribs; i++) { const x = x0 + (x1 - x0) * i / (ribs + 1); s.decal(s.rect(x - 0.025, x + 0.025, z0 + 0.1, z1 - 0.05), y, '#B4402F'); s.box(x - 0.025, x + 0.025, -y + 0.05, y - 0.05, z1, z1 + 0.015, '#B4402F'); }
+    }
+
+    // Lkw mit Fahrerhaus und Aufbau. cab: Rückwand des Fahrerhauses, rear: Ende des Aufbaus, top: seine Höhe, axles: Achsen
+    function truck(s, { cab, rear, top, axles, doors, y = 1.25, cabHeight = 2.85, body = cab + 0.08, spans = [], tail = true }) {
+        s.box(0.5, rear - 0.1, -0.55, 0.55, 0.42, 0.7, DARK);
+        truckCab(s, cab, y, cabHeight, doors); stripes(s, 0.06, cab, y - 0.02);
+        s.decal(s.rect(axles[0] - 0.53, axles[0] + 0.53, 0.5, 1.02), y - 0.015, DARK, 0.008); wheels(s, [axles[0]], y); wheels(s, axles.slice(1), y, 0.5, top ? 0.018 : 0);
+        lightBar(s, 0.75, y - 0.3, cabHeight);
+        if (!top) return;
+        s.box(body, rear, -y, y, 0.55, top, s.paint); s.box(cab, body, -y + 0.08, y - 0.08, 0.6, Math.min(cabHeight, top) - 0.15, DARK);
+        stripes(s, body, rear, y); shutters(s, spans, y, 1.5, top - 0.18);
+        if (tail) s.box(rear, rear + 0.02, -0.8, 0.8, 1, top - 0.25, GREY);
+        rearLights(s, rear, y - 0.15); s.both(y - 0.05, at => s.box(body + 0.09, rear - 0.07, at - 0.03, at + 0.03, top, top + 0.08, GREY));
+        s.both(y - 0.3, at => beacon(s, rear - 0.27, at, top));
+    }
+
+    // Transporter mit Haube. end: Ende des Fahrerhauses bzw. des ganzen Kastens, windows: Seitenfenster hinter der Tür
+    function van(s, { end, height, y = 1, base = 0.95, roof = 1.85, belt = 1.38, nose = 1.02, low = 0.42, door = roof + 0.5, windows = [], closed = true, stripe = WHITE }) {
+        const top = height - 0.02;
+        s.side([[0.02, low], [end, low], [end, closed ? height - 0.3 : height], [end - (closed ? 0.12 : 0), height], [roof, height], [base, belt], [0.2, nose + 0.16], [0.02, nose]], -y, y, s.paint);
+        // Frontscheibe entlang der Schräge, leicht davor
+        const at = (t, out) => { const dx = roof - base, dz = height - belt, l = Math.hypot(dx, dz); return [base + dx * t - dz / l * out, belt + dz * t + dx / l * out]; };
+        s.side([at(0.07, -0.01), at(0.07, 0.02), at(0.93, 0.02), at(0.93, -0.01)], -y + 0.1, y - 0.1, GLASS);
+        const sill = belt + 0.04, head = top - 0.28, lean = z => base + (roof - base) * (z - belt) / (height - belt);
+        s.decal([[lean(sill) + 0.22, sill], [door, sill], [door, head], [lean(head) + 0.18, head]], y, GLASS);
+        windows.forEach(([a, b]) => s.decal(s.rect(a, b, sill, head), y, GLASS));
+        if (stripe) { s.decal(s.rect(0.06, end, low + 0.5, low + 0.66), y, stripe); s.decal(s.rect(0.06, end, low + 0.04, low + 0.16), y, stripe); }
+        s.box(0, 0.05, -y * 0.5, y * 0.5, low + 0.22, nose - 0.12, DARK); s.box(-0.02, 0.06, -y, y, low - 0.06, low + 0.16, stripe || STEEL);
+        s.both(y - 0.2, v => s.box(-0.01, 0.1, v - 0.15, v + 0.15, nose - 0.2, nose - 0.04, LIGHT, GLOW));
+        s.both(y, v => s.box(base + 0.25, base + 0.35, v, v + Math.sign(v) * 0.18, belt + 0.02, belt + 0.32, DARK));
+        s.decal(s.rect(door + 0.07, door + 0.095, low + 0.1, height - 0.2), y, STEEL, 0.02);
+        if (closed) { s.both(0.45, v => s.box(end, end + 0.015, v - 0.36, v + 0.36, sill, head, GLASS)); s.box(end, end + 0.02, -0.012, 0.012, low + 0.1, height - 0.35, STEEL); rearLights(s, end, y - 0.09, low + 0.55, low + 0.95); s.box(end - 0.05, end + 0.05, -y, y, low - 0.04, low + 0.1, STEEL); }
+        lightBar(s, roof + 0.12, y * 0.72, height);
+    }
+    // Aufbau hinter einem Transporter-Fahrerhaus
+    function vanBody(s, { from, to, top, y = 1, spans = [], low = 0.45 }) {
+        s.box(from, to, -y, y, low, top, s.paint); s.decal(s.rect(from, to, 0.92, 1.08), y, WHITE); shutters(s, spans, y, 1.2, top - 0.15);
+        s.box(to, to + 0.02, -y + 0.25, y - 0.25, 0.75, top - 0.2, GREY); rearLights(s, to, y - 0.12, 0.7, 1.05); s.both(y - 0.2, at => beacon(s, to - 0.2, at, top));
+    }
+
+    // MZF mit Doppelkabine und Plane
+    function crewCarrier(s) {
+        van(s, { end: 3.1, height: 2.3, belt: 1.32, y: 0.97, door: 2.25, windows: [[2.42, 2.95]], closed: false }); s.box(3.1, 5.9, -0.8, 0.8, 0.5, 0.88, STEEL);
+        s.box(3.17, 5.95, -1, 1, 0.88, 1.25, s.paint); s.decal(s.rect(3.17, 5.95, 0.98, 1.12), 1, WHITE); tarp(s, 3.17, 5.95, 1, 1.25, 2.55, 2); wheels(s, [1, 4.7], 1, 0.38); rearLights(s, 5.95, 0.85, 0.92, 1.2);
+    }
+
+    // Pkw. body: Karosserie, side: Farbe der Seitenfläche unter den Fenstern, edge: schmaler Streifen darüber
+    function car(s, { length, y = 0.95, body = s.paint, side = null, edge = null, height = 1.55 }) {
+        const end = length - 0.03, sill = 0.98;
+        s.side([[0.02, 0.34], [end, 0.34], [end, 0.9], [end - 0.1, 1.02], [1.35, 1], [0.18, 0.82], [0.02, 0.68]], -y, y, body);
+        s.side([[1.15, 0.99], [end - 0.12, 1], [end - 0.62, height], [2.05, height]], -y + 0.12, y - 0.12, body, { 1: GLASS, 3: GLASS });
+        const lean = y - 0.12, w = (a, b, c, d) => s.decal([[a, 1.04], [b, 1.04], [c, height - 0.08], [d, height - 0.08]], lean, GLASS, 0.02), third = end - 1.62;
+        w(1.42, 2.55, 2.55, 2.08); w(2.65, third + 0.05, third + 0.05, 2.65); w(third + 0.15, end - 0.32, end - 0.68, third + 0.15);
+        if (side) s.decal([[0.06, 0.45], [end - 0.02, 0.45], [end - 0.02, 0.8], [0.06, 0.66]], y, side);
+        if (edge) s.decal([[0.3, 0.76], [end - 0.02, 0.83], [end - 0.02, 0.9], [0.3, 0.82]], y, edge, 0.018);
+        for (const x of [2.6, third + 0.1]) s.decal(s.rect(x, x + 0.02, 0.42, 0.97), y, STEEL, 0.022);
+        s.box(0, 0.06, -0.45, 0.45, 0.45, 0.64, DARK); s.both(y - 0.22, at => s.box(-0.01, 0.1, at - 0.16, at + 0.16, 0.58, 0.7, LIGHT, GLOW)); rearLights(s, end, y - 0.14, 0.72, 0.9);
+        s.both(y, at => s.box(1.62, 1.72, at - Math.sign(at) * 0.06, at + Math.sign(at) * 0.14, 1, 1.15, DARK));
+        s.decal(s.rect(0.55, 1.25, 0.32, 0.7), y, DARK, 0.024); s.decal(s.rect(length - 1.35, length - 0.65, 0.32, 0.7), y, DARK, 0.024); s.both(y + 0.03, at => { s.wheel(0.9, at, 0.33, 0.22); s.wheel(length - 1, at, 0.33, 0.22); });
+        lightBar(s, 2.35, y * 0.66, height);
+    }
+
+    // Boot im Wasser: Rumpf mit Bordwand und tiefer liegendem Boden. outline: Deckskante einer Seite von vorn nach hinten [[x, halbe Breite, Höhe], …]
+    function hull(s, outline, rim = 0.14, floor = 0.3) {
+        const ring = (inset, z, low = 1) => { const one = outline.map(([x, w, h], i) => [i ? Math.min(x + inset, outline.at(-1)[0] - inset) : x + inset * 1.6, Math.max(0, w - inset) * low, z ?? h]); return [...one, ...one.map(([x, w, h]) => [x, -w, h]).reverse()]; };
+        const top = ring(0, null), inner = ring(rim, null), base = ring(0, 0, 0.78).map(([x, y, z], i) => [i === 0 || i === outline.length * 2 - 1 ? x + 0.45 : x, y, z]), ground = ring(rim, floor), n = top.length, half = [outline.at(-1)[0] / 2, 0, 0.3];
+        for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n, mid = top[i].map((v, k) => (v + top[j][k]) / 2), low = base[i].map((v, k) => (v + base[j][k]) / 2), away = mid.map((v, k) => k === 2 ? v : 2 * v - half[k]);
+            s.face([top[i], top[j], base[j], base[i]], s.paint, half); s.face([top[i], top[j], inner[j], inner[i]], s.paint, [mid[0], mid[1], -5]); s.face([inner[i], inner[j], ground[j], ground[i]], STEEL, away);
+            // Weißer Streifen entlang der Bordwand
+            const at = (p, q, t) => p.map((v, k) => (v + (q[k] - v) * t) * (k === 1 ? 1.012 : 1)); if (i !== outline.length - 1) s.face([at(top[i], base[i], 0.22), at(top[j], base[j], 0.22), at(top[j], base[j], 0.4), at(top[i], base[i], 0.4)], WHITE, [low[0], 0, 0]);
+        }
+        s.face(ground, '#D7DDE3', [half[0], 0, -5]);
+    }
+    const outboard = (s, x, z) => { s.box(x, x + 0.34, -0.2, 0.2, z, z + 0.52, DARK); s.box(x + 0.1, x + 0.24, -0.07, 0.07, 0, z, STEEL); };
+    function console3d(s, x, half, z, height) { s.box(x, x + 0.6, -half, half, z, z + height, '#D7DDE3'); s.side([[x - 0.05, z + height], [x + 0.6, z + height], [x + 0.6, z + height + 0.5], [x + 0.22, z + height + 0.5]], -half, half, GLASS); }
+    function rescueBoat(s, length, half) {
+        hull(s, [[0, 0.06, 0.92], [length * 0.13, half * 0.5, 0.82], [length * 0.3, half * 0.88, 0.72], [length * 0.45, half, 0.66], [length - 0.35, half * 0.96, 0.62]]);
+        console3d(s, length * 0.46, 0.34, 0.3, 0.62); s.box(length * 0.68, length * 0.68 + 0.35, -half * 0.7, half * 0.7, 0.3, 0.55, STEEL);
+        s.box(length * 0.62, length * 0.62 + 0.05, -0.025, 0.025, 0.3, 1.95, STEEL); beacon(s, length * 0.62 + 0.025, 0, 1.95); outboard(s, length - 0.4, 0.45);
+    }
+
     // ---------------------------------------------------------------- Fahrzeugtypen
     const LADDER_TOP = 23; // Nennrettungshöhe der DLK 23/12 bei 12 m Nennausladung
     const PIVOT = 2.55;    // Drehpunkt des Leiterparks über dem Boden
     const VEHICLE_MODELS = {
-        hlf20: { length: 8.5, width: 2.5, build: s => {
-            const y = 1.25;
-            s.box(0.5, 8.3, -0.55, 0.55, 0.42, 0.7, DARK);
-            truckCab(s, 2.78, y, 2.95, [[0.62, 1.32], [1.55, 2.6]]);
-            stripes(s, 0.06, 2.78, y - 0.02);
-            s.box(2.86, 8.32, -y, y, 0.55, 3.1, RED); s.box(2.78, 2.86, -y + 0.08, y - 0.08, 0.6, 2.8, DARK);
-            stripes(s, 2.86, 8.32, y);
-            shutters(s, [[3.75, 5.05], [5.15, 6.45], [6.55, 7.85]], y, 1.5, 2.92);
-            s.both(y, at => { s.wheel(1.45, at, 0.5); s.wheel(6.05, at, 0.5); });
-            s.decal(s.rect(0.92, 1.98, 0.5, 1.02), y - 0.015, DARK, 0.008); s.decal(s.rect(5.5, 6.6, 0.5, 1.05), y, DARK, 0.018);
-            // Heck: Rollladen, Haspel, Rückleuchten
-            s.box(8.32, 8.34, -0.8, 0.8, 1, 2.85, GREY); s.both(1.1, at => s.box(8.32, 8.35, at - 0.09, at + 0.09, 0.8, 1.15, SIGNAL, GLOW));
-            s.box(8.34, 8.5, -0.62, 0.62, 0.75, 1.35, SIGNAL);
-            // Dach: Reling, Steckleiter und Schiebleiter
-            s.both(y - 0.05, at => s.box(2.95, 8.25, at - 0.03, at + 0.03, 3.1, 3.18, GREY));
-            s.within(([a, b, c]) => [a, b - 0.55, c], () => { ladder(s, 2.4, 7.9, 0.34, 3.2, 0.12); ladder(s, 2.6, 7.7, 0.26, 3.33, 0.1); });
-            s.within(([a, b, c]) => [a, b + 0.62, c], () => ladder(s, 3.1, 7.6, 0.22, 3.2, 0.12));
-            lightBar(s, 0.75, 0.95, 2.95); beacon(s, 8.05, 0.95, 3.1); beacon(s, 8.05, -0.95, 3.1);
+        hlf20: { length: 8.5, width: 2.5, height: 3.4, build: s => {
+            truck(s, { cab: 2.78, cabHeight: 2.95, doors: [[0.62, 1.32], [1.55, 2.6]], rear: 8.32, top: 3.1, axles: [1.45, 6.05], spans: [[3.75, 5.05], [5.15, 6.45], [6.55, 7.85]] });
+            s.box(8.34, 8.5, -0.62, 0.62, 0.75, 1.35, SIGNAL); // Haspel
+            roofLadder(s, 2.4, 7.9, -0.55, 3.2, 0.34); roofLadder(s, 2.6, 7.7, -0.55, 3.33, 0.26); roofLadder(s, 3.1, 7.6, 0.62, 3.2, 0.22);
         } },
-        dlk: { length: 10, width: 2.5, build: s => {
+        hlf10: { length: 7.5, width: 2.5, height: 3.3, build: s => {
+            truck(s, { cab: 2.7, doors: [[0.62, 1.32], [1.5, 2.55]], rear: 7.46, top: 3, axles: [1.45, 5.45], spans: [[4.05, 5.6], [5.75, 7.2]] });
+            drop(s, 3.4, 2.2, 0.36, 1.25); roofLadder(s, 1.8, 7, -0.55, 3.1, 0.32); roofLadder(s, 2.9, 6.9, 0.6, 3.1, 0.22);
+        } },
+        mlf: { length: 6.5, width: 2.3, height: 3, build: s => {
+            truck(s, { y: 1.15, cab: 2.65, cabHeight: 2.6, doors: [[0.62, 1.3], [1.45, 2.5]], rear: 6.46, top: 2.75, axles: [1.4, 4.85], spans: [[3.65, 6.1]] });
+            drop(s, 3.2, 2.05, 0.32, 1.15); roofLadder(s, 1.6, 6, 0.5, 2.85, 0.24); roofLadder(s, 1.6, 6, 0.5, 2.98, 0.2);
+        } },
+        tlf: { length: 8, width: 2.5, height: 3.1, build: s => {
+            truck(s, { cab: 2.15, doors: [[0.62, 1.95]], rear: 7.96, top: 2.95, axles: [1.45, 5.95], spans: [[2.5, 3.6], [6.6, 7.65]] });
+            roofBox(s, 3.3, 6.8, 0.75, 2.95, TARP, 0.08); s.decal(s.rect(3.85, 6.35, 1.55, 2.7), 1.25, TARP); drop(s, 5.1, 2.12, 0.5, 1.25); drop(s, 6.1, 0, 0.42, 0, 3.03); monitor(s, 5.05, 3.03);
+        } },
+        tlf1625: { length: 7.5, width: 2.5, height: 3.3, build: s => {
+            truck(s, { cab: 2.7, doors: [[0.62, 1.32], [1.5, 2.55]], rear: 7.46, top: 3, axles: [1.45, 5.45], spans: [[3, 4.25], [5.9, 7.1]] });
+            drop(s, 5.07, 2.15, 0.46, 1.25); roofLadder(s, 2.3, 6.9, -0.7, 3.1, 0.24); monitor(s, 5.1, 3); roofBox(s, 5.9, 7, 0.4, 3, GREY, 0.1);
+        } },
+        tlf818: { length: 6, width: 2.3, height: 2.7, build: s => {
+            const y = 1.15; s.box(0.4, 5.8, -0.5, 0.5, 0.55, 0.85, DARK);
+            van(s, { end: 2.3, height: 2.6, y: y - 0.03, base: 1, roof: 1.32, belt: 1.65, nose: 1.4, low: 0.72, door: 2.1, closed: false });
+            s.box(2.38, 5.9, -y, y, 0.8, 2.45, s.paint); s.box(2.3, 2.38, -y + 0.1, y - 0.1, 0.85, 2.2, DARK); s.decal(s.rect(2.38, 5.9, 1.22, 1.38), y, WHITE);
+            shutters(s, [[2.55, 3.5], [4.9, 5.7]], y, 1.5, 2.32); drop(s, 4.2, 1.9, 0.38, y); drop(s, 5.2, 0, 0.38, 0, 2.45); monitor(s, 4.3, 2.45); wheels(s, [1.05, 4.45], y, 0.6, 0.02);
+            s.box(5.9, 5.92, -0.7, 0.7, 1.05, 2.25, GREY); rearLights(s, 5.9, 1, 0.95, 1.25); s.both(0.9, at => beacon(s, 5.65, at, 2.45));
+        } },
+        rw: { length: 8.5, width: 2.5, height: 3.2, build: s => {
+            truck(s, { cab: 2.2, doors: [[0.62, 2]], body: 2.75, rear: 8.46, top: 3.05, axles: [1.45, 6.15], spans: [[2.95, 4.2], [4.3, 5.55], [5.65, 6.9], [7, 8.25]] });
+            s.box(-0.1, 0.06, -0.35, 0.35, 0.5, 0.85, YELLOW); // Seilwinde
+            s.box(2.25, 2.7, -1.1, 1.1, 0.5, 0.75, STEEL); s.box(2.4, 2.55, -0.08, 0.08, 0.75, 3.1, GREY); s.box(2.3, 2.65, -0.75, 0.75, 3.1, 3.32, YELLOW); // Lichtmast
+            roofLadder(s, 3.6, 7.6, -0.6, 3.15, 0.24); s.box(3.2, 8, 0.25, 0.95, 3.05, 3.27, STEEL);
+        } },
+        gwg: { length: 8.5, width: 2.5, height: 3.1, build: s => {
+            truck(s, { cab: 2.2, doors: [[0.62, 2]], rear: 8.28, top: 3.05, axles: [1.45, 5.95], spans: [[2.55, 3.75], [6.05, 7.25]], tail: false });
+            hazardPlate(s, 4.05, 5.75, 1.75, 2.8, 1.25); s.box(8.3, 8.42, -1.15, 1.15, 0.6, 2.4, GREY); // Ladebordwand
+            for (const x of [4.55, 5.4]) s.box(x - 0.4, x + 0.4, -0.6, 0.6, 3.05, 3.09, ORANGE);
+        } },
+        elw2: { length: 10, width: 2.5, height: 3.3, build: s => {
+            truck(s, { cab: 2.4, doors: [[0.62, 2.15]], rear: 9.96, top: 3.15, axles: [1.45, 7.05] });
+            s.decal(s.rect(2.95, 3.95, 0.62, 2.85), 1.25, STEEL, 0.014); s.decal(s.rect(3, 3.9, 0.67, 2.8), 1.25, TARP, 0.02); s.decal(s.rect(3.15, 3.75, 1.75, 2.6), 1.25, GLASS, 0.028);
+            for (const x of [4.5, 6.85]) s.decal(s.rect(x, x + 2, 1.7, 2.65), 1.25, GLASS, 0.015);
+            s.within(([x, y, z]) => [x, y + 1.32, z], () => s.box(4.2, 9.2, -0.07, 0.07, 2.92, 3.06, GREY)); // Markise
+            roofBox(s, 5, 6.3, 0.65, 3.15, GREY, 0.2); antenna(s, 7.6, -0.7, 3.15, 1.2); antenna(s, 8.5, 0.7, 3.15, 1.5);
+        } },
+        wlf: { length: 9, width: 2.5, height: 3, build: s => {
+            truck(s, { cab: 2.2, doors: [[0.62, 2]], rear: 9, axles: [1.45, 6.35, 7.6] });
+            s.box(2.2, 8.9, -0.95, 0.95, 0.72, 0.95, STEEL); s.box(2.55, 2.75, -0.18, 0.18, 0.95, 2.85, YELLOW); s.box(2.7, 3.1, -0.12, 0.12, 2.6, 2.8, YELLOW); // Hakengerät
+            tarp(s, 3.05, 8.95, 1.25, 1.02, 2.95, 6); rearLights(s, 8.92, 0.8, 0.72, 0.95);
+        } },
+        mzf3: { length: 7.5, width: 2.5, height: 3.1, build: s => {
+            truck(s, { cab: 2.7, doors: [[0.62, 1.32], [1.5, 2.55]], rear: 7.3, axles: [1.45, 5.35] });
+            s.box(2.78, 7.25, -1.1, 1.1, 0.75, 1.05, STEEL); s.box(2.78, 7.28, -1.25, 1.25, 1.05, 1.45, s.paint); s.decal(s.rect(2.78, 7.28, 1.17, 1.33), 1.25, WHITE); tarp(s, 2.78, 7.28, 1.25, 1.45, 3.05, 4);
+            s.box(7.32, 7.45, -1.15, 1.15, 0.6, 2.4, GREY); rearLights(s, 7.28, 0.95, 0.75, 1);
+        } },
+        elw1: { length: 6, width: 2, height: 2.6, build: s => {
+            van(s, { end: 5.95, height: 2.55, door: 2.4, windows: [[2.65, 3.75]] }); wheels(s, [1, 4.6], 1, 0.37, 0.02);
+            s.decal(s.rect(4, 5.6, 1.4, 2.2), 1, YELLOW, 0.014); s.decal(s.rect(4.04, 5.56, 1.44, 2.16), 1, TARP, 0.022);
+            roofBox(s, 3.4, 4.4, 0.5, 2.55); s.within(([x, y, z]) => [x, y + 0.98, z], () => s.box(2.9, 5.6, -0.05, 0.05, 2.45, 2.57, GREY)); antenna(s, 4.8, -0.5, 2.55, 0.8); antenna(s, 5.35, 0.5, 2.55, 1.05);
+        } },
+        mefg: { length: 6, width: 2, height: 2.6, build: s => {
+            van(s, { end: 5.95, height: 2.55, door: 2.4, windows: [[2.65, 3.5]] }); wheels(s, [1, 4.6], 1, 0.37, 0.02);
+            hazardPlate(s, 3.95, 5.25, 1.42, 2.18, 1); for (const x of [3.6, 4.45]) s.box(x - 0.4, x + 0.4, -0.45, 0.45, 2.55, 2.59, ORANGE); antenna(s, 5.4, 0.5, 2.55, 1);
+        } },
+        mtw: { length: 5.5, width: 2, height: 2.3, build: s => {
+            van(s, { end: 5.45, height: 2.2, belt: 1.25, door: 2.35, windows: [[2.6, 3.75], [3.9, 5.1]] }); wheels(s, [1, 4.3], 1, 0.36, 0.02);
+        } },
+        tsf: { length: 5.8, width: 2, height: 2.7, build: s => {
+            van(s, { end: 3.4, height: 2.3, belt: 1.32, y: 0.97, door: 2.3, windows: [[2.5, 3.2]], closed: false }); vanBody(s, { from: 3.45, to: 5.76, top: 2.35, spans: [[3.65, 5.5]] });
+            wheels(s, [1, 4.4], 1, 0.37, 0.02); roofLadder(s, 1.9, 5.8, 0, 2.55, 0.26); roofLadder(s, 1.9, 5.8, 0, 2.68, 0.22);
+        } },
+        tsfw: { length: 6.3, width: 2.2, height: 2.9, build: s => {
+            van(s, { end: 3.35, height: 2.35, belt: 1.32, y: 1.05, door: 2.3, windows: [[2.5, 3.2]], closed: false }); vanBody(s, { from: 3.42, to: 6.26, top: 2.6, y: 1.1, spans: [[4.3, 6]] });
+            drop(s, 3.86, 1.8, 0.3, 1.1); wheels(s, [1, 4.85], 1.1, 0.38, 0.02); roofLadder(s, 1.7, 5.9, 0, 2.7, 0.26); roofLadder(s, 1.7, 5.9, 0, 2.83, 0.22);
+        } },
+        vrw: { length: 5.9, width: 2, height: 2.4, build: s => {
+            s.box(-0.12, 0.03, -0.3, 0.3, 0.45, 0.75, YELLOW); // Seilwinde
+            van(s, { end: 2.62, height: 2.25, belt: 1.3, y: 0.97, door: 2.45, closed: false }); vanBody(s, { from: 2.7, to: 5.86, top: 2.35, spans: [[2.9, 4.15], [4.3, 5.6]] });
+            wheels(s, [1, 4.4], 1, 0.38, 0.02); s.box(3.95, 4.35, -0.7, 0.7, 2.35, 2.55, YELLOW);
+        } },
+        mzf1: { length: 6, width: 2, height: 2.6, build: s => crewCarrier(s) },
+        mzf2: { length: 6, width: 2, height: 2.6, build: s => crewCarrier(s) },
+        kdow: { length: 4.8, width: 1.9, height: 1.7, build: s => { car(s, { length: 4.8, side: WHITE }); antenna(s, 3.6, 0.3, 1.55, 0.6); } },
+        nef: { length: 5, width: 1.9, height: 1.8, build: s => { car(s, { length: 5, body: WHITE, side: SIGNAL, edge: YELLOW, height: 1.62 }); star(s, 3.45, 0, 0.42, 1.62); } },
+        polizei: { length: 4.8, width: 1.9, height: 1.7, build: s => { car(s, { length: 4.8, body: '#D3D9DE', side: '#1D4EA8', edge: YELLOW }); s.side([[0.3, 0.84], [1.12, 0.968], [1.12, 0.98], [0.3, 0.855]], -0.7, 0.7, '#1D4EA8'); } },
+        rtb1: { length: 4.5, width: 1.8, height: 1.4, build: s => rescueBoat(s, 4.5, 0.9) },
+        rtb2: { length: 5.2, width: 2, height: 1.4, build: s => rescueBoat(s, 5.2, 1) },
+        mzb: { length: 7, width: 2.5, height: 2, build: s => {
+            hull(s, [[0.1, 1.1, 0.95], [0.9, 1.25, 0.85], [6.65, 1.25, 0.8]]);
+            s.side([[0, 0.98], [0.12, 0.98], [0.62, 0.05], [0.5, 0.05]], -1, 1, GREY); // Bugklappe
+            console3d(s, 3, 0.6, 0.3, 1.05); beacon(s, 3.42, 0, 1.85); s.both(0.85, at => s.box(5, 5.06, at - 0.03, at + 0.03, 0.3, 1.7, STEEL)); s.box(5, 5.06, -0.88, 0.88, 1.64, 1.7, STEEL); outboard(s, 6.62, 0.6);
+        } },
+        // Rumpflänge und -breite; der Rotor (10,2 m) ragt darüber hinaus. Eingetragene Maße vergrößern gleichmäßig nach der Länge.
+        rth: { length: 10.2, width: 1.9, height: 3, uniform: true, build: s => {
+            const gold = '#FFC900';
+            s.loft([[0, 0.05, 1.05, 0.05], [0.25, 0.45, 1.15, 0.42], [0.9, 0.8, 1.35, 0.72], [1.7, 0.95, 1.5, 0.9], [2.9, 0.95, 1.55, 0.95], [4, 0.85, 1.62, 0.85], [4.9, 0.42, 1.85, 0.5], [5.6, 0.24, 1.95, 0.27], [8.9, 0.14, 2.05, 0.17], [9.1, 0.02, 2.05, 0.05]], (k, up) => k < 3 && up > 0.05 && up < 0.98 ? GLASS : gold);
+            for (const [a, b] of [[1.85, 2.65], [2.8, 3.6]]) s.decal(s.rect(a, b, 1.6, 2.1), 0.92, GLASS, 0.03);
+            s.side([[1.8, 2.4], [4.4, 2.3], [3.9, 2.75], [2.2, 2.75]], -0.42, 0.42, '#D9A800'); s.box(2.72, 2.88, -0.08, 0.08, 2.75, 3.1, STEEL); s.box(2.6, 3, -0.2, 0.2, 3.1, 3.2, STEEL);
+            for (let i = 0; i < 4; i++) { const turn = (i * 90 + 45) * Math.PI / 180, c = Math.cos(turn), n = Math.sin(turn); s.within(([x, y, z]) => [2.8 + x * c - y * n, x * n + y * c, z], () => s.box(0.2, 5.1, -0.13, 0.13, 3.13, 3.17, DARK)); }
+            // Leitwerk mit ummanteltem Heckrotor
+            s.side([[8.75, 1.6], [9.75, 1.45], [10.15, 3], [9.55, 3]], -0.07, 0.07, gold); s.decal(Array.from({ length: 14 }, (_, i) => [9.42 + 0.36 * Math.cos(i * Math.PI / 7), 2.05 + 0.36 * Math.sin(i * Math.PI / 7)]), 0.07, DARK); s.box(8.2, 8.6, -1.1, 1.1, 2.02, 2.08, gold); s.both(1.1, at => s.box(8.1, 8.75, at - 0.03, at + 0.03, 1.8, 2.3, gold));
+            s.both(0.95, at => { s.box(0.9, 4.2, at - 0.05, at + 0.05, 0.05, 0.14, DARK); for (const x of [1.6, 3.3]) s.box(x, x + 0.08, Math.min(at, at * 0.55), Math.max(at, at * 0.55), 0.1, 0.18, DARK); });
+            for (const x of [1.6, 3.3]) s.both(0.55, at => s.box(x, x + 0.08, at - 0.04, at + 0.04, 0.1, 0.85, DARK)); beacon(s, 4.3, 0, 2.3);
+        } },
+        dlk: { length: 10, width: 2.5, height: 3.1, build: s => {
             const y = 1.25, deck = 1.95;
             // Der Korb ragt eingefahren vor das Fahrerhaus, das Fahrzeug selbst beginnt dahinter
             s.within(([a, b, c]) => [a + 0.95, b, c], () => {
@@ -118,7 +317,7 @@ const planVehicleModels = (() => {
             const round = (r, z0, z1, color) => { const ring = z => Array.from({ length: 20 }, (_, i) => [7.8 + r * Math.cos(i * Math.PI / 10), r * Math.sin(i * Math.PI / 10), z]), low = ring(z0), top = ring(z1), inside = [7.8, 0, (z0 + z1) / 2]; s.face(top, color, inside); low.forEach((_, i) => { const j = (i + 1) % 20; s.face([low[i], low[j], top[j], top[i]], color, inside); }); };
             round(1.1, deck, deck + 0.16, STEEL); round(0.85, deck + 0.16, deck + 0.28, DARK);
         } },
-        rtw: { length: 6.5, width: 2.2, build: s => {
+        rtw: { length: 6.5, width: 2.2, height: 2.9, build: s => {
             const y = 1.1, cab = 1;
             s.side([[0.02, 0.42], [2.5, 0.42], [2.5, 2.2], [1.95, 2.2], [1.08, 1.4], [0.2, 1.18], [0.02, 1]], -cab, cab, WHITE);
             // Frontscheibe entlang der Schräge, Seitenfenster
@@ -133,9 +332,7 @@ const planVehicleModels = (() => {
             s.decal(s.rect(2.95, 3.5, 1.6, 2.2), y, GLASS); s.decal(s.rect(3.95, 4.7, 1.72, 2.2), y, GLASS);
             for (const x of [2.8, 3.68]) s.decal(s.rect(x, x + 0.03, 0.6, 2.5), y, STEEL);
             // Rettungszeichen seitlich und auf dem Dach
-            const star = (cx, cz, size, put) => [0, 60, 120].forEach(angle => { const c = Math.cos(angle * Math.PI / 180), n = Math.sin(angle * Math.PI / 180); put([[-size, -size * 0.24], [size, -size * 0.24], [size, size * 0.24], [-size, size * 0.24]].map(([a, b]) => [cx + a * n + b * c, cz + a * c - b * n]), angle); });
-            star(5.6, 1.95, 0.42, (points, angle) => s.decal(points, y, '#1D4EA8', 0.012 + angle / 30000));
-            star(4.4, 0, 0.62, (points, angle) => s.face(points.map(([a, b]) => [a, b, 2.812 + angle / 30000]), '#1D4EA8', [4.4, 0, 2]));
+            star(s, 5.6, 1.95, 0.42, 0, y); star(s, 4.4, 0, 0.62, 2.8);
             s.both(y, at => { s.wheel(1.1, at - Math.sign(at) * 0.08, 0.37, 0.24); s.wheel(5.1, at, 0.37, 0.24); }); s.decal(s.rect(4.66, 5.54, 0.45, 0.8), y, DARK, 0.006);
             // Heck: Türen mit Fenstern, Leuchten
             s.box(6.45, 6.46, -1, 1, 0.6, 2.55, '#E3E7EB'); s.box(6.455, 6.47, -0.012, 0.012, 0.6, 2.55, STEEL); s.both(0.5, at => s.box(6.46, 6.475, at - 0.32, at + 0.32, 1.65, 2.25, GLASS)); s.box(6.46, 6.472, -1, 1, 0.9, 1.15, SIGNAL);
@@ -162,7 +359,23 @@ const planVehicleModels = (() => {
         return s.data;
     }
 
-    const available = symbol => symbol?.category === 'vehicles' && Object.hasOwn(VEHICLE_MODELS, symbol.id) && !!validDimensions(symbol.dimensions);
+    // Eigene Fahrzeugtypen: Pkw, Transporter oder Lkw, je nach Länge
+    const OWN_MODELS = {
+        'eigen-pkw': { length: 4.8, width: 1.9, height: 1.7, build: s => car(s, { length: 4.8 }) },
+        'eigen-transporter': { length: 6, width: 2, height: 2.6, build: s => { van(s, { end: 5.95, height: 2.5, door: 2.4 }); wheels(s, [1, 4.6], 1, 0.37, 0.02); } },
+        'eigen-lkw': { length: 8.5, width: 2.5, height: 3.1, build: s => truck(s, { cab: 2.3, doors: [[0.62, 2.1]], rear: 8.46, top: 3, axles: [1.45, 6.1] }) }
+    };
+    const modelOf = type => VEHICLE_MODELS[type] || OWN_MODELS[type];
+    // Modell und Maße eines Fahrzeugtyps oder null; Boote und Hubschrauber ohne eingetragene Maße erhalten die des Modells
+    function choose(symbol) {
+        if (symbol?.category !== 'vehicles') return null;
+        const size = validDimensions(symbol.dimensions);
+        if (Object.hasOwn(VEHICLE_MODELS, symbol.id)) {
+            const model = VEHICLE_MODELS[symbol.id];
+            return { type: symbol.id, color: null, dimensions: !size ? { length: model.length, width: model.width, support: null } : model.uniform ? { ...size, width: model.width * size.length / model.length } : size };
+        }
+        return size && { type: size.length < 5.2 ? 'eigen-pkw' : size.length <= 7 ? 'eigen-transporter' : 'eigen-lkw', color: vehicleColor(symbol).toUpperCase(), dimensions: size };
+    }
 
     // ---------------------------------------------------------------- Zeichnen
     const VERTEX = `
@@ -184,7 +397,7 @@ const planVehicleModels = (() => {
 
     /*
      * Hängt die Fahrzeugkörper in eine 3D-Karte ein. items() liefert die zu zeichnenden Fahrzeuge:
-     * { id, lng, lat, rotation, type, dimensions, ladder (Winkel oder null), covered (verdecktes Zeichen der Übungsleitung),
+     * { lng, lat, rotation, type, color, dimensions (alle drei aus choose()), ladder (Winkel oder null), covered (verdecktes Zeichen der Übungsleitung),
      *   enlarge (1 = maßstäblich, darüber vergrößert wie ein Symbol) }
      */
     function attachVehicleModels(map, items) {
@@ -198,7 +411,7 @@ const planVehicleModels = (() => {
         };
         const upload = data => { const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return { buffer, count: data.length / 10 }; };
         const mesh = (key, make) => { if (!meshes.has(key)) meshes.set(key, upload(make())); return meshes.get(key); };
-        const bodyMesh = type => mesh(type, () => { const s = shape(); VEHICLE_MODELS[type].build(s); return s.data; });
+        const bodyMesh = ({ type, color }) => mesh(`${type}${color || ''}`, () => { const s = shape(color || RED); modelOf(type).build(s); return s.data; });
 
         // Kartenmatrix für ein Fahrzeug: Modellkoordinaten (Meter, x nach vorn ab Mitte, y nach rechts, z nach oben) → Bild
         function placed(matrix, item) {
@@ -207,9 +420,9 @@ const planVehicleModels = (() => {
             return multiply(matrix, [-c * m, -n * m, 0, 0, n * m, -c * m, 0, 0, 0, 0, m, 0, at.x, at.y, 0, 1]);
         }
         const parts = item => {
-            const model = VEHICLE_MODELS[item.type], sx = item.dimensions.length / model.length, sy = item.dimensions.width / model.width, half = item.dimensions.length / 2;
+            const model = modelOf(item.type), sx = item.dimensions.length / model.length, sy = item.dimensions.width / model.width, half = item.dimensions.length / 2;
             // Modell zählt x ab Front nach hinten
-            const list = [{ mesh: bodyMesh(item.type), local: [-sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, half, 0, 0, 1] }];
+            const list = [{ mesh: bodyMesh(item), local: [-sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, half, 0, 0, 1] }];
             if (item.type === 'dlk') {
                 const out = item.ladder !== null, reach = out && item.dimensions.support ? Number(ladderReach(item.dimensions).toFixed(2)) : null, angle = (reach === null ? 0 : item.ladder) * Math.PI / 180, c = Math.cos(angle), n = Math.sin(angle);
                 const stretch = reach === null ? [sx, sy] : [1, 1];
@@ -282,16 +495,14 @@ const planVehicleModels = (() => {
         // Tablets entziehen der Seite im Hintergrund manchmal die Grafik: Danach alles neu anlegen
         map.on('webglcontextrestored', () => { broken = false; if (map.getLayer(layer.id)) map.removeLayer(layer.id); add(); });
 
-        // Höchster Punkt je Fahrzeugtyp für die Greiffläche, ohne Leiterpark im ausgefahrenen Zustand
-        const HEIGHT = { hlf20: 3.4, dlk: 3.1, rtw: 2.9 };
         return {
             ready: () => !broken && !!view,
-            // Umriss des Körpers in Bildpunkten relativ zum Bodenpunkt des Fahrzeugs
+            // Umriss des Körpers in Bildpunkten relativ zum Bodenpunkt des Fahrzeugs; height am Modell ist der höchste Punkt ohne ausgefahrenen Leiterpark
             hull(item) {
                 const place = placed(view, item), { clientWidth: w, clientHeight: h } = map.getCanvas(), l = item.dimensions.length / 2, b = item.dimensions.width / 2, points = [];
                 const at = (x, y, z) => { const p = [0, 1, 3].map(r => place[r] * x + place[4 + r] * y + place[8 + r] * z + place[12 + r]); return p[2] > 0 ? [(p[0] / p[2] + 1) / 2 * w, (1 - p[1] / p[2]) / 2 * h] : null; };
                 const center = at(0, 0, 0); if (!center) return [];
-                for (const x of [-l, l]) for (const y of [-b, b]) for (const z of [0, HEIGHT[item.type]]) { const p = at(x, y, z); if (!p) return []; points.push([p[0] - center[0], p[1] - center[1]]); }
+                for (const x of [-l, l]) for (const y of [-b, b]) for (const z of [0, modelOf(item.type).height]) { const p = at(x, y, z); if (!p) return []; points.push([p[0] - center[0], p[1] - center[1]]); }
                 points.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
                 const chain = list => list.reduce((out, p) => { while (out.length > 1 && (out.at(-1)[0] - out.at(-2)[0]) * (p[1] - out.at(-2)[1]) - (out.at(-1)[1] - out.at(-2)[1]) * (p[0] - out.at(-2)[0]) <= 0) out.pop(); out.push(p); return out; }, []).slice(0, -1);
                 return [...chain(points), ...chain([...points].reverse())];
@@ -311,5 +522,5 @@ const planVehicleModels = (() => {
         if (shapeEl.getAttribute('points') !== text) shapeEl.setAttribute('points', text);
     }
 
-    return { available, attach: attachVehicleModels, fit };
+    return { choose, attach: attachVehicleModels, fit };
 })();
