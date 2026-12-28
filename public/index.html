@@ -118,6 +118,7 @@
         /* Zoomknöpfe stehen in 2D und 3D an derselben Stelle über der Werkzeugleiste (--toolbar-space setzt initMap()). */
         #map .leaflet-control-zoom { margin-bottom: var(--toolbar-space, 10px); }
         #board-container.view-3d #map .leaflet-control-container { display: none; }
+        .maplibregl-ctrl-attrib-inner, .maplibregl-ctrl-attrib-inner a { color: #1F2937 !important; }
         #map-3d .maplibregl-ctrl-bottom-right { display: flex; flex-direction: column; align-items: flex-end; }
         #map-3d .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib { order: 2; }
         #map-3d .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group { margin-bottom: var(--toolbar-space, 10px); }
@@ -243,7 +244,9 @@
         .tactical-token.as-model {
             width: 44px !important;
             height: 44px !important;
-            transform: translate(-50%, -50%) !important;
+            /* Mittig über Abstände statt über transform, das html2canvas sonst doppelt anwendet */
+            transform: none !important;
+            margin: -22px 0 0 -22px;
         }
         .tactical-token.as-model .token-box,
         .tactical-token.as-model .token-outline {
@@ -3829,12 +3832,7 @@
         try { vehicleModelsOn = localStorage.getItem(VEHICLE_MODEL_KEY) !== '0'; } catch (_) { /* Speicher gesperrt */ }
         function vehicleModelItem(uid, point) {
             const token = vehicleModelsOn && state.tokens.find(item => item.uid === uid), symbol = token && tokenSymbolDefinition(token);
-            const model = token && (planVehicleModels.choose(symbol) || planVehicleModels.chooseSign(symbol, () => state.map3d?.triggerRepaint()));
-            if (!model) return null;
-            // Weiter herausgezoomt bleibt der Körper auf dem Bildschirm so groß wie an der Grenze zum Maßstab, sonst wäre er kaum zu erkennen.
-            // Ein ausgefahrener Leiterpark würde dabei eine falsche Reichweite zeigen und bleibt deshalb eingefahren.
-            const enlarge = Math.max(1, 2 ** (OUTLINE_ZOOM - fromGlZoom(state.map3d.getZoom())));
-            return { lng: point.lng, lat: point.lat, rotation: Number(token.rotation) || 0, scale: tokenScale(token, symbol), ...model, ladder: enlarge > 1 ? null : ladderAngle(token), covered: !!token.hidden, enlarge };
+            return token ? planVehicleModels.item(state.map3d, token, symbol, point) : null;
         }
         // Gezeichnet wird genau, was als Zeichen auf der 3D-Karte steht; beim Ziehen zählt die Stelle des Zeichens
         function vehicleModelItems() {
@@ -3951,7 +3949,7 @@
             const areas=fromGlZoom(state.map3d.getZoom())>=OUTLINE_ZOOM?visibleLadderAreas().map(item=>drawingShapesSvg(drawingShapes(item,project))):[];
             const reveal=revealCircleToken();
             if(reveal)areas.push(drawingShapesSvg(revealRadiusShapes(reveal,revealRadius(reveal),project)));
-            const shown=state.drawings.filter(drawingShown),content=document.createElementNS('http://www.w3.org/2000/svg','g'),bodies=areas.length+shown.length?vehicleModelMask(project):null;
+            const shown=state.drawings.filter(drawingShown),content=document.createElementNS('http://www.w3.org/2000/svg','g'),bodies=areas.length+shown.length?vehicleModelMask():null;
             content.id='map3d-drawings';
             if(bodies)content.setAttribute('mask','url(#map3d-vehicle-mask)');
             content.replaceChildren(...areas,...shown.map(d=>{
@@ -3966,18 +3964,7 @@
             svg.replaceChildren(...(bodies?[bodies]:[]),content);
         }
         // Zeichnungen liegen am Boden, also hinter den Fahrzeugkörpern: Dort werden sie ausgespart.
-        function vehicleModelMask(project){
-            const holes=[...state.map3dMarkers.values()].map(marker=>{
-                const shape=marker.getElement().querySelector('.as-model .token-grip polygon');if(!shape)return '';
-                const at=marker.getLngLat(),p=project(at);
-                return `<polygon points="${shape.getAttribute('points')}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" fill="#000"/>`;
-            }).join('');
-            if(!holes)return null;
-            const mask=document.createElementNS('http://www.w3.org/2000/svg','mask'),{clientWidth:width,clientHeight:height}=state.map3d.getCanvas();
-            for(const [name,value] of Object.entries({id:'map3d-vehicle-mask',maskUnits:'userSpaceOnUse',x:0,y:0,width,height}))mask.setAttribute(name,value);
-            mask.innerHTML=`<rect width="${width}" height="${height}" fill="#fff"/>${holes}`;
-            return mask;
-        }
+        function vehicleModelMask(){ return planVehicleModels.mask([...state.map3dMarkers.values()],state.map3d,'map3d-vehicle-mask'); }
         function refresh3dDrawings(){
             if(!state.map3d||!state.view3dActive)return;
             ensureDrawingIds();

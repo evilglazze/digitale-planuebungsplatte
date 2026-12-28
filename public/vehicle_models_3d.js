@@ -415,7 +415,7 @@ const planVehicleModels = (() => {
                 } catch (error) { console.warn('[3D] Schild nicht verfügbar:', error.message); }
             };
             const { width, height } = sign.size, box = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(key);
-            picture.src = url || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(symbol.svg.replace(/<svg\b/, `<svg xmlns="http://www.w3.org/2000/svg" width="${(box?.[1] || width) * 4}" height="${(box?.[2] || height) * 4}"`))}`;
+            picture.src = url || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(symbol.svg.replace(/<svg\b[^>]*>/, tag => tag.replace(/\s(xmlns|width|height)=("[^"]*"|'[^']*')/g, '')).replace(/<svg\b/, `<svg xmlns="http://www.w3.org/2000/svg" width="${(box?.[1] || width) * 4}" height="${(box?.[2] || height) * 4}"`))}`;
         }
         const sign = signs.get(key);
         return sign.image && { sign, post: STANDING.has(symbol.id) ? 0 : POST, pole: FLAGPOLE[symbol.id] ?? 0.5, pointing: POINTING.has(symbol.id) };
@@ -620,5 +620,30 @@ const planVehicleModels = (() => {
         if (shapeEl.getAttribute('points') !== text) shapeEl.setAttribute('points', text);
     }
 
-    return { choose, chooseSign, attach: attachVehicleModels, fit };
+    // Körper oder Schild zu einem Zeichen an der Stelle point, null ohne beides (Hauptkarte und Debriefing-Wiedergabe)
+    function item(map, token, symbol, point) {
+        const model = choose(symbol) || chooseSign(symbol, () => map.triggerRepaint()); if (!model) return null;
+        // Weiter herausgezoomt bleibt der Körper auf dem Bildschirm so groß wie an der Grenze zum Maßstab, sonst wäre er kaum zu erkennen.
+        // Ein ausgefahrener Leiterpark würde dabei eine falsche Reichweite zeigen und bleibt deshalb eingefahren.
+        const enlarge = Math.max(1, 2 ** (OUTLINE_ZOOM - fromGlZoom(map.getZoom())));
+        return { lng: point.lng, lat: point.lat, rotation: Number(token.rotation) || 0, scale: tokenScale(token, symbol), ...model, ladder: enlarge > 1 ? null : ladderAngle(token), covered: !!token.hidden, enlarge };
+    }
+
+    // Umrisse aller Körper und Schilder auf der Karte in Bildpunkten: Zeichnungen liegen am Boden, also dahinter, und werden dort ausgespart
+    function outlines(markers, map) {
+        return markers.map(marker => {
+            const points = marker.getElement().querySelector('.as-model .token-grip polygon')?.getAttribute('points'); if (!points) return null;
+            const at = map.project(marker.getLngLat()); return points.split(' ').map(p => p.split(',')).map(([x, y]) => [Number(x) + at.x, Number(y) + at.y]);
+        }).filter(Boolean);
+    }
+    // Aussparung für die Zeichnungen im SVG über der Karte, null ohne Körper
+    function mask(markers, map, id) {
+        const holes = outlines(markers, map); if (!holes.length) return null;
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'mask'), { clientWidth: width, clientHeight: height } = map.getCanvas();
+        for (const [name, value] of Object.entries({ id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width, height })) el.setAttribute(name, value);
+        el.innerHTML = `<rect width="${width}" height="${height}" fill="#fff"/>${holes.map(points => `<polygon points="${points.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="#000"/>`).join('')}`;
+        return el;
+    }
+
+    return { choose, chooseSign, item, outlines, mask, attach: attachVehicleModels, fit };
 })();

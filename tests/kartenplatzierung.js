@@ -373,9 +373,9 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
     window.__formen = gruppen => [...gruppen].flatMap(g => [...g.children]).map(e => [e.tagName, ...['stroke', 'stroke-width', 'stroke-dasharray', 'fill'].map(a => e.getAttribute(a) || ''), e.textContent].join('|'));
     window.__zeichen = wurzel => Object.fromEntries([...document.querySelectorAll(`${wurzel} .tactical-token`)].map(e => [e.dataset.uid, [e.offsetWidth, e.offsetHeight, e.style.transform, e.querySelector('.token-box').style.transform.replace(/\s/g, ''), e.querySelector('.token-box > *').clientWidth, e.querySelector('.token-label').textContent, getComputedStyle(e.querySelector('.token-label')).backgroundColor, getComputedStyle(e).opacity].join('|')]));
     window.__ansicht = wurzel => {
-      const f = document.querySelector(`${wurzel} [data-uid=w_f]`)?.getBoundingClientRect(), svg = document.querySelector(`${wurzel} .map-drawings-layer, ${wurzel} #debrief-replay-3d-overlay`), strich = svg?.querySelector('path'); if (!f || !strich) return null;
+      const f = document.querySelector(`${wurzel} [data-uid=w_f]`)?.getBoundingClientRect(), svg = document.querySelector(`${wurzel} .map-drawings-layer, ${wurzel} #debrief-replay-3d-overlay`), strich = svg?.querySelector('path'), gruppen = (svg?.querySelector('#debrief-replay-3d-drawings') || svg)?.children; if (!f || !strich) return null;
       const p = strich.getPointAtLength(0).matrixTransform(strich.getScreenCTM());
-      return { zeichen: window.__zeichen(wurzel), formen: window.__formen(svg.children), versatz: Math.round(Math.hypot(f.x + f.width / 2 - p.x, f.y + f.height / 2 - p.y) * 10) / 10, notiz: (e => e.scrollWidth <= e.clientWidth)(document.querySelector(`${wurzel} .token-note`)), haus: document.querySelectorAll(`${wurzel} .map3d-home-station`).length, alt: !!document.querySelector(`${wurzel} [data-uid=w_t] [data-damals]`) };
+      return { zeichen: window.__zeichen(wurzel), formen: window.__formen(gruppen), versatz: Math.round(Math.hypot(f.x + f.width / 2 - p.x, f.y + f.height / 2 - p.y) * 10) / 10, notiz: (e => e.scrollWidth <= e.clientWidth)(document.querySelector(`${wurzel} .token-note`)), haus: document.querySelectorAll(`${wurzel} .map3d-home-station`).length, alt: !!document.querySelector(`${wurzel} [data-uid=w_t] [data-damals]`) };
     };
     return { zeichen: window.__zeichen('#tokens-layer'), formen: window.__formen(state.drawings.map(d => drawingShapesSvg(drawingShapes(d, p => geoToScreen(p.lat, p.lng))))) };
   });
@@ -396,10 +396,26 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
     const p = x.getImageData(0, 0, c.width, c.height).data; let blau = 0, gelb = 0; for (let i = 0; i < p.length; i += 4) { if (Math.abs(p[i] - 59) < 15 && Math.abs(p[i + 1] - 130) < 15 && p[i + 2] > 225) blau++; if (p[i] > 235 && Math.abs(p[i + 1] - 204) < 15 && p[i + 2] < 60) gelb++; } return { blau, gelb };
   });
   const hervor = () => ul.evaluate(() => ['2d', '3d'].filter(a => getComputedStyle(document.getElementById('debrief-view-' + a)).backgroundColor === 'rgb(3, 105, 161)').join('+')), hervorgehoben = [await hervor()];
+  for (const s of [ul, tn]) await s.evaluate(() => { vehicleModelsOn = false; }); // erst die flachen Zeichen vergleichen, danach die Körper
   await ul.evaluate(() => document.getElementById('debrief-view-3d').click()); for (let i = 0; i < 25 && await hervor() !== '3d'; i++) await pause(200); /* Farbübergang abwarten */ hervorgehoben.push(await hervor()); const dreiD = await ansicht(ul, '#debrief-replay-map-3d');
   // Auf der um 45° geneigten Karte erscheint das um 30° gedrehte Fahrzeug bei 22,2°; alles andere muss der Hauptkarte gleichen.
   dreiD.zeichen.w_f = dreiD.zeichen.w_f.replace(/rotate\(([\d.]+)deg\)/, (text, grad) => Math.abs(grad - 22.2) < 0.5 ? 'rotate(30deg)' : text);
   const obenauf = await ul.evaluate(() => Number(getComputedStyle(document.querySelector('#debrief-replay-map-3d [data-uid=w_f]').closest('.maplibregl-marker')).zIndex) > Number(getComputedStyle(document.getElementById('debrief-replay-3d-overlay')).zIndex));
+  // Körper und Schilder in der Wiedergabe: bei allen Zeichen, bei beiden Fenstern, Zeichnungen ausgespart, im PNG an derselben Stelle
+  const koerper = { fenster: [] };
+  for (const s of [ul, tn]) {
+    await s.evaluate(() => { vehicleModelsOn = true; window.dispatchEvent(new Event('resize')); });
+    await s.waitForFunction(() => document.querySelectorAll('#debrief-replay-map-3d .as-model').length === 4, null, { timeout: 8000 }).catch(() => {});
+    koerper.fenster.push(await s.evaluate(() => [[...document.querySelectorAll('#debrief-replay-map-3d .as-model')].map(e => e.dataset.uid).sort().join(), document.querySelectorAll('#debrief-vehicle-mask polygon').length, document.getElementById('debrief-replay-3d-drawings')?.getAttribute('mask')].join('|')));
+  }
+  await pause(800); if (process.env.BILD) await ul.screenshot({ path: process.env.BILD.replace('.png', '_koerper.png') });
+  const [bildDatei] = await Promise.all([ul.waitForEvent('download', { timeout: 20000 }), ul.evaluate(() => document.getElementById('debrief-png').click())]), png = fs.readFileSync(await bildDatei.path()).toString('base64');
+  koerper.png = await ul.evaluate(async png => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const karte = document.getElementById('debrief-replay-map-3d').getBoundingClientRect(), k = im.width / karte.width, anteil = (el, passt) => { const r = el.getBoundingClientRect(), p = x.getImageData((r.x - karte.x) * k, (r.y - karte.y) * k, r.width * k, r.height * k).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (passt(p[i], p[i + 1], p[i + 2])) n++; return Math.round(400 * n / p.length); }, f = document.querySelector('#debrief-replay-map-3d [data-uid=w_f]');
+    return { schrift: anteil(f.querySelector('.token-label'), (r, g, b) => r < 60 && g < 70 && b < 90), rot: anteil(f.querySelector('.token-grip polygon'), (r, g, b) => r > 110 && g < 80 && b < 80) };
+  }, png);
+  for (const s of [ul, tn]) await s.evaluate(() => { vehicleModelsOn = false; });
   // Selbst gewählter Ausschnitt bleibt beim Wechsel des Ereignisses stehen, in 2D, 3D und beim Teilnehmer
   const sicht = seite => seite.evaluate(() => window.Debriefing.currentReplayCamera()), blick = [];
   const knopf = () => ul.locator('#debrief-view-recorded').isVisible(), schritt = async n => { await ul.locator('.debrief-event').nth(n).click(); await pause(700); };
@@ -414,7 +430,7 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
   if (process.env.BILD) await ul.screenshot({ path: process.env.BILD });
   await ul.locator('#debrief-view-recorded').click(); await pause(700); blick.push(['aufgezeichnet', await sicht(ul), await knopf()], ['tnauf', await sicht(tn)]);
   for (const s of [ul, tn]) await s.context().close();
-  return { soll, zweiD, dreiD, beimTn, html, bild, obenauf, hervorgehoben, blick: Object.fromEntries(blick.map(([n, k, an]) => [n, [k?.mode, k && Number(k.lat.toFixed(5)), k && Number(k.lng.toFixed(5)), k && Number(k.zoom.toFixed(2)), k && Math.round(k.pitch), an ?? null]])) };
+  return { koerper, soll, zweiD, dreiD, beimTn, html, bild, obenauf, hervorgehoben, blick: Object.fromEntries(blick.map(([n, k, an]) => [n, [k?.mode, k && Number(k.lat.toFixed(5)), k && Number(k.lng.toFixed(5)), k && Number(k.zoom.toFixed(2)), k && Math.round(k.pitch), an ?? null]])) };
 }
 
 // Hauptkarte in 2D: Zeichnungen liegen unter den Zeichen, auch im Zeichenmodus, nach dem Verschieben und im Lagebild.
@@ -631,6 +647,7 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
   const heck = await ul.evaluate(() => { const t = state.tokens[0], m = document.getElementById('map').getBoundingClientRect(), p = geoToScreen(t.lat, t.lng), x = m.x + p.x + 160, y = m.y + p.y; return { x, y, trifft: document.elementFromPoint(x, y)?.closest('.tactical-token')?.dataset.uid, lng: t.lng, lat: t.lat, je: state.map.containerPointToLatLng([100, 0]).lng - state.map.containerPointToLatLng([0, 0]).lng }; });
   await ul.mouse.move(heck.x, heck.y); await ul.mouse.down(); await ul.mouse.move(heck.x - 50, heck.y, { steps: 5 }); await ul.mouse.move(heck.x - 100, heck.y, { steps: 5 }); await ul.mouse.up(); await pause(400);
   erg.gezogen = await ul.evaluate(h => { const t = state.tokens.find(t => t.uid === 'm_hlf'); return { trifft: h.trifft, weg: Math.round((h.lng - t.lng) / h.je * 100), seitlich: Math.abs(h.lat - t.lat) < 1e-7 }; }, heck);
+  await tn.waitForFunction(lng => state.tokens.find(t => t.uid === 'm_hlf').lng === lng, await ul.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng), { timeout: 5000 }).catch(() => {});
   erg.gezogen.beimTn = await tn.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng) === await ul.evaluate(() => state.tokens.find(t => t.uid === 'm_hlf').lng);
   // Schlauch rastet am Fahrzeugende ein, aber nicht dort, wo nur die frühere Seitenansicht lag
   erg.schlauch = await ul.evaluate(() => { state.map.setZoom(20, { animate: false }); const t = state.tokens.find(t => t.uid === 'm_mtw'), p = geoToScreen(t.lat, t.lng), w = -217 * Math.PI / 180 + Math.PI, bei = px => hoseDockDistance(t, { x: p.x + px * Math.cos(w), y: p.y - px * Math.sin(w) }, false) !== null; return [bei(30), bei(45)]; });
@@ -2570,6 +2587,7 @@ async function hauptprogramm() {
     await tn.setViewportSize({ width: 900, height: 700 }); await pause(400);
     await tn.evaluate(() => document.getElementById('student-alarm-modal')?.classList.add('hidden'));
     await zeichen('f2', 40, 40, { symbolId: 'trupp', ownerRole: 'student', ownerName: 'Karte' }); await ruhe();
+    await tn.waitForFunction(() => state.tokens.some(x => x.uid === 'f2'), null, { timeout: 8000 });
     await tn.evaluate(() => { const t = state.tokens.find(x => x.uid === 'f2'); state.map.setView([t.lat, t.lng], state.map.getZoom(), { animate: false }); }); await ruhe();
     ziel = await ziehen(tn, 'f2', 70, -50);
     pruefung('K-34', 'Ziehen im kleineren Fenster: Zeichen folgt dem Zeiger und steht überall an derselben Koordinate', nah(await istPunkt(tn, 'f2'), ziel) && await einig('f2') && nah(await istPunkt(ul, 'f2'), await sollPunkt(ul, 'f2')), { ist: await istPunkt(tn, 'f2'), ziel });
@@ -2648,9 +2666,9 @@ async function hauptprogramm() {
       };
     }, art);
     const ansichten = { haupt: await ansicht('haupt') };
-    await ul.evaluate(() => { document.querySelector('#map-layer-select').value = 'buildings'; enterPrototype3d(); });
+    await ul.evaluate(() => { document.querySelector('#map-layer-select').value = 'buildings'; vehicleModelsOn = false; enterPrototype3d(); }); // Vergleich ohne Körper, diese prüft K-153
     await ul.waitForFunction(() => state.view3dActive && state.map3dMarkers.has('g4') && document.querySelectorAll('#map3d-drawings > g').length === 7, null, { timeout: 30000 }).catch(() => {}); await pause(800);
-    ansichten['3d'] = await ansicht('3d'); await foto('sicht-3d', '#board-container');
+    ansichten['3d'] = await ansicht('3d'); await foto('sicht-3d', '#board-container'); await ul.evaluate(() => { vehicleModelsOn = true; refresh3dTacticalContent(); });
     await ul.evaluate(() => { select3dItem('drawing', 'z1'); render3dDrawingOverlay(); });
     const auswahl3d = await ul.evaluate(() => document.querySelector('#map3d-drawings > g').querySelectorAll('[stroke="#F59E0B"]').length);
     await ul.evaluate(() => { select3dItem(null, null); leavePrototype3d(); const s = buildCurrentScenarioObject('Darstellung', ''); openScenarioInMissionModal(s, 'edit'); }); await pause(700);
@@ -2835,6 +2853,7 @@ async function hauptprogramm() {
     pruefung('K-150', 'Debriefing auf Tablet, Smartphone und Notebook: Einträge antippbar, Karte bleibt bei jedem Ereignis sichtbar, alle Details per Finger erreichbar', !da.abbruch && da.maengel.length === 0, da.abbruch || da);
     const fk = await fahrzeugkoerper(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-153', '3D-Körper für alle Fahrzeugtypen, auch eigene mit Maßen, übrige Zeichen als Schilder: abschaltbar, am Dach antippbar, folgen beim Ziehen, verdecken Zeichnungen, fehlen verdeckt in der Präsentation und überstehen die Ersatzkarte; herausgezoomt behalten sie ihre Bildschirmgröße', !fk.abbruch && fk.weit.every(([typen, breite, aus]) => typen === 'b_dlk,b_elw,b_hlf,b_rtw' && breite >= 50 && breite <= 120 && aus === ',true,true') && fk.typen === 'b_dlk,b_elw,b_hlf,b_rtw' && fk.ohneForm === '' && fk.eigene === 'eigen-pkw#1D4EA8,eigen-transporter#1D4EA8,eigen-lkw#1D4EA8,' && fk.maske === 4 && fk.aus.join() === ',0,true' && fk.wiederAn && fk.gewaehlt === 'b_hlf' && fk.gezogen.every(Boolean) && fk.versatz <= 12 && fk.praesentation.join() === '3,4' && fk.ersatz && fk.schilder.every(Boolean), fk);
+    pruefung('K-154', 'Debriefing-Wiedergabe in 3D zeigt Körper und Schilder bei Übungsleitung und Teilnehmer, spart Zeichnungen dahinter aus und nimmt sie mit Beschriftung an derselben Stelle ins PNG', !w.abbruch && w.koerper.fenster.every(x => x === 'w_f,w_h,w_t,w_u|4|url(#debrief-vehicle-mask)') && w.koerper.png.schrift > 50 && w.koerper.png.rot > 15, w.abbruch || w.koerper);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);
