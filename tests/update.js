@@ -239,12 +239,54 @@ async function erfolg() {
 }
 
 // Installation und GitHub-Nachbau nutzt auch der Browsertest (tests/kartenplatzierung.js, K-151 und K-152)
+/* ------------------------------------------------ Skript für Versionen vor 0.18 (Support/update-alte-versionen) */
+async function altversionen() {
+  const gh = await github();
+  const SKRIPT = path.join(PROJEKT, 'Support', 'update-alte-versionen', 'aktualisieren.js');
+  // Eine alte Version hat weder Startprogramm noch Update und nennt in package.json immer 0.1.0
+  const alt = () => {
+    const inst = new Installation(gh.basis);
+    for (const f of ['server/starter.js', 'server/update.js', 'data/tactical-symbol-types.json']) fs.rmSync(inst.pfad(f));
+    fs.writeFileSync(inst.pfad('package.json'), JSON.stringify({ version: '0.1.0', scripts: { start: 'node server/server.js' } }));
+    fs.writeFileSync(inst.pfad('public/start.html'), 'alte Startseite'); fs.writeFileSync(inst.pfad('eigene-notiz.txt'), 'bleibt');
+    fs.mkdirSync(inst.pfad('data/debriefings')); fs.writeFileSync(inst.pfad('data/debriefings/eigenes.json'), '{}');
+    return inst;
+  };
+  const stand = inst => JSON.stringify(alleDateien(inst.ordner).filter(f => !f.startsWith('.update/') && !/^data\/(logs|sessions)\//.test(f)).sort().map(f => [f, crypto.createHash('sha1').update(fs.readFileSync(inst.pfad(f))).digest('hex')]));
+  const lauf = (inst, eingabe = null, abbrechenBei = null) => new Promise(ok => {
+    const p = spawn(process.execPath, [SKRIPT, inst.ordner, ...(eingabe === null ? ['--ja'] : [])], { env: { ...process.env, PLAN_UPDATE_QUELLE: gh.basis, PORT: '1', PLAN_UPDATE_FRIST_MS: '8000' } }); let text = '';
+    for (const strom of [p.stdout, p.stderr]) strom.on('data', d => { text += d; if (abbrechenBei?.test(text)) p.kill('SIGKILL'); });
+    p.stdin.end(eingabe || ''); p.on('exit', code => ok({ code, text }));
+  });
+  const mit = async pruefe => { const inst = alt(); try { await pruefe(inst, stand(inst)); } finally { fs.rmSync(inst.ordner, { recursive: true, force: true }); } };
+  const gut = gh.release('V0.19', archiv('0.19.0'));
+  await mit(async (inst, vorher) => {
+      gh.releases = [gut]; const nein = await lauf(inst, 'n\n'), unberuehrt = stand(inst) === vorher, daten = inst.daten(), e = await lauf(inst, 'j\n'), nach = inst.daten(), noch = await lauf(inst);
+      pruefung('U-26', 'Alte Version: Skript fragt nach, ersetzt nur Programmdateien, sichert sie und lässt data/, Startskripte und eigene Dateien stehen',
+        nein.code === 1 && unberuehrt && e.code === 0 && JSON.parse(inst.lies('package.json')).version === '0.19.0' && inst.lies('server/starter.js') && inst.lies('start-windows.cmd') === 'eigenes Skript mit eigenem Port' && inst.lies('eigene-notiz.txt') === 'bleibt' && Object.keys(daten).every(f => daten[f] === nach[f]) && nach['tactical-symbol-types.json'] && inst.lies('Sicherung-vor-0.19/public/start.html') === 'alte Startseite' && !fs.existsSync(inst.pfad('.update/auftrag.json')) && /neuesten Stand/.test(noch.text), { nein, unberuehrt, e, noch });
+  });
+  await mit(async (inst, vorher) => {
+    gh.releases = [gh.release('v0.20', archiv('0.20.0', { 'server/server.js': "require('fs').writeFileSync(require('path').join(__dirname,'..','data','organization.json'),'umgestellt');process.exit(3)", 'public/neu.js': '1' }))];
+    const e = await lauf(inst); pruefung('U-27', 'Alte Version: Startet die neue nicht, ist der alte Stand vollständig wieder da', e.code === 1 && stand(inst) === vorher && /wiederhergestellt/.test(e.text), e);
+  });
+  await mit(async (inst, vorher) => {
+    gh.releases = [gut]; const e = await lauf(inst, null, /Dateien austauschen/), offen = JSON.parse(inst.lies('.update/auftrag.json') || 'null')?.state, nein = await lauf(inst, 'n\n');
+    pruefung('U-28', 'Alte Version: Nach hartem Abbruch stellt der nächste Aufruf den alten Stand wieder her', e.code === null && nein.code === 1 && stand(inst) === vorher, { e, offen, nein });
+  });
+  await mit(async (inst, vorher) => {
+    const falsch = structuredClone(gut); falsch.assets[0].digest = `sha256:${'0'.repeat(64)}`; gh.releases = [falsch]; const summe = await lauf(inst);
+    fs.mkdirSync(inst.pfad('.git')); const git = await lauf(inst); fs.rmdirSync(inst.pfad('.git'));
+    pruefung('U-29', 'Alte Version: Falsche Prüfsumme und Git-Ordner führen zum Abbruch ohne Änderung', summe.code === 1 && /Prüfsumme/.test(summe.text) && git.code === 1 && /Git/.test(git.text) && stand(inst) === vorher, { summe, git });
+  });
+  gh.ende();
+}
+
 module.exports = { Installation, github, archiv };
 if (require.main === module) (async () => {
   console.log('Prüfung der Update-Funktion\nAlle Abläufe in temporären Kopien, GitHub ist nachgebaut …\n');
   grundlagen();
-  // Drei unabhängige Installationen nebeneinander
-  for (const [i, e] of (await Promise.allSettled([sucheUndRechte(), fehlerfaelle(), erfolg()])).entries()) if (e.status === 'rejected') pruefung(`U-X${i}`, 'Ablauf vollständig durchlaufen', false, e.reason?.stack || String(e.reason));
+  // Unabhängige Installationen nebeneinander
+  for (const [i, e] of (await Promise.allSettled([sucheUndRechte(), fehlerfaelle(), erfolg(), altversionen()])).entries()) if (e.status === 'rejected') pruefung(`U-X${i}`, 'Ablauf vollständig durchlaufen', false, e.reason?.stack || String(e.reason));
   const fehler = ergebnisse.filter(e => !e).length;
   console.log(`\nErgebnis: ${ergebnisse.length} Prüfungen – OK: ${ergebnisse.length - fehler}, FEHLER: ${fehler}`);
   process.exitCode = fehler ? 1 : 0;

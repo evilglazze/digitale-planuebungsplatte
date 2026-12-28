@@ -114,6 +114,8 @@ Der Server läuft dann auf Port 8080. Ein anderer Port lässt sich über die Umg
 
 Das funktioniert nur, wenn der Server über das Startskript oder `npm start` läuft. In einem Git-Ordner bleibt es beim Hinweis. Mit der Umgebungsvariable `PLAN_UPDATE=0` ist die Funktion ganz abgeschaltet.
 
+**Ältere Versionen (0.2 bis 0.17) per Skript:** Server beenden und den Ordner der alten Version auf [`aktualisieren-windows.cmd`](Support/update-alte-versionen/) ziehen, unter Linux und macOS `node aktualisieren.js "/Pfad/zur/alten/Version"` aufrufen. Beide Dateien gehören zusammen in einen Ordner. Das Skript holt die neueste Version, lässt `data/` und die Startskripte unverändert und sichert die ersetzten Dateien.
+
 <details>
 <summary><b>Von Hand aktualisieren (bis Version 0.17)</b></summary>
 

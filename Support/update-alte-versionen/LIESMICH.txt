@@ -1,0 +1,34 @@
+﻿Ältere Versionen der Digitalen Planübungsplatte aktualisieren
+============================================================
+
+Bringt die Versionen 0.2 bis 0.17 auf die neueste Version von GitHub.
+Ab Version 0.18 geht das in der Anwendung: Mehr -> Verwaltung -> Version und Updates.
+
+Windows
+1. Server beenden (Strg+C in seinem Fenster).
+2. Dieses Archiv in einen beliebigen Ordner entpacken.
+3. Den Ordner der alten Version auf "aktualisieren-windows.cmd" ziehen.
+   Oder doppelklicken und den Pfad eingeben.
+4. Mit "j" bestätigen und warten, bis "Fertig" erscheint.
+5. Server wie gewohnt starten, alle Browserfenster neu laden (Strg+F5).
+
+Linux und macOS
+   node aktualisieren.js "/Pfad/zur/alten/Version"
+
+Das bleibt unverändert
+- der Ordner data/ mit Szenarien, Bildern, Debriefings und Stammdaten
+- die Startskripte start-windows.cmd, start-linux.sh, start-macos.command
+- eigene zusätzliche Dateien
+
+Ersetzt werden nur Programmdateien. Die bisherigen liegen danach im Ordner
+"Sicherung-vor-<Version>", dazu eine Kopie der Dateien *.json aus data/.
+Die neue Version stellt ältere Daten beim Start bei Bedarf selbst um.
+Eigene Fahrzeugtypen und Zeichen bleiben erhalten; neu mitgelieferte
+kommen deshalb nicht von selbst hinzu.
+
+Startet die neue Version nicht, stellt das Skript die alte wieder her.
+Wurde es mittendrin unterbrochen, einfach noch einmal aufrufen.
+
+Linux: start-linux.sh startet den Server direkt. Damit künftige Updates per
+Knopf möglich sind, dort in der letzten Zeile "server/server.js" durch
+"server/starter.js" ersetzen.
