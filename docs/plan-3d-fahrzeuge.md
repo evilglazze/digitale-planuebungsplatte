@@ -19,9 +19,9 @@ Stand: 28.12.2026. Status: Etappe 1 vom Betreiber getestet und für gut befunden
 - **Alle Zoomstufen:** Unterhalb von `OUTLINE_ZOOM` behalten die Körper ihre Bildschirmgröße (`enlarge`), stehen dann vor den Gebäuden, und der Leiterpark bleibt eingefahren, weil er vergrößert eine falsche Reichweite zeigen würde. Ohne „Körper“ und in 2D bleibt alles beim Alten.
 - **Schalter:** Knopf „Körper“ neben „Draufsicht“, gilt nur im eigenen Fenster.
 - **Zeichnen und Messen:** Alle Werkzeuge der Leiste gehen auch in 3D (`attachDrawSurface()` in `index.html`). Punkte liegen am Boden unter dem Zeiger, auch wenn dort ein Dach zu sehen ist. Leitungen entstehen schon beim Ziehen als Rohr und rasten am sichtbaren Körper oder Schild ein (`hoseDockDistance3d()`). Beim Zeichnen steht die Karte, rechte Maustaste und Mausrad bewegen sie weiter; beim Messen lässt sie sich verschieben.
-- **Offen:** Griffe zum nachträglichen Bearbeiten von Zeichnungen in 3D (Etappe 2, bis dahin nur in 2D).
-- **Leistung:** auf dem PC, dem iPhone 17 Pro und einem Notebook mit Intel UHD 620 flüssig (dort höchstens 80 % Auslastung bei 20 Vollbränden). Das iPad ist noch zu testen.
-- **Prüfung:** K-153 bis K-156 in `npm run test:karte`.
+- **Bearbeiten:** Ausgewählte Zeichnungen haben auch in 3D Griffe (`drawing_edit.js`), sie liegen am Boden und folgen der Karte. Teilnehmende können Zeichnungen in 3D auswählen und wie in 2D nur eigene ändern oder löschen.
+- **Leistung:** auf dem PC, dem iPhone 17 Pro und einem Notebook mit Intel UHD 620 flüssig (dort höchstens 80 % Auslastung bei 20 Vollbränden). Zeichnen und Messen in 3D hat der Betreiber getestet.
+- **Prüfung:** K-153 bis K-157 in `npm run test:karte`.
 
 Die folgenden Abschnitte sind der ursprüngliche Plan vom 24.12.2026.
 

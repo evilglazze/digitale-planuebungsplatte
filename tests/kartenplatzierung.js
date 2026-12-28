@@ -1125,12 +1125,12 @@ async function zeichnungenBearbeiten(browser, basis, fehlerImBrowser, bild) {
   await tn.evaluate(() => selectDrawing('b_tn')); g = await griffe(tn); await ziehen(tn, g.filter(x => x.rolle === 'point').at(-1), await ortVon(tn, 25, -20));
   await beide('b_tn'); await ul.evaluate(() => { selectDrawing('b_tn'); }); g = await griffe(ul); await ziehen(ul, g.filter(x => x.rolle === 'point')[0], await ortVon(ul, -20, -20)); const fremdStand = await beide('b_tn');
   await zurueck(tn); erg.ueberholt = await beide('b_tn') === fremdStand; erg.besitzer = JSON.parse(fremdStand)[3];
-  // 8. Keine Griffe beim Zeichnen, in 3D, in der Präsentation und als Beobachter
+  // 8. Keine Griffe beim Zeichnen und in der Präsentation; in 3D bleiben sie (K-157)
   const anzahl = async s => (await griffe(s)).length; erg.sichtbar = [await anzahl(ul) > 0];
   await ul.evaluate(() => setActiveTool('pen')); erg.sichtbar.push(await anzahl(ul) === 0); await ul.evaluate(() => { setActiveTool('select'); selectDrawing('b_b'); });
   erg.sichtbar.push(await ul.evaluate(() => { document.body.classList.add('presentation-mode'); updateDrawingHandles(); const n = document.querySelectorAll('.drawing-handle').length; document.body.classList.remove('presentation-mode'); updateDrawingHandles(); return n === 0; }));
   await ul.evaluate(() => document.getElementById('btn-map-view-3d').click()); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && document.querySelector('#map3d-drawings-overlay text'), null, { timeout: 60000 }).catch(() => {}); await pause(1200);
-  erg.sichtbar.push(await anzahl(ul) === 0); erg.kupplungen3d = await ul.evaluate(() => document.querySelectorAll('#map3d-drawings-overlay [stroke="#94A3B8"]').length);
+  erg.sichtbar.push(await anzahl(ul) > 0); erg.kupplungen3d = await ul.evaluate(() => document.querySelectorAll('#map3d-drawings-overlay [stroke="#94A3B8"]').length);
   if (bild) await ul.screenshot({ path: bild.replace('.png', '_3d.png') });
   await ul.context().close(); await tn.context().close();
   return erg;
@@ -1533,6 +1533,67 @@ async function zeichnen3d(browser, basis, fehlerImBrowser, bild) {
   await tn.evaluate(() => document.getElementById('btn-map-view-2d').click()); await pause(300); erg.zweiD = await tn.evaluate(() => [state.activeTool, document.body.classList.contains('drawing-mode-active')].join());
   // Ohne Körper rasten Leitungen am flachen Fahrzeug ein
   await ul.evaluate(() => { state.drawings = []; redrawCanvas(); }); await ul.click('#btn-map-3d-models'); await pause(400); await werkzeug(ul, 'hose_b'); await ziehen(await punkt(ul, 1.2, -2.5), await punkt(ul, -8, -8)); await ul.mouse.up(); await pause(300); erg.flach = (await zeichnungen(ul))[0]?.startUid;
+  await ul.context().close(); await tn.context().close();
+  return erg;
+}
+
+// Auswählen und Bearbeiten von Zeichnungen in der gedrehten 3D-Karte, mit Maus und Finger.
+async function bearbeiten3d(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ort = [50.93585, 6.9479];
+  const fenster = async (rolle, optionen) => {
+    const context = await browser.newContext(optionen); await context.addInitScript(([k, v, r]) => { if (r === 'trainer') localStorage.setItem(k, v); }, [`ffw_trainer_token_v1_${sessionCode}`, trainerToken, rolle]);
+    const seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`Bearbeiten 3D ${rolle}: ${e.message}`));
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}&username=Zeichnerin`, { waitUntil: 'domcontentloaded' }); await seite.waitForFunction(() => networkJoined && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); return seite;
+  };
+  const ul = await fenster('trainer', { viewport: { width: 1280, height: 800 } });
+  await ul.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 20, { animate: false }); const an = (nord, ost) => ({ lat: lat + nord / 111320, lng: lng + ost / 70150 });
+    for (const [uid, symbolId, ...wo] of [['z_hlf', 'hlf20', 0, 0], ['z_uh', 'uhydrant', -12, 9]]) { const token = { uid, symbolId, ...an(...wo), label: uid, note: '', rotation: 20, scale: 1, hidden: false, revealMode: 'auto' }; state.tokens.push(token); broadcastLiveSync('TOKEN_ADDED', { token }); } renderAllTokens();
+  }, ort);
+  const tn = await fenster('student', { viewport: { width: 1194, height: 760 }, hasTouch: true }); await tn.waitForFunction(() => state.tokens.length === 2, null, { timeout: 15000 });
+  await tn.evaluate(() => document.querySelectorAll('.fixed.inset-0:not(.hidden)').forEach(e => e.classList.add('hidden')));
+  const drei = async s => { await s.evaluate(() => enterPrototype3d()); await s.waitForFunction(() => state.map3d?.isStyleLoaded() && document.querySelectorAll('#map-3d .as-model').length === 2, null, { timeout: 30000 }).catch(() => {}); await s.evaluate(ort => state.map3d.jumpTo({ center: [ort[1], ort[0]], zoom: 20, pitch: 55, bearing: 35 }), ort); await pause(1200); };
+  await Promise.all([ul, tn].map(drei));
+  // Fensterpunkt einer Stelle am Boden (Meter nach Norden und Osten) und umgekehrt
+  const punkt = (s, n, o) => s.evaluate(([lat, lng, n, o]) => { const r = document.getElementById('map-3d').getBoundingClientRect(), p = state.map3d.project([lng + o / 70150, lat + n / 111320]); return [p.x + r.x, p.y + r.y]; }, [...ort, n, o]);
+  const meter = (p, n, o) => Math.hypot((p.lat - ort[0]) * 111320 - n, (p.lng - ort[1]) * 70150 - o), dach = (s, uid) => s.evaluate(uid => { const r = state.map3dMarkers.get(uid).getElement().querySelector('.token-grip polygon').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.25]; }, uid);
+  const blick = s => s.evaluate(() => [state.map3d.getCenter().toArray(), state.map3d.getZoom(), state.map3d.getBearing()].join()), zeichnungen = s => s.evaluate(() => JSON.parse(JSON.stringify(state.drawings)));
+  await ul.evaluate(([lat, lng]) => {
+    const p = (n, o) => ({ lat: lat + n / 111320, lng: lng + o / 70150 }), von = { ownerRole: 'trainer', ownerName: 'Übungsleitung' };
+    const neu = [{ id: 'e_b', type: 'hose_b', color: '#0EA5E9', startUid: 'z_uh', endUid: 'z_hlf', points: [p(-12, 9), p(0, 0)] }, { id: 'e_c', type: 'hose_c', color: '#EF4444', points: [p(-10, -12), p(-10, -3)] }, { id: 'e_zone', type: 'cordon', color: '#FACC15', radiusMeters: 5, points: [p(14, 0), p(14, 5)] }, { id: 'e_notiz', type: 'note', text: 'Alt', color: '#EF4444', ...p(8, -10) }].map(d => ({ ...d, ...von }));
+    state.drawings.push(...neu); broadcastDrawingChange(neu); redrawCanvas();
+  }, ort); await tn.waitForFunction(() => state.drawings.length === 4, null, { timeout: 10000 }).catch(() => {});
+  const start = JSON.stringify(await zeichnungen(ul)), stand = await blick(ul), eine = async (s, id) => (await zeichnungen(s)).find(d => d.id === id);
+  const griffe = s => s.evaluate(() => [...document.querySelectorAll('#drawing-handles .drawing-handle')].map(g => { const b = g.getBoundingClientRect(); return { rolle: g.dataset.role, p: [b.x + b.width / 2, b.y + b.height / 2] }; }));
+  const anwaehlen = async (id, n, o) => { await ul.mouse.click(...await punkt(ul, n, o)); await pause(400); const g = await griffe(ul); return await ul.evaluate(() => state.selected3dId) === id ? g : []; };
+  const ziehe = async (von, nach, unterwegs) => { await ul.mouse.move(...von); await ul.mouse.down(); await ul.mouse.move(...nach, { steps: 8 }); await pause(150); const w = unterwegs && await unterwegs(); await ul.mouse.up(); await pause(300); return w; };
+  const schild = () => ul.evaluate(() => document.getElementById('map-3d-selection-label').textContent);
+  // Radius: Griff sitzt am Boden, der Wert steht schon beim Ziehen daran
+  let g = await anwaehlen('e_zone', 14, -5); erg.zone = g.map(x => x.rolle).join(); erg.radius = [await ziehe(g.find(x => x.rolle === 'edge').p, await punkt(ul, 14, 8), () => ul.evaluate(() => document.querySelector('.drawing-handle.is-active').dataset.value)), Math.round((await eine(ul, 'e_zone')).radiusMeters)].join();
+  g = await griffe(ul); await ziehe(g.find(x => x.rolle === 'move').p, await punkt(ul, 16, 2)); erg.mitte = meter((await eine(ul, 'e_zone')).points[0], 16, 2) < 0.2;
+  // Freies Leitungsende: rastet am Fahrzeugdach ein, Entwurf erscheint als Rohr, die Länge in der Auswahl zählt mit
+  g = await anwaehlen('e_c', -10, -7); erg.c = g.map(x => x.rolle).join(); const vorher = await schild();
+  erg.dock = await ziehe(g.filter(x => x.rolle === 'point').at(-1).p, await dach(ul, 'z_hlf'), () => ul.evaluate(() => [[...document.querySelectorAll('#map-3d .hose-dock-target')].map(e => e.dataset.uid).join(), drawingsFor3d().find(d => d.id === 'e_c').endUid, state.drawings.find(d => d.id === 'e_c').endUid || 'frei'].join())); if (bild) await ul.screenshot({ path: `${bild}/bearbeiten3d.png` });
+  erg.angeschlossen = (await eine(ul, 'e_c')).endUid; erg.laenge = vorher !== await schild();
+  // Griffe folgen der gedrehten Karte und liegen weiter auf dem Punkt
+  await ul.evaluate(() => state.map3d.jumpTo({ bearing: 80 })); await pause(500); const anfang = (await griffe(ul)).find(x => x.rolle === 'point').p, soll = await punkt(ul, -10, -12); erg.gedreht = Math.hypot(anfang[0] - soll[0], anfang[1] - soll[1]) < 2;
+  // Leitung zwischen zwei Zeichen: Knick einfügen, Anschlüsse bleiben. Antippen des Endes wählt das Zeichen
+  g = await anwaehlen('e_b', -9, 6.75); erg.b = g.map(x => x.rolle).join(); await ziehe(g.find(x => x.rolle === 'bend').p, await punkt(ul, -11, 0)); const b = await eine(ul, 'e_b'); erg.knick = [b.points.length, b.startUid, b.endUid, meter(b.points[1], -11, 0) < 0.3].join();
+  g = await griffe(ul); await ul.mouse.click(...g.find(x => x.rolle === 'point').p); await pause(300); erg.ende = await ul.evaluate(() => [state.selected3dKind, state.selected3dId, document.querySelectorAll('.drawing-handle').length].join());
+  // Notiz: Text ändern über die Auswahl
+  await ul.evaluate(() => select3dItem('drawing', 'e_notiz')); await ul.click('#btn-map-3d-note'); erg.text = await ul.inputValue('#inp-inline-note'); await ul.fill('#inp-inline-note', 'Neu'); await ul.click('#btn-confirm-inline-note'); await pause(200);
+  g = await griffe(ul); await ziehe(g[0].p, [g[0].p[0] + 60, g[0].p[1]]); const notiz = await eine(ul, 'e_notiz'); erg.notiz = [notiz.text, meter(notiz, 8, -10) > 0.5].join(); await pause(500); erg.gleich = JSON.stringify(await zeichnungen(ul)) === JSON.stringify(await zeichnungen(tn));
+  // Leerer Kartenbereich hebt die Auswahl auf; alles einzeln zurück
+  await ul.mouse.click(...await punkt(ul, 3, 14)); await pause(300); erg.leer = await ul.evaluate(() => [state.selected3dId, state.selectedDrawingId, document.querySelectorAll('.drawing-handle').length].join());
+  for (let i = 0; i < 6; i++) { await ul.evaluate(() => document.getElementById('btn-undo-draw').click()); await pause(150); } erg.zurueck = await ul.evaluate(alt => JSON.parse(alt).every((d, i) => drawingSignature(d) === drawingSignature(state.drawings[i])), start);
+  // Teilnehmer: fremde Zeichnung nur ansehen, eigene mit dem Finger ändern; danach löschen
+  await tn.evaluate(() => select3dItem('drawing', 'e_zone')); erg.fremd = [(await griffe(tn)).length, await tn.locator('#btn-map-3d-delete').isVisible()].join();
+  await tn.evaluate(([lat, lng]) => { const p = (n, o) => ({ lat: lat + n / 111320, lng: lng + o / 70150 }), d = { id: 'e_tn', type: 'arrow', color: '#EF4444', ownerRole: 'student', ownerName: currentActorName(), points: [p(-6, 12), p(2, 12)] }; state.drawings.push(d); rememberStep({ kind: 'draw', id: d.id }); broadcastDrawingChange([d]); redrawCanvas(); }, ort); await pause(300);
+  await tn.touchscreen.tap(...await punkt(tn, -3, 12)); await pause(400); g = await griffe(tn); const standTn = await blick(tn), cdp = await tn.context().newCDPSession(tn), finger = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] }), a = g.filter(x => x.rolle === 'point').at(-1)?.p, z = await punkt(tn, 6, 8);
+  if (a) { await finger('touchStart', a); for (let i = 1; i <= 8; i++) { await finger('touchMove', [a[0] + (z[0] - a[0]) * i / 8, a[1] + (z[1] - a[1]) * i / 8]); await pause(25); } await finger('touchEnd'); await pause(500); } if (bild) await tn.screenshot({ path: `${bild}/bearbeiten3d_tn.png` });
+  erg.finger = [g.length, meter((await eine(ul, 'e_tn')).points.at(-1), 6, 8) < 0.3, await blick(tn) === standTn].join(); await tn.click('#btn-map-3d-delete'); await pause(500); erg.geloescht = [!await eine(ul, 'e_tn'), (await griffe(tn)).length].join();
+  // Die Auswahl bleibt beim Wechsel nach 2D und zurück
+  await ul.evaluate(() => { select3dItem('drawing', 'e_zone'); leavePrototype3d(); }); await pause(400); const flach = (await griffe(ul)).length; await ul.evaluate(() => enterPrototype3d()); await pause(900); erg.wechsel = [flach, (await griffe(ul)).length, await ul.evaluate(() => state.selected3dId)].join();
   await ul.context().close(); await tn.context().close();
   return erg;
 }
@@ -2866,7 +2927,7 @@ async function hauptprogramm() {
     pruefung('K-103', 'Schläuche tragen Kupplungen an beiden Enden und nach jeder Schlauchlänge, auch in 3D; andere Linien nicht', !zb.abbruch && JSON.stringify(zb.kupplungen) === JSON.stringify(['20,20,20,20,7', '20,20,20,20,7', '15,15,15', 6, 1, 0]) && zb.kupplungen3d >= 10, zb.abbruch || { kupplungen: zb.kupplungen, dreiD: zb.kupplungen3d });
     pruefung('K-104', 'Zeichnungen bearbeiten: Knick, Leitungsende an- und abkuppeln, Radius, Pfeil und Notiz ändern sich in beiden Fenstern, die Karte bleibt stehen', !zb.abbruch && zb.griffeB === 'point,bend,point' && zb.laengeLive[1] > zb.laengeLive[0] + 5 && zb.laengeLive[2] === zb.laengeLive[1] && /b_hyd","b_hlf/.test(zb.b) && zb.markiert === 'b_vt' && /"","b_vt"/.test(zb.cAn) && /"",""/.test(zb.cAb) && zb.radiusLive === 'Radius 20 m' && zb.zone.every(z => /,20\]$/.test(z)) && zb.zone[0] !== zb.zone[1] && /\[13,-30\],\[33,-25\]/.test(zb.pfeil[1]) && zb.vorbelegt === 'Alt' && /"Neu",\[45,-/.test(zb.notiz) && zb.karteStill && zb.debrief.length === 9, zb);
     pruefung('K-105', 'Bearbeitete Zeichnungen: Rückgängig stellt jeden Schritt wieder her, Änderungen anderer bleiben stehen', !zb.abbruch && alle(zb.zurueck) && zb.fingerZurueck && zb.ueberholt && zb.besitzer === 'Griff', zb);
-    pruefung('K-106', 'Teilnehmer bearbeitet nur eigene Zeichnungen, auch per Finger; keine Griffe beim Zeichnen, in 3D und in der Präsentation', !zb.abbruch && zb.fremd === 0 && /\[30,-10\]/.test(zb.finger) && zb.fingerKarte && alle(zb.sichtbar), zb);
+    pruefung('K-106', 'Teilnehmer bearbeitet nur eigene Zeichnungen, auch per Finger; keine Griffe beim Zeichnen und in der Präsentation, in 3D bleiben sie', !zb.abbruch && zb.fremd === 0 && /\[30,-10\]/.test(zb.finger) && zb.fingerKarte && alle(zb.sichtbar), zb);
     const er = await erkundungsradius(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-107', 'Verdeckte Elemente werden erst im eigenen Umkreis aufgedeckt, der Kreis folgt dem Regler in 2D und 3D und ist nur bei der Übungsleitung zu sehen', !er.abbruch && JSON.stringify(er.kreis) === '[null,28,100,null,null,null,10,null]' && er.anzeige === '100 m' && er.tnLeer === 0 && er.tnWert === 0 && !er.reglerHand && JSON.stringify(er.dreiD) === '[1,null]' && er.naeher.join('|') === 'rauch,standard,person,hand,krumm|standard,person,hand,krumm|standard,person,hand,krumm|person,hand|person,hand|hand' && er.debrief.length === 1, er);
     pruefung('K-108', 'Einsatzdialog: Verdeckung und Umkreis gelten nur für das gewählte Element und bleiben im Szenario gespeichert', !er.abbruch && er.dialog.join('|') === 'gefahr/v/manual/- hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/s/auto/- opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12|gefahr/v/auto/60 hydrant/v/auto/75 opfer/v/auto/12' && er.felder1.join() === 'false,true' && er.felder2.join() === 'false,false,true' && er.kreisDialog === 75 && er.formular.join() === '12 m,true' && er.gespeichert.join() === '200,60,75,12', er);
@@ -2928,6 +2989,8 @@ async function hauptprogramm() {
     pruefung('K-155', 'Schläuche liegen in 3D als Rohre am Boden und bleiben antippbar, Brände lodern, ohne dass sich über der Karte etwas ändert; ohne Körper wie bisher', !fk.abbruch && fk.feuer.every(x => x === true), fk.abbruch || fk.feuer);
     const zd = await zeichnen3d(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-156', 'Zeichnen und Messen direkt in 3D: Leitungen rasten am Körper ein, Punkte liegen am Boden unter dem Zeiger, die Karte bleibt beim Zeichnen stehen und dreht mit der rechten Maustaste; beim Teilnehmer ebenso per Finger', !zd.abbruch && zd.vorschau === '1|0|1|z_hlf' && zd.schlauch === 'hose_b,z_uh,z_hlf' && zd.markiert === 0 && zd.pfeil && zd.kreis && zd.stand && zd.notiz && zd.rechts === 'true,4,' && zd.messen[1] === 2 && Math.abs(zd.meter - 12) < 0.1 && zd.mitgewandert && zd.zoom && zd.ende === 'select,true,true' && zd.gewaehlt === 'z_hlf' && zd.zurueck === 'hose_b,arrow,cordon' && zd.finger === 'z_hlf,true,true,true' && Math.abs(zd.fingerMessen - 10) < 0.3 && zd.zweiD === 'select,false' && zd.flach === 'z_hlf', zd.abbruch || zd);
+    const bd = await bearbeiten3d(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-157', 'Zeichnungen in 3D bearbeiten: Griffe liegen am Boden und folgen der gedrehten Karte, Radius, Enden, Knicke und Notizen lassen sich ändern und zurücknehmen; Teilnehmer nur eigene, auch per Finger', !bd.abbruch && bd.zone === 'move,edge' && bd.radius === 'Radius 8 m,8' && bd.mitte && bd.c === 'point,bend,point,move' && bd.dock === 'z_hlf,z_hlf,frei' && bd.angeschlossen === 'z_hlf' && bd.laenge && bd.gedreht && bd.b === 'point,bend,point' && bd.knick === '3,z_uh,z_hlf,true' && bd.ende === 'token,z_uh,0' && bd.text === 'Alt' && bd.notiz === 'Neu,true' && bd.gleich && bd.leer === ',,0' && bd.zurueck && bd.fremd === '0,false' && bd.finger === '3,true,true' && bd.geloescht === 'true,0' && bd.wechsel === '2,2,e_zone', bd.abbruch || bd);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);

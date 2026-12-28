@@ -1752,6 +1752,7 @@
                     <div class="flex flex-wrap gap-1 mt-2">
                         <button id="btn-map-3d-image" type="button" class="hidden bg-sky-700 hover:bg-sky-600 text-white px-2 py-1.5 rounded text-[10px] font-bold">Bild öffnen</button>
                         <button id="btn-map-3d-reveal" type="button" class="hidden bg-violet-700 hover:bg-violet-600 text-white px-2 py-1.5 rounded text-[10px] font-bold">Aufdecken</button>
+                        <button id="btn-map-3d-note" type="button" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-2 py-1.5 rounded text-[10px] font-bold">Text ändern</button>
                         <button id="btn-map-3d-delete" type="button" class="bg-red-700 hover:bg-red-600 text-white px-2 py-1.5 rounded text-[10px] font-bold">Löschen</button>
                     </div>
                 </div>
@@ -3738,7 +3739,7 @@
             state.map3d.on('move', () => { if (state.view3dActive) updateScaleBadge(); });
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
-            state.map3d.on('render', () => { if(state.view3dActive && !state.map3dModels.quiet()) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); if (state.activeTool === 'measure') renderMeasure(); } });
+            state.map3d.on('render', () => { if(state.view3dActive && !state.map3dModels.quiet()) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); updateDrawingHandles(); if (state.activeTool === 'measure') renderMeasure(); } });
             ['move', 'zoom', 'rotate', 'pitch'].forEach(eventName => {
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(false); });
             });
@@ -3793,15 +3794,18 @@
             state.selected3dId = id || null;
             if (kind === 'token') { state.selectedDrawingId = null; selectToken(id, true); }
             else if (kind === 'drawing') { state.selectedDrawingId = id; state.selectedTokenId = null; updateInspectorPanel(); }
-            const box = document.getElementById('map-3d-selection');
+            else state.selectedDrawingId = null;
+            updateDrawingHandles();
+            const box = document.getElementById('map-3d-selection'), drawing = kind === 'drawing' && state.drawings.find(x => x.id === id);
             if (!kind || !id) { box?.classList.add('hidden'); refresh3dTacticalContent(); return; }
             let label = 'Auswahl', token = null;
             if (kind === 'token') { token = state.tokens.find(x => x.uid === id); label = token?.label || symbolNameFor3d(token?.symbolId); }
-            else { const drawing = state.drawings.find(x => x.id === id); label = drawingTitle(drawing); }
+            else label = drawingTitle(drawing);
             document.getElementById('map-3d-selection-label').textContent = label;
             document.getElementById('btn-map-3d-image')?.classList.toggle('hidden', !token?.linkedImage?.url || token.hidden);
             document.getElementById('btn-map-3d-reveal')?.classList.toggle('hidden', !token?.hidden || state.isStudentWindow);
-            const canDelete = kind === 'token' ? canEdit3dToken(token) : (kind === 'drawing' && !state.isStudentWindow);
+            const canDelete = kind === 'token' ? canEdit3dToken(token) : canDeleteDrawing(drawing);
+            document.getElementById('btn-map-3d-note').classList.toggle('hidden', drawing?.type !== 'note' || !editableDrawing());
             document.getElementById('btn-map-3d-delete')?.classList.toggle('hidden', !canDelete);
             box?.classList.remove('hidden');
             requestAnimationFrame(() => {
@@ -3962,8 +3966,8 @@
             }
             return svg;
         }
-        // Alle sichtbaren Zeichnungen, dazu die gerade entstehende
-        function drawingsFor3d(){ const path=currentDrawing(); return [...state.drawings.filter(drawingShown),...(path?[path]:[])]; }
+        // Alle sichtbaren Zeichnungen (beim Bearbeiten der Entwurf), dazu die gerade entstehende
+        function drawingsFor3d(){ const path=currentDrawing(); return [...state.drawings.filter(drawingShown).map(shownDrawing),...(path?[path]:[])]; }
         function render3dDrawingOverlay(){
             if(!state.map3d||!state.view3dActive)return;
             const svg=ensure3dDrawingOverlay();if(!svg)return;
@@ -3978,10 +3982,8 @@
                 const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
                 const forms=shownDrawingShapes(d,project),group=drawingShapesSvg([...forms,...(selected?drawingSelectionShapes(d,project):[])]);
                 if(HOSE_TYPES[d.type]&&vehicleModelsOn&&state.map3dModels?.ready())planVehicleModels.ghostHose(group,forms);
-                if(!state.isStudentWindow){
-                    group.style.pointerEvents='visiblePainted';
-                    group.addEventListener('click',ev=>{ev.stopPropagation();select3dItem('drawing',d.id);});
-                }
+                group.style.pointerEvents='visiblePainted';
+                group.addEventListener('click',ev=>{ev.stopPropagation();select3dItem('drawing',d.id);});
                 return group;
             }));
             svg.replaceChildren(...(bodies?[bodies]:[]),content);
@@ -4044,6 +4046,7 @@
             clearTimeout(state.map3dHelpTimer);
             state.map3dHelpTimer = setTimeout(() => document.getElementById('map-3d-help')?.classList.add('hidden'), 6000);
             setPrototypeOverlayVisibility(true);
+            if (state.selectedDrawingId) select3dItem('drawing', state.selectedDrawingId); // Auswahl aus 2D mitnehmen
             applyMap3dLockState();
             map3d.resize();
             requestAnimationFrame(() => {
@@ -5603,6 +5606,7 @@
             if (!toolbar) return;
             // In 3D zeigt die Leiste oben rechts die Auswahl.
             const visible = !!item && !state.view3dActive;
+            if (item && state.view3dActive && state.selected3dKind === 'drawing') document.getElementById('map-3d-selection-label').textContent = drawingTitle(item);
             toolbar.classList.toggle('hidden', !visible);
             toolbar.classList.toggle('flex', visible);
             if (!visible) return;
@@ -5618,7 +5622,7 @@
             toolbar.style.top = `${Math.max(60, Math.min(lowest, top))}px`;
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
-        function selectDrawing(id){state.selectedDrawingId=id||null;if(id){state.selectedTokenId=null;renderAllTokens();updateInspectorPanel();}redrawCanvas();updateDrawingSelectionToolbar();}
+        function selectDrawing(id){if(state.view3dActive){if(id||state.selected3dKind!=='token')select3dItem(id?'drawing':null,id);return;}state.selectedDrawingId=id||null;if(id){state.selectedTokenId=null;renderAllTokens();updateInspectorPanel();}redrawCanvas();updateDrawingSelectionToolbar();}
         function selectDrawingAt(x,y){const h=drawingsAtPosition(x,y);if(!h.length){selectDrawing(null);return false;}const ids=h.map(i=>i.id),same=state.drawingHitCycle.x!==null&&Math.hypot(x-state.drawingHitCycle.x,y-state.drawingHitCycle.y)<=14&&ids.join('|')===state.drawingHitCycle.ids.join('|'),index=same?(state.drawingHitCycle.index+1)%h.length:0;state.drawingHitCycle={x,y,ids,index};selectDrawing(h[index].id);if(h.length>1)showToast(`${drawingTypeLabel(h[index].type)} ausgewählt (${index+1}/${h.length}). Erneut klicken zum Wechseln.`,'info');return true;}
         function deleteSelectedDrawing(){const i=state.drawings.find(d=>d.id===state.selectedDrawingId);if(!i)return false;if(!canDeleteDrawing(i)){showToast('Diese Lagezeichnung wurde von einem anderen Benutzer erstellt und kann nicht gelöscht werden.','info');return false;}if(isOwnDrawing(i))rememberStep({kind:'erase',drawings:[copyOf(i)]});state.drawings=state.drawings.filter(d=>d.id!==state.selectedDrawingId);state.selectedDrawingId=null;state.drawingHitCycle={x:null,y:null,ids:[],index:-1};redrawCanvas();updateDrawingSelectionToolbar();broadcastDrawingRemoval([i.id]);showToast(`${drawingTypeLabel(i.type)} gelöscht.`,'info');return true;}
 
@@ -10309,6 +10313,7 @@
             document.getElementById('btn-map-3d-reset')?.addEventListener('click', resetPrototype3dView);
             setupVehicleModelSwitch();
             document.getElementById('btn-map-3d-delete')?.addEventListener('click', deleteSelected3dItem);
+            document.getElementById('btn-map-3d-note').addEventListener('click', editSelectedNote);
             document.getElementById('btn-map-3d-reveal')?.addEventListener('click', revealSelected3dToken);
             document.getElementById('btn-map-3d-image')?.addEventListener('click', openSelected3dImage);
 
@@ -10372,7 +10377,7 @@
             document.getElementById('btn-close-drawing-selection').addEventListener('click', () => selectDrawing(null));
             document.addEventListener('keydown', (e) => {
                 const editing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
-                if (!editing && (e.key === 'Delete' || e.key === 'Backspace') && state.selectedDrawingId) { e.preventDefault(); deleteSelectedDrawing(); }
+                if (!editing && (e.key === 'Delete' || e.key === 'Backspace') && state.selectedDrawingId) { e.preventDefault(); if (state.view3dActive) deleteSelected3dItem(); else deleteSelectedDrawing(); }
                 else if (e.key === 'Escape' && state.selectedDrawingId) { e.preventDefault(); selectDrawing(null); }
             });
 

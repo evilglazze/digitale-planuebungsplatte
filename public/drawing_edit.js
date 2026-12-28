@@ -1,5 +1,5 @@
 /*
- * Nachträgliches Bearbeiten ausgewählter Zeichnungen auf der 2D-Karte: Griffe an Enden und Knicken, Radius von
+ * Nachträgliches Bearbeiten ausgewählter Zeichnungen in 2D und 3D (dort am Boden): Griffe an Enden und Knicken, Radius von
  * Bereichen, Verschieben und Text von Notizen. Gezeichnet wird weiter in map_rendering.js, übertragen wird erst beim
  * Loslassen mit broadcastDrawingChange(). Bis dahin liegt die Änderung nur als Entwurf in drawingEdit.
  */
@@ -9,7 +9,7 @@ const EDIT_ZONES = ['work_zone', 'cordon', 'outer_zone'];
 const isEditingDrawing = () => !!drawingEdit;
 
 function editableDrawing() {
-    if (!state.selectedDrawingId || state.view3dActive || !state.mapAvailable || state.mapZooming || state.activeTool !== 'select') return null;
+    if (!state.selectedDrawingId || !state.mapAvailable || (state.mapZooming && !state.view3dActive) || state.activeTool !== 'select') return null;
     if (isEffectiveObserver() || document.body.classList.contains('observer-mode') || document.body.classList.contains('presentation-mode')) return null;
     const item = state.drawings.find(d => d.id === state.selectedDrawingId);
     return item && isOwnDrawing(item) ? item : null;
@@ -36,7 +36,7 @@ function drawingCorners(points) {
 
 // Griffe einer Zeichnung mit ihrer Stelle in Bildpunkten.
 function drawingHandles(item) {
-    const points = drawingScreenPoints(item);
+    const points = (item.type === 'note' ? [item] : item.points || []).map(p => geoToView(p.lat, p.lng)).filter(Boolean);
     if (!points.length) return [];
     if (item.type === 'note') return [{ role: 'move', x: points[0].x - 26, y: points[0].y - 4 }];
     if (EDIT_ZONES.includes(item.type)) return points[1] ? [{ role: 'move', ...points[0] }, { role: 'edge', ...points[1] }] : [];
@@ -93,7 +93,7 @@ function bendPoints(points, target, from, to, delta) {
 
 // Entwurf für die Zeigerposition pos (Bildpunkte auf der Karte).
 function draftDrawing({ base, spec, touch }, pos) {
-    const target = screenToGeo(pos.x, pos.y), origin = screenToGeo(spec.x, spec.y);
+    const target = viewToGeo(pos.x, pos.y), origin = viewToGeo(spec.x, spec.y);
     if (!target || !origin) return null;
     const draft = copyOf(base), delta = { lat: target.lat - origin.lat, lng: target.lng - origin.lng };
     const shift = p => ({ ...p, lat: p.lat + delta.lat, lng: p.lng + delta.lng });
@@ -102,7 +102,7 @@ function draftDrawing({ base, spec, touch }, pos) {
         draft.points = draft.points.map(shift);
     } else if (spec.role === 'edge') draft.points[1] = target;
     else if (spec.role === 'bend') {
-        const part = base.points.slice(spec.from, spec.to + 1).map(p => geoToScreen(p.lat, p.lng));
+        const part = base.points.slice(spec.from, spec.to + 1).map(p => geoToView(p.lat, p.lng));
         let rest = pathMiddle(part).total / 2, at = 1;
         while (at < part.length - 1 && rest > Math.hypot(part[at].x - part[at - 1].x, part[at].y - part[at - 1].y)) { rest -= Math.hypot(part[at].x - part[at - 1].x, part[at].y - part[at - 1].y); at++; }
         const index = spec.from + at, points = [...base.points.slice(0, index), { lat: origin.lat, lng: origin.lng }, ...base.points.slice(index)];
@@ -136,7 +136,7 @@ function drawingSignature(item) {
 
 let editingNoteId = null;
 function editSelectedNote() {
-    const item = editableDrawing(), at = item?.type === 'note' && geoToScreen(item.lat, item.lng);
+    const item = editableDrawing(), at = item?.type === 'note' && geoToView(item.lat, item.lng);
     if (!at) return;
     openInlineNoteInput(at.x, at.y + 24, item);
 }
@@ -183,7 +183,7 @@ function setupDrawingEdit() {
         else if (edit.base[edit.spec.end] && event.type === 'pointerup') {
             // Antippen ohne Ziehen meint das Zeichen unter dem Griff.
             selectDrawing(null);
-            selectToken(edit.base[edit.spec.end]);
+            if (state.view3dActive) select3dItem('token', edit.base[edit.spec.end]); else selectToken(edit.base[edit.spec.end]);
             return;
         }
         redrawCanvas();
