@@ -7,7 +7,7 @@
     const practice = params.has('einweisung'), trainer = !practice && !['student', 'observer'].includes(params.get('role'));
     const DONE_KEY = 'ffw_update_fertig';
     const byId = id => document.getElementById(id);
-    let status = null, seen = null, expected = '', timer = null, confirming = false, message = '';
+    let status = null, seen = null, expected = '', timer = null, confirming = false, message = '', denied = false;
 
     // Startseite: Der Schlüssel einer hier erstellten Übung weist die Übungsleitung aus. In der Anwendung setzt ihn index.html selbst.
     function token() {
@@ -27,7 +27,7 @@
     const available = () => status?.enabled && status.releases?.[0]?.version || '';
 
     async function load() {
-        try { const answer = await call(); if (typeof answer?.enabled === 'boolean') status = answer; } catch (_) { /* Server kurz nicht erreichbar */ }
+        try { const answer = await call(); if (typeof answer?.enabled === 'boolean') status = answer; denied = false; } catch (error) { denied = error.status === 403; /* sonst: Server kurz nicht erreichbar */ }
         showHint();
     }
     // Ohne Server verwaltet nur dieses Fenster die Lage, ein Neuladen leert sie.
@@ -200,6 +200,7 @@
     let done = ''; try { done = sessionStorage.getItem(DONE_KEY) || ''; sessionStorage.removeItem(DONE_KEY); } catch (_) {}
     if (done) { build(); const toast = el('div', { id: 'update-toast', role: 'status', textContent: `Aktualisiert: Es läuft jetzt Version ${done}.` }); document.body.append(toast); setTimeout(() => toast.remove(), 8000); }
     load();
-    setTimeout(load, 12000); // Die erste Suche des Servers läuft erst nach seinem Start
-    setInterval(() => { if (!expected && !status?.phase) load(); }, 30 * 60 * 1000);
+    // Startseite auf Geräten von Teilnehmenden: nach der ersten Ablehnung nicht weiter nachfragen
+    setTimeout(() => { if (!denied) load(); }, 12000); // Die erste Suche des Servers läuft erst nach seinem Start
+    setInterval(() => { if (!denied && !expected && !status?.phase) load(); }, 30 * 60 * 1000);
 })();

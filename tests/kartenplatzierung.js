@@ -717,7 +717,7 @@ async function oberflaeche(browser, basis, fehlerImBrowser) {
     await ul.setViewportSize({ width, height: 1020 }); await pause(200);
     for (const menue of ['header-scenario-menu', 'header-admin-menu', 'header-help-menu']) {
       await ul.click(`#${menue} > button`);
-      erg.menues.push(await ul.evaluate(m => [...document.querySelectorAll(`#${m} .header-menu-panel button`)].map(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === b; }), menue));
+      erg.menues.push(await ul.evaluate(m => [...document.querySelectorAll(`#${m} .header-menu-panel button:not(.hidden)`)].map(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === b; }), menue));
       if (width === 820) await ul.keyboard.press('Escape');
     }
     erg.offen = await ul.evaluate(() => document.querySelectorAll('.header-menu-panel:not(.hidden)').length); await ul.click('#btn-network-menu'); erg.netzImFenster = await ul.evaluate(() => document.getElementById('network-menu-panel').getBoundingClientRect().right <= innerWidth);
