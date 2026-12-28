@@ -177,8 +177,8 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
   // Abstand zum gesetzten Fahrzeug, damit der Finger das richtige Zeichen trifft
   const versetzen = lng => tn.evaluate(lng => { const m = state.map.getCenter(), t = state.tokens.find(t => t.uid === 'tab1'), orig = { fromLat: t.lat, fromLng: t.lng }; t.lat = m.lat; t.lng = m.lng + lng; renderAllTokens(); finishTokenMove(t, true, orig); }, lng);
   await versetzen(-0.0004);
-  await tn.locator('#btn-map-view-3d').tap(); await tn.waitForFunction(() => state.view3dActive && state.map3dMarkers.get('tab1'), null, { timeout: 8000 }); await pause(800);
-  gezogen.symbol3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-box'), 'tab1');
+  await tn.locator('#btn-map-view-3d').tap(); await tn.waitForFunction(() => state.view3dActive && state.map3dMarkers.get('tab1')?.getElement().querySelector('.token-grip'), null, { timeout: 20000 }); await pause(800);
+  gezogen.symbol3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-grip polygon'), 'tab1');
   const langes = async sel => {
     await tn.evaluate(() => { window.__enden = 0; if (!window.__ftm) { window.__ftm = finishTokenMove; finishTokenMove = (...a) => { window.__enden++; return window.__ftm(...a); }; } });
     const [x, y] = await mitteVon(sel)();
@@ -202,7 +202,7 @@ async function touchAblauf(browser, basis, fehlerImBrowser) {
     const [x2] = await mitteVon(sel)();
     return Math.abs(x2 - x - 40) <= 4 ? 'ok' : `Weg ${Math.round(x2 - x)} statt 40`;
   };
-  gezogen.neuzeichnen3d = await mitNeuzeichnen('.map3d-token[data-uid="tab1"] .token-box');
+  gezogen.neuzeichnen3d = await mitNeuzeichnen('.map3d-token[data-uid="tab1"] .token-grip polygon');
   gezogen.text3d = await ziehen(mitteVon('.map3d-token[data-uid="tab1"] .token-texts > *'), 'tab1');
   gezogen.lang3d = await langes('.map3d-token[data-uid="tab1"] .token-texts > *');
   await tn.locator('#btn-map-view-2d').tap(); await tn.waitForFunction(() => !state.view3dActive); await versetzen(0.001); await pause(500);
@@ -1763,6 +1763,19 @@ async function fahrzeugkoerper(browser, basis, fehlerImBrowser, bild) {
   // Ersatzkarte: Der Kartenstil wird ausgetauscht, die Körper bleiben
   await seite.evaluate(() => state.map3d.setStyle({ version: 8, sources: {}, layers: [{ id: 'grund', type: 'background', paint: { 'background-color': '#ffffff' } }] }, { diff: false }));
   await seite.waitForFunction(() => state.map3d.getLayer('plan-vehicle-models'), null, { timeout: 10000 }).catch(() => {}); await pause(500); erg.ersatz = anders([255, 255, 255], await farbe(await oben()));
+  // Übrige Zeichen als Schilder auf einem Pfosten: Bild da, am Schild antippbar und ziehbar, Strahlrohr dreht mit der Karte, in der Draufsicht mittig
+  await seite.evaluate(([lat, lng]) => {
+    const an = (nord, ost) => ({ lat: lat + nord / 111320, lng: lng + ost / 70150 }), neu = [['b_trupp', 'trupp', 0, 8], ['b_rohr', 'crohr', 3, 14], ['b_feuer', 'vollbrand', 13, -6]];
+    for (const [uid, symbolId, ...wo] of neu) { const token = { uid, symbolId, ...an(...wo), label: uid, note: '', rotation: 0, scale: 1 }; state.tokens.push(token); broadcastLiveSync('TOKEN_ADDED', { token }); } renderAllTokens(); refresh3dTacticalContent();
+  }, ort); await pause(900);
+  const schild = uid => seite.evaluate(uid => { const el = state.map3dMarkers.get(uid).getElement(), grip = el.querySelector('.as-model .token-grip polygon'), b = el.getBoundingClientRect(); if (!grip) return null; const r = grip.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, hoch: Math.round(b.y - r.bottom), mitte: Math.round(b.y - r.y - r.height / 2), breit: r.width > r.height }; }, uid);
+  const [trupp, feuer, rohr] = [await schild('b_trupp'), await schild('b_feuer'), await schild('b_rohr')]; if (bild) await seite.screenshot({ path: `${bild}/schilder.png` });
+  erg.schilder = [trupp?.hoch > 20, Math.abs(feuer?.hoch) <= 4, !anders([220, 38, 38], await farbe([trupp.x, trupp.y + 4]))];
+  await seite.mouse.click(trupp.x, trupp.y); await pause(200); erg.schilder.push(await seite.evaluate(() => state.selected3dId === 'b_trupp'));
+  await seite.mouse.move(trupp.x, trupp.y); await seite.mouse.down(); await seite.mouse.move(trupp.x + 30, trupp.y - 20, { steps: 4 }); await seite.mouse.move(trupp.x + 60, trupp.y - 40, { steps: 4 }); await pause(200); await seite.mouse.up(); await pause(400);
+  const nachher = await schild('b_trupp'); erg.schilder.push(Math.hypot(nachher.x - trupp.x - 60, nachher.y - trupp.y + 40) < 10);
+  await seite.evaluate(() => state.map3d.jumpTo({ bearing: 0 })); await pause(300); const quer = await schild('b_rohr'); await seite.evaluate(() => state.map3d.jumpTo({ bearing: 90 })); await pause(300); const laengs = await schild('b_rohr'); erg.schilder.push(quer.breit && !laengs.breit);
+  await seite.evaluate(() => state.map3d.jumpTo({ pitch: 0, bearing: 0 })); await pause(300); erg.schilder.push(Math.abs((await schild('b_trupp')).mitte) <= 6);
   await context.close(); return erg;
 }
 async function updateAblauf(browser, fehlerImBrowser, bild) {
@@ -2821,7 +2834,7 @@ async function hauptprogramm() {
     pruefung('K-152', 'Update: bei laufendem Einsatz gesperrt, danach per Knopf; alle Fenster laden sich neu, die Lage bleibt, ein Fehlschlag wird erklärt', !up.abbruch && up.gesperrt && up.escape && /Version 0\.19/.test(up.fertig) && up.wieder.join() === 'true,true,0.19' && up.danach === ',0' && up.zurueck, up.abbruch || up);
     pruefung('K-150', 'Debriefing auf Tablet, Smartphone und Notebook: Einträge antippbar, Karte bleibt bei jedem Ereignis sichtbar, alle Details per Finger erreichbar', !da.abbruch && da.maengel.length === 0, da.abbruch || da);
     const fk = await fahrzeugkoerper(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
-    pruefung('K-153', '3D-Körper für alle Fahrzeugtypen, auch eigene mit Maßen: abschaltbar, am Dach antippbar, folgen beim Ziehen, verdecken Zeichnungen, fehlen verdeckt in der Präsentation und überstehen die Ersatzkarte; herausgezoomt behalten sie ihre Bildschirmgröße', !fk.abbruch && fk.weit.every(([typen, breite, aus]) => typen === 'b_dlk,b_elw,b_hlf,b_rtw' && breite >= 50 && breite <= 120 && aus === ',true,true') && fk.typen === 'b_dlk,b_elw,b_hlf,b_rtw' && fk.ohneForm === '' && fk.eigene === 'eigen-pkw#1D4EA8,eigen-transporter#1D4EA8,eigen-lkw#1D4EA8,' && fk.maske === 4 && fk.aus.join() === ',0,true' && fk.wiederAn && fk.gewaehlt === 'b_hlf' && fk.gezogen.every(Boolean) && fk.versatz <= 12 && fk.praesentation.join() === '3,4' && fk.ersatz, fk);
+    pruefung('K-153', '3D-Körper für alle Fahrzeugtypen, auch eigene mit Maßen, übrige Zeichen als Schilder: abschaltbar, am Dach antippbar, folgen beim Ziehen, verdecken Zeichnungen, fehlen verdeckt in der Präsentation und überstehen die Ersatzkarte; herausgezoomt behalten sie ihre Bildschirmgröße', !fk.abbruch && fk.weit.every(([typen, breite, aus]) => typen === 'b_dlk,b_elw,b_hlf,b_rtw' && breite >= 50 && breite <= 120 && aus === ',true,true') && fk.typen === 'b_dlk,b_elw,b_hlf,b_rtw' && fk.ohneForm === '' && fk.eigene === 'eigen-pkw#1D4EA8,eigen-transporter#1D4EA8,eigen-lkw#1D4EA8,' && fk.maske === 4 && fk.aus.join() === ',0,true' && fk.wiederAn && fk.gewaehlt === 'b_hlf' && fk.gezogen.every(Boolean) && fk.versatz <= 12 && fk.praesentation.join() === '3,4' && fk.ersatz && fk.schilder.every(Boolean), fk);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);

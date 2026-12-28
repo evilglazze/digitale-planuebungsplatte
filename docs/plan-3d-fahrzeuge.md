@@ -1,11 +1,12 @@
 # Plan: Fahrzeuge als einfache 3D-Körper
 
-Stand: 28.12.2026. Status: Etappe 1 vom Betreiber getestet und für gut befunden, Etappe 2 (alle Fahrzeuge) umgesetzt. Nur im Branch `claude/3d-ansicht`. Nicht Teil eines Release.
+Stand: 28.12.2026. Status: Etappe 1 vom Betreiber getestet und für gut befunden, Etappe 2 (alle Fahrzeuge) und Schilder für alle übrigen Zeichen umgesetzt. Nur im Branch `claude/3d-ansicht`. Nicht Teil eines Release.
 
 ## Umsetzung
 
 - **Formen statt Texturen:** Die Körper bestehen aus Quadern, Seitenprofilen und Rädern (`VEHICLE_MODELS` in `public/vehicle_models_3d.js`), nicht aus den Zeichnungen wie im Prototyp. Front, Heck und Dach stimmen dadurch, Antennen und Löcher sind kein Thema mehr, und Texturen entfallen (kein Speicherbedarf dafür).
 - **Alle Fahrzeugtypen:** Die 28 mitgelieferten Typen haben eigene Formen aus gemeinsamen Bauteilen (`truck()`, `van()`, `car()`, `hull()`). Boote und Hubschrauber haben keine Maße im Fahrzeugtyp und erhalten die des Modells. Eigene Typen mit Maßen werden je nach Länge als Pkw, Transporter oder Lkw in der Farbe ihrer Seitenansicht gezeigt, ohne Maße behalten sie ihr Symbol.
+- **Schilder:** Alle übrigen Zeichen stehen auf einem Pfosten (`chooseSign()`, `drawSigns()`), dessen Fuß auf der Koordinate steht. Sie zeigen zur Kamera, behalten ihre Bildschirmgröße und liegen ganz in der Tiefe ihres Fußpunkts. Brände stehen ohne Pfosten, Strahlrohre zeigen auf der Karte in ihre Richtung, in der Draufsicht liegen die Zeichen mittig wie in 2D. Verdeckte Teile scheinen halb durch. Das Bild entsteht aus dem SVG des Zeichens; bis es geladen ist oder falls es scheitert, bleibt das bisherige Zeichen stehen.
 - **Verdeckung:** Hinter Gebäuden scheinen die Fahrzeuge als orangefarbener Umriss durch.
 - **Zeichnungen:** werden an den Fahrzeugkörpern ausgespart (`vehicleModelMask()`).
 - **Greiffläche:** `.token-grip` umschließt den Körper und trägt auch den Auswahlrahmen.

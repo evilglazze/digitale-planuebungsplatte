@@ -7,6 +7,10 @@
  * bleiben im DOM: Beschriftung, Antippen und Ziehen laufen weiter über sie, fit() legt dafür eine unsichtbare
  * Greiffläche (.token-grip) genau über den Körper. Eigene Fahrzeugtypen mit eingetragenen Maßen erhalten einen einfachen
  * Körper in der Farbe ihrer Seitenansicht (OWN_MODELS); ohne Maße behalten sie ihr Symbol.
+ *
+ * Alle übrigen Zeichen stehen als Schilder auf einem Pfosten (chooseSign()), der auf der Koordinate steht. Sie zeigen
+ * immer zur Kamera und behalten ihre Bildschirmgröße; Brände stehen ohne Pfosten am Boden, Strahlrohre zeigen in ihre
+ * Richtung auf der Karte. Was hinter Gebäuden oder Fahrzeugen liegt, scheint halb durch.
  */
 const planVehicleModels = (() => {
     const RED = '#AF2B1E', DARK = '#15191F', GLASS = '#24323F', WHITE = '#F4F6F8', GREY = '#C3CAD1', STEEL = '#59636E', BLUE = '#1F6BFF', SIGNAL = '#E8382B', TYRE = '#1B1F26', LIGHT = '#FFF3C4', TARP = '#8A1F16', YELLOW = '#F5C400', ORANGE = '#F57C1F';
@@ -377,6 +381,46 @@ const planVehicleModels = (() => {
         return size && { type: size.length < 5.2 ? 'eigen-pkw' : size.length <= 7 ? 'eigen-transporter' : 'eigen-lkw', color: vehicleColor(symbol).toUpperCase(), dimensions: size };
     }
 
+    // ---------------------------------------------------------------- Schilder
+    const POST = 34;                 // Länge des Pfostens in Bildpunkten; die Beschriftung hängt als Tafel daran
+    const SIGN_IMAGE = 256;          // Kantenlänge des Schildbilds (Zweierpotenz für die Verkleinerungsstufen)
+    const STANDING = new Set(['brand_klein', 'vollbrand']);                  // stehen ohne Pfosten am Boden
+    const POINTING = new Set(['crohr', 'drohr', 'brohr', 'schaum']);         // Pfeil zeigt auf der Karte in Strahlrichtung
+    const FLAGPOLE = { befehlsstelle: 0.2, abschnittsleitung: 0.2 };         // Stelle des Fahnenmasts im Symbol, sonst die Mitte
+    const signs = new Map();
+
+    // Äußere Ecken einer Punktmenge im Uhrzeigersinn
+    function convexHull(points) {
+        const sorted = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const chain = list => list.reduce((out, p) => { while (out.length > 1 && (out.at(-1)[0] - out.at(-2)[0]) * (p[1] - out.at(-2)[1]) - (out.at(-1)[1] - out.at(-2)[1]) * (p[0] - out.at(-2)[0]) <= 0) out.pop(); out.push(p); return out; }, []).slice(0, -1);
+        return [...chain(sorted), ...chain([...sorted].reverse())];
+    }
+
+    // Schild zu einem Zeichen oder null, solange sein Bild noch geladen wird; ready() meldet, dass es da ist
+    function chooseSign(symbol, ready) {
+        if (!symbol || symbol.category === 'vehicles') return null;
+        const url = runtimeSymbolGraphicUrl(symbol), key = url || symbol.svg; if (!key) return null;
+        if (!signs.has(key)) {
+            const sign = { image: null, hull: [], size: tokenSymbolSize(symbol) }, picture = new Image(); signs.set(key, sign);
+            picture.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true }), n = canvas.width = canvas.height = SIGN_IMAGE;
+                    // Das Symbol füllt seinen Rahmen wie im Zeichen: Seitenverhältnis bleibt, mittig
+                    const { width, height } = sign.size, wide = picture.naturalWidth || width, high = picture.naturalHeight || height, fit = Math.min(width / wide, height / high), w = wide * fit / width * n, h = high * fit / height * n;
+                    ctx.drawImage(picture, (n - w) / 2, (n - h) / 2, w, h);
+                    const { data } = ctx.getImageData(0, 0, n, n), edge = [];
+                    for (let y = 0; y < n; y += 3) { let first = -1, last = -1; for (let x = 0; x < n; x++) if (data[(y * n + x) * 4 + 3] > 60) { if (first < 0) first = x; last = x; } if (first >= 0) edge.push([first / n - 0.5, y / n - 0.5], [(last + 1) / n - 0.5, y / n - 0.5]); }
+                    if (edge.length < 3) return; // leeres Bild: Das Zeichen bleibt, wie es ist
+                    sign.hull = convexHull(edge); sign.image = canvas; ready();
+                } catch (error) { console.warn('[3D] Schild nicht verfügbar:', error.message); }
+            };
+            const { width, height } = sign.size, box = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(key);
+            picture.src = url || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(symbol.svg.replace(/<svg\b/, `<svg xmlns="http://www.w3.org/2000/svg" width="${(box?.[1] || width) * 4}" height="${(box?.[2] || height) * 4}"`))}`;
+        }
+        const sign = signs.get(key);
+        return sign.image && { sign, post: STANDING.has(symbol.id) ? 0 : POST, pole: FLAGPOLE[symbol.id] ?? 0.5, pointing: POINTING.has(symbol.id) };
+    }
+
     // ---------------------------------------------------------------- Zeichnen
     const VERTEX = `
         attribute vec3 position; attribute vec3 normal; attribute vec4 paint;
@@ -392,16 +436,20 @@ const planVehicleModels = (() => {
     // Weicher Bodenschatten: ab dem Fahrzeugrand (1.0) nach außen auslaufend
     const SHADOW_FRAGMENT = 'precision mediump float; varying vec2 at; uniform vec2 fade; void main() { vec2 d = clamp((1.0 - abs(at)) / fade, 0.0, 1.0); float a = 0.42 * d.x * d.y; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }';
     const STRIDE = 40;
+    // Schilder werden in Bildpunkten gezeichnet und stehen ganz in der Tiefe ihres Fußpunkts, damit sie keine Hauswand schneiden
+    const SIGN_VERTEX = 'attribute vec2 corner; uniform vec4 foot; uniform vec2 screen; uniform vec2 offset; uniform vec2 along; uniform vec2 down; varying vec2 at; void main() { at = corner + 0.5; vec2 p = offset + corner.x * along + corner.y * down; gl_Position = vec4(foot.xy + vec2(p.x, -p.y) * 2.0 / screen * foot.w, foot.zw); }';
+    const SIGN_FRAGMENT = 'precision mediump float; varying vec2 at; uniform sampler2D image; uniform vec4 paint; uniform float opacity; uniform float round_shape; void main() { if (paint.a == 0.0) gl_FragColor = texture2D(image, at) * opacity; else { float a = round_shape > 1.5 ? texture2D(image, at).a : round_shape > 0.5 ? smoothstep(0.5, 0.3, length(at - 0.5)) : 1.0; gl_FragColor = vec4(paint.rgb, 1.0) * paint.a * a * opacity; } }';
 
     function multiply(a, b) { const out = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return out; }
 
     /*
      * Hängt die Fahrzeugkörper in eine 3D-Karte ein. items() liefert die zu zeichnenden Fahrzeuge:
      * { lng, lat, rotation, type, color, dimensions (alle drei aus choose()), ladder (Winkel oder null), covered (verdecktes Zeichen der Übungsleitung),
-     *   enlarge (1 = maßstäblich, darüber vergrößert wie ein Symbol) }
+     *   enlarge (1 = maßstäblich, darüber vergrößert wie ein Symbol) } oder als Schild
+     * { lng, lat, rotation, scale, covered, enlarge, sign, post, pole, pointing (alle vier aus chooseSign()) }
      */
     function attachVehicleModels(map, items) {
-        let gl = null, program = null, shadow = null, quad = null, meshes = new Map(), view = null, broken = false;
+        let gl = null, program = null, shadow = null, quad = null, board = null, corners = null, meshes = new Map(), images = new Map(), view = null, broken = false;
         const compile = (vertex, fragment, names) => {
             const made = gl.createProgram();
             for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const shader = gl.createShader(type); gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(made, shader); }
@@ -432,8 +480,53 @@ const planVehicleModels = (() => {
         };
         const bind = ({ buffer }) => { gl.bindBuffer(gl.ARRAY_BUFFER, buffer); [[0, 3, 0], [1, 3, 12], [2, 4, 24]].forEach(([i, size, offset]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE, offset); }); };
 
+        // Lage eines Schilds in Bildpunkten: Fußpunkt, Mitte des Schilds relativ dazu und seine beiden Achsen
+        const toClip = (matrix, lng, lat) => { const p = maplibregl.MercatorCoordinate.fromLngLat([lng, lat]); return [0, 1, 2, 3].map(r => matrix[r] * p.x + matrix[4 + r] * p.y + matrix[12 + r]); };
+        function placedSign(matrix, item) {
+            const foot = toClip(matrix, item.lng, item.lat); if (foot[3] <= 0) return null;
+            const { clientWidth: w, clientHeight: h } = map.getCanvas(), center = map.getCenter(), middle = toClip(matrix, center.lng, center.lat)[3];
+            // Entfernte Schilder werden kleiner, aber nur halb so stark wie die Fahrzeuge, damit sie lesbar bleiben
+            const size = item.scale * Math.min(1.5, Math.max(0.6, Math.sqrt(middle / foot[3]))), width = item.sign.size.width * size, height = item.sign.size.height * size;
+            let angle = item.rotation * Math.PI / 180;
+            if (item.pointing) { const step = 1e-5, tip = toClip(matrix, item.lng + step * Math.cos(angle) / Math.cos(item.lat * Math.PI / 180), item.lat - step * Math.sin(angle)); angle = Math.atan2(-(tip[1] / tip[3] - foot[1] / foot[3]) * h, (tip[0] / tip[3] - foot[0] / foot[3]) * w); }
+            const c = Math.cos(angle), n = Math.sin(angle), turn = ([x, y]) => [x * width * c - y * height * n, x * width * n + y * height * c], shape = item.sign.hull.map(turn);
+            // In der Draufsicht liegt das Zeichen wie in 2D mittig auf der Koordinate, beim Neigen richtet es sich auf
+            const upright = Math.min(1, Math.sin(map.getPitch() * Math.PI / 180) / Math.sin(Math.PI / 4)), post = item.post * size * upright, low = Math.max(...shape.map(p => p[1])), pole = turn([item.pole - 0.5, 0])[0] * upright;
+            const offset = [-pole, -(post + low * upright)];
+            return { item, foot, offset, along: [width * c, width * n], down: [-height * n, height * c], post: post + 3 * upright, size, upright, shape: shape.map(p => [p[0] + offset[0], p[1] + offset[1]]) };
+        }
+        const image = canvas => {
+            if (!images.has(canvas)) {
+                const texture = gl.createTexture(); images.set(canvas, texture); gl.bindTexture(gl.TEXTURE_2D, texture);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+                gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, edge, gl.CLAMP_TO_EDGE);
+            }
+            return images.get(canvas);
+        };
+        function drawSigns(list) {
+            const { clientWidth, clientHeight } = map.getCanvas(), at = board.at;
+            gl.useProgram(board.program); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+            gl.activeTexture(gl.TEXTURE0); gl.uniform1i(at.image, 0); gl.uniform2f(at.screen, clientWidth, clientHeight); gl.depthMask(false);
+            const part = (offset, along, down, paint, round = 0) => { gl.uniform2f(at.offset, ...offset); gl.uniform2f(at.along, ...along); gl.uniform2f(at.down, ...down); gl.uniform4f(at.paint, ...paint); gl.uniform1f(at.round_shape, round); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+            // Von hinten nach vorn; jeweils erst der verdeckte Teil halb durchscheinend, dann der sichtbare
+            for (const { item, foot, offset, along, down, post, size, upright } of list.sort((a, b) => b.foot[3] - a.foot[3])) {
+                gl.bindTexture(gl.TEXTURE_2D, image(item.sign.image)); gl.uniform4f(at.foot, ...foot);
+                for (const [depth, opacity] of [[gl.GREATER, 0.45], [gl.LEQUAL, 1]]) {
+                    gl.depthFunc(depth); gl.uniform1f(at.opacity, opacity * (item.covered ? 0.55 : 1));
+                    if (upright > 0.05) {
+                        part([0, 0], [(item.post ? 16 : 34) * size, 0], [0, (item.post ? 8 : 13) * size], [0, 0, 0, 0.45], 1); // Fußpunkt
+                        if (item.post) { part([0, -post / 2], [5, 0], [0, post], [1, 1, 1, 1]); part([0, -post / 2], [2.6, 0], [0, post], [0.2, 0.25, 0.32, 1]); }
+                        part([offset[0] + 1.6 * upright, offset[1] + 1.8 * upright], along, down, [0.06, 0.08, 0.12, 0.85], 2); // Dicke des Schilds
+                    }
+                    part(offset, along, down, [0, 0, 0, 0]);
+                }
+            }
+        }
+
         function draw(matrix) {
-            const list = items(); if (!list.length) return;
+            const everything = items(), list = everything.filter(item => !item.sign), boards = everything.filter(item => item.sign).map(item => placedSign(matrix, item)).filter(Boolean);
+            if (!everything.length) return;
             const ready = list.map(item => { const place = placed(matrix, item); return { item, place, parts: parts(item).map(part => ({ ...part, matrix: multiply(place, part.local) })) }; });
             const all = entry => entry.parts.forEach(part => {
                 bind(part.mesh); gl.uniformMatrix4fv(program.at.matrix, false, part.matrix);
@@ -446,7 +539,7 @@ const planVehicleModels = (() => {
             gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
             // Vergrößerte Körper ragen über Häuser hinaus. Sie stehen wie die übrigen Zeichen vor dem Kartenbild, nur untereinander verdecken sie sich.
-            const enlarged = list[0].enlarge > 1;
+            const enlarged = everything[0].enlarge > 1;
             if (enlarged) { gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
 
             // 1. Schatten am Boden
@@ -470,18 +563,22 @@ const planVehicleModels = (() => {
                 if (entry.item.covered) { gl.colorMask(false, false, false, false); all(entry); gl.colorMask(true, true, true, true); }
                 gl.uniform1f(program.at.opacity, entry.item.covered ? 0.5 : 1); all(entry);
             }
+
+            // 4. Schilder
+            if (boards.length) drawSigns(boards);
         }
 
         const layer = {
             id: 'plan-vehicle-models', type: 'custom', renderingMode: '3d',
             onAdd(_, context) {
-                gl = context; meshes = new Map();
+                gl = context; meshes = new Map(); images = new Map();
                 try {
-                    program = compile(VERTEX, FRAGMENT, ['position', 'normal', 'paint']); shadow = compile(SHADOW_VERTEX, SHADOW_FRAGMENT, ['position']);
+                    program = compile(VERTEX, FRAGMENT, ['position', 'normal', 'paint']); shadow = compile(SHADOW_VERTEX, SHADOW_FRAGMENT, ['position']); board = compile(SIGN_VERTEX, SIGN_FRAGMENT, ['corner']);
+                    corners = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), gl.STATIC_DRAW);
                     quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), gl.STATIC_DRAW);
                 } catch (error) { broken = true; console.warn('[3D] Fahrzeugkörper nicht verfügbar:', error.message); }
             },
-            onRemove() { meshes.forEach(({ buffer }) => gl.deleteBuffer(buffer)); meshes.clear(); gl.deleteBuffer(quad); [program, shadow].forEach(item => item && gl.deleteProgram(item.program)); },
+            onRemove() { meshes.forEach(({ buffer }) => gl.deleteBuffer(buffer)); meshes.clear(); images.forEach(texture => gl.deleteTexture(texture)); images.clear(); gl.deleteBuffer(quad); gl.deleteBuffer(corners); [program, shadow, board].forEach(item => item && gl.deleteProgram(item.program)); },
             render(_, matrix) {
                 view = Array.from(matrix);
                 if (broken) return;
@@ -499,13 +596,12 @@ const planVehicleModels = (() => {
             ready: () => !broken && !!view,
             // Umriss des Körpers in Bildpunkten relativ zum Bodenpunkt des Fahrzeugs; height am Modell ist der höchste Punkt ohne ausgefahrenen Leiterpark
             hull(item) {
+                if (item.sign) return placedSign(view, item)?.shape || [];
                 const place = placed(view, item), { clientWidth: w, clientHeight: h } = map.getCanvas(), l = item.dimensions.length / 2, b = item.dimensions.width / 2, points = [];
                 const at = (x, y, z) => { const p = [0, 1, 3].map(r => place[r] * x + place[4 + r] * y + place[8 + r] * z + place[12 + r]); return p[2] > 0 ? [(p[0] / p[2] + 1) / 2 * w, (1 - p[1] / p[2]) / 2 * h] : null; };
                 const center = at(0, 0, 0); if (!center) return [];
                 for (const x of [-l, l]) for (const y of [-b, b]) for (const z of [0, modelOf(item.type).height]) { const p = at(x, y, z); if (!p) return []; points.push([p[0] - center[0], p[1] - center[1]]); }
-                points.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-                const chain = list => list.reduce((out, p) => { while (out.length > 1 && (out.at(-1)[0] - out.at(-2)[0]) * (p[1] - out.at(-2)[1]) - (out.at(-1)[1] - out.at(-2)[1]) * (p[0] - out.at(-2)[0]) <= 0) out.pop(); out.push(p); return out; }, []).slice(0, -1);
-                return [...chain(points), ...chain([...points].reverse())];
+                return convexHull(points);
             }
         };
     }
@@ -517,10 +613,12 @@ const planVehicleModels = (() => {
         let grip = el.querySelector('.token-grip');
         if (points.length < 3) { grip?.remove(); return; }
         if (!grip) { el.insertAdjacentHTML('afterbegin', '<svg class="token-grip" width="1" height="1"><polygon></polygon></svg>'); grip = el.firstElementChild; }
-        el.style.setProperty('--model-bottom', `${(Math.max(...points.map(p => p[1])) + 5).toFixed(1)}px`);
+        // Beschriftung unter dem Fahrzeug, beim Schild gleich unter dem Zeichen; „VERDECKT“ darüber
+        const heights = points.map(p => p[1]);
+        el.style.setProperty('--model-bottom', `${(Math.max(...heights) + (item.sign ? 1 : 5)).toFixed(1)}px`); el.style.setProperty('--model-top', `${Math.min(...heights).toFixed(1)}px`);
         const text = points.map(p => p.map(v => v.toFixed(1)).join(',')).join(' '), shapeEl = grip.firstElementChild;
         if (shapeEl.getAttribute('points') !== text) shapeEl.setAttribute('points', text);
     }
 
-    return { choose, attach: attachVehicleModels, fit };
+    return { choose, chooseSign, attach: attachVehicleModels, fit };
 })();
