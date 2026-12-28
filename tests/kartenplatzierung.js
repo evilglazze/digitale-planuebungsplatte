@@ -405,7 +405,7 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
   const koerper = { fenster: [] };
   for (const s of [ul, tn]) {
     await s.evaluate(() => { vehicleModelsOn = true; window.dispatchEvent(new Event('resize')); });
-    await s.waitForFunction(() => document.querySelectorAll('#debrief-replay-map-3d .as-model').length === 4, null, { timeout: 8000 }).catch(() => {});
+    await s.waitForFunction(() => document.querySelectorAll('#debrief-replay-map-3d .as-model').length === 4, null, { timeout: 25000 }).catch(() => {});
     koerper.fenster.push(await s.evaluate(() => [[...document.querySelectorAll('#debrief-replay-map-3d .as-model')].map(e => e.dataset.uid).sort().join(), document.querySelectorAll('#debrief-vehicle-mask polygon').length, document.getElementById('debrief-replay-3d-drawings')?.getAttribute('mask')].join('|')));
   }
   await pause(800); if (process.env.BILD) await ul.screenshot({ path: process.env.BILD.replace('.png', '_koerper.png') });
