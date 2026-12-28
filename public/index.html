@@ -227,6 +227,31 @@
             outline: 3px solid #22C55E;
             outline-offset: 4px;
         }
+        /* Fahrzeug als Körper in der 3D-Ansicht (vehicle_models_3d.js): Der Umriss am Boden entfällt, gegriffen wird der Körper. */
+        .token-grip {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            overflow: visible;
+            pointer-events: none;
+        }
+        .token-grip polygon {
+            fill: transparent;
+            stroke: none;
+            pointer-events: all;
+        }
+        .tactical-token.as-model .token-outline {
+            display: none;
+        }
+        .tactical-token.as-model.selected .token-grip polygon {
+            stroke: #F59E0B;
+            stroke-width: 2.5;
+            stroke-dasharray: 7 5;
+        }
+        .tactical-token.as-model.hose-dock-target .token-grip polygon {
+            stroke: #22C55E;
+            stroke-width: 3;
+        }
         /* Ausgefahrener Leiterpark, siehe ladderMarkup(). Er ragt über andere Zeichen, die darunter bedienbar bleiben. */
         .tactical-token.ladder-out {
             z-index: 10;
@@ -1696,6 +1721,7 @@
                     <button id="btn-map-view-2d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-700 text-white ui-btn ui-btn-compact" aria-pressed="true">2D</button>
                     <button id="btn-map-view-3d" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="false">3D</button>
                     <button id="btn-map-3d-reset" type="button" title="Nordausrichtung und Draufsicht wiederherstellen" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact">Draufsicht</button>
+                    <button id="btn-map-3d-models" type="button" title="Fahrzeuge als Körper oder als flachen Umriss zeigen (HLF 20, DLK, RTW; nur beim Heranzoomen)" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 ui-btn ui-btn-compact" aria-pressed="true">Körper</button>
                 </div>
                 <div id="map-3d-help" class="hidden bg-slate-950/85 border border-slate-700 rounded-lg px-3 py-2 text-[10px] text-slate-300 max-w-64">
                     Steuerung: rechte Maustaste + Ziehen zum Drehen/Neigen.
@@ -2665,6 +2691,7 @@
     <script src="map_layers.js"></script>
     <script src="vehicle_top_views.js"></script>
     <script src="map_rendering.js"></script>
+    <script src="vehicle_models_3d.js"></script>
     <script src="drawing_edit.js"></script>
     <script src="layers.js"></script>
     <script src="label_placement.js"></script>
@@ -3669,13 +3696,14 @@
                 pitch: 45,
                 bearing: 0,
                 maxPitch: 60,
-                canvasContextAttributes: { antialias: true }
+                antialias: true
             });
+            state.map3dModels = planVehicleModels.attach(state.map3d, vehicleModelItems);
             state.map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
             state.map3d.on('move', () => { if (state.view3dActive) updateScaleBadge(); });
             applyMap3dLockState();
             state.map3d.on('load', () => { refresh3dTacticalContent(); applyMap3dLockState(); });
-            state.map3d.on('render', () => { if(state.view3dActive) { render3dDrawingOverlay(); state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); updateRotateHandle(); } });
+            state.map3d.on('render', () => { if(state.view3dActive) { state.map3dMarkers.forEach(marker => fit3dTokenOutline(marker.getElement().firstElementChild, marker.getLngLat())); render3dDrawingOverlay(); updateRotateHandle(); } });
             ['move', 'zoom', 'rotate', 'pitch'].forEach(eventName => {
                 state.map3d.on(eventName, () => { if (state.view3dActive) sendParticipantViewState(false); });
             });
@@ -3778,7 +3806,35 @@
             if (el.firstElementChild?.outerHTML !== look.outerHTML) el.replaceChildren(look);
         }
 
-        function fit3dTokenOutline(look, point) { updateTokenOutline(look, point, pt => state.map3d.project([pt.lng, pt.lat]), fromGlZoom(state.map3d.getZoom())); }
+        function fit3dTokenOutline(look, point) {
+            updateTokenOutline(look, point, pt => state.map3d.project([pt.lng, pt.lat]), fromGlZoom(state.map3d.getZoom()));
+            if (state.map3dModels) planVehicleModels.fit(look, state.map3dModels, vehicleModelItem(look.dataset.uid, point));
+        }
+
+        // ---- Fahrzeuge als Körper (public/vehicle_models_3d.js), abschaltbar im eigenen Fenster
+        const VEHICLE_MODEL_KEY = 'ffw_3d_koerper_v1';
+        let vehicleModelsOn = true;
+        try { vehicleModelsOn = localStorage.getItem(VEHICLE_MODEL_KEY) !== '0'; } catch (_) { /* Speicher gesperrt */ }
+        function vehicleModelItem(uid, point) {
+            const token = vehicleModelsOn && state.tokens.find(item => item.uid === uid), symbol = token && tokenSymbolDefinition(token);
+            if (!symbol || !planVehicleModels.available(symbol)) return null;
+            return { lng: point.lng, lat: point.lat, rotation: token.rotation, type: symbol.id, dimensions: validDimensions(symbol.dimensions), ladder: ladderAngle(token), covered: !!token.hidden };
+        }
+        // Gezeichnet wird genau, was als Zeichen auf der 3D-Karte steht; beim Ziehen zählt die Stelle des Zeichens
+        function vehicleModelItems() {
+            if (!state.view3dActive || !vehicleModelsOn || fromGlZoom(state.map3d.getZoom()) < OUTLINE_ZOOM) return [];
+            return [...state.map3dMarkers].map(([uid, marker]) => vehicleModelItem(uid, marker.getLngLat())).filter(Boolean);
+        }
+        function setupVehicleModelSwitch() {
+            const button = document.getElementById('btn-map-3d-models'); if (!button) return;
+            const show = () => { button.setAttribute('aria-pressed', String(vehicleModelsOn)); ['bg-cyan-700', 'text-white'].forEach(name => button.classList.toggle(name, vehicleModelsOn)); ['bg-slate-800', 'hover:bg-slate-700', 'text-slate-200'].forEach(name => button.classList.toggle(name, !vehicleModelsOn)); };
+            button.addEventListener('click', () => {
+                vehicleModelsOn = !vehicleModelsOn; show();
+                try { localStorage.setItem(VEHICLE_MODEL_KEY, vehicleModelsOn ? '1' : '0'); } catch (_) { /* gilt dann nur bis zum Neuladen */ }
+                refresh3dTacticalContent();
+            });
+            show();
+        }
 
         function create3dTokenElement(token) {
             const el = document.createElement('div');
@@ -3817,6 +3873,7 @@
                         state.activeDragPosition = { lat: pos.lat, lng: pos.lng };
                         Object.assign(current, state.activeDragPosition);
                         if (hasHose(uid) || hasLadderArea(current)) refresh3dDrawings();
+                        state.map3d.triggerRepaint(); // der Fahrzeugkörper gehört zum Kartenbild
                     };
                     marker.on('click', () => select3dItem('token', uid));
                     marker.on('dragstart', () => {
@@ -3878,7 +3935,10 @@
             const areas=fromGlZoom(state.map3d.getZoom())>=OUTLINE_ZOOM?visibleLadderAreas().map(item=>drawingShapesSvg(drawingShapes(item,project))):[];
             const reveal=revealCircleToken();
             if(reveal)areas.push(drawingShapesSvg(revealRadiusShapes(reveal,revealRadius(reveal),project)));
-            svg.replaceChildren(...areas,...state.drawings.filter(drawingShown).map(d=>{
+            const shown=state.drawings.filter(drawingShown),content=document.createElementNS('http://www.w3.org/2000/svg','g'),bodies=areas.length+shown.length?vehicleModelMask(project):null;
+            content.id='map3d-drawings';
+            if(bodies)content.setAttribute('mask','url(#map3d-vehicle-mask)');
+            content.replaceChildren(...areas,...shown.map(d=>{
                 const selected=state.selected3dKind==='drawing'&&state.selected3dId===d.id;
                 const group=drawingShapesSvg([...shownDrawingShapes(d,project),...(selected?drawingSelectionShapes(d,project):[])]);
                 if(!state.isStudentWindow){
@@ -3887,6 +3947,20 @@
                 }
                 return group;
             }));
+            svg.replaceChildren(...(bodies?[bodies]:[]),content);
+        }
+        // Zeichnungen liegen am Boden, also hinter den Fahrzeugkörpern: Dort werden sie ausgespart.
+        function vehicleModelMask(project){
+            const holes=[...state.map3dMarkers.values()].map(marker=>{
+                const shape=marker.getElement().querySelector('.as-model .token-grip polygon');if(!shape)return '';
+                const at=marker.getLngLat(),p=project(at);
+                return `<polygon points="${shape.getAttribute('points')}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" fill="#000"/>`;
+            }).join('');
+            if(!holes)return null;
+            const mask=document.createElementNS('http://www.w3.org/2000/svg','mask'),{clientWidth:width,clientHeight:height}=state.map3d.getCanvas();
+            for(const [name,value] of Object.entries({id:'map3d-vehicle-mask',maskUnits:'userSpaceOnUse',x:0,y:0,width,height}))mask.setAttribute(name,value);
+            mask.innerHTML=`<rect width="${width}" height="${height}" fill="#fff"/>${holes}`;
+            return mask;
         }
         function refresh3dDrawings(){
             if(!state.map3d||!state.view3dActive)return;
@@ -5236,6 +5310,7 @@
                 button?.setAttribute('aria-pressed', String(active));
             });
             document.getElementById('btn-map-3d-reset')?.classList.toggle('hidden', !in3d);
+            document.getElementById('btn-map-3d-models')?.classList.toggle('hidden', !in3d);
             document.getElementById('board-container').classList.toggle('view-3d', in3d);
             updateScaleBadge();
             updateRotateHandle();
@@ -10202,6 +10277,7 @@
             document.getElementById('btn-map-view-3d')?.addEventListener('click', enterPrototype3d);
             document.getElementById('btn-map-view-2d')?.addEventListener('click', leavePrototype3d);
             document.getElementById('btn-map-3d-reset')?.addEventListener('click', resetPrototype3dView);
+            setupVehicleModelSwitch();
             document.getElementById('btn-map-3d-delete')?.addEventListener('click', deleteSelected3dItem);
             document.getElementById('btn-map-3d-reveal')?.addEventListener('click', revealSelected3dToken);
             document.getElementById('btn-map-3d-image')?.addEventListener('click', openSelected3dImage);

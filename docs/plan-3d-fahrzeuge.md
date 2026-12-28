@@ -1,6 +1,21 @@
 # Plan: Fahrzeuge als einfache 3D-Körper
 
-Stand: 24.12.2026. Status: mögliche Weiterentwicklung, nicht beschlossen und nicht eingeplant. Machbarkeit mit einem Wegwerf-Prototyp außerhalb des Projekts geprüft, am Programm ist nichts umgesetzt.
+Stand: 28.12.2026. Status: Etappe 1 als Versuch umgesetzt, nur im Branch `claude/3d-ansicht`, Test auf Notebook und iPad steht aus. Nicht Teil eines Release.
+
+## Umsetzung der Etappe 1
+
+- **Formen statt Texturen:** Die Körper bestehen aus Quadern, Seitenprofilen und Rädern (`VEHICLE_MODELS` in `public/vehicle_models_3d.js`), nicht aus den Zeichnungen wie im Prototyp. Front, Heck und Dach stimmen dadurch, Antennen und Löcher sind kein Thema mehr, und Texturen entfallen (kein Speicherbedarf dafür).
+- **Verdeckung:** Hinter Gebäuden scheinen die Fahrzeuge als orangefarbener Umriss durch.
+- **Zeichnungen:** werden an den Fahrzeugkörpern ausgespart (`vehicleModelMask()`).
+- **Greiffläche:** `.token-grip` umschließt den Körper und trägt auch den Auswahlrahmen.
+- **Verdeckte Zeichen:** bei der Übungsleitung durchscheinend, in der Präsentation gar nicht. Teilnehmende erhalten sie vom Server ohnehin nicht.
+- **Ersatzkarte und Grafikverlust:** Die Ebene wird nach `style.load` und `webglcontextrestored` neu angelegt.
+- **Ausgefahrener Leiterpark:** aufgerichtet, 23 m hoch bei 12 m Nennausladung (DLK 23/12). Das weicht von „Nicht enthalten“ unten ab, weil ein waagerechter Leiterpark in 3D durch Häuser ragen würde.
+- **Schalter:** Knopf „Körper“ neben „Draufsicht“, gilt nur im eigenen Fenster.
+- **Offen:** Debriefing-Wiedergabe und Bildexport zeigen weiter den Umriss, ebenso alle übrigen Fahrzeugtypen. Bisher nur ohne Grafikkarte gemessen (Zeit je Bild mit und ohne Körper: 4 Fahrzeuge 26 und 12 ms, 30 Fahrzeuge 41 und 33 ms, 100 Fahrzeuge 61 und 51 ms).
+- **Prüfung:** K-153 in `npm run test:karte`.
+
+Die folgenden Abschnitte sind der ursprüngliche Plan vom 24.12.2026.
 
 ## Ziel
 

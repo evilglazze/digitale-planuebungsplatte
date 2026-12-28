@@ -642,6 +642,7 @@ async function umriss(browser, basis, fehlerImBrowser, bild) {
     return { frei: knoepfe.map(frei), verdecktVon: knoepfe.filter(b => !frei(b)).map(darueber), anzeige: document.getElementById('scale-badge').textContent, aktiv: ['2d', '3d'].filter(n => document.getElementById(`btn-map-view-${n}`).classList.contains('bg-cyan-700')).join() };
   }));
   const bisher = ul.viewportSize(); await ul.setViewportSize({ width: 1536, height: 857 }); await pause(500); erg.bedienung = [await bedienung()];
+  await ul.evaluate(() => { vehicleModelsOn = false; }); // geprüft wird hier der flache Umriss, die Körper prüft K-153
   await ul.click('#btn-map-view-3d'); await ul.waitForFunction(() => state.map3d?.isStyleLoaded(), null, { timeout: 30000 }).catch(() => {}); await pause(500); erg.bedienung.push(await bedienung());
   await ul.click('#map-3d .maplibregl-ctrl-zoom-out').catch(() => {}); await pause(1200); erg.bedienung.push(await bedienung());
   await ul.evaluate(() => document.getElementById('btn-map-view-2d').click()); await ul.setViewportSize(bisher); await pause(500); erg.bedienung.push(await bedienung());
@@ -947,6 +948,7 @@ async function leiterpark(browser, basis, fehlerImBrowser, bild) {
   const rot = await ul.evaluate(async () => { const c = await window.Debriefing.renderBoardImage({ scale: 1 }), b = document.getElementById('board-container').getBoundingClientRect(), r = [...document.querySelectorAll('#tokens-layer .token-ladder rect')].at(-1).getBoundingClientRect(), x = Math.round(r.x + r.width / 2 - b.x), y = Math.round(r.y + r.height / 2 - b.y), d = c.getContext('2d').getImageData(x - 3, y - 3, 7, 7).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 110) n++; window.__lagebild = c.toDataURL('image/png'); return n; }); erg.lagebild = rot > 0;
   if (bild) fs.writeFileSync(`${bild}/lpbild.png`, Buffer.from((await ul.evaluate(() => window.__lagebild)).split(',')[1], 'base64'));
   // 3D bei gedrehter, geneigter Karte
+  await ul.evaluate(() => { vehicleModelsOn = false; }); // geprüft wird hier der flache Umriss, die Körper prüft K-153
   await ul.evaluate(() => document.getElementById('btn-map-view-3d').click()); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size === 3, null, { timeout: 30000 }).catch(() => {});
   await ul.evaluate(() => { state.map3d.jumpTo({ bearing: 130, pitch: 40 }); select3dItem('token', 'l_dlk'); }); await pause(800); erg.dreiD = await spitze(ul, '#map-3d', '3d'); if (bild) await ul.screenshot({ path: `${bild}/lp3d.png` });
   const p3 = await ul.evaluate(() => { const r = document.querySelector('#map-3d [data-uid=l_dlk] .token-outline').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ul.mouse.move(...p3); await ul.mouse.down(); await ul.mouse.move(p3[0] + 50, p3[1] + 20, { steps: 5 }); await ul.mouse.up(); await pause(300); erg.maus3d = [gleich(await dlk(ul), vorSperre), await ul.evaluate(() => { const p = state.map3dMarkers.get('l_dlk').getLngLat(), t = state.tokens.find(t => t.uid === 'l_dlk'); return Math.abs(p.lat - t.lat) + Math.abs(p.lng - t.lng) < 1e-9; })];
@@ -1236,8 +1238,8 @@ async function ebenenSchalter(browser, basis, fehlerImBrowser, bild) {
   await tn.evaluate(() => { hiddenLayers.clear(); updateLayers(); });
   await ul.evaluate(() => { const neu = state.tokens.filter(t => t.uid.startsWith('tok_')).map(t => t.uid); state.tokens = state.tokens.filter(t => !neu.includes(t.uid)); state.drawings = state.drawings.filter(d => d.id !== 'neu2'); broadcastTokenRemoval(neu); broadcastDrawingRemoval(['neu2']); renderAllTokens(); redrawCanvas(); });
   // 3D, Präsentation, topografische Karte, schmale Ansicht: Knopf frei erreichbar
-  await ul.evaluate(() => { hiddenLayers.clear(); updateLayers(); document.getElementById('btn-map-view-3d').click(); }); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size >= 6 && document.querySelectorAll('#map3d-drawings-overlay g').length >= 3, null, { timeout: 60000 }).catch(() => {});
-  const drei = () => ul.evaluate(() => [[...state.map3dMarkers.keys()].sort().join(), document.querySelectorAll('#map3d-drawings-overlay g').length, [...document.querySelectorAll('#map-3d .token-label')].filter(n => n.getClientRects().length).length].join('|'));
+  await ul.evaluate(() => { hiddenLayers.clear(); updateLayers(); document.getElementById('btn-map-view-3d').click(); }); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.size >= 6 && document.querySelectorAll('#map3d-drawings g').length >= 3, null, { timeout: 60000 }).catch(() => {});
+  const drei = () => ul.evaluate(() => [[...state.map3dMarkers.keys()].sort().join(), document.querySelectorAll('#map3d-drawings g').length, [...document.querySelectorAll('#map-3d .token-label')].filter(n => n.getClientRects().length).length].join('|'));
   erg.drei = [await drei()]; for (const id of ['vehicles', 'hoses', 'labels']) { await schalte(ul, id); await pause(150); erg.drei.push(await drei()); } await ul.click('#btn-map-layers-all'); await ul.click('#btn-map-view-2d'); await pause(300);
   const frei = s => s.evaluate(() => { const b = document.getElementById('btn-map-layers'), r = b.getBoundingClientRect(), h = document.getElementById('dispatch-hud-banner').getBoundingClientRect(), k = document.getElementById('map-3d-controls').firstElementChild.getBoundingClientRect(), ueber = (a, c) => c.width > 0 && a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom; return r.width > 0 && !ueber(r, h) && !ueber(r, k) && !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#btn-map-layers'); });
   await ul.evaluate(() => { state.dispatch = { ...state.dispatch, keyword: 'Wohnungsbrand mit Menschenrettung', address: 'Lange Beispielstraße 119, 34117 Musterstadt-Mitte', isRealAlarm: true }; updateDispatchHudBanner(); setLayerShown('labels', false); });
@@ -1355,7 +1357,7 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   await ul.evaluate(() => { selectToken('r_hlf'); document.getElementById('btn-rot-right').click(); document.getElementById('inp-token-label').focus(); }); const gedreht = await beide(); await ul.keyboard.press('Control+z'); erg.textfeld = await beide() === gedreht;
   // 3D: verschieben und mit dem Knopf zurück
   await ul.evaluate(() => { document.activeElement.blur(); document.getElementById('btn-map-view-3d').click(); }); await ul.waitForFunction(() => state.view3dActive && state.map3d?.isStyleLoaded() && state.map3dMarkers.has('r_hlf'), null, { timeout: 30000 }).catch(() => {}); await pause(600); const vor3d = await beide();
-  const p3 = await ul.evaluate(() => { const r = document.querySelector('#map-3d [data-uid=r_hlf] .token-outline').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ziehen(ul, p3, 50, 30); const nach3d = await beide(); if (bild) await ul.screenshot({ path: `${bild}/r3d.png` });
+  const p3 = await ul.evaluate(() => { const r = document.querySelector('#map-3d [data-uid=r_hlf] .token-grip polygon').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await ziehen(ul, p3, 50, 30); const nach3d = await beide(); if (bild) await ul.screenshot({ path: `${bild}/r3d.png` });
   await ul.click('#btn-undo-draw'); erg.dreiD = [nach3d !== vor3d, await beide() === vor3d, await ul.evaluate(() => { const p = state.map3dMarkers.get('r_hlf').getLngLat(), t = state.tokens.find(t => t.uid === 'r_hlf'); return Math.abs(p.lat - t.lat) + Math.abs(p.lng - t.lng) < 1e-9; }), await ul.locator('#btn-clear-draw').isDisabled()];
   await pause(1300); erg.verlauf = await ul.evaluate(() => state.debrief.events.map(e => e.label));
   // Neue Lage: nichts mehr zurückzunehmen
@@ -1723,6 +1725,40 @@ async function debriefAnsicht(browser, basis, fehlerImBrowser, bild) {
   return erg;
 }
 // Update: Hinweis, Neuerungen und Aktualisieren im Browser, mit eigenem Server samt Startprogramm und nachgebautem GitHub.
+// Fahrzeuge als Körper in der 3D-Ansicht (public/vehicle_models_3d.js)
+async function fahrzeugkoerper(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {}, ort = [50.93585, 6.9479];
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } }), seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`Körper: ${e.message}`));
+  await context.addInitScript(([k, v]) => localStorage.setItem(k, v), [`ffw_trainer_token_v1_${sessionCode}`, trainerToken]);
+  await seite.goto(`${basis}/index.html?sync=network&role=trainer&session=${sessionCode}`, { waitUntil: 'domcontentloaded' }); await seite.waitForFunction(() => networkJoined && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+  await seite.evaluate(([lat, lng]) => {
+    state.map.setView([lat, lng], 20, { animate: false }); const an = (nord, ost) => ({ lat: lat + nord / 111320, lng: lng + ost / 70150 });
+    for (const [uid, symbolId, ...wo] of [['b_hlf', 'hlf20', 0, 0], ['b_rtw', 'rtw', 11, 9], ['b_dlk', 'dlk', -9, -9], ['b_elw', 'elw1', 9, -9]]) { const token = { uid, symbolId, ...an(...wo), label: uid, note: '', rotation: 20, scale: 1, hidden: uid === 'b_rtw', revealMode: 'manual' }; state.tokens.push(token); broadcastLiveSync('TOKEN_ADDED', { token }); }
+    state.drawings.push({ id: 'b_linie', type: 'line', color: '#2563eb', width: 4, points: [an(14, 0), an(-14, 0)] }); renderAllTokens(); enterPrototype3d();
+  }, ort);
+  await seite.waitForFunction(() => state.map3d?.isStyleLoaded() && document.querySelectorAll('#map-3d .as-outline').length === 4, null, { timeout: 30000 }).catch(() => {});
+  await seite.evaluate(ort => state.map3d.jumpTo({ center: [ort[1], ort[0]], zoom: 20.2, pitch: 55, bearing: 20 }), ort); await pause(1200);
+  const koerper = () => seite.evaluate(() => [...document.querySelectorAll('#map-3d .as-model')].map(e => e.dataset.uid).sort().join());
+  // Bildpunkt der Karte oben am Körper, wo der flache Umriss nicht hinreicht
+  const oben = () => seite.evaluate(() => { const r = state.map3dMarkers.get('b_hlf').getElement().querySelector('.token-grip polygon').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.25]; });
+  const farbe = punkt => seite.evaluate(([x, y]) => new Promise(ok => { const karte = state.map3d, flaeche = karte.getCanvas(), r = flaeche.getBoundingClientRect(); karte.once('render', () => { const gl = karte.painter.context.gl, q = flaeche.width / flaeche.clientWidth, wert = new Uint8Array(4); gl.readPixels(Math.round((x - r.x) * q), Math.round(flaeche.height - (y - r.y) * q), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, wert); ok([...wert].slice(0, 3)); }); karte.triggerRepaint(); }), punkt);
+  const maske = () => seite.evaluate(() => document.querySelectorAll('#map3d-vehicle-mask polygon').length), anders = (a, b) => a.some((v, i) => Math.abs(v - b[i]) > 30);
+  erg.typen = await koerper(); erg.maske = await maske(); if (bild) await seite.screenshot({ path: `${bild}/koerper.png` });
+  const punkt = await oben(), mit = await farbe(punkt);
+  await seite.click('#btn-map-3d-models'); await pause(300); const ohne = await farbe(punkt); erg.aus = [await koerper(), await maske(), anders(mit, ohne)];
+  await seite.click('#btn-map-3d-models'); await pause(300); erg.wiederAn = !anders(mit, await farbe(punkt));
+  await seite.mouse.click(...punkt); await pause(300); erg.gewaehlt = await seite.evaluate(() => state.selected3dId);
+  // Der Körper folgt schon während des Ziehens
+  await seite.mouse.move(...punkt); await seite.mouse.down(); await seite.mouse.move(punkt[0] - 60, punkt[1] + 60, { steps: 5 }); await seite.mouse.move(punkt[0] - 110, punkt[1] + 130, { steps: 5 }); await pause(250);
+  erg.gezogen = [!anders(mit, await farbe([punkt[0] - 110, punkt[1] + 130])), !anders(ohne, await farbe(punkt))]; await seite.mouse.up(); await pause(400);
+  const danach = await oben(); erg.versatz = Math.round(Math.hypot(danach[0] - punkt[0] + 110, danach[1] - punkt[1] - 130));
+  // Präsentation zeigt keine verdeckten Fahrzeuge, auch nicht als Körper
+  erg.praesentation = await seite.evaluate(() => { document.body.classList.add('presentation-mode'); refresh3dTacticalContent(); const da = vehicleModelItems().length; document.body.classList.remove('presentation-mode'); refresh3dTacticalContent(); return [da, vehicleModelItems().length]; });
+  // Ersatzkarte: Der Kartenstil wird ausgetauscht, die Körper bleiben
+  await seite.evaluate(() => state.map3d.setStyle({ version: 8, sources: {}, layers: [{ id: 'grund', type: 'background', paint: { 'background-color': '#ffffff' } }] }, { diff: false }));
+  await seite.waitForFunction(() => state.map3d.getLayer('plan-vehicle-models'), null, { timeout: 10000 }).catch(() => {}); await pause(500); erg.ersatz = anders([255, 255, 255], await farbe(await oben()));
+  await context.close(); return erg;
+}
 async function updateAblauf(browser, fehlerImBrowser, bild) {
   const { Installation, github, archiv } = require(path.join(PROJEKT, 'tests', 'update.js')), gh = await github(), inst = new Installation(gh.basis), erg = { maengel: [] }, kontexte = [];
   try {
@@ -2582,7 +2618,7 @@ async function hauptprogramm() {
       const ohnePlatz = e => { const k = e.cloneNode(true); resetLabelPlaces(k); return k.innerHTML.replace(/\s+/g, ' '); };
       const wurzel = art === 'haupt' ? document.getElementById('tokens-layer') : flaeche, ab = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       const knoten = state.tokens.map(t => wurzel.querySelector(`.tactical-token[data-uid="${t.uid}"]`)), mitte = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
-      const zeichnungen = art === 'haupt' ? null : [...flaeche.querySelectorAll('#map3d-drawings-overlay > g, .map-drawings-layer > g')];
+      const zeichnungen = art === 'haupt' ? null : [...flaeche.querySelectorAll('#map3d-drawings > g, .map-drawings-layer > g')];
       const versatz = zeichnungen?.map((g, i) => { const d = state.drawings[i], e = g.querySelector(DRAWING_ZONES[d.type] ? 'circle' : d.type === 'note' ? 'rect' : 'path'); if (!e) return 999; const m = e.getScreenCTM(); if (DRAWING_ZONES[d.type]) return ab(mitte(e), punkt(d.points[0])); const q = d.type === 'note' ? { x: Number(e.getAttribute('x')) + 4, y: Number(e.getAttribute('y')) + 16 } : e.getPointAtLength(0); return ab([m.a * q.x + m.e, m.d * q.y + m.f], punkt(d.type === 'note' ? d : d.points[0])); });
       return {
         aussehen: knoten.map(e => e && [ohnePlatz(e), e.offsetWidth, e.offsetHeight, e.querySelector('.token-box > *')?.getBoundingClientRect().width > 20, e.classList.contains('hidden-fog-trainer'), e.style.transform].join('|')),
@@ -2593,10 +2629,10 @@ async function hauptprogramm() {
     }, art);
     const ansichten = { haupt: await ansicht('haupt') };
     await ul.evaluate(() => { document.querySelector('#map-layer-select').value = 'buildings'; enterPrototype3d(); });
-    await ul.waitForFunction(() => state.view3dActive && state.map3dMarkers.has('g4') && document.querySelectorAll('#map3d-drawings-overlay > g').length === 7, null, { timeout: 30000 }).catch(() => {}); await pause(800);
+    await ul.waitForFunction(() => state.view3dActive && state.map3dMarkers.has('g4') && document.querySelectorAll('#map3d-drawings > g').length === 7, null, { timeout: 30000 }).catch(() => {}); await pause(800);
     ansichten['3d'] = await ansicht('3d'); await foto('sicht-3d', '#board-container');
     await ul.evaluate(() => { select3dItem('drawing', 'z1'); render3dDrawingOverlay(); });
-    const auswahl3d = await ul.evaluate(() => document.querySelector('#map3d-drawings-overlay > g').querySelectorAll('[stroke="#F59E0B"]').length);
+    const auswahl3d = await ul.evaluate(() => document.querySelector('#map3d-drawings > g').querySelectorAll('[stroke="#F59E0B"]').length);
     await ul.evaluate(() => { select3dItem(null, null); leavePrototype3d(); const s = buildCurrentScenarioObject('Darstellung', ''); openScenarioInMissionModal(s, 'edit'); }); await pause(700);
     await foto('dialog-1', '#nm-preview-map');
     const vorschau = await ul.evaluate(() => { const e = document.querySelector('#nm-preview-map .tactical-token[data-uid="g2"]'); return { html: e?.innerHTML.replace(/\s+/g, ' '), zeichnungen: document.querySelectorAll('#nm-preview-map .map-drawings-layer > g').length }; });
@@ -2777,6 +2813,8 @@ async function hauptprogramm() {
     pruefung('K-151', 'Update: Hinweis und Neuerungen auf Startseite, Notebook, Tablet und Smartphone, nur bei der Übungsleitung, Release-Text ohne fremdes HTML', !up.abbruch && up.maengel.length === 0 && up.startseite.join() === 'Update auf 0.19 verfügbar,true,true' && up.teilnehmer === '0,false,0', up.abbruch || up);
     pruefung('K-152', 'Update: bei laufendem Einsatz gesperrt, danach per Knopf; alle Fenster laden sich neu, die Lage bleibt, ein Fehlschlag wird erklärt', !up.abbruch && up.gesperrt && up.escape && /Version 0\.19/.test(up.fertig) && up.wieder.join() === 'true,true,0.19' && up.danach === ',0' && up.zurueck, up.abbruch || up);
     pruefung('K-150', 'Debriefing auf Tablet, Smartphone und Notebook: Einträge antippbar, Karte bleibt bei jedem Ereignis sichtbar, alle Details per Finger erreichbar', !da.abbruch && da.maengel.length === 0, da.abbruch || da);
+    const fk = await fahrzeugkoerper(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-153', '3D-Körper für HLF 20, DLK und RTW: abschaltbar, am Dach antippbar, folgen beim Ziehen, verdecken Zeichnungen, fehlen verdeckt in der Präsentation und überstehen die Ersatzkarte', !fk.abbruch && fk.typen === 'b_dlk,b_hlf,b_rtw' && fk.maske === 3 && fk.aus.join() === ',0,true' && fk.wiederAn && fk.gewaehlt === 'b_hlf' && fk.gezogen.every(Boolean) && fk.versatz <= 12 && fk.praesentation.join() === '2,3' && fk.ersatz, fk);
     const dg = await dazugekommen(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-146', 'Einheitsführer kommt dazu, während sein Fahrzeugführer noch einen Auftrag des Einsatzleiters hat: gesperrt mit Grund, abgelehnter Auftrag bleibt nirgends stehen, danach geht der eigene', !dg.abbruch && dg.gesperrt === 'FF hat noch einen Auftrag von: Einsatzleiter.' && dg.abgelehnt === '0,false' && dg.frei === 'frei' && dg.angekommen === 'C', dg.abbruch || dg);
     pruefung('K-147', 'Nachalarm: Restzeit und „Anfahrt“ sehen alle, auch die Übungsleitung; das Alarmfenster nur die Betroffenen', !dg.abbruch && dg.fremd === 'true/1 true/1 true/1 true/1' && dg.da === '-/0 -/0 -/0 -/0' && dg.eigen === 'true/1 true/1 true/1/Alarmfenster true/1', dg.abbruch || dg);

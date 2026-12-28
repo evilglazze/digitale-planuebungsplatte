@@ -52,6 +52,7 @@ Digitale Planübungsplatte/
 │   ├── poi_features.js                 # POI-Erkundungspunkte, Bild-Badges & Aufdeckungslogik
 │   ├── dialogs.js                      # Einheitliches Schließen der Dialoge (×, Esc) & Rückfragen
 │   ├── update.js                       # Hinweis auf neue Versionen, Neuerungen, Aktualisieren
+│   ├── vehicle_models_3d.js            # Fahrzeuge als Körper in der 3D-Ansicht (Versuch)
 │   ├── vehicle_top_views.js            # Draufsichten der Fahrzeugtypen für den maßstäblichen Umriss
 │   └── start.html                      # Startseite zur Sitzungserstellung und Anmeldung
 ├── server/                             # Node.js-Backend
