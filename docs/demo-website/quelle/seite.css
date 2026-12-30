@@ -54,6 +54,11 @@ dl{margin:34px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));ga
 .knoepfe{display:flex;flex-wrap:wrap;gap:12px;max-width:none;margin-top:30px!important}
 footer{background:var(--tief);color:#d9d9db;padding-block:34px;font-size:1rem}footer .innen{display:grid;gap:12px}footer p{max-width:90ch}
 
+/* Impressum und Datenschutz */
+.recht header{background:var(--rot);color:#fff;padding-block:14px}.recht header a{display:inline-flex;align-items:center;gap:12px;min-height:44px;font:700 1.250rem/1.1 "Barlow Semi Condensed",sans-serif;text-decoration:none}
+.recht main{padding-block:clamp(36px,5vw,64px);min-height:60vh}.recht h1{font-size:clamp(2.200rem,5vw,3.400rem);hyphens:auto;max-width:none}.recht h2{font-size:1.700rem;margin-top:40px}
+.recht main p{margin-top:16px;max-width:70ch}.recht main ul{margin:14px 0 0;padding-left:1.250em;max-width:70ch}.recht main li{margin-bottom:8px}.recht footer a{display:inline-block;padding:6px 0}
+
 @media(max-width:1000px){dl{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){
  .tag .innen,.um{grid-template-columns:minmax(0,1fr)!important}.um .text{order:0}

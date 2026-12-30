@@ -1,6 +1,7 @@
 /*
  * Baut die Demo-Website: Startseite, Demoseite und die echte Anwendung aus public/ mit einer Schicht, die den Server ersetzt.
- * Aufruf: node docs/demo-website/bauen.js <Zielordner>
+ * Aufruf: node docs/demo-website/bauen.js <Zielordner> [Angaben.json]
+ * Angaben.json füllt Impressum und Datenschutz: { "NAME", "STRASSE", "ORT", "EMAIL", "AUFSICHT" }. Die Datei gehört nicht ins Repository.
  * Bibliotheken und Schriften werden beim Bauen geladen und mitgeliefert, damit Besucher keine fremden Server außer den Kartendiensten ansprechen.
  */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
@@ -35,6 +36,10 @@ async function hauptprogramm() {
   fs.rmSync(ZIEL, { recursive: true, force: true });
   fs.cpSync(path.join(HIER, 'quelle'), ZIEL, { recursive: true });
   for (const [datei, quelle] of [['text-400', 'barlow@5.1.0/files/barlow-latin-400-normal'], ['text-600', 'barlow@5.1.0/files/barlow-latin-600-normal'], ['halbschmal-700', 'barlow-semi-condensed@5.1.0/files/barlow-semi-condensed-latin-700-normal']]) schreibe(path.join(ZIEL, 'schrift', `${datei}.woff2`), await lade(`https://cdn.jsdelivr.net/npm/@fontsource/${quelle}.woff2`));
+  // Impressum und Datenschutz: Die persönlichen Angaben stehen nur im gebauten Ergebnis
+  const angaben = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : {}, offen = new Set(), sicher = t => String(t).replace(/[&<>"]/g, z => `&#${z.charCodeAt(0)};`);
+  for (const f of ['impressum.html', 'datenschutz.html']) schreibe(path.join(ZIEL, f), fs.readFileSync(path.join(ZIEL, f), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, n) => { if (!angaben[n]) offen.add(n); return angaben[n] ? sicher(angaben[n]) : `[${n}]`; }));
+  if (offen.size) console.warn(`Achtung: In Impressum und Datenschutz fehlen noch: ${[...offen].join(', ')}`);
   // Anwendung
   for (const f of fs.readdirSync(path.join(PROJEKT, 'public'))) if (f.endsWith('.js')) fs.copyFileSync(path.join(PROJEKT, 'public', f), path.join(APP, f));
   fs.copyFileSync(path.join(PROJEKT, 'public', 'Hilfe für Übungsleiter.html'), path.join(APP, 'hilfe-uebungsleiter.html'));

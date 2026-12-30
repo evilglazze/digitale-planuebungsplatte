@@ -6,8 +6,9 @@
   const parameter = new URLSearchParams(location.search), kanal = parameter.get('kanal') || 'einzeln';
   // Eigener Speicher je Fenster: Neuladen setzt alles zurück, andere Tabs bleiben unberührt.
   const fach = new Map([['ffw_side_panels_v1_trainer', JSON.stringify({ left: parameter.has('leisten') ? false : true, right: true })], ['ffw_side_panels_v1_student', JSON.stringify({ left: parameter.has('leisten') ? false : true, right: true })]]);
-  const speicher = { getItem: k => fach.get(String(k)) ?? null, setItem: (k, v) => { fach.set(String(k), String(v)); }, removeItem: k => { fach.delete(String(k)); }, clear: () => fach.clear(), key: i => [...fach.keys()][i] ?? null, get length() { return fach.size; } };
-  Object.defineProperty(window, 'localStorage', { value: speicher, configurable: true });
+  const speicher = fach => ({ getItem: k => fach.get(String(k)) ?? null, setItem: (k, v) => { fach.set(String(k), String(v)); }, removeItem: k => { fach.delete(String(k)); }, clear: () => fach.clear(), key: i => [...fach.keys()][i] ?? null, get length() { return fach.size; } });
+  Object.defineProperty(window, 'localStorage', { value: speicher(fach), configurable: true });
+  Object.defineProperty(window, 'sessionStorage', { value: speicher(new Map()), configurable: true });
   let gesendet = null;
   const Kanal = window.BroadcastChannel;
   window.BroadcastChannel = class extends Kanal { constructor(name) { super(`${name}_${kanal}`); } postMessage(paket) { super.postMessage(paket); gesendet?.(paket); } };
