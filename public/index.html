@@ -2527,7 +2527,7 @@
     </div>
 
     <div id="student-control-center-modal" class="hidden fixed inset-0 z-[105] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="w-full max-w-xl bg-slate-900 border-2 border-violet-400 rounded-2xl shadow-2xl p-6">
+        <div class="w-full max-w-xl max-h-[94vh] overflow-y-auto bg-slate-900 border-2 border-violet-400 rounded-2xl shadow-2xl p-6">
             <div class="flex items-center gap-3 mb-4"><div class="p-3 rounded-xl bg-violet-900 text-violet-200"><i data-lucide="radio" class="w-6 h-6"></i></div><div><div class="text-xs font-bold uppercase tracking-widest text-violet-300">Leitstelle</div><h2 class="text-xl font-black text-white">Neue Meldung</h2></div></div>
             <div id="student-control-center-message-text" class="bg-slate-950 border border-slate-700 rounded-xl p-4 text-base text-slate-100 whitespace-pre-wrap"></div>
             <div id="student-control-center-message-time" class="mt-2 text-right text-xs font-mono text-slate-500"></div>
@@ -2537,15 +2537,15 @@
 
     <div id="control-center-image-viewer" class="hidden fixed inset-0 z-[120] bg-black/95 flex items-center justify-center p-4"><button id="btn-close-control-center-image-viewer" type="button" class="absolute top-4 right-4 bg-slate-800 text-white p-3 rounded-xl">Schließen</button><div class="max-w-6xl max-h-[94vh] flex flex-col items-center"><img id="control-center-image-viewer-img" class="max-w-full max-h-[86vh] object-contain rounded-xl" alt="Leitstellenbild"><div id="control-center-image-viewer-label" class="mt-2 text-sm font-bold text-white"></div></div></div>
     <div id="student-alarm-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-red-500 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 bg-red-950/70 border-b border-red-700 flex items-center gap-3"><i data-lucide="siren" class="w-6 h-6 text-red-300"></i><div><h2 class="text-base font-extrabold text-white uppercase">Neue Alarmierung</h2><p class="text-xs text-red-200">Einsatzmeldung lesen und bestätigen</p></div></div>
-            <div class="p-5 space-y-4">
+        <div class="bg-slate-900 border-2 border-red-500 rounded-2xl w-full max-w-xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="shrink-0 px-5 py-4 bg-red-950/70 border-b border-red-700 flex items-center gap-3"><i data-lucide="siren" class="w-6 h-6 text-red-300"></i><div><h2 class="text-base font-extrabold text-white uppercase">Neue Alarmierung</h2><p class="text-xs text-red-200">Einsatzmeldung lesen und bestätigen</p></div></div>
+            <div class="p-5 space-y-4 min-h-0 overflow-y-auto">
                 <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Einsatzmeldung</div><div id="student-alarm-keyword" class="text-lg font-extrabold text-red-300">Einsatz</div></div>
                 <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Einsatzort</div><div id="student-alarm-address" class="text-sm font-bold text-white">Siehe Lagekarte</div></div>
                 <div id="student-alarm-notes-box" class="hidden bg-slate-950/80 border border-slate-700 rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Einsatzmeldung / Lage</div><div id="student-alarm-notes" class="text-sm font-semibold text-slate-100 whitespace-pre-wrap leading-relaxed"></div></div>
                 <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400 mb-2">Alarmierte Fahrzeuge / Einheiten</div><div id="student-alarm-units" class="flex flex-wrap gap-2"></div></div>
             </div>
-            <div class="px-5 py-4 bg-slate-950 border-t border-slate-800"><button id="btn-confirm-student-alarm" type="button" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2"><i data-lucide="check-circle-2" class="w-5 h-5"></i><span>Bestätigen</span></button></div>
+            <div class="shrink-0 px-5 py-4 bg-slate-950 border-t border-slate-800"><button id="btn-confirm-student-alarm" type="button" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2"><i data-lucide="check-circle-2" class="w-5 h-5"></i><span>Bestätigen</span></button></div>
         </div>
     </div>
 
@@ -7027,6 +7027,14 @@
         function setNewMissionPage(page){page=Math.max(1,Math.min(3,Number(page)||1));syncMissionDraftFromForm();missionDraftUiPage=page;document.getElementById('nm-page-1')?.classList.toggle('hidden',page!==1);document.getElementById('nm-page-2')?.classList.toggle('hidden',page!==2);document.getElementById('nm-review-view')?.classList.toggle('hidden',page!==3);document.getElementById('nm-elements-summary')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-next')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-save')?.classList.toggle('hidden',page!==1);document.getElementById('btn-nm-load')?.classList.toggle('hidden',page!==1);if(page===1)showSelectedHazardInForm();if(page===1)setTimeout(()=>{initOrUpdateNewMissionPreviewMap();state.missionDraft.previewMap?.invalidateSize()},50);if(page===2){missionDraftSelectedSymbolId=missionDraftSelectedSymbolId||state.missionDraft.hazardId;renderNm52Catalog();renderNm52ElementList();setTimeout(initOrUpdateNm52EditorMap,30)}if(page===3)renderNewMissionReview();updateNewMissionSteps(page);document.getElementById('nm-modal-scroll')?.scrollTo({top:0});if(typeof lucide!=='undefined')lucide.createIcons();}
         function setNewMissionReview(active){setNewMissionPage(active?3:1);}
 
+        // Beim Alarm steht vor der Einsatzmeldung ein Kopf mit Zeit, Stichwort und Ort. Für den nächsten Einsatz zählt nur die Meldung selbst,
+        // auch aus Szenarien, die mit diesem Kopf gespeichert wurden.
+        const MISSION_NOTES_MARKER = 'Einsatzmeldung / Lage:';
+        function plainMissionNotes(text) {
+            const notes = String(text || '').trim();
+            if (!notes.startsWith('ALARMIERUNG (')) return notes;
+            return notes.includes(MISSION_NOTES_MARKER) ? notes.split(MISSION_NOTES_MARKER).pop().trim() : '';
+        }
         function openNewMissionModal() {
             selectDrawing(null); // sonst liegt die Auswahlleiste einer Zeichnung über dem Dialog
             const d = state.missionDraft;
@@ -7077,7 +7085,7 @@
             window.planAlarmKeywords.load();
             document.getElementById('nm-datetime').value = d.datetime;
             document.getElementById('nm-address').value = d.address;
-            d.notes = document.getElementById('scenario-notes-textarea')?.value || '';
+            d.notes = plainMissionNotes(document.getElementById('scenario-notes-textarea')?.value);
             document.getElementById('nm-notes').value = d.notes;
             document.getElementById('nm-map-layer').value = d.baseLayer;
             renderNewMissionEnvironmentControls();
@@ -7909,7 +7917,8 @@
 
             document.getElementById('nm-datetime').value = d.datetime;
             document.getElementById('nm-address').value = d.address;
-            document.getElementById('nm-notes').value = d.notes || '';
+            d.notes = plainMissionNotes(d.notes);
+            document.getElementById('nm-notes').value = d.notes;
             document.getElementById('nm-map-layer').value = d.baseLayer;
             renderNewMissionEnvironmentControls();
 
@@ -8216,7 +8225,7 @@
             const countdownVisibleLocally = state.participantRealarmCountdownVisible === true;
             const realarmEndsAt = Number(state.pendingAlarmEndsAt) || 0;
             const realarmActive = countdownVisibleLocally && realarmEndsAt > Date.now();
-            const pickVehicleMap = source => Object.fromEntries(Object.entries(source || {}).filter(([vehicleId]) => visibleVehicleIds.has(vehicleId)).map(([vehicleId, value]) => [vehicleId, cloneParticipantObserverValue(value)]));
+            const pickVehicleMap = (source, wanted = visibleVehicleIds) => Object.fromEntries(Object.entries(source || {}).filter(([vehicleId]) => wanted.has(vehicleId)).map(([vehicleId, value]) => [vehicleId, cloneParticipantObserverValue(value)]));
             const snapshot = {
                 formatVersion: 1,
                 incident: {
@@ -8238,7 +8247,7 @@
                 },
                 tokens: visibleTokens,
                 drawings: cloneParticipantObserverValue(state.drawings || []),
-                vehicleStatuses: pickVehicleMap(state.vehicleStatuses),
+                vehicleStatuses: pickVehicleMap(state.vehicleStatuses, new Set([...visibleVehicleIds, ...visibleTokens.map(token => token.vehicleId)])), // auch fremde Fahrzeuge auf der Karte
                 vehicleStrengths: pickVehicleMap(state.vehicleStrengths),
                 participantUi: {
                     ...(window.planCommunication?.getParticipantObserverState?.() || { assignment:null, popup:null }),
