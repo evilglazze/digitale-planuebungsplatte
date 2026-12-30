@@ -141,6 +141,8 @@
       if (typeof state === 'undefined' || !state.mapAvailable || TACTICAL_SYMBOLS.length < 40) return;
       clearInterval(warte);
       document.body.classList.add('demo');
+      // Ein Besucher spielt alle Rollen: Nach dem Debriefing soll die Führungsrolle weiter bedienbar bleiben.
+      window.setExerciseEnded = () => {};
       // Braucht mehrere Geräte über den Server
       ['btn-open-student-window', 'btn-sync-student-camera'].forEach(id => document.getElementById(id)?.style.setProperty('display', 'none', 'important'));
       // Wie im Netzbetrieb: Aufträge und Meldungen gehen zusätzlich an das Kommunikationsmodul.
