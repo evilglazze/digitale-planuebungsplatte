@@ -156,9 +156,9 @@
             </div>
 
             <div id="organization-role-modal" class="fixed inset-0 z-[10070] hidden bg-slate-950/85 p-4 grid place-items-center">
-              <form id="organization-role-form" class="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-indigo-500/50 rounded-xl p-4 space-y-3">
+              <form id="organization-role-form" class="w-full max-w-2xl max-h-[90vh] flex flex-col gap-3 bg-slate-900 border border-indigo-500/50 rounded-xl p-4">
                 <div><h3 class="text-lg font-extrabold text-white">Führungsfunktion zuweisen</h3><p id="organization-role-participant" class="text-sm text-indigo-200"></p></div>
-                <div id="organization-role-options" class="space-y-2"></div>
+                <div id="organization-role-options" class="space-y-2 min-h-0 overflow-y-auto"></div>
                 <div class="flex flex-wrap justify-end gap-2"><button type="button" id="organization-role-unassign" class="px-3 py-2 bg-red-950 hover:bg-red-900 border border-red-700 rounded-lg text-red-200">Zuordnung aufheben</button><button type="button" id="organization-role-cancel" class="px-3 py-2 bg-slate-700 rounded-lg text-white">Abbrechen</button><button class="px-3 py-2 bg-sky-600 rounded-lg text-white font-bold">Übernehmen</button></div>
               </form>
             </div>
@@ -383,6 +383,8 @@
         document.getElementById('organization-role-unassign').classList.toggle('hidden', !current);
         document.getElementById('organization-role-unassign').textContent = participant.connected === false ? 'Vertreten' : 'Zuordnung aufheben';
         document.getElementById('organization-role-modal').classList.remove('hidden');
+        box.scrollTop = 0;
+        box.querySelector('input:checked')?.scrollIntoView({ block: 'nearest' });
     }
     function closeRoleAssignment() {
         selectedParticipant = null;
@@ -539,7 +541,9 @@
         const org = organization();
         if (!container || (!org.units.length && !org.vehicles.length)) return false;
         const chosenUnits = new Set(value?.unitIds || []), chosenVehicles = new Set(value?.vehicleIds || []);
-        const alarmed = new Set(excludeAlarmed ? (state.dispatch?.vehicleIds || []) : []);
+        // Nachalarm: nichts anbieten, was schon alarmiert oder unterwegs ist, auf der Karte steht oder den Einsatzleiter gebracht hat.
+        const commandVehicle = [...roleAssignments.values()].some(item => item.role === 'incident_commander') ? org.incidentCommand?.vehicleId : null;
+        const alarmed = new Set(excludeAlarmed ? [...(state.dispatch?.vehicleIds || []), ...(state.pendingAlarmVehicleIds || []), ...state.tokens.map(token => token.vehicleId), commandVehicle].filter(Boolean) : []);
         const ownerFor = id => org.units.find(u => u.vehicleIds.includes(id));
         container.innerHTML = `
           <div class="sm:col-span-2 text-[10px] font-extrabold uppercase tracking-wide text-sky-300">Einheiten</div>

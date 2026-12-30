@@ -249,7 +249,7 @@
 </ul>
 
 <h3>5.5 Rollen im laufenden Betrieb zuweisen</h3>
-<p>Klicken Sie in der Knopfleiste auf <span class="ui">Teilnehmer</span>. Die Liste zeigt alle verbundenen Teilnehmenden mit ihrer aktuellen Funktion. Ein Klick auf einen Namen öffnet den Dialog „Führungsfunktion zuweisen“. Dort wählen Sie eine der aktivierten Rollen (Observer, Einsatzleiter, Einheitsführer einer Einheit oder Fahrzeugführer eines Fahrzeugs) und bestätigen mit <span class="ui">Übernehmen</span>. Jeder Rollenwechsel wird im Debriefing protokolliert.</p>
+<p>Klicken Sie in der Knopfleiste auf <span class="ui">Teilnehmer</span>. Die Liste zeigt alle verbundenen Teilnehmenden mit ihrer aktuellen Funktion. Ein Klick auf einen Namen öffnet den Dialog „Führungsfunktion zuweisen“. Dort wählen Sie eine der aktivierten Rollen (Observer, Einsatzleiter, Einheitsführer einer Einheit oder Fahrzeugführer eines Fahrzeugs) und bestätigen mit <span class="ui">Übernehmen</span>. Danach steht wieder die Liste da, und Sie können gleich die nächste Person zuweisen. Jeder Rollenwechsel wird im Debriefing protokolliert.</p>
 <div class="paar">
   <figure><img src="bilder/verbunden.jpg" alt="Menü Verbunden mit drei Teilnehmenden und ihren Funktionen"><figcaption>„Teilnehmer“: Übungscode, Verbindung und alle Teilnehmenden mit ihrer Funktion.</figcaption></figure>
   <figure><img src="bilder/rolle.jpg" alt="Dialog Führungsfunktion zuweisen"><figcaption>Dialog „Führungsfunktion zuweisen“.</figcaption></figure>
@@ -286,7 +286,7 @@
   <li><b>Einsatzmeldung / Lage:</b> Optional eine initiale Lagemeldung erfassen. Sie erscheint im Alarm-Popup der Teilnehmenden und rechts unter „Lage“.</li>
   <li><b>Umweltbedingungen &amp; Kartenebene:</b> Wetterlage, Temperatur, Windrichtung und Windstärke sowie die Kartenebene festlegen.</li>
   <li><b>Gefahrensymbol &amp; Erkundung:</b> Auf der Vorschaukarte das Gefahrensymbol setzen, optional „Gefahrensymbol zunächst verdeckt“ aktivieren, den Aufdeckungsmodus und den Umkreis wählen und bei Bedarf ein Erkundungsbild verknüpfen.</li>
-  <li><b>Kräfte auswählen:</b> Ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten auswählen.</li>
+  <li><b>Kräfte auswählen:</b> Ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten auswählen, direkt unter dem Stichwort. Ist nichts ausgewählt, fragt die Anwendung vor dem Alarmieren nach.</li>
 </ol>
 <div class="paar">
   <figure><img src="bilder/nm-vorbereiten.jpg" alt="Schritt 1 des Einsatzdialogs mit Einsatzdaten und Vorschaukarte"><figcaption>Schritt 1 „Einsatz vorbereiten“ mit Einsatzdaten, Vorschaukarte und Gefahrensymbolen.</figcaption></figure>
@@ -347,7 +347,7 @@
   <tr><td>Duplizieren / Entfernen</td><td>Erzeugt eine Kopie oder löscht das ausgewählte Zeichen.</td></tr>
 </table>
 
-<p><b>Rückgängig:</b> Der Pfeil in der Werkzeugleiste oder Strg+Z nimmt den letzten eigenen Schritt zurück: Aufstellen, Verschieben, Drehen und Löschen von Zeichen sowie Einzeichnen und Löschen von Zeichnungen, bis zu 30 Schritte nacheinander. Schritte anderer Personen bleiben unberührt; hat jemand das Zeichen inzwischen selbst bewegt, bleibt es stehen. Beschriftung, Größe und Leiterpark ändern Sie direkt in den Objekt-Eigenschaften zurück. Aufdeckungen bei Erkundung bleiben bestehen. Nach dem Neuladen der Seite oder einem neuen Einsatz beginnt der Verlauf von vorn.</p>
+<p><b>Rückgängig:</b> Der Pfeil in der Werkzeugleiste oder Strg+Z nimmt den letzten eigenen Schritt zurück: Aufstellen, Verschieben, Drehen und Löschen von Zeichen sowie Einzeichnen und Löschen von Zeichnungen, bis zu 30 Schritte nacheinander. Schritte anderer Personen bleiben unberührt; hat jemand das Zeichen inzwischen selbst bewegt, bleibt es stehen. Bei der Drehleiter gehören Leiterbewegungen und Platzbedarf dazu. „Platte leeren“ fragt vorher nach und lässt sich als letzter Schritt samt Uhr zurücknehmen. Beschriftung und Größe ändern Sie direkt in den Objekt-Eigenschaften zurück. Aufdeckungen bei Erkundung bleiben bestehen. Nach dem Neuladen der Seite oder einem neuen Einsatz beginnt der Verlauf von vorn.</p>
 
 <h3>8.2 Taktische Zeichnungen und Notizen</h3>
 <figure><img src="bilder/werkzeugleiste.jpg" alt="Untere Werkzeugleiste mit Zeichenwerkzeugen"><figcaption>Untere Werkzeugleiste mit Zeichenwerkzeugen und Farbauswahl.</figcaption></figure>
@@ -424,10 +424,10 @@
   <li><b>Lagemeldung an Leitstelle:</b> Über <span class="ui">Neue Lagemeldung</span> melden berechtigte Führungskräfte an die Leitstelle, optional mit Alarmstufenerhöhung.</li>
   <li><b>Lagemeldung erfassen (Übungsleitung):</b> Per Funk eingegangene Meldungen dokumentiert die Übungsleitung über <span class="ui">Lagemeldung erfassen</span> mit meldender Stelle, Auslöser (Leitstelle oder Übungsleitung), optionaler Alarmstufenerhöhung und optional direkter Nachalarmierung.</li>
   <li><b>Nachalarm (60 Sekunden):</b> Über <span class="ui">Nachalarm</span> werden ganze Einheiten oder Einzelfahrzeuge angefordert. Sie treffen nach einem 60-sekündigen Countdown ein (Anzeige „Nachalarm unterwegs … s“ auf der Karte bei allen Beteiligten; das Alarmfenster erhalten nur die Führungskräfte der nachalarmierten Fahrzeuge) und erscheinen anschließend als Knöpfe zum Aufstellen.</li>
-  <li><b>Digitalfunk-Status &amp; Ausrückstärke:</b> Über <span class="ui">Status</span> übermitteln Führungskräfte den Status ihrer Fahrzeuge: 1 Einsatzbereit über Funk, 2 Einsatzbereit auf Wache, 3 Einsatz übernommen / Ausrücken, 4 Einsatzstelle an, 5 Sprechwunsch, 6 Nicht einsatzbereit, 0 Notruf. Bei Status 3 wird zusätzlich die Ausrückstärke (Führungskräfte / Mannschaft / PA-Träger, z. B. 1/5 (4PA)) erfasst und in der Fahrzeugübersicht angezeigt.</li>
+  <li><b>Digitalfunk-Status &amp; Ausrückstärke:</b> Über <span class="ui">Status</span> übermitteln Führungskräfte den Status ihrer Fahrzeuge: 1 Einsatzbereit über Funk, 2 Einsatzbereit auf Wache, 3 Einsatz übernommen / Ausrücken, 4 Einsatzstelle an, 5 Sprechwunsch, 6 Nicht einsatzbereit, 0 Notruf. Bei Status 3 wird zusätzlich die Ausrückstärke (Führungskräfte / Mannschaft / PA-Träger, z. B. 1/5 (4PA)) erfasst und in der Fahrzeugübersicht angezeigt. Im Reiter „Kräfte“ lassen sich die eigenen Fahrzeuge direkt antippen. <span class="ui">Status für alle</span> setzt den Status aller selbst geführten Fahrzeuge einer Einheit in einem Schritt; bei Status 3 trägt man die Ausrückstärke für jedes Fahrzeug einzeln ein.</li>
 </ul>
 <div class="paar">
-  <figure><img src="bilder/status.jpg" alt="Dialog Digitalfunk-Status setzen mit Ausrückstärke"><figcaption>„Digitalfunk-Status setzen“ mit Ausrückstärke für Status 3.</figcaption></figure>
+  <figure><img src="bilder/status.jpg" alt="Dialog Digitalfunk-Status setzen mit Ausrückstärke je Fahrzeug"><figcaption>„Digitalfunk-Status setzen“ für alle Fahrzeuge einer Einheit, bei Status 3 mit eigener Ausrückstärke je Fahrzeug.</figcaption></figure>
   <figure><img src="bilder/nachalarm.jpg" alt="Dialog Einheiten und Fahrzeuge nachalarmieren"><figcaption>„Einheiten / Fahrzeuge nachalarmieren“.</figcaption></figure>
 </div>
 <div class="paar">
@@ -461,7 +461,7 @@
 
 <h2 class="neu">12. Übung beenden und Debriefing</h2>
 <h3>12.1 Auswahl beim Beenden</h3>
-<p>Ein Klick auf <span class="ui">Einsatz beenden</span> (unter <span class="ui">Mehr</span> oder im Reiter „Einsatz“) hält den Timer an und bietet zwei Optionen: <span class="ui">Debriefing starten</span> (friert den Zeitstand ein, bettet alle Erkundungs- und Leitstellenbilder ein, speichert das Debriefing im Archiv und öffnet die Auswertung) oder <span class="ui">Platte leeren und zurückkehren</span>.</p>
+<p>Ein Klick auf <span class="ui">Einsatz beenden</span> (unter <span class="ui">Mehr</span> oder im Reiter „Einsatz“) hält den Timer an und bietet zwei Optionen: <span class="ui">Debriefing starten</span> (friert den Zeitstand ein, bettet alle Erkundungs- und Leitstellenbilder ein, speichert das Debriefing im Archiv und öffnet die Auswertung) oder <span class="ui">Platte leeren und zurückkehren</span>. Mit dem Debriefing ist die Übung beendet: Alle anderen Fenster zeigen „Übung beendet“, Eingaben der Teilnehmenden werden nicht mehr angenommen. Wer nach dem Schließen des Debriefings die Uhr wieder startet, setzt die Übung fort.</p>
 <figure class="schmal"><img src="bilder/beenden.jpg" alt="Dialog Übung beenden"><figcaption>Dialog „Übung beenden“.</figcaption></figure>
 
 <h3>12.2 Timeline, Filter und 2D/3D-Replay</h3>
@@ -470,7 +470,7 @@
   <li><b>Mehrkriterien-Filter:</b> Die Timeline lässt sich nach Ereignisart (Alle, Führung, Aufträge, Meldungen, Status, Lage, Alarmierung), nach Organisationsbezug (Einsatzleitung, konkrete Einheit oder einzelnes Fahrzeug) sowie über „Nur Kommunikation“ filtern.</li>
   <li><b>Tablet und Smartphone:</b> Timeline und Ereignisdetails lassen sich einzeln per Finger scrollen, die Karte bleibt dabei stehen. Im Hochformat liegt die Karte oben, auf dem Smartphone folgen Timeline und Details darunter.</li>
   <li><b>2D- und 3D-Replay:</b> Jeder Timeline-Eintrag rekonstruiert den damaligen Lagezustand. Die Ereignisdetails zeigen zusätzlich Umweltbedingungen, Führungsorganisation und historischen Kommunikationskontext zu diesem Zeitpunkt. Über die Wiedergabetaste (▶) wird der gesamte Einsatzverlauf abgespielt. Ein selbst gewählter Kartenausschnitt bleibt dabei stehen; <span class="ui">Aufgezeichneter Ausschnitt</span> führt zu dem in der Übung eingestellten zurück.</li>
-  <li><b>Live-Übertragung &amp; Exporte:</b> Über <span class="ui">An Teilnehmer senden</span> überträgt die Übungsleitung die Debriefing-Ansicht inklusive 2D/3D-Kameraposition live auf alle Teilnehmergeräte („Live-Ansicht der Übungsleitung“). Zusätzlich stehen Exporte als PNG, JSON, eigenständige HTML-Datei und PDF / Drucken bereit. <span class="ui">Übung abschließen &amp; Platte leeren</span> beendet die Auswertung.</li>
+  <li><b>Live-Übertragung &amp; Exporte:</b> Über <span class="ui">An Teilnehmer senden</span> überträgt die Übungsleitung die Debriefing-Ansicht inklusive 2D/3D-Kameraposition live auf alle Teilnehmergeräte („Live-Ansicht der Übungsleitung“). Zusätzlich stehen Exporte als PNG, JSON, eigenständige HTML-Datei und PDF / Drucken bereit. <span class="ui">Übung abschließen &amp; Platte leeren</span> beendet die Auswertung und schließt sie auch bei allen, denen sie gesendet wurde.</li>
   <li><b>Archiv:</b> Über <span class="ui">Mehr</span> &rarr; <span class="ui">Debriefings</span> lassen sich gespeicherte Auswertungen später erneut öffnen, exportieren oder löschen.</li>
 </ul>
 <div class="paar">

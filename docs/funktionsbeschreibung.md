@@ -146,13 +146,14 @@ Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezie
    - **Lagemeldung & Nachalarm:** Berechtigte Führungskräfte senden Lagemeldungen (optional mit Alarmstufenerhöhung) und fordern Kräfte per **Nachalarm** an (60-Sekunden-Anfahrtscountdown bis zur Freigabe auf der Platte; ihn führt der Server, er läuft auch ohne den Anforderer weiter, das Eintreffen steht im Debriefing). Zusätzlich kann die Übungsleitung per Funk eingegangene Meldungen direkt im Einsatzprotokoll erfassen.
 3. **Digitalfunk-Status (0–6) & Ausrückstärke:**
    - Führungskräfte setzen für ihre Fahrzeuge die Status `0` bis `6` (`0` = Prioritärer Sprechwunsch, `1` = Einsatzbereit über Funk, `2` = Einsatzbereit auf Wache, `3` = Einsatz übernommen / Anfahrt, `4` = Einsatzstelle erreicht, `5` = Sprechwunsch, `6` = Nicht einsatzbereit).
-   - Bei **Status 3** wird die konkrete **Ausrückstärke** (`Führer/Mannschaft (PA-Träger)`, z. B. `1/8 (4PA)`) erfasst und für den Einsatz festgeschrieben.
+   - Bei **Status 3** wird die konkrete **Ausrückstärke** (`Führer/Mannschaft (PA-Träger)`, z. B. `1/8 (4PA)`) erfasst und für den Einsatz festgeschrieben. Wer mehrere Fahrzeuge führt, setzt den Status für alle in einem Schritt und gibt dabei je Fahrzeug eine eigene Stärke an.
 
 ---
 
 ## 9. Übungsende & Debriefing (Nachbesprechung)
 
 Beim Beenden eines Einsatzes entscheidet die Übungsleitung zwischen **Platte leeren** oder **Debriefing starten**:
+- **Übungsende:** Mit dem Debriefing endet die Übung. Teilnehmende und Beobachtende sehen „Übung beendet“, Eingaben zählen nicht mehr. Startet die Übungsleitung die Uhr wieder, geht die Übung weiter.
 - **Chronologische Timeline & 2D/3D-Replay:** Alle relevanten Ereignisse (Alarmierung, Aufträge, Meldungen, Statuswechsel, Rollenwechsel, Aufdeckungen, Bewegungen, Zeichnungen, Wind und Wetter) werden mit Übungszeit aufgezeichnet. Jeder Eintrag rekonstruiert den damaligen Lage- und Kommunikationszustand und lässt sich per Zeitleiste oder Wiedergabe-Funktion in **2D und 3D** abspielen.
 - **Mehrkriterien-Filter:** Filterung nach Ereignisart (*Führung, Aufträge, Meldungen, Status, Lage, Alarmierung*), Organisationsbezug (*Einsatzleitung, Einheit, Fahrzeug*) und *Nur Kommunikation*.
 - **Live-Übertragung & Exporte:** Die Übungsleitung kann die Debriefing-Ansicht inklusive Kameraposition live auf alle Teilnehmergeräte übertragen. Alle Erkundungs- und Leitstellenbilder werden eingebettet, und das Debriefing kann im Archiv gespeichert sowie als **PNG**, **JSON**, eigenständige **HTML-Datei** oder **PDF / Druckansicht** exportiert werden.

@@ -20,7 +20,7 @@
     const shown = el => !!el && !el.classList.contains('hidden');
     const role = () => body.classList.contains('observer-mode') ? 'observer' : state.isStudentWindow ? 'student' : 'trainer';
     // Dialoge, die als Blatt von unten kommen
-    const SHEETS = ['student-alarm-modal', 'student-control-center-modal', 'student-realarm-modal', 'student-status-report-modal', 'student-vehicle-status-modal', 'vehicle-status-current-modal', 'assignment-compose-modal', 'assignment-receive-modal', 'assignment-complete-modal', 'communication-report-modal', 'communication-report-receive-modal', 'confirm-dialog', 'control-center-compose-modal', 'trainer-situation-report-modal', 'end-exercise-choice-modal', 'organization-role-modal', 'scenario-notes-popup', 'save-scenario-modal'].map(id => `#${id}`).join(', ');
+    const SHEETS = ['student-alarm-modal', 'student-control-center-modal', 'student-realarm-modal', 'student-status-report-modal', 'student-vehicle-status-modal', 'assignment-compose-modal', 'assignment-receive-modal', 'assignment-complete-modal', 'communication-report-modal', 'communication-report-receive-modal', 'confirm-dialog', 'control-center-compose-modal', 'trainer-situation-report-modal', 'end-exercise-choice-modal', 'organization-role-modal', 'scenario-notes-popup', 'save-scenario-modal'].map(id => `#${id}`).join(', ');
     const text = id => (byId(id)?.textContent || '').replace(/\s+/g, ' ').trim();
 
     document.head.insertAdjacentHTML('beforeend', `<style id="phone-view-styles">
@@ -383,7 +383,7 @@
     function peopleSheet() {
         const content = rows([...byId('network-participant-list').querySelectorAll('[data-role-participant]')].map(source => {
             const id = source.dataset.roleParticipant, connected = source.dataset.roleConnected === 'true';
-            return { icon: connected ? 'user-check' : 'user-x', title: source.dataset.roleUsername, note: (window.planRoleAssignments?.labelForParticipant?.(id) || 'keine Führungsfunktion') + (connected ? '' : ' · getrennt'), color: connected ? '#34D399' : '#FBBF24', run: () => byId('network-participant-list').querySelector(`[data-role-participant="${CSS.escape(id)}"]`)?.click() };
+            return { icon: connected ? 'user-check' : 'user-x', title: source.dataset.roleUsername, note: (window.planRoleAssignments?.labelForParticipant?.(id) || 'keine Führungsfunktion') + (connected ? '' : ' · getrennt'), color: connected ? '#34D399' : '#FBBF24', stay: true /* danach gleich die nächste Person */, run: () => byId('network-participant-list').querySelector(`[data-role-participant="${CSS.escape(id)}"]`)?.click() };
         }));
         content.html = facts([['Verbindung', text('network-connection-text')]]) + (content.html || facts([['Teilnehmende', 'Noch niemand beigetreten']]));
         return content;

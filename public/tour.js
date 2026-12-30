@@ -121,7 +121,7 @@
         observer: [
             { big: ['#observer-controls'], small: [nav('watch')], title: 'Teilnehmer auswählen', text: 'Wählen Sie, wem Sie über die Schulter schauen. Sie sehen dann dessen Karte und Meldungen. Ändern können Sie nichts.' },
             { big: ['#dispatch-hud-banner'], small: ['#phone-mission'], title: 'Einsatz', text: 'Stichwort und Einsatzort der laufenden Übung.' },
-            { big: ['#incident-log-list', '#btn-panel-right'], small: [nav('protocol')], title: 'Einsatzprotokoll', text: 'Alle Meldungen, Aufträge und Statuswechsel in ihrer Reihenfolge.' },
+            { big: ['#incident-log-list', '#btn-panel-right'], small: [nav('protocol')], title: 'Einsatzprotokoll', text: 'Alle Meldungen, Aufträge und Statuswechsel, die neuesten oben.' },
             LAYERS,
             HELP
         ]

@@ -1688,7 +1688,7 @@
 
             <!-- Karten-Ebenen, Startpunkt-Einstellung & Planquadrat-Einstellungen unten links -->
             <div class="symbol-map-options space-y-2 text-xs">
-                <div class="symbol-map-options-title"><i data-lucide="map-cog" class="w-3.5 h-3.5"></i><span>Karte &amp; Startpunkt</span></div>
+                <div class="symbol-map-options-title"><i data-lucide="map-pinned" class="w-3.5 h-3.5"></i><span>Karte &amp; Startpunkt</span></div>
                 <div class="flex items-center justify-between gap-2 min-w-0">
                     <span class="text-slate-400 font-semibold shrink-0">Karte:</span>
                     <select id="map-layer-select" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none ui-input">
@@ -1813,7 +1813,7 @@
                             <span class="w-2 h-2 rounded-full bg-slate-500"></span>
                             <span class="text-xs font-bold text-slate-300">Kein laufender Einsatz!</span>
                         </div>
-                        <span class="text-[10px] text-slate-400">Über „Neuer Einsatz“ oder „Szenario laden“ starten</span>
+                        <span id="hud-no-mission-hint" class="text-[10px] text-slate-400">Über „Neuer Einsatz“ oder „Szenario laden“ starten</span>
                     </div>
                     <div id="hud-active-mission-state" class="hidden">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2233,6 +2233,14 @@
                     </div>
 
                     <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="font-bold text-slate-300">Alarmierte Einheiten / Fahrzeuge</label>
+                            <span id="nm-units-count-badge" class="text-[10px] font-mono bg-slate-800 px-2 py-0.5 rounded text-amber-300">0 ausgewählt</span>
+                        </div>
+                        <div id="nm-units-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto bg-slate-950/70 border border-slate-800 rounded-xl p-2"></div>
+                    </div>
+
+                    <div>
                         <label class="block font-bold text-slate-300 mb-1">Datum / Uhrzeit</label>
                         <div class="flex gap-1.5">
                             <input id="nm-datetime" type="datetime-local" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 ui-input">
@@ -2272,13 +2280,6 @@
                                 <div class="mt-1 flex items-center gap-1"><input id="nm-wind-speed" type="number" min="0" max="200" step="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white ui-input"><span class="text-slate-400 whitespace-nowrap">km/h</span></div>
                             </label>
                         </div>
-                    </div>
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="font-bold text-slate-300">Alarmierte Einheiten / Fahrzeuge</label>
-                            <span id="nm-units-count-badge" class="text-[10px] font-mono bg-slate-800 px-2 py-0.5 rounded text-amber-300">0 ausgewählt</span>
-                        </div>
-                        <div id="nm-units-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto bg-slate-950/70 border border-slate-800 rounded-xl p-2"></div>
                     </div>
                 </div>
 
@@ -2423,15 +2424,17 @@
 
     <!-- MODAL: DIGITALFUNK-STATUS DURCH TEILNEHMER -->
     <div id="student-vehicle-status-modal" class="hidden fixed inset-0 z-[97] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-emerald-500/70 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 bg-emerald-950/50 border-b border-emerald-700/60">
+        <div class="bg-slate-900 border border-emerald-500/70 rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 bg-emerald-950/50 border-b border-emerald-700/60 shrink-0">
                 <h2 class="text-base font-extrabold text-white">Digitalfunk-Status setzen</h2>
                 <p class="text-xs text-emerald-200 mt-0.5">Aktuellen Fahrzeugstatus an Übungsleitung und Leitstelle übermitteln</p>
             </div>
-            <div class="p-5 space-y-3">
-                <label id="vehicle-status-vehicle-row" class="block text-xs font-bold text-slate-300">Fahrzeug<select id="vehicle-status-vehicle" class="mt-1 w-full bg-slate-950 border border-slate-600 rounded-lg p-2 text-white"></select></label>
+            <div class="p-5 space-y-3 min-h-0 overflow-y-auto">
+                <!-- Die Knöpfe stellen die verborgene Auswahlliste, aus der die Anwendung liest -->
+                <div id="vehicle-status-vehicle-row" class="text-xs font-bold text-slate-300">Fahrzeug<select id="vehicle-status-vehicle" class="hidden" aria-hidden="true"></select><div id="vehicle-status-choices" class="mt-1 flex flex-wrap gap-1.5"></div></div>
                 <div id="vehicle-status-current-modal" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-emerald-200">Aktuell: Status 2 · Einsatzbereit auf Wache</div>
                 <div id="vehicle-status-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <div id="vehicle-status-strength-all" class="hidden rounded-xl border border-amber-600/50 bg-amber-950/20 p-3"></div>
                 <div id="vehicle-status-strength" class="hidden rounded-xl border border-amber-600/50 bg-amber-950/20 p-3">
                     <div class="text-xs font-extrabold text-amber-200 mb-2">Ausrückstärke für Status 3</div>
                     <div class="grid grid-cols-3 gap-2">
@@ -2443,7 +2446,7 @@
                     <div class="mt-1 text-[10px] text-slate-400">Die gemeldete Ausrückstärke wird für dieses Fahrzeug bis zum Einsatzende festgeschrieben.</div>
                 </div>
             </div>
-            <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
+            <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-end gap-2 shrink-0">
                 <button id="btn-send-vehicle-status" type="button" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-xs font-bold text-white disabled:opacity-40 ui-btn ui-btn-large">Status senden</button>
                 <button id="btn-cancel-vehicle-status" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 ui-btn ui-btn-large ui-btn-secondary">Abbrechen</button>
             </div>
@@ -2707,6 +2710,13 @@
     </div>
 
     <!-- TOAST BENACHRICHTIGUNG (Statt alert()) -->
+    <!-- ÜBUNG BEENDET: nur bei Teilnehmenden und Beobachtenden (dort ohne Sperre), liegt unter der Auswertung (z-170) -->
+    <div id="exercise-ended" class="hidden fixed inset-0 z-[165] bg-slate-950/40 flex items-start justify-center p-4 pt-24" role="status">
+        <div class="bg-slate-900 border border-sky-500/70 rounded-2xl shadow-2xl max-w-md px-6 py-4 text-center">
+            <p class="text-lg font-extrabold text-white">Übung beendet</p>
+            <p class="mt-1 text-sm text-slate-300">Eingaben sind nicht mehr möglich. Sendet die Übungsleitung die Auswertung, erscheint sie hier von selbst.</p>
+        </div>
+    </div>
     <div id="toast-container" class="fixed bottom-16 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
     <script src="map_layers.js"></script>
@@ -4293,8 +4303,21 @@
             window.planCommunication?.resetMessages?.();
         }
 
+        // Beendete Übung: Bis zur nächsten Alarmierung (oder bis die Übungsleitung die Uhr wieder startet) nimmt der Server von
+        // Teilnehmenden nichts mehr an. Ihre Fenster zeigen das an und sperren die Bedienung, die Karte bleibt sichtbar.
+        function setExerciseEnded(ended) {
+            state.exerciseEnded = ended;
+            const box = document.getElementById('exercise-ended'), watching = isEffectiveObserver();
+            if (!state.isStudentWindow && !watching) return;
+            box.classList.toggle('hidden', !ended);
+            box.classList.toggle('pointer-events-none', watching);
+            box.classList.toggle('bg-slate-950/40', !watching);
+            box.querySelector('p + p').textContent = watching ? 'Die Übungsleitung wertet jetzt aus.' : 'Eingaben sind nicht mehr möglich. Sendet die Übungsleitung die Auswertung, erscheint sie hier von selbst.';
+        }
+
         function endMissionAndReturnHome() {
             if (state.isStudentWindow) return;
+            setExerciseEnded(false);
             resetScenarioTimer();
             state.tokens = [];
             state.drawings = [];
@@ -4445,8 +4468,11 @@
             }
         }
 
+        // Eine fixierte Karte bleibt nach dem Neuladen der Übungsleitung fixiert.
+        const MAP_LOCK_KEY = `ffw_karte_fixiert_${NETWORK_SESSION_CODE}`;
         function toggleMapLock() {
             state.mapLocked = !state.mapLocked;
+            try { sessionStorage.setItem(MAP_LOCK_KEY, state.mapLocked ? '1' : ''); } catch (_) {}
             const btn = document.getElementById('btn-lock-map');
             const text = document.getElementById('lock-map-text');
             const dot = document.getElementById('map-status-dot');
@@ -4808,9 +4834,9 @@
             // Vorübergehend gesperrt: Der Schritt bleibt gemerkt und lässt sich nach dem Einfahren oder Abkuppeln zurücknehmen.
             if (token && ((step.kind === 'move' && isMoveLocked(token)) || (step.kind === 'rotate' && isLadderOut(token)))) { showMoveLockHint(token); return; }
             undoSteps.pop();
-            const touchedLayers = step.uid ? [tokenLayer(token || step.token)] : step.kind === 'erase' ? step.drawings.map(drawingLayer) : state.drawings.filter(d => d.id === step.id).map(drawingLayer);
+            const touchedLayers = step.uid ? [tokenLayer(token || step.token)] : step.kind === 'erase' ? step.drawings.map(drawingLayer) : step.kind === 'clear' ? [] : state.drawings.filter(d => d.id === step.id).map(drawingLayer);
             const outdated = () => showToast('Der letzte Schritt lässt sich nicht mehr zurücknehmen, weil er inzwischen überholt ist.', 'info');
-            if (['add', 'move', 'rotate'].includes(step.kind) && (!token || !canOperateToken(token))) return outdated();
+            if (['add', 'move', 'rotate', 'ladder'].includes(step.kind) && (!token || !canOperateToken(token))) return outdated();
             if (step.kind === 'add') {
                 state.tokens = state.tokens.filter(t => t.uid !== step.uid);
                 if (state.selectedTokenId === step.uid) state.selectedTokenId = null;
@@ -4827,6 +4853,12 @@
                 token.rotation = step.from;
                 broadcastTokenChange(token, ['rotation']);
                 showToast(`Drehen von ${name} zurückgenommen.`, 'info');
+            } else if (step.kind === 'ladder') {
+                // Leiterpark und Platzbedarf der Drehleiter
+                if ((token[step.field] ?? null) !== step.to) return outdated();
+                token[step.field] = step.from;
+                broadcastTokenChange(token, [step.field]);
+                showToast(`${step.field === 'ladderAngle' ? 'Leiterbewegung' : 'Platzbedarf'} von ${name} zurückgenommen.`, 'info');
             } else if (step.kind === 'delete') {
                 const back = copyOf(step.token);
                 // Der Server führt von Teilnehmenden aufgestellte Zeichen unter ihrem Namen, Fahrzeuge kommen dabei aus der Einsatzleiste.
@@ -4860,6 +4892,20 @@
                 state.drawings.push(...back);
                 broadcastDrawingChange(back);
                 showToast(back.length === 1 ? `Löschen zurückgenommen: ${drawingTypeLabel(back[0].type)}.` : `Löschen von ${back.length} Zeichnungen zurückgenommen.`, 'info');
+            }
+            if (step.kind === 'clear') {
+                // Was seit dem Leeren neu dazukam, bleibt stehen und hat Vorrang.
+                const kept = new Set(state.tokens.flatMap(t => [t.uid, t.vehicleId]).filter(Boolean)), keptDrawings = new Set(state.drawings.map(d => d.id));
+                state.tokens = [...copyOf(step.tokens).filter(t => !kept.has(t.uid) && !kept.has(t.vehicleId)), ...state.tokens];
+                state.drawings = [...copyOf(step.drawings).filter(d => !keptDrawings.has(d.id)), ...state.drawings];
+                alignHoseEnds(state.drawings, state.tokens);
+                if (!state.timerRunning && !state.timerSeconds) {
+                    state.timerSeconds = step.seconds + (step.running ? Math.floor((Date.now() - step.time) / 1000) * state.timerSpeed : 0);
+                    renderTimerValue();
+                    if (step.running) startScenarioTimer(false);
+                }
+                broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(false));
+                showToast('Leeren der Platte zurückgenommen.', 'info');
             }
             updateGeoAnchoredOverlays();
             renderAllTokens();
@@ -5942,6 +5988,7 @@
                 banner.classList.remove('border-red-500/40');
                 banner.classList.add('border-slate-700/80');
                 if (noMissionEl) noMissionEl.classList.remove('hidden');
+                if (state.isStudentWindow) document.getElementById('hud-no-mission-hint').textContent = 'Der Alarm erscheint hier von selbst.';
                 if (activeMissionEl) activeMissionEl.classList.add('hidden');
                 return;
             }
@@ -6895,7 +6942,7 @@
         }
 
         function renderNm52EditorObjects(){const d=state.missionDraft;if(!d.editorMap)return;refreshMissionDraftDrawings('editorMap');if(!(d.editorMarkers instanceof Map))d.editorMarkers=new Map();d.editorMarkers.forEach(m=>{try{m.remove()}catch{}});d.editorMarkers.clear();missionDraftObjectsWithLegacyHazard(d).forEach(object=>{if(!Number.isFinite(Number(object.lat))||!Number.isFinite(Number(object.lng)))return;const icon=tokenLeafletIcon(object,{selected:object.uid===d.selectedBoardObjectUid});const marker=L.marker([Number(object.lat),Number(object.lng)],{draggable:true,icon}).addTo(d.editorMap);marker.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);d.selectedBoardObjectUid=object.uid;d.placementMode=false;renderNm52EditorObjects();renderNm52ElementList()});marker.on('dragend',()=>{const pos=marker.getLatLng();/* object ist eine Kopie: die Position gehört an das Element im Entwurf */let target=d.boardObjects.find(item=>item.uid===object.uid);if(!target){target=object;d.boardObjects.push(target)}target.lat=pos.lat;target.lng=pos.lng;d.boardObjectsTouched=true;renderNm52EditorObjects();renderNm52ElementList()});d.editorMarkers.set(object.uid,marker)});showDraftRevealCircle(d.editorMap,d.editorMarkers);}
-        function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
+        function addNm52BoardObject(lat,lng){const d=state.missionDraft,symbol=resolveSymbolDefinition(missionDraftSelectedSymbolId);if(!symbol)return;const object={uid:`draft_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,symbolId:symbol.id,lat:Number(lat),lng:Number(lng),label:symbol.defaultLabel||symbol.name||symbol.id,note:'',rotation:0,scale:1,hidden:false,ownerRole:'trainer'};/* Das von selbst gesetzte Gefahrensymbol bleibt neben dem neuen Zeichen erhalten. */d.boardObjects=missionDraftObjectsWithLegacyHazard(d);d.boardObjects.push(object);d.boardObjectsTouched=true;d.selectedBoardObjectUid=object.uid;d.placementMode=true;renderNm52EditorObjects();renderNm52ElementList();if(typeof renderNewMissionElementSummary==='function')renderNewMissionElementSummary();}
         // Kartenhintergrund des Entwurfs in einer der Dialogkarten (previewMap, editorMap, reviewMap) anzeigen.
         function showMissionDraftMapLayer(mapKey) {
             const d = state.missionDraft, map = d[mapKey], baseKey = `${mapKey}Base`, current = d[baseKey];
@@ -7092,6 +7139,12 @@
             document.getElementById('btn-nm-review-alarm')?.classList.toggle('hidden', editMode);
             if (editMode) document.getElementById('btn-nm-alarm')?.classList.add('hidden');
             document.querySelectorAll('#btn-nm-save span, #btn-nm-page2-save span, #btn-nm-review-save span').forEach(label => { label.textContent = editMode ? 'Änderungen speichern' : 'Als Szenario speichern'; });
+            // Beim Anlegen eines Einsatzes ist „Weiter“ die Hauptaktion, beim Bearbeiten das Speichern.
+            ['btn-nm-save', 'btn-nm-page2-save', 'btn-nm-review-save'].forEach(id => {
+                const button = document.getElementById(id);
+                button.classList.toggle('ui-btn-secondary', !editMode);
+                [['bg-sky-700', 'hover:bg-sky-600', 'border-sky-400/40', 'text-white'], ['bg-slate-800', 'hover:bg-slate-700', 'border-slate-600', 'text-slate-200']].forEach((names, index) => names.forEach(name => button.classList.toggle(name, editMode === !index)));
+            });
             const page2Next = document.querySelector('#btn-nm-page2-next span');
             if (page2Next) page2Next.textContent = editMode ? 'Weiter: Prüfen & Speichern' : 'Weiter: Prüfen & Auslösen';
             const step3 = document.querySelector('#nm-stepbar [data-nm-step="3"]');
@@ -7396,7 +7449,7 @@
             if (typeof L === 'undefined') { showNewMissionMapError(); renderNewMissionHazardPreviews(); return; }
             try {
                 if (!d.previewMap) {
-                    d.previewMap=L.map('nm-preview-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true});
+                    d.previewMap=L.map('nm-preview-map',{center:[d.lat,d.lng],zoom:d.zoom||18,zoomControl:true,scrollWheelZoom:false}); // das Mausrad blättert im Dialog, gezoomt wird mit + und −
                     attachTokenOutlines(d.previewMap);
                     d.previewMap.on('click', e => {
                         if (d.locationPickerActive) {
@@ -7547,6 +7600,13 @@
                 return;
             }
             if (!validateNewMissionAlarmFields()) return;
+            if (!(state.missionDraft.vehicleIds || []).length && !Object.values(state.missionDraft.units || {}).some(count => Number(count) > 0)) {
+                if (!await window.planDialogs.ask({ title: 'Ohne Fahrzeuge alarmieren?', text: 'Es ist noch keine Einheit und kein Fahrzeug ausgewählt. Teilnehmende erhalten dann keinen Alarm.', confirm: 'Trotzdem alarmieren', cancel: 'Kräfte auswählen' })) {
+                    if (missionDraftUiPage !== 1) setNewMissionPage(1);
+                    document.getElementById('nm-units-grid').scrollIntoView({ block: 'center' });
+                    return;
+                }
+            }
             const replacesMission = missionIsRunning();
             if (replacesMission && !(await confirmReplaceRunningMission())) return;
             const d = state.missionDraft;
@@ -7644,6 +7704,7 @@
                         renderIncidentLog();
                         renderVehicleStatusOverview();
                     }
+                    setExerciseEnded(false);
                     startScenarioTimer(true);
                     broadcastLiveSync('FULL_SYNC', { ...buildLiveSyncSnapshot(true), ...(replacesMission ? { missionReset: true } : {}) });
                     broadcastLiveSync('ALARM_RECEIVED', { dispatch: JSON.parse(JSON.stringify(canonicalDispatch(state.dispatch))), notes: document.getElementById('scenario-notes-textarea').value, timerStartedAt: Date.now(), timerSpeed: state.timerSpeed, initialImages: initialVisibleTokenImages(), camera: currentAlarmCameraSnapshot() });
@@ -7780,7 +7841,8 @@
             d.alarmLevel = window.planAlarmKeywords.split(d.keyword).level;
             window.planAlarmKeywords.showMission(d.keyword);
             window.planAlarmKeywords.load();
-            d.datetime = scen.dispatch?.datetime || getCurrentLocalDateTimeValue();
+            // Zum Alarmieren gilt die aktuelle Zeit, nur beim Bearbeiten die gespeicherte.
+            d.datetime = state.missionDraftMode === 'edit' && scen.dispatch?.datetime || getCurrentLocalDateTimeValue();
             d.address = scen.dispatch?.address || '';
             d.notes = scen.dispatch?.notes || scen.notes || '';
             const loadedDispatch = window.planOrganizationDispatch?.canonical?.(scen.dispatch || {}) || scen.dispatch || {};
@@ -8163,6 +8225,7 @@
                     address: String(dispatch.address || ''),
                     description: String(dispatch.notes || dispatch.description || ''),
                     startedAt: String(dispatch.datetime || ''),
+                    ended: state.exerciseEnded === true,
                     timer: { seconds: Math.max(0, Number(state.timerSeconds) || 0), running: state.timerRunning === true, speed: Number(state.timerSpeed) || 1, snapshotAt: Date.now() }
                 },
                 dispatch: {
@@ -8346,6 +8409,7 @@
                 const timer = incident.timer || {}; state.timerSpeed = Number(timer.speed) || 1;
                 const elapsed = timer.running ? timerElapsedSince(timer.snapshotAt, state.timerSpeed) : 0;
                 state.timerSeconds = Math.max(0, Number(timer.seconds) || 0) + elapsed; renderTimerValue(); if (timer.running) startScenarioTimer(false);
+                setExerciseEnded(incident.ended === true);
                 updateHomeStationUI(); renderHomeStationMarker(); renderTacticalGrid(); updateDispatchHudBanner(); renderVehicleStatusHud(); renderAllTokens(); redrawCanvas(); updateGeoAnchoredOverlays();
                 if (state.view3dActive) refresh3dTacticalContent();
                 const participantUi=snapshot.participantUi||{};
@@ -9207,7 +9271,7 @@
         function selectedStatusVehicleId(){return document.getElementById('vehicle-status-vehicle')?.value||ownStatusVehicleIds()[0]||null}
         function refreshVehicleStatusAction(){const b=document.getElementById('btn-student-vehicle-status');if(b&&state.isStudentWindow)b.classList.toggle('hidden',ownStatusVehicleIds().length===0);renderVehicleStatusOverview()}
         window.refreshVehicleStatusAction=refreshVehicleStatusAction;
-        function renderVehicleStatusOverview(){const box=document.getElementById('vehicle-status-overview'),count=document.getElementById('vehicle-overview-count');if(!box)return;const counts=countsVehicleTypes();box.classList.toggle('hidden',counts);['hidden','grid'].forEach(name=>document.getElementById('dispatch-unit-selector-grid')?.classList.toggle(name,(name==='grid')===counts));if(counts){if(count)count.textContent=String(Object.values(state.dispatch.units||{}).reduce((sum,n)=>sum+n,0));return;}const dispatch=canonicalDispatch(state.dispatch),ids=[...new Set([...(dispatch.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])],org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],vehicles:[]};if(count)count.textContent=String(ids.length);const settable=new Set(trainerStatusVehicleIds()),openUnits=new Set(trainerStatusUnits([...settable]).map(unit=>unit.id)),leaderText=id=>{if(state.isStudentWindow||isEffectiveObserver())return'';const holder=window.planOrganization?.getVehicleResponsible?.(id);return`<small class="block text-[10px] ${settable.has(id)?'text-sky-300':'text-slate-400'}">${settable.has(id)&&holder?`${escapeHtml(holder.username)} getrennt, `:''}${settable.has(id)?'Übungsleitung · Status antippen':escapeHtml(holder?.username||'')}</small>`};const groups=[];for(const unit of org.units||[]){const vehicles=ids.filter(id=>unit.vehicleIds.includes(id));if(vehicles.length)groups.push({name:unit.name,ids:vehicles,all:openUnits.has(unit.id)?unit.id:''})}const assigned=new Set(groups.flatMap(g=>g.ids)),other=ids.filter(id=>!assigned.has(id));if(other.length)groups.unshift({name:'Einsatzleitung / Einzelfahrzeuge',ids:other});box.innerHTML=groups.length?groups.map(g=>`<div><div class="flex items-center justify-between gap-2 mb-1"><span class="text-[10px] font-extrabold text-sky-300 uppercase">${escapeHtml(g.name)}</span>${g.all?`<button type="button" data-status-vehicle="unit:${escapeHtml(g.all)}" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 px-2 py-1 rounded-lg text-[10px] font-bold ui-btn ui-btn-compact">Status für alle</button>`:''}</div>${g.ids.map(id=>{const v=organizationVehicle(id),d=vehicleStatusDefinition(state.vehicleStatuses[id]??2),pending=(state.pendingAlarmVehicleIds||[]).includes(id),strength=state.vehicleStrengths?.[id],strengthLabel=strength?vehicleStrengthText(strength):'';const tag=settable.has(id)?'button':'div';return `<${tag}${settable.has(id)?` type="button" data-status-vehicle="${escapeHtml(id)}" title="Status setzen"`:''} class="w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 mb-1 rounded bg-slate-900 border ${settable.has(id)?'border-sky-700 hover:bg-slate-800':'border-slate-700'}"><span class="text-[11px] text-white"><b>${escapeHtml(v?.callSign||id)}</b> · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}${strengthLabel?` <span class="text-amber-200 font-bold">· ${escapeHtml(strengthLabel)}</span>`:''}${pending?' <span class="text-amber-300">· Anfahrt</span>':''}${leaderText(id)}</span><span class="text-[10px] font-bold text-emerald-300">S${d.code}</span></${tag}>`}).join('')}</div>`).join(''):'<div class="text-[11px] text-slate-500 italic">Keine Fahrzeuge alarmiert.</div>'}
+        function renderVehicleStatusOverview(){const box=document.getElementById('vehicle-status-overview'),count=document.getElementById('vehicle-overview-count');if(!box)return;const counts=countsVehicleTypes();box.classList.toggle('hidden',counts);['hidden','grid'].forEach(name=>document.getElementById('dispatch-unit-selector-grid')?.classList.toggle(name,(name==='grid')===counts));if(counts){if(count)count.textContent=String(Object.values(state.dispatch.units||{}).reduce((sum,n)=>sum+n,0));return;}const dispatch=canonicalDispatch(state.dispatch),ids=[...new Set([...(dispatch.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])],org=window.planOrganizationDispatch?.organization?.()||state.organization||{units:[],vehicles:[]};if(count)count.textContent=String(ids.length);const settable=new Set(isEffectiveObserver()?[]:settableStatusVehicleIds()),openUnits=new Set(statusUnits([...settable]).map(unit=>unit.id)),leaderText=id=>{if(state.isStudentWindow||isEffectiveObserver())return settable.has(id)?'<small class="block text-[10px] text-sky-300">Status antippen</small>':'';const holder=window.planOrganization?.getVehicleResponsible?.(id);return`<small class="block text-[10px] ${settable.has(id)?'text-sky-300':'text-slate-400'}">${settable.has(id)&&holder?`${escapeHtml(holder.username)} getrennt, `:''}${settable.has(id)?'Übungsleitung · Status antippen':escapeHtml(holder?.username||'')}</small>`};const groups=[];for(const unit of org.units||[]){const vehicles=ids.filter(id=>unit.vehicleIds.includes(id));if(vehicles.length)groups.push({name:unit.name,ids:vehicles,all:openUnits.has(unit.id)?unit.id:''})}const assigned=new Set(groups.flatMap(g=>g.ids)),other=ids.filter(id=>!assigned.has(id));if(other.length)groups.unshift({name:'Einsatzleitung / Einzelfahrzeuge',ids:other});box.innerHTML=groups.length?groups.map(g=>`<div><div class="flex items-center justify-between gap-2 mb-1"><span class="text-[10px] font-extrabold text-sky-300 uppercase">${escapeHtml(g.name)}</span>${g.all?`<button type="button" data-status-vehicle="unit:${escapeHtml(g.all)}" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 px-2 py-1 rounded-lg text-[10px] font-bold ui-btn ui-btn-compact">Status für alle</button>`:''}</div>${g.ids.map(id=>{const v=organizationVehicle(id),d=vehicleStatusDefinition(state.vehicleStatuses[id]??2),pending=(state.pendingAlarmVehicleIds||[]).includes(id),strength=state.vehicleStrengths?.[id],strengthLabel=strength?vehicleStrengthText(strength):'';const tag=settable.has(id)?'button':'div';return `<${tag}${settable.has(id)?` type="button" data-status-vehicle="${escapeHtml(id)}" title="Status setzen"`:''} class="w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 mb-1 rounded bg-slate-900 border ${settable.has(id)?'border-sky-700 hover:bg-slate-800':'border-slate-700'}"><span class="text-[11px] text-white"><b>${escapeHtml(v?.callSign||id)}</b> · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}${strengthLabel?` <span class="text-amber-200 font-bold">· ${escapeHtml(strengthLabel)}</span>`:''}${pending?' <span class="text-amber-300">· Anfahrt</span>':''}${leaderText(id)}</span><span class="text-[10px] font-bold text-emerald-300">S${d.code}</span></${tag}>`}).join('')}</div>`).join(''):'<div class="text-[11px] text-slate-500 italic">Keine Fahrzeuge alarmiert.</div>'}
 
         window.updateDispatchHudBanner=updateDispatchHudBanner;
         window.renderDispatchUnitSelector=renderDispatchUnitSelector;
@@ -9240,42 +9304,65 @@
             ['vehicle-strength-leaders','vehicle-strength-crew','vehicle-strength-pa'].forEach(id=>{const el=document.getElementById(id);el.disabled=!!frozen;el.oninput=updateVehicleStrengthPreview});
             box.classList.remove('hidden'); updateVehicleStrengthPreview();
         }
+        // Status 3 für mehrere Fahrzeuge: je Fahrzeug eine Zeile, vorbelegt mit der üblichen Stärke. Bereits gemeldete stehen fest.
+        const STRENGTH_FIELDS=[['leaders','Führung'],['crew','Mannschaft'],['pa','PA-Träger']];
+        function showStatusThreeStrengths(vehicleIds){
+            const box=document.getElementById('vehicle-status-strength-all'),columns='display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(3.4rem,5.2rem));gap:.4rem;align-items:center';
+            box.innerHTML=`<div class="text-xs font-extrabold text-amber-200 mb-2">Ausrückstärke für Status 3</div><div style="${columns}" class="text-[10px] text-slate-300 mb-1"><span></span>${STRENGTH_FIELDS.map(([,label])=>`<span>${label}</span>`).join('')}</div>${vehicleIds.map(id=>{
+                const vehicle=organizationVehicle(id),frozen=state.vehicleStrengths?.[id]||null,base=frozen||vehicleDefaultStrength(id),name=vehicle?.callSign||id;
+                return `<div data-strength-vehicle="${escapeHtml(id)}" style="${columns}" class="mb-1.5"><span class="min-w-0 text-xs text-white"><b class="block">${escapeHtml(name)}</b><small class="block truncate text-[10px] text-slate-400">${escapeHtml(vehicleTypeLabel(vehicle?.symbolId))}${frozen?' · gemeldet':''}</small></span>${STRENGTH_FIELDS.map(([field,label])=>`<input type="number" min="0" max="99" inputmode="numeric" data-strength="${field}" aria-label="${escapeHtml(`${name}: ${label}`)}" value="${normalizeStrengthValue(base[field])}" ${frozen?'disabled':''} class="w-full bg-slate-950 border border-slate-600 rounded p-2 text-sm text-white disabled:opacity-50">`).join('')}</div>`;
+            }).join('')}<div class="mt-1 text-[10px] text-slate-400">Die gemeldete Ausrückstärke wird je Fahrzeug bis zum Einsatzende festgeschrieben.</div>`;
+            box.classList.remove('hidden');
+        }
+        function hideStatusStrength(){['vehicle-status-strength','vehicle-status-strength-all'].forEach(id=>document.getElementById(id).classList.add('hidden'))}
+        function enteredStrength(vehicleId){
+            const row=document.querySelector(`#vehicle-status-strength-all [data-strength-vehicle="${CSS.escape(vehicleId)}"]`);
+            return row?Object.fromEntries(STRENGTH_FIELDS.map(([field])=>[field,normalizeStrengthValue(row.querySelector(`[data-strength="${field}"]`).value)])):undefined;
+        }
         // Alarmierte Fahrzeuge, die gerade kein verbundener Teilnehmender führt: Ihren Status setzt die Übungsleitung (Server: trainerStatusVehicleIds).
         function trainerStatusVehicleIds(){
             if(state.isStudentWindow||isEffectiveObserver())return [];
             const connected=window.planRoleNetwork?.connectedIds?.();
             return [...new Set([...(canonicalDispatch(state.dispatch)?.vehicleIds||[]),...(state.pendingAlarmVehicleIds||[])])].filter(id=>{const holder=window.planOrganization?.getVehicleResponsible?.(id);return !holder||!!connected&&!connected.includes(holder.senderId)});
         }
-        function trainerStatusUnits(ids=trainerStatusVehicleIds()){return (window.planOrganizationDispatch?.organization?.().units||[]).map(unit=>({...unit,open:ids.filter(id=>unit.vehicleIds.includes(id))})).filter(unit=>unit.open.length>1)}
-        // Auswahl im Statusdialog: ein Fahrzeug oder „unit:…“ für alle unbesetzten Fahrzeuge einer Einheit
-        function selectedStatusVehicleIds(){const value=selectedStatusVehicleId();if(!value)return [];return value.startsWith('unit:')?trainerStatusUnits().find(unit=>`unit:${unit.id}`===value)?.open||[]:[value]}
+        const settableStatusVehicleIds=()=>state.isStudentWindow?ownStatusVehicleIds():trainerStatusVehicleIds();
+        // Einheiten, deren Status sich in einem Schritt setzen lässt: mindestens zwei Fahrzeuge, die dieses Fenster führt.
+        function statusUnits(ids=settableStatusVehicleIds()){return (window.planOrganizationDispatch?.organization?.().units||[]).map(unit=>({...unit,open:ids.filter(id=>unit.vehicleIds.includes(id))})).filter(unit=>unit.open.length>1)}
+        // Auswahl im Statusdialog: ein Fahrzeug oder „unit:…“ für alle selbst geführten Fahrzeuge einer Einheit
+        function selectedStatusVehicleIds(){const value=selectedStatusVehicleId();if(!value)return [];return value.startsWith('unit:')?statusUnits().find(unit=>`unit:${unit.id}`===value)?.open||[]:[value]}
         function openVehicleStatusModal(preselect) {
-            const trainer=!state.isStudentWindow,ids=trainer?trainerStatusVehicleIds():ownStatusVehicleIds();
+            const trainer=!state.isStudentWindow,ids=settableStatusVehicleIds();
             if(!ids.length){showToast(trainer?'Alle alarmierten Fahrzeuge führen Teilnehmende.':'Für diese Führungsfunktion ist kein Fahrzeug zur Statusabgabe zugeordnet.','error');return;}
             pendingVehicleStatusCode=null;
             const select=document.getElementById('vehicle-status-vehicle');
             select.innerHTML=ids.map(id=>{const v=organizationVehicle(id);return `<option value="${escapeHtml(id)}">${escapeHtml(v?.callSign||id)} · ${escapeHtml(vehicleTypeLabel(v?.symbolId))}</option>`}).join('');
-            if(trainer)select.insertAdjacentHTML('beforeend',trainerStatusUnits(ids).map(unit=>`<option value="unit:${escapeHtml(unit.id)}">${escapeHtml(unit.name)} · alle ${unit.open.length} unbesetzten Fahrzeuge</option>`).join(''));
+            select.insertAdjacentHTML('beforeend',statusUnits(ids).map(unit=>`<option value="unit:${escapeHtml(unit.id)}">${trainer?`${escapeHtml(unit.name)}: `:''}Alle ${unit.open.length} Fahrzeuge</option>`).join(''));
             if(typeof preselect==='string'&&[...select.options].some(option=>option.value===preselect))select.value=preselect;
             document.getElementById('vehicle-status-vehicle-row').classList.toggle('hidden',ids.length===1);
+            const choices=document.getElementById('vehicle-status-choices');
+            const renderChoices=()=>{
+                choices.innerHTML=[...select.options].sort((a,b)=>b.value.startsWith('unit:')-a.value.startsWith('unit:')).map(option=>`<button type="button" data-choice="${escapeHtml(option.value)}" aria-pressed="${option.value===select.value}" class="${option.value===select.value?'border-sky-400 bg-sky-900 text-white':'border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200'} border rounded-lg px-3 py-2 text-xs font-bold transition">${escapeHtml(option.textContent)}</button>`).join('');
+            };
+            // Ein bereits gewählter Status bleibt beim Wechsel des Fahrzeugs gewählt.
+            choices.onclick=event=>{const choice=event.target.closest('[data-choice]')?.dataset.choice;if(!choice||choice===select.value)return;const code=pendingVehicleStatusCode;select.value=choice;select.onchange();if(code!=null)document.querySelector(`#vehicle-status-options [data-code="${code}"]`)?.click();};
             const renderStatusButtons=(current,vehicleId)=>{
-                pendingVehicleStatusCode=null;document.getElementById('vehicle-status-strength').classList.add('hidden');
+                pendingVehicleStatusCode=null;hideStatusStrength();
                 const box=document.getElementById('vehicle-status-options'); box.innerHTML='';
-                VEHICLE_STATUS_OPTIONS.forEach(option=>{const active=option.code===current?.code,btn=document.createElement('button');btn.type='button';btn.className=`${active?'border-emerald-400 bg-emerald-950/70':'border-slate-700 bg-slate-800 hover:bg-slate-700'} border rounded-xl px-3 py-2 text-left transition`;btn.innerHTML=`<span class="block text-sm font-extrabold ${option.code===0?'text-red-300':'text-white'}">Status ${option.code}</span><span class="block text-[11px] text-slate-300">${escapeHtml(option.label)}</span>`;btn.onclick=()=>{pendingVehicleStatusCode=option.code;box.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-amber-400'));btn.classList.add('ring-2','ring-amber-400');if(option.code===3&&vehicleId)showStatusThreeStrength(vehicleId);else document.getElementById('vehicle-status-strength').classList.add('hidden')};box.appendChild(btn)});
+                VEHICLE_STATUS_OPTIONS.forEach(option=>{const active=option.code===current?.code,btn=document.createElement('button');btn.type='button';btn.dataset.code=option.code;btn.className=`${active?'border-emerald-400 bg-emerald-950/70':'border-slate-700 bg-slate-800 hover:bg-slate-700'} border rounded-xl px-3 py-2 text-left transition`;btn.innerHTML=`<span class="block text-sm font-extrabold ${option.code===0?'text-red-300':'text-white'}">Status ${option.code}</span><span class="block text-[11px] text-slate-300">${escapeHtml(option.label)}</span>`;btn.onclick=()=>{pendingVehicleStatusCode=option.code;box.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-amber-400'));btn.classList.add('ring-2','ring-amber-400');hideStatusStrength();if(option.code===3){if(vehicleId)showStatusThreeStrength(vehicleId);else showStatusThreeStrengths(selectedStatusVehicleIds());document.getElementById(vehicleId?'vehicle-status-strength':'vehicle-status-strength-all').scrollIntoView({block:'nearest'});}};box.appendChild(btn)});
             };
             const renderOptions=()=>{
                 const chosen=selectedStatusVehicleIds();
                 if(chosen.length>1){renderStatusButtons(null,null);document.getElementById('vehicle-status-current-modal').textContent=chosen.map(id=>`${organizationVehicle(id)?.callSign||id}: S${state.vehicleStatuses[id]??2}`).join(' · ');return;}
-                pendingVehicleStatusCode=null;document.getElementById('vehicle-status-strength').classList.add('hidden');
+                pendingVehicleStatusCode=null;hideStatusStrength();
                 const vehicleId=selectedStatusVehicleId(), current=vehicleStatusDefinition(state.vehicleStatuses[vehicleId] ?? 2), vehicle=organizationVehicle(vehicleId);
                 document.getElementById('vehicle-status-current-modal').textContent=`${vehicle?.callSign||vehicleId}: Status ${current.code} · ${current.label}${state.vehicleStrengths?.[vehicleId]?` · ${vehicleStrengthText(state.vehicleStrengths[vehicleId])}`:''}`;
                 renderStatusButtons(current,vehicleId);
             };
-            select.onchange=renderOptions;renderOptions();document.getElementById('student-vehicle-status-modal').classList.remove('hidden');
+            select.onchange=()=>{renderChoices();renderOptions();};select.onchange();document.getElementById('student-vehicle-status-modal').classList.remove('hidden');
         }
         function closeVehicleStatusModal(){document.getElementById('student-vehicle-status-modal')?.classList.add('hidden');pendingVehicleStatusCode=null}
         function sendSelectedVehicleStatus(){if(pendingVehicleStatusCode==null){showToast('Bitte zuerst einen Status auswählen.','info');return;}const chosen=selectedStatusVehicleIds();
-            if(chosen.length>1){const code=pendingVehicleStatusCode;chosen.forEach(vehicleId=>setVehicleStatus(code,{vehicleId,quiet:true}));showToast(`${chosen.length} Fahrzeuge: Status ${code} – ${vehicleStatusDefinition(code).label} gesetzt.`,code===0?'error':'success');return;}
+            if(chosen.length>1){const code=pendingVehicleStatusCode,strengths=code===3?new Map(chosen.map(id=>[id,enteredStrength(id)])):new Map();chosen.forEach(vehicleId=>setVehicleStatus(code,{vehicleId,quiet:true,strength:strengths.get(vehicleId)}));showToast(`${chosen.length} Fahrzeuge: Status ${code} – ${vehicleStatusDefinition(code).label} gesetzt.`,code===0?'error':'success');return;}
             const vehicleId=chosen[0];const options={vehicleId};if(pendingVehicleStatusCode===3){const frozen=state.vehicleStrengths?.[vehicleId];options.strength=frozen||{leaders:normalizeStrengthValue(document.getElementById('vehicle-strength-leaders').value),crew:normalizeStrengthValue(document.getElementById('vehicle-strength-crew').value),pa:normalizeStrengthValue(document.getElementById('vehicle-strength-pa').value)}}setVehicleStatus(pendingVehicleStatusCode,options)}
         function setVehicleStatus(code,options={}){
             const vehicleId=options.vehicleId||selectedStatusVehicleId(); if(!vehicleId)return;
@@ -9291,8 +9378,10 @@
         function renderIncidentLog() {
             const list = document.getElementById('incident-log-list'); const count = document.getElementById('incident-log-count');
             if (!list || !count) return;
-            count.textContent = `${state.incidentLog.length} ${state.incidentLog.length === 1 ? 'Eintrag' : 'Einträge'}`;
+            count.textContent = state.incidentLog.length === 1 ? '1 Eintrag' : `${state.incidentLog.length} Einträge`;
             if (!state.incidentLog.length) { list.innerHTML = '<div class="text-[11px] text-slate-500 italic">Noch keine Lagemeldung oder Nachalarmierung dokumentiert.</div>'; return; }
+            // Neueste oben. Wer gerade ältere Einträge liest, behält seine Stelle.
+            const readBelow = list.scrollTop > 4 ? list.scrollHeight - list.scrollTop : 0;
             list.innerHTML = state.incidentLog.map((entry, idx) => {
                 if (entry.type === 'assignment') {
                     const labels={ASSIGNMENT_CREATED:'Auftrag erteilt',ASSIGNMENT_ACK:'Auftrag bestätigt',ASSIGNMENT_COMPLETED:'Erledigt gemeldet',ASSIGNMENT_COMPLETION_ACK:'Erledigt bestätigt'};
@@ -9322,7 +9411,8 @@
                 }
                 const concrete=(entry.vehicleIds||[]).map(id=>{const v=organizationVehicle(id);return v?`${v.callSign} · ${vehicleTypeLabel(v.symbolId)}`:id});const units=concrete.length?concrete.join(', '):Object.entries(entry.units||{}).map(([id,qty])=>{const sym=resolveSymbolDefinition(id);return `${qty}x ${sym?sym.defaultLabel:id}`}).join(', ');
                 return `<div class="bg-amber-950/40 border border-amber-800 rounded-lg px-2.5 py-2"><div class="flex justify-between gap-2"><span class="font-bold text-amber-200">Nachalarm · ${escapeHtml(entry.actor || 'Teilnehmer')}</span><span class="font-mono text-[10px] text-slate-400">${escapeHtml(entry.time || '')}</span></div><div class="mt-1 text-[11px] text-slate-200">${escapeHtml(units)}</div></div>`;
-            }).join('');
+            }).reverse().join('');
+            if (readBelow) list.scrollTop = list.scrollHeight - readBelow;
             list.querySelectorAll('[data-log-image]').forEach(btn=>btn.addEventListener('click',()=>{const entry=state.incidentLog[Number(btn.dataset.logImage)];if(entry?.image?.url)openControlCenterImageViewer(entry.image);}));
         }
         let activeControlCenterMessageId = null;
@@ -9631,6 +9721,7 @@
                 vehicleStatuses: JSON.parse(JSON.stringify(state.vehicleStatuses)),
                 vehicleStrengths: JSON.parse(JSON.stringify(state.vehicleStrengths || {})),
                 homeStation: { ...state.homeStation },
+                exerciseEnded: !!state.exerciseEnded,
                 timer: {
                     running: !!state.timerRunning,
                     seconds: state.timerSeconds,
@@ -9693,6 +9784,7 @@
                 }
                 state.map.setView([Number(snap.camera.lat), Number(snap.camera.lng)], Number(snap.camera.zoom) || 18, { animate: false });
             }
+            try { if (!state.mapLocked && sessionStorage.getItem(MAP_LOCK_KEY)) toggleMapLock(); } catch (_) {}
             [['inp-dispatch-keyword', 'keyword'], ['inp-dispatch-datetime', 'datetime'], ['inp-dispatch-address', 'address']].forEach(([id, key]) => {
                 const input = document.getElementById(id);
                 if (input && typeof state.dispatch?.[key] === 'string') input.value = state.dispatch[key];
@@ -9744,6 +9836,9 @@
                     const baseId = 'tokenBaseId' in snap ? snap.tokenBaseId : msg.messageId;
                     if (snap.keepTokens !== true && baseId !== undoBaseId) forgetSteps(baseId);
                     if (snap.missionReset === true) resetMissionRuntimeState();
+                    // Einsatz ohne Auswertung beendet: sonst sähen die Teilnehmenden nur eine plötzlich leere Karte.
+                    if (snap.missionReset === true && state.isStudentWindow && !state.exerciseEnded && !snap.dispatch?.keyword) showToast('Die Übungsleitung hat den Einsatz beendet.', 'info');
+                    if (typeof snap.exerciseEnded === 'boolean') setExerciseEnded(snap.exerciseEnded);
                     if (snap.homeStation) {
                         state.homeStation = snap.homeStation;
                         renderHomeStationMarker();
@@ -9805,6 +9900,7 @@
                         updateGeoAnchoredOverlays();
                         renderAllTokens();
                         updateInspectorPanel();
+                        updateDispatchHudBanner(); // aufgestellte Fahrzeuge kennzeichnet die Leiste erst mit den neuen Zeichen richtig
                     }
                     if (Array.isArray(snap.drawings)) {
                         state.drawings = snap.drawings;
@@ -9939,6 +10035,7 @@
                         if (notesEl) notesEl.value = msg.payload.notes;
                     }
                     state.timerSpeed = Number(msg.payload.timerSpeed) || 1;
+                    setExerciseEnded(false);
                     startScenarioTimer(true);
                     if (msg.payload.timerStartedAt) {
                         state.timerSeconds = timerElapsedSince(msg.payload.timerStartedAt, state.timerSpeed);
@@ -10479,21 +10576,27 @@
             document.getElementById('inp-token-ladder-side').addEventListener('change', (e) => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (!tok || !canOperateToken(tok)) return;
+                const from = tok.ladderSide ?? null;
                 tok.ladderSide = e.target.value || null;
+                rememberStep({ kind: 'ladder', uid: tok.uid, field: 'ladderSide', from, to: tok.ladderSide });
                 renderAllTokens();
                 broadcastTokenChange(tok, ['ladderSide']);
             });
             document.getElementById('inp-token-ladder-rings').addEventListener('change', (e) => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (!tok || !canOperateToken(tok)) return;
+                const from = tok.ladderRings ?? null;
                 tok.ladderRings = e.target.checked || null;
+                rememberStep({ kind: 'ladder', uid: tok.uid, field: 'ladderRings', from, to: tok.ladderRings });
                 renderAllTokens();
                 broadcastTokenChange(tok, ['ladderRings']);
             });
             const setLadder = next => {
                 const tok = state.tokens.find(t => t.uid === state.selectedTokenId);
                 if (!tok || !canOperateToken(tok)) return;
+                const from = tok.ladderAngle ?? null;
                 tok.ladderAngle = next(ladderAngle(tok));
+                if (from !== tok.ladderAngle) rememberStep({ kind: 'ladder', uid: tok.uid, field: 'ladderAngle', from, to: tok.ladderAngle });
                 updateInspectorPanel();
                 renderAllTokens();
                 broadcastTokenChange(tok, ['ladderAngle']);
@@ -10587,7 +10690,8 @@
             document.getElementById('btn-locate-dispatch-address').addEventListener('click', locateDispatchAddressOnMap);
             document.getElementById('hud-address-text')?.addEventListener('click', locateActiveMissionFromHud);
             document.getElementById('btn-grab-map-center').addEventListener('click', grabCurrentMapCenterAsAddress);
-            document.getElementById('btn-reset-dispatch').addEventListener('click', () => {
+            document.getElementById('btn-reset-dispatch').addEventListener('click', async () => {
+                if ((state.dispatch.keyword || state.dispatch.address || state.incidentLog.length) && !await window.planDialogs.ask({ title: 'Einsatzdaten zurücksetzen?', text: 'Stichwort, Adresse, alarmierte Kräfte und Einsatzprotokoll werden bei allen Teilnehmenden gelöscht. Zeichen und Zeichnungen bleiben stehen.', confirm: 'Zurücksetzen' })) return;
                 state.dispatch = { keyword: '', datetime: '', address: '', units: {} };
                 state.currentScenarioId = null;
                 state.currentScenarioTitle = '';
@@ -10598,11 +10702,15 @@
                 document.getElementById('inp-dispatch-address').value = '';
                 document.getElementById('scenario-notes-textarea').value = '';
                 renderDispatchUnitSelector();
+                updateDispatchHudBanner();
                 broadcastLiveSync('DISPATCH_UPDATED', { dispatch: state.dispatch });
             });
             document.getElementById('btn-clear-all-board').addEventListener('click', async () => {
                 if (state.isStudentWindow) return;
-                if (hiddenLayers.size && !await window.planDialogs.ask({ title: 'Platte leeren?', text: `Alle Zeichen und Zeichnungen werden entfernt.${hiddenLayersNote()}`, confirm: 'Alles entfernen' })) return;
+                if (!state.tokens.length && !state.drawings.length && !state.timerSeconds) { showToast('Die Platte ist bereits leer.', 'info'); return; }
+                if (!await window.planDialogs.ask({ title: 'Platte leeren?', text: `Alle Zeichen und Zeichnungen werden bei allen Teilnehmenden entfernt, die Einsatzuhr beginnt wieder bei null.${hiddenLayersNote()}`, confirm: 'Alles entfernen' })) return;
+                advanceScenarioTimer();
+                const cleared = { kind: 'clear', tokens: copyOf(state.tokens), drawings: copyOf(state.drawings), seconds: state.timerSeconds, running: !!state.timerRunning };
                 resetScenarioTimer();
                 state.tokens = [];
                 state.drawings = [];
@@ -10612,7 +10720,8 @@
                 updateInspectorPanel();
                 updateDispatchHudBanner();
                 broadcastLiveSync('FULL_SYNC', buildLiveSyncSnapshot(false));
-                showToast('Planübungsplatte geleert.', 'info');
+                rememberStep(cleared); // erst nach dem Verteilen, denn das verwirft den Verlauf
+                showToast('Planübungsplatte geleert. „Rückgängig“ stellt sie wieder her.', 'info');
             });
             // Der Einsatzende-Button wird durch debriefing.js an den Auswahl-Workflow gebunden.
 
@@ -10657,7 +10766,7 @@
                 }
             });
 
-            document.getElementById('btn-timer-toggle').addEventListener('click', () => { if (state.isStudentWindow) return; if(state.timerRunning) pauseScenarioTimer(); else startScenarioTimer(false); broadcastTimerState(); });
+            document.getElementById('btn-timer-toggle').addEventListener('click', () => { if (state.isStudentWindow) return; if(state.timerRunning) pauseScenarioTimer(); else { setExerciseEnded(false); startScenarioTimer(false); } broadcastTimerState(); });
             document.getElementById('btn-timer-speed').addEventListener('click', (e) => {
                 if (state.isStudentWindow) return;
                 const speeds = [1, 5, 15];

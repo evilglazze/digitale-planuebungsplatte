@@ -1640,6 +1640,14 @@ wss.on('connection', (ws, req) => {
     logSyncDiagnostic('SERVER_RECEIVE',session,ws,packet,{serverStateBefore:diagnosticServerBefore});
     const participantAllowed = new Set(['STUDENT_HELLO', 'STUDENT_ALARM_ACK', 'CONTROL_CENTER_ACK', 'REALARM_REQUESTED', 'REALARM_ARRIVED', 'STATUS_REPORT_ADDED', 'VEHICLE_STATUS_CHANGED', 'TOKEN_ADDED', 'TOKEN_MOVED', 'TOKENS_SYNC', 'DRAWINGS_SYNC', 'ASSIGNMENT_CREATED', 'ASSIGNMENT_ACK', 'ASSIGNMENT_COMPLETED', 'ASSIGNMENT_COMPLETION_ACK', 'COMMUNICATION_REPORT_CREATED']);
     if (ws.meta.role === 'student' && !participantAllowed.has(packet.type)) { logSyncReject(session,ws,packet,'PERMISSION_DENIED'); return; }
+    // Nach dem Übungsende (Auswertung läuft) zählt nichts mehr, auch nicht, was wegen einer Störung verspätet eintrifft.
+    if (ws.meta.role === 'student' && session.lastSnapshot?.payload?.exerciseEnded === true && !['STUDENT_HELLO', 'STUDENT_ALARM_ACK', 'CONTROL_CENTER_ACK'].includes(packet.type)) {
+      const ended = 'Die Übung ist beendet. Die Eingabe wurde nicht übernommen.';
+      logSyncReject(session, ws, packet, 'EXERCISE_ENDED');
+      if (ASSIGNMENT_MESSAGE_EVENTS.has(packet.type) || packet.type === 'COMMUNICATION_REPORT_CREATED') return rejectCommunication(session, ws, ended);
+      sendTokenCorrection(session, ws, packet);
+      return send(ws, { kind: 'ERROR', message: ended });
+    }
     if (packet.type === 'CONTROL_CENTER_MESSAGE') { const authorization=authorizeControlCenterMessage(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
     if (packet.type === 'CONTROL_CENTER_ACK') { const authorization=authorizeControlCenterAck(session,ws,packet.payload||{}); if(!authorization.ok)return rejectPermission(ws,authorization.error); packet.payload=authorization.payload; }
     if (packet.type === 'COMMUNICATION_REPORT_CREATED') { const authorization=authorizeCommunicationReport(session,ws,packet.payload||{}); if(!authorization.ok)return rejectCommunication(session,ws,authorization.error); packet.payload=authorization.payload;const m=packet.payload.communicationMessage;appendCommunicationLog(session,communicationLogEntry(packet.type,m));packet.payload={...packet.payload,incidentLog:[...session.incidentLog]}; }
@@ -1695,6 +1703,7 @@ wss.on('connection', (ws, req) => {
         const timerStartedAt = Date.now();
         packet.payload = { ...packet.payload, timerStartedAt };
         if (session.lastSnapshot?.payload) {
+          session.lastSnapshot.payload.exerciseEnded = false;
           session.lastSnapshot.payload.timer = {
             running: true,
             seconds: 0,

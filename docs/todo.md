@@ -1,6 +1,6 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 30.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
 ## Fahrplan (Vorschlag vom 24.12.2026, ab „Test mit mehreren Geräten“ noch nicht freigegeben)
 
@@ -128,6 +128,9 @@ Stand: 28.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] `readme.md` neu gefasst, Stand als Release 0.17 vorbereitet (`v0.17`)
 - [x] Update aus der Anwendung (Plan: `docs/plan-update.md`; `npm run test:update`, U-16, K-151, K-152)
 - [x] Update unter Windows getestet: gelungenes Update und Rückkehr nach absichtlich defekter Version (28.12.2026)
+- [x] Übung vollständig durchgespielt (Übungsleitung, vier Führungskräfte, Beamer) und die Fehler behoben: Übungsende bei allen, Auswertung schließt sich überall, „Platte leeren“ mit Rückfrage und Rückgängig, Status für alle mit Ausrückstärke je Fahrzeug, Rollen und Kräfteauswahl ohne Umwege, Protokoll mit dem Neuesten oben (K-158 bis K-161, S-67, S-68)
+- [ ] Aus dem Übungstest, noch zu planen: Tablet im Hochformat als eigene Ansicht statt der gestauchten Kopfleiste
+- [ ] Aus dem Übungstest, noch zu planen: Fahrzeugleiste bei vielen Fahrzeugen begrenzen, höchstens drei Hinweise gleichzeitig, Auswertung auf dem Beamer gut lesbar, Adresse unter „Teilnehmer“, Rückfrage vor einem neuen Übungscode, Nachträge zu offenen Aufträgen, einheitliche Worte, Farben und Reihenfolge der Knöpfe
 - [ ] Alarmstichworte auf Notebook und iPad testen, vor allem Sortieren per Finger
 - [ ] Neue große Ansicht auf Notebook, Beamer und iPad im Übungsbetrieb testen
 - [ ] Rundgang auf Notebook und iPad testen, Einweisung und Klickhilfe der Demo auf Notebook, iPad und iPhone

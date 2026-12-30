@@ -419,7 +419,7 @@ async function wiedergabe(browser, basis, fehlerImBrowser) {
   // Selbst gewählter Ausschnitt bleibt beim Wechsel des Ereignisses stehen, in 2D, 3D und beim Teilnehmer
   const sicht = seite => seite.evaluate(() => window.Debriefing.currentReplayCamera()), blick = [];
   const knopf = () => ul.locator('#debrief-view-recorded').isVisible(), schritt = async n => { await ul.locator('.debrief-event').nth(n).click(); await pause(700); };
-  await ul.evaluate(() => { state.map.setView([state.map.getCenter().lat + 0.001, state.map.getCenter().lng], 17, { animate: false }); window.Debriefing.record('ALARM_RECEIVED', { dispatch: { keyword: 'Zweite', address: '' } }, 'Übungsleitung'); window.Debriefing.openDebriefing(); document.getElementById('debrief-view-2d').click(); document.getElementById('debrief-share').click(); }); await pause(700);
+  await ul.evaluate(() => { state.map.setView([state.map.getCenter().lat + 0.001, state.map.getCenter().lng], 17, { animate: false }); window.Debriefing.record('CONTROL_CENTER_MESSAGE', { id: 'zweite', text: 'Zweite' }, 'Übungsleitung'); window.Debriefing.openDebriefing(); document.getElementById('debrief-view-2d').click(); document.getElementById('debrief-share').click(); }); await pause(700);
   await schritt(0); blick.push(['ohne', await sicht(ul), await knopf()]); await schritt(1); blick.push(['ohne2', await sicht(ul), await knopf()]);
   const mitte = await ul.locator('#debrief-replay-map').boundingBox(); await ul.mouse.move(mitte.x + mitte.width / 2 + 60, mitte.y + mitte.height / 2 + 40);
   for (let i = 0; i < 3; i++) { await ul.mouse.wheel(0, -240); await pause(600); }
@@ -1363,8 +1363,8 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   // Nach einem Timerstart und einer Störung lässt sich der letzte Schritt weiter zurücknehmen
   await ziehen(tn, await mitte(tn, trupp), 30, 10); await ul.evaluate(() => { startScenarioTimer(); }); await pause(400); await tn.evaluate(() => networkSocket.close()); await tn.waitForFunction(() => !networkJoined); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); await pause(600); await tn.locator('#phone-stack [data-act="undo"]').tap(); erg.stoerung = await beide() === fremd;
   // Ausgefahrener Leiterpark: erst einfahren, der Schritt bleibt gemerkt
-  const vorDlk = await beide(); await ziehen(ul, await mitte(ul, 'r_dlk'), -50, 0); await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); const aus = await beide(); const hinweis = await zurueck(ul), gesperrt = await beide() === aus;
-  await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); await beide(); await zurueck(ul); erg.leiter = [gesperrt, /Zuerst einfahren/.test(hinweis), await beide() === vorDlk];
+  const vorDlk = await beide(); await ziehen(ul, await mitte(ul, 'r_dlk'), -50, 0); await ul.evaluate(() => { selectToken('r_dlk'); document.getElementById('btn-ladder-toggle').click(); }); const aus = await beide(); const hinweis = await zurueck(ul), eingefahren = await beide() !== aus && await beide() !== vorDlk;
+  await zurueck(ul); erg.leiter = [eingefahren, /^Leiterbewegung von/.test(hinweis), await beide() === vorDlk];
   // Alle Zeichnungen löschen und zurückholen; danach lässt sich auch das Zeichnen selbst zurücknehmen
   const zeichne = async (s, art, dy) => { await s.evaluate(a => setActiveTool(a), art); const b = await s.locator('#board-container').boundingBox(); await ziehen(s, [b.x + 120, b.y + dy], 90, 20); await s.evaluate(() => setActiveTool('select')); };
   const ohneStriche = await beide(); await zeichne(ul, 'arrow', 300); const einStrich = await beide(); await zeichne(ul, 'pen', 380); await zeichne(tn, 'arrow', 420); const drei = await beide();
@@ -1380,7 +1380,7 @@ async function rueckgaengig(browser, basis, fehlerImBrowser, bild) {
   // Neue Lage: nichts mehr zurückzunehmen
   // auch dann nicht, wenn die Lage ersetzt wurde, während der Teilnehmer keine Verbindung hatte
   await tn.evaluate(() => { selectToken(state.tokens.find(t => t.label === 'tn_trupp').uid); document.getElementById('btn-delete-token').click(); }); await beide(); await tn.evaluate(() => networkSocket.close());
-  await ul.evaluate(() => { document.getElementById('btn-map-view-2d').click(); document.getElementById('btn-clear-all-board').click(); }); await tn.waitForFunction(() => !networkJoined, null, { timeout: 5000 }).catch(() => {}); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); erg.neueLage = [await beide(), await zurueck(ul), await beide()]; await tn.locator('#phone-stack [data-act="undo"]').tap(); await pause(200); erg.neueLage.push(await meldung(tn), await beide());
+  await ul.evaluate(() => { document.getElementById('btn-map-view-2d').click(); endMissionAndReturnHome(); }); await tn.waitForFunction(() => !networkJoined, null, { timeout: 5000 }).catch(() => {}); await tn.waitForFunction(() => networkJoined, null, { timeout: 15000 }); erg.neueLage = [await beide(), await zurueck(ul), await beide()]; await tn.locator('#phone-stack [data-act="undo"]').tap(); await pause(200); erg.neueLage.push(await meldung(tn), await beide());
   for (const s of [ul, tn]) await s.context().close();
   return erg;
 }
@@ -1658,7 +1658,7 @@ async function stichworte(browser, basis, fehlerImBrowser, bild) {
   await stufe('F1'); await stufe('F2'); await stufe('H1'); await stufe('F2'); await ul.fill('#nm-keyword', 'Kellerbrand'); await stufe('F3'); await stufe('');
   erg.erhoehung = await ul.evaluate(() => [['F2 – Wohnungsbrand', 'F3'], ['F2 – Kellerbrand', 'F3'], ['F2 – Wohnungsbrand', 'H1'], ['F2', 'F1'], ['', 'F1']].map(([k, zu]) => window.planAlarmKeywords.raise(k, zu)));
   await ul.locator('.nm-kw-chip', { hasText: 'F2Y' }).click(); erg.dialog = [await ul.inputValue('#nm-alarm-level'), await ul.inputValue('#nm-keyword')]; await foto(ul, 'einsatz');
-  await ul.click('#btn-nm-next'); await pause(200); await ul.click('#btn-nm-page2-next'); await pause(300); await ul.click('#btn-nm-review-alarm');
+  await ul.click('#btn-nm-next'); await pause(200); await ul.click('#btn-nm-page2-next'); await pause(300); await ul.click('#btn-nm-review-alarm'); await ul.click('#confirm-dialog-ok'); /* hier absichtlich ohne Fahrzeuge */
   await tn.waitForSelector('#student-alarm-modal:not(.hidden)'); erg.alarm = await tn.evaluate(() => state.dispatch.keyword); await tn.click('#btn-confirm-student-alarm');
   // Teilnehmende: Liste ist da, zurück geht nicht, höher schon
   const tnId = await tn.evaluate(() => WINDOW_INSTANCE_ID);
@@ -1712,6 +1712,91 @@ async function kraefte(browser, basis, fehlerImBrowser, bild) {
   await ul.evaluate(() => endMissionAndReturnHome()); await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 }); await pause(800); await lage();
   erg.zaehlen = await ul.evaluate(() => { const g = document.getElementById('dispatch-unit-selector-grid'), sichtbar = g.getClientRects().length > 0; g.firstElementChild?.click(); g.firstElementChild?.click(); return [sichtbar, document.getElementById('vehicle-overview-count').textContent, Object.values(state.dispatch.units).join()].join(); }); await foto('zaehlen');
   await ul.context().close(); await tn.context().close();
+  return erg;
+}
+// Übung mit Einheitsführer, Fahrzeugführer und Beamer am Notebook: Status mit Ausrückstärke je Fahrzeug, Platte leeren und
+// zurücknehmen, Übungsende mit gesendeter Auswertung, danach der nächste Alarm.
+async function uebungsende(browser, basis, fehlerImBrowser, bild) {
+  const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = {};
+  await handyOrganisation(basis, trainerToken);
+  const fenster = async (rolle, zusatz = '') => {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 641 } }), seite = await context.newPage(); seite.on('pageerror', e => fehlerImBrowser.push(`uebungsende: ${e.message}`));
+    await context.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [`ffw_trainer_token_v1_${sessionCode}`, rolle === 'trainer' ? trainerToken : '']);
+    await seite.goto(`${basis}/index.html?sync=network&role=${rolle}&session=${sessionCode}${zusatz}`, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => networkJoined && state.mapAvailable && TACTICAL_SYMBOLS.length > 30, null, { timeout: 30000 });
+    return seite;
+  };
+  const foto = async (s, name) => { if (bild) { await pause(300); await s.screenshot({ path: path.join(bild, `ende_${name}.png`) }); } };
+  const [ul, ef, ff, bo] = await Promise.all([fenster('trainer'), fenster('student', '&username=Emil'), fenster('student', '&username=Fritz'), fenster('observer', '&username=Beamer')]);
+  // Rollen über die Oberfläche: „Übernehmen“ ist ohne Rollen erreichbar, danach steht die Teilnehmerliste wieder da
+  for (const [s, name, rolle, funktion] of [[ef, 'Emil', 'unit_leader', 'Löschzug Musterstadt-West'], [ff, 'Fritz', 'vehicle_leader', '2-33-1']]) {
+    if (name === 'Emil') await ul.click('#phone-nav [data-nav="people"]');
+    await ul.locator('#phone-sheet .phone-row', { hasText: name }).click();
+    const knopf = ul.locator('#organization-role-form button', { hasText: 'Übernehmen' }), r = await knopf.boundingBox(); erg[`rolle_${name}`] = r.y + r.height <= 641;
+    await ul.locator('#organization-role-options label', { hasText: funktion }).last().click(); await foto(ul, `rolle_${name}`); await knopf.click(); await s.waitForFunction(r => window.planRoleAssignments.own()?.role === r, rolle);
+    await pause(200); erg[`liste_${name}`] = await ul.isVisible('#phone-sheet') && /Einheitsführer/.test(await ul.textContent('#phone-sheet'));
+  }
+  await ul.keyboard.press('Escape');
+  const beobachten = () => bo.evaluate(() => { const s = document.getElementById('observer-participant-select'); s.value = [...s.options].find(o => o.textContent.includes('Emil')).value; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await beobachten();
+  // Alarm: ohne Fahrzeuge fragt der Dialog nach, die Auswahl steht unter dem Stichwort
+  const alarm = async wort => {
+    await ul.evaluate(() => document.getElementById('btn-new-mission').click()); await ul.waitForSelector('#new-mission-modal:not(.hidden)');
+    await ul.evaluate(w => { document.getElementById('nm-address').value = state.missionDraft.address = state.missionDraft.lastGeocodedAddress = 'Testweg 1'; document.getElementById('nm-alarm-level').value = 'B2'; document.getElementById('nm-keyword').value = w; Object.assign(state.missionDraft, { vehicleIds: [], unitIds: [], units: {} }); renderNewMissionUnitsGrid(); executeAlarmFromNewMissionModal(); }, wort);
+    await pause(200); return ul.evaluate(() => document.getElementById('confirm-dialog').textContent.includes('Ohne Fahrzeuge alarmieren?') && !document.getElementById('confirm-dialog').classList.contains('hidden'));
+  };
+  erg.ohneFahrzeuge = await alarm('Erster Brand'); await ul.click('#confirm-dialog-cancel'); await pause(200);
+  erg.auswahlOben = await ul.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top; return y('nm-keyword') < y('nm-units-grid') && y('nm-units-grid') < y('nm-datetime') && y('nm-units-grid') < innerHeight; }); await foto(ul, 'einsatz');
+  // Gefahrensymbol aus Schritt 1 bleibt, wenn Schritt 2 ein weiteres Zeichen setzt
+  erg.gefahrBleibt = await ul.evaluate(() => { const d = state.missionDraft, vorher = [d.boardObjects, d.hazardSymbolId]; d.boardObjects = []; d.boardObjectsTouched = false; d.hazardSymbolId = d.hazardSymbolId || 'fire_full'; missionDraftSelectedSymbolId = 'trupp'; const erwartet = missionDraftObjectsWithLegacyHazard(d).length; addNm52BoardObject(d.lat + .0002, d.lng); const n = d.boardObjects.length; [d.boardObjects, d.hazardSymbolId] = vorher; return `${erwartet}>${n}`; });
+  const ausloesen = async (fahrzeuge) => { await ul.evaluate(f => { state.missionDraft.vehicleIds = f; state.missionDraft.unitIds = []; executeAlarmFromNewMissionModal(); }, fahrzeuge); await pause(300); if (await ul.isVisible('#nm-replace-confirm-modal')) await ul.click('#btn-nm-replace-confirm'); await ef.waitForSelector('#student-alarm-modal:not(.hidden)'); await foto(ef, `alarm_${fahrzeuge.length}`); for (const s of [ef, ff]) if (await s.isVisible('#btn-confirm-student-alarm')) await s.click('#btn-confirm-student-alarm'); await pause(300); };
+  await ausloesen(['h_v1', 'h_v2', 'h_v3', 'h_v4']);
+  // Einheitsführer: Status 3 für alle selbst geführten Fahrzeuge, jedes mit eigener Stärke; das besetzte bleibt außen vor
+  const kraefte = async s => { await s.locator('#lage-tabs [data-lage-tab="kraefte"]').click().catch(() => {}); await pause(200); };
+  await kraefte(ef); erg.antippbar = await ef.evaluate(() => [...document.querySelectorAll('#vehicle-status-overview [data-status-vehicle]')].map(e => e.dataset.statusVehicle).join()); await foto(ef, 'kraefte');
+  await ef.locator('#vehicle-status-overview [data-status-vehicle^="unit:"]').click(); await ef.locator('#vehicle-status-options [data-code="3"]').click(); await pause(100); await foto(ef, 'staerke');
+  erg.zeilen = await ef.evaluate(() => [...document.querySelectorAll('[data-strength-vehicle]')].map(z => `${z.dataset.strengthVehicle}:${[...z.querySelectorAll('input')].map(i => i.value).join('/')}`).join());
+  await ef.fill('[data-strength-vehicle="h_v1"] [data-strength="crew"]', '7'); await ef.fill('[data-strength-vehicle="h_v3"] [data-strength="crew"]', '2'); await ef.fill('[data-strength-vehicle="h_v3"] [data-strength="pa"]', '1');
+  { const r = await ef.locator('#btn-send-vehicle-status').boundingBox(); erg.sendenSichtbar = r.y + r.height <= 641; }
+  await ef.click('#btn-send-vehicle-status'); await pause(500);
+  const staerken = s => s.evaluate(() => ['h_v1', 'h_v2', 'h_v3', 'h_v4'].map(id => { const w = state.vehicleStrengths[id]; return `${state.vehicleStatuses[id]}:${w ? [w.leaders, w.crew, w.pa].join('/') : '-'}`; }).join());
+  erg.staerken = await Promise.all([ul, ef, ff, bo].map(staerken));
+  // Zweites Mal: gemeldete Stärken stehen fest
+  await ef.locator('#vehicle-status-overview [data-status-vehicle^="unit:"]').click(); await ef.locator('#vehicle-status-options [data-code="3"]').click(); erg.fest = await ef.evaluate(() => [...document.querySelectorAll('[data-strength-vehicle] input')].every(i => i.disabled)); await ef.click('#btn-cancel-vehicle-status');
+  // Erledigtmeldung nennt den, der sie abgegeben hat
+  await ef.evaluate(() => { document.getElementById('btn-assignment-create').click(); document.getElementById('assignment-text').value = 'Leiter in Stellung'; document.getElementById('assignment-compose-form').requestSubmit(); });
+  await ff.waitForSelector('#assignment-receive-modal:not(.hidden)'); await ff.click('#assignment-popup-confirm'); await pause(300);
+  await ff.evaluate(() => { document.getElementById('assignment-current-complete').click(); document.getElementById('assignment-complete-text').value = 'Steht'; document.getElementById('assignment-complete-form').requestSubmit(); });
+  await ef.waitForSelector('#assignment-receive-modal:not(.hidden)'); erg.erledigt = await ef.textContent('#assignment-popup-meta'); await ef.click('#assignment-popup-confirm');
+  // Protokoll: neueste oben
+  erg.protokoll = await ul.evaluate(() => { const l = document.getElementById('incident-log-list'); state.incidentLog.push({ type: 'status', time: '12:00:00', actor: 'Emil', text: 'NEUESTER' }); renderIncidentLog(); return l.firstElementChild.textContent.includes('NEUESTER') && l.scrollTop === 0; });
+  // Platte leeren fragt nach, die Leiste gibt die Fahrzeuge frei, „Rückgängig“ holt Zeichen, Zeichnungen und Uhr zurück
+  await ul.evaluate(() => { const m = state.map.getCenter(), t = { uid: 'e_v1', symbolId: 'hlf20', vehicleId: 'h_v1', lat: m.lat, lng: m.lng, label: '2-44-1', rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); const z = { id: 'e_z', type: 'arrow', color: '#EF4444', ownerRole: 'trainer', ownerName: currentActorName(), points: [{ lat: m.lat, lng: m.lng }, { lat: m.lat + .0002, lng: m.lng }] }; state.drawings.push(z); broadcastDrawingChange([z]); renderAllTokens(); });
+  await pause(400); const leiste = () => ef.evaluate(() => [...document.querySelectorAll('#hud-alarmed-units-bar button')].filter(b => b.disabled).length), stand = s => s.evaluate(() => `${state.tokens.map(t => t.uid).join()}|${state.drawings.map(d => d.id).join()}|${state.timerRunning}|${state.timerSeconds > 0}`);
+  erg.leiste = [await leiste()]; await ul.evaluate(() => { state.timerSeconds = 100; document.getElementById('btn-clear-all-board').click(); }); await pause(200); await ul.click('#confirm-dialog-cancel'); await pause(200); erg.abgebrochen = await stand(ul);
+  await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await pause(200); await ul.click('#confirm-dialog-ok'); await pause(500); erg.leiste.push(await leiste()); erg.leer = await Promise.all([ul, ef, bo].map(stand));
+  await ul.evaluate(() => undoLastStep()); await pause(500); erg.leiste.push(await leiste()); erg.wiederDa = await Promise.all([ul, ef, bo].map(stand)); await ef.reload({ waitUntil: 'domcontentloaded' }); await ef.waitForFunction(() => networkJoined && state.tokens.length, null, { timeout: 30000 }).catch(() => {}); erg.neuGeladen = await stand(ef); await pause(300); await beobachten();
+  // Übungsende: alle Fenster zeigen es an, die Uhr steht, Eingaben nimmt auch der Server nicht mehr an
+  await ul.evaluate(() => window.Debriefing.askEndExercise()); await pause(300); await foto(ul, 'auswahl'); await ul.click('#end-choice-debrief'); await ul.waitForSelector('#debrief-modal:not(.hidden)'); await pause(500);
+  const ende = s => s.evaluate(() => `${!document.getElementById('exercise-ended').classList.contains('hidden')},${state.timerRunning}`); erg.ende = await Promise.all([ef, ff, bo].map(ende)); await foto(ef, 'beendet'); await foto(bo, 'beendet_beamer');
+  const ereignisse = await ul.evaluate(() => state.debrief.events.length);
+  await ff.evaluate(() => { const t = state.tokens.find(t => t.uid === 'e_v1'); t.lat += .001; broadcastLiveSync('TOKEN_MOVED', { uid: t.uid, lat: t.lat, lng: t.lng, final: true }); broadcastLiveSync('VEHICLE_STATUS_CHANGED', { vehicleId: 'h_v2', status: 4 }); }); await pause(400);
+  erg.abgelehnt = await ul.evaluate(n => state.debrief.events.length === n && state.vehicleStatuses.h_v2 !== 4, ereignisse) && await ff.evaluate(() => { const m = state.drawings[0].points[0]; return Math.abs(state.tokens.find(t => t.uid === 'e_v1').lat - m.lat) < 1e-6; });
+  await ff.reload({ waitUntil: 'domcontentloaded' }); await ff.waitForFunction(() => networkJoined, null, { timeout: 30000 }); await pause(500); erg.endeNeuGeladen = await ende(ff);
+  // Auswertung senden und die Übung abschließen: sie schließt sich überall
+  await ul.evaluate(() => document.getElementById('debrief-share').click()); await pause(700); const auswertung = s => s.evaluate(() => !document.getElementById('debrief-modal').classList.contains('hidden')); erg.gesendet = await Promise.all([ef, ff, bo].map(auswertung));
+  await ul.evaluate(() => document.getElementById('debrief-finish').click()); await pause(300); if (await ul.isVisible('#confirm-dialog')) await ul.click('#confirm-dialog-ok'); await pause(700); erg.geschlossen = await Promise.all([ul, ef, ff, bo].map(auswertung)); erg.danach = await Promise.all([ef, ff, bo].map(ende));
+  // Bleibt eine Auswertung doch einmal offen, liegt der nächste Alarm trotzdem obenauf
+  await ef.evaluate(() => document.getElementById('debrief-modal').classList.remove('hidden')); await alarm('Zweiter Brand'); await ul.click('#confirm-dialog-cancel'); await ausloesen(['h_v1']); erg.alarmOben = !(await auswertung(ef));
+  erg.neueAuswertung = await ul.evaluate(() => state.debrief.events.filter(e => e.type === 'ALARM_RECEIVED').length);
+  await alarm('Dritter Brand'); await ul.click('#confirm-dialog-cancel'); await ausloesen(['h_v1', 'h_v2']); erg.neueAuswertung += `,${await ul.evaluate(() => `${state.debrief.events.filter(e => e.type === 'ALARM_RECEIVED').length},${state.debrief.events[0].type}`)}`;
+  // Leiterbewegung und Platzbedarf lassen sich zurücknehmen
+  erg.leiter = await ul.evaluate(() => { const m = state.map.getCenter(), t = { uid: 'e_dlk', symbolId: 'dlk23', lat: m.lat, lng: m.lng + .001, label: 'DLK', rotation: 0, scale: 1, hidden: false, ownerRole: 'trainer' }; state.tokens.push(t); broadcastLiveSync('TOKEN_ADDED', { token: t }); renderAllTokens(); selectToken('e_dlk'); const feld = document.getElementById('inp-token-ladder-side'), lies = () => state.tokens.find(x => x.uid === 'e_dlk').ladderSide || '-'; feld.value = [...feld.options].map(o => o.value).filter(Boolean)[0]; feld.dispatchEvent(new Event('change', { bubbles: true })); const gesetzt = lies(); undoLastStep(); return [gesetzt !== '-', lies()].join(); });
+  // Szenario: zum Alarmieren gilt die aktuelle Zeit, beim Bearbeiten die gespeicherte
+  erg.zeit = await ul.evaluate(() => { const s = { ...getBuiltInPresets()[0], dispatch: { ...getBuiltInPresets()[0].dispatch, datetime: '2020-01-02T03:04' } }; return ['preview', 'edit'].map(art => { openScenarioInMissionModal(s, art); const wert = state.missionDraft.datetime; closeNewMissionModal(); return wert.slice(0, 4) === '2020'; }).join(); });
+  // Fixierte Karte bleibt nach dem Neuladen fixiert
+  await pause(300); await ul.evaluate(() => { if (!state.mapLocked) toggleMapLock(); }); await ul.reload({ waitUntil: 'domcontentloaded' }); await ul.waitForFunction(() => networkJoined && state.dispatch.keyword, null, { timeout: 30000 }); await pause(300); erg.fixiert = await ul.evaluate(() => state.mapLocked && !state.map.dragging.enabled());
+  for (const s of [ul, ef, ff, bo]) await s.context().close();
   return erg;
 }
 // Übung nur mit Übungsleitung und einem Fahrzeugführer, später kommt ein Einsatzleiter dazu und fällt aus.
@@ -2107,7 +2192,7 @@ async function smartphoneRollen(browser, basis, fehlerImBrowser, bild) {
   await pause(400); await schau(ul, 'ul_leer'); erg.leiste = await leiste(ul);
   // Rollen vom Handy aus vergeben: Teilnehmer → Name → Funktion
   await tippen(ul, 'Teilnehmer'); await schau(ul, 'ul_teilnehmer'); erg.teilnehmer = (await blatt(ul)).replace(/\s+/g, ' ');
-  await ul.locator('#phone-sheet .phone-row', { hasText: 'Zuschauer' }).tap(); await pause(300); await schau(ul, 'ul_rolle'); await ul.evaluate(() => document.getElementById('organization-role-cancel').click());
+  await ul.locator('#phone-sheet .phone-row', { hasText: 'Zuschauer' }).tap(); await pause(300); await schau(ul, 'ul_rolle'); await ul.evaluate(() => document.getElementById('organization-role-cancel').click()); erg.listeBleibt = await ul.isVisible('#phone-sheet'); await ul.tap('#phone-sheet-close');
   for (const [s, role] of [[tn, 'incident_commander'], [bo, 'observer']]) { const id = await s.evaluate(() => WINDOW_INSTANCE_ID); await ul.evaluate(([participantId, role]) => networkSocket.send(JSON.stringify({ kind: 'ROLE_ASSIGN', sessionCode: NETWORK_SESSION_CODE, participantId, role, targetId: null })), [id, role]); }
   await bo.waitForFunction(() => document.body.dataset.phoneRole === 'observer', null, { timeout: 8000 });
   await ul.evaluate(() => { state.hazardLocation = { lat: 50.9255, lng: 6.9455 }; state.dispatch = { ...state.dispatch, keyword: 'B3 – Wohnungsbrand', address: 'Wilhelmsstraße 12, Musterstadt', datetime: '2026-12-01T10:30', units: { hlf20: 1, dlk23: 1 }, isRealAlarm: true }; startScenarioTimer(false); broadcastLiveSync('ALARM_RECEIVED', { dispatch: canonicalDispatch(state.dispatch), notes: 'Rauch aus dem 2. OG.' }); updateDispatchHudBanner(); });
@@ -2658,7 +2743,7 @@ async function hauptprogramm() {
     await ruhe(); const nachher = await abgleich();
     pruefung('K-30', 'Teilnehmer arbeitet ohne Verbindung weiter: alles kommt genau einmal an', nachher.every(Boolean), nachher);
     // Übungsleitung ersetzt die Lage ohne Verbindung: Das gilt danach für alle, alte Zeichen kehren nicht zurück
-    await trennen(ul); await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await zeichen('g6', 0, 0); await verbunden(ul);
+    await trennen(ul); await ul.evaluate(() => document.getElementById('btn-clear-all-board').click()); await ul.click('#confirm-dialog-ok'); await zeichen('g6', 0, 0); await verbunden(ul);
     const inhalt = () => Promise.all([ul, tn, spaet].map(s => s.evaluate(() => state.tokens.map(t => t.uid).join())));
     for (let i = 0; i < 40 && !(await inhalt()).every(x => x === 'g6'); i++) await pause(250);
     await ruhe(); const geleert = await inhalt();
@@ -2978,6 +3063,11 @@ async function hauptprogramm() {
     pruefung('K-144', 'Kräfte: ab dem ersten Alarm gefüllt, Nachalarm mit Hinweis und „Anfahrt“ bis zum Eintreffen, Debriefing kennt alle Kräfte, ohne angelegte Fahrzeuge zählt die Übungsleitung Typen', !kr.abbruch && [kr.leer, ...kr.alarm, ...kr.nachalarm, ...kr.da].join('|') === '0;0;0;|2;2;0;|2;2;0;|3;3;1;Nachalarm durch Kraft: 1 Fahrzeug auf Anfahrt|3;3;1;|3;3;0;|3;3;0;' && kr.debrief[0] === 'ALARM_RECEIVED: h_v1,h_v2 dlk23=1,hlf20=1 | ' && kr.debrief.at(-1) === 'STATUS_REPORT_ADDED: h_v1,h_v2,h_v3 dlk23=1,hlf20=1,lf10=1 | h_v3' && kr.zaehlen === 'true,2,2', kr.abbruch || kr);
     const ve = await smartphone(browser, fehlerImBrowser, '', vertretung).catch(e => ({ abbruch: e.message })), { antippbar, von, an, punkt, empfaenger, debrief, ...schritte } = ve;
     pruefung('K-145', 'Übung mit Übungsleitung und einem Fahrzeugführer: Status unbesetzter Fahrzeuge, Aufträge, Meldungen und Rückmeldungen in „Offen“, Einsatzleiter kommt dazu und fällt aus, Nachalarm trifft ein', !ve.abbruch && Object.values(schritte).every(x => x === true) && antippbar === 'unit:h_u1,h_v2,h_v3' && punkt === 1 && empfaenger.length === 2 && von.includes('Übungsleitung') && an.includes('vertritt Einsatzleiter') && debrief.at(-1).startsWith('REALARM_ARRIVED|Leitstelle|Nachalarmierte Kräfte eingetroffen: 2-11-1') && debrief.filter(e => e.startsWith('REALARM_ARRIVED')).length === 1, ve.abbruch || ve);
+    const ue = await uebungsende(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
+    pruefung('K-158', 'Status 3 für alle Fahrzeuge einer Einheit: Einheitsführer trägt je Fahrzeug eine Ausrückstärke ein, das besetzte bleibt außen vor, gemeldete Stärken stehen fest und kommen überall an; Fahrzeuge sind in „Kräfte“ antippbar', !ue.abbruch && ue.antippbar === 'unit:h_u1,h_v1,h_v3,h_v4' && ue.zeilen === 'h_v1:1/5/4,h_v3:1/5/4,h_v4:1/5/4' && ue.staerken.every(x => x === '3:1/7/4,undefined:-,3:1/2/1,3:1/5/4') && ue.fest && ue.sendenSichtbar, ue.abbruch || [ue.antippbar, ue.zeilen, ue.staerken, ue.fest, ue.sendenSichtbar]);
+    pruefung('K-159', 'Platte leeren fragt nach, gibt die Fahrzeuge in der Einsatzleiste frei und lässt sich samt Zeichnungen und Uhr zurücknehmen, auch für neu ladende Teilnehmende; ebenso Einstellungen der Drehleiter', !ue.abbruch && ue.abgebrochen === 'e_v1|e_z|true|true' && ue.leer.every(x => x === '||false|false') && ue.leiste.join() === '1,0,1' && [...ue.wiederDa, ue.neuGeladen].every(x => x === 'e_v1|e_z|true|true') && ue.leiter === 'true,-', ue.abbruch || [ue.abgebrochen, ue.leer, ue.leiste, ue.wiederDa, ue.neuGeladen, ue.leiter]);
+    pruefung('K-160', 'Übungsende: Teilnehmende und Beamer sehen „Übung beendet“, die Uhr steht, Eingaben nimmt der Server nicht mehr an; „Übung abschließen“ schließt die Auswertung überall, der nächste Alarm liegt obenauf und beginnt eine neue Auswertung', !ue.abbruch && [...ue.ende, ue.endeNeuGeladen].every(x => x === 'true,false') && ue.abgelehnt && ue.gesendet[0] && ue.gesendet[1] && ue.geschlossen.every(x => !x) && ue.danach.every(x => x === 'false,false') && ue.alarmOben && ue.neueAuswertung === '1,1,ALARM_RECEIVED', ue.abbruch || [ue.ende, ue.endeNeuGeladen, ue.abgelehnt, ue.gesendet, ue.geschlossen, ue.danach, ue.alarmOben, ue.neueAuswertung]);
+    pruefung('K-161', 'Notebook 1366 Punkte: Rollen ohne Rollen im Dialog übernehmen und gleich die nächste Person wählen; Kräfte stehen unter dem Stichwort, ohne Fahrzeuge fragt der Alarm nach, das Gefahrensymbol bleibt neben weiteren Zeichen; Protokoll zeigt das Neueste oben, Erledigtmeldungen nennen den Richtigen', !ue.abbruch && ['rolle_Emil', 'rolle_Fritz', 'liste_Emil', 'liste_Fritz', 'ohneFahrzeuge', 'auswahlOben', 'protokoll', 'fixiert'].every(k => ue[k] === true) && ue.gefahrBleibt === '1>2' && ue.zeit === 'false,true' && ue.erledigt === 'Gemeldet von Fritz · Fahrzeugführer · 2-33-1', ue.abbruch || ue);
     const da = await debriefAnsicht(browser, srv.basis, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     const up = await updateAblauf(browser, fehlerImBrowser).catch(e => ({ abbruch: e.message }));
     pruefung('K-151', 'Update: Hinweis und Neuerungen auf Startseite, Notebook, Tablet und Smartphone, nur bei der Übungsleitung, Release-Text ohne fremdes HTML', !up.abbruch && up.maengel.length === 0 && up.startseite.join() === 'Update auf 0.19 verfügbar,true,true' && up.teilnehmer === '0,false,0', up.abbruch || up);

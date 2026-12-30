@@ -64,7 +64,9 @@ function notify(message){for(const fn of communicationSubscribers)try{fn(clone(m
         if(!modal)return false;
         modal.dataset.confirmEvent=confirmEvent||'';
         document.getElementById('assignment-popup-title').textContent=title||'Auftrag';
-        document.getElementById('assignment-popup-meta').textContent=`Von ${assignment.senderName||'Führungskraft'} · ${assignment.senderRoleLabel||'Führungsfunktion'}`;
+        // Eine Erledigtmeldung kommt vom Empfänger des Auftrags.
+        const from=confirmEvent==='ASSIGNMENT_COMPLETION_ACK'?{verb:'Gemeldet von',name:assignment.recipientName,role:assignment.recipientRoleLabel}:{verb:'Von',name:assignment.senderName,role:assignment.senderRoleLabel};
+        document.getElementById('assignment-popup-meta').textContent=`${from.verb} ${from.name||'Führungskraft'} · ${from.role||'Führungsfunktion'}`;
         document.getElementById('assignment-popup-text').textContent=assignment.text||'';
         const completionBox=document.getElementById('assignment-popup-completion'),completionText=document.getElementById('assignment-popup-completion-text');
         const hasCompletion=!!assignment.completionText;
@@ -73,7 +75,7 @@ function notify(message){for(const fn of communicationSubscribers)try{fn(clone(m
         const confirmButton=document.getElementById('assignment-popup-confirm');
         if(confirmButton)confirmButton.textContent=confirmLabel||'Bestätigen';
         modal.classList.remove('hidden');
-        participantObserverPopup={id:assignment.id,type:'assignment',visible:true,openedAt:Date.now(),title:title||'Auftrag',message:assignment.text||'',source:{participantName:assignment.senderName||null,roleLabel:assignment.senderRoleLabel||null},requiresAck:true,confirmLabel:confirmLabel||'Bestätigen',completionText:assignment.completionText||null};
+        participantObserverPopup={id:assignment.id,type:'assignment',visible:true,openedAt:Date.now(),title:title||'Auftrag',message:assignment.text||'',source:{participantName:from.name||null,roleLabel:from.role||null},requiresAck:true,confirmLabel:confirmLabel||'Bestätigen',completionText:assignment.completionText||null};
         notifyParticipantObserverUi('POPUP_OPENED');
         console.debug('Assignment-Popup geöffnet',{assignmentId:assignment.id,confirmEvent});
         return true;

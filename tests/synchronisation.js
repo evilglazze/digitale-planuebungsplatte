@@ -630,6 +630,16 @@ async function hauptprogramm() {
       const typen = (await anfrage(srvAlt3.basis, 'GET', '/api/vehicle-types')).json?.vehicleTypes?.map(t => JSON.stringify(t.dimensions)).join('|'), ordner = path.join(srvAlt3.tmp, 'data'), kopien = fs.readdirSync(ordner).filter(f => f.endsWith('.bak'));
       pruefung('S-49', '–', 'Fahrzeugtypen der Formatversion 3 behalten ihre Maße, die DLK erhält den Richtwert der Abstützung, die alte Datei bleibt als Kopie', typen === '{"length":9.8,"width":2.45,"support":1.5}|{"length":8,"width":2.5,"support":null}|null' && kopien.length === 1 && fs.readFileSync(path.join(ordner, kopien[0]), 'utf8') === altTypen3, JSON.stringify([typen, kopien]));
     } finally { srvAlt3.proc.kill(); await pause(200); fs.rmSync(srvAlt3.tmp, { recursive: true, force: true }); }
+    // S-67, S-68 Übungsende: Der Server nimmt von Teilnehmenden nichts mehr an, bis neu alarmiert wird
+    const letzter = await neu('Spaet'); await letzter.beitreten(sessionCode, 'student', 'Sync-Letzter'); await zuweisen(letzter, 'vehicle_leader', 's_v3');
+    const lageStand = { keepTokens: true, dispatch: { ...dispatch, vehicleIds: ['s_vic', 's_v3'] }, tokens: [], drawings: [], timer: { seconds: 60, speed: 1, running: false } };
+    const status = async code => { const abUl = ul.nachrichten.length, abTn = letzter.nachrichten.length; letzter.paket('VEHICLE_STATUS_CHANGED', { vehicleId: 's_v3', code, strength: { leaders: 1, crew: 2, pa: 0 } }); const da = !!await ul.sync('VEHICLE_STATUS_CHANGED', abUl); return [da, letzter.nachrichten.slice(abTn).some(m => m.kind === 'ERROR' && /beendet/.test(m.message))].join(); };
+    ul.paket('FULL_SYNC', { ...lageStand, exerciseEnded: true }); await pause(150);
+    const nachEnde = await status(3), neuDazu = await neu('NachEnde'); await neuDazu.beitreten(sessionCode, 'student', 'Sync-Neu'); const beimBeitritt = await neuDazu.warteAuf(m => m.kind === 'SYNC' && m.packet.type === 'FULL_SYNC', WARTEZEIT_MS, 0);
+    pruefung('S-67', '–', 'Nach dem Übungsende lehnt der Server Eingaben der Teilnehmenden mit Begründung ab, spät Beitretende erfahren davon', nachEnde === 'false,true' && beimBeitritt?.packet.payload.exerciseEnded === true, JSON.stringify([nachEnde, beimBeitritt?.packet.payload.exerciseEnded]));
+    ul.paket('FULL_SYNC', { ...lageStand, exerciseEnded: false }); await pause(150); const fortgesetzt = await status(3);
+    ul.paket('FULL_SYNC', { ...lageStand, exerciseEnded: true }); await pause(150); ul.paket('ALARM_RECEIVED', { dispatch: lageStand.dispatch, timerSpeed: 1 }); await pause(150); const neuerAlarm = await status(4);
+    pruefung('S-68', '–', 'Fortgesetzte Übung und neuer Alarm geben die Eingaben wieder frei', fortgesetzt === 'true,false' && neuerAlarm === 'true,false', JSON.stringify([fortgesetzt, neuerAlarm]));
     await Promise.all([neustartPruefungen(), vertretungPruefungen()]);
     pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {
