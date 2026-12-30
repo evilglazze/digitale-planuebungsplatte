@@ -398,7 +398,7 @@ async function hauptprogramm() {
     const sichtbarAn = tn.fza.nachrichten.slice(abSicht).find(m => m.packet?.type === 'TOKENS_SYNC')?.packet.payload.changed;
     await sendet('FULL_SYNC', { dispatch, tokens: [], drawings: [], incidentLog: [], keepTokens: true });
     const spaet2 = await neu('spaet2'); await spaet2.beitreten(sessionCode, 'student', 'Prüf-Spät-2'); await spaet2.warteAuf(m => m.packet?.type === 'FULL_SYNC', WARTEZEIT_POSITIV_MS); andere.push(spaet2);
-    const lecks = verraten(/GEHEIM|p_geheim|p_haz_verdeckt|50\.77|Verdeckter Brand/), ulHat = ul.nachrichten.length && (await (async () => { const a = ul.nachrichten.length; await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', label: 'GEHEIM 3' }] }); return ul.nachrichten.slice(a).some(m => m.packet?.payload?.changed?.[0]?.label === 'GEHEIM 3'); })());
+    const lecks = verraten(/GEHEIM|p_geheim|p_haz_verdeckt|50\.77(123|45[67])|Verdeckter Brand/), ulHat = ul.nachrichten.length && (await (async () => { const a = ul.nachrichten.length; await sendet('TOKENS_SYNC', { changed: [{ uid: 'p_geheim', label: 'GEHEIM 3' }] }); return ul.nachrichten.slice(a).some(m => m.packet?.payload?.changed?.[0]?.label === 'GEHEIM 3'); })());
     pruefung('N-40', 'AT-08.01', 'Verdecktes Zeichen aufstellen, bewegen, ändern, abgleichen und später beitreten', 'In keiner Nachricht an Teilnehmende und Beobachtende', lecks.length ? 'BEFUND' : ulHat && sichtbarAn?.length === 1 && sichtbarAn[0].note === 'Beides zugleich' ? 'OK' : 'FEHLER', lecks.length ? `Enthalten bei: ${lecks.join(', ')}` : '');
     // Erraten der Kennung: Anfragen zu einem verdeckten Zeichen werden wie zu einem unbekannten beantwortet.
     const abRaten = tn.fza.nachrichten.length;

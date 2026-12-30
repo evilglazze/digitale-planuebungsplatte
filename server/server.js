@@ -968,6 +968,19 @@ function allowedStatusVehicleIds(session,senderId){
   return allowed.filter(id=>!occupied.has(id));
 }
 // Die Übungsleitung setzt den Status alarmierter Fahrzeuge, die gerade kein verbundener Teilnehmender führt.
+// Einsatzablauf 2 → 3 → 4 → 1 → 2: Ein Status wird nur durch einen späteren ersetzt, mit 2 beginnt der Ablauf von vorn.
+// 5, 6 und 0 stehen außerhalb, danach zählt der letzte Status des Ablaufs. Gleichlautend in public/index.html.
+const STATUS_ORDER=[2,3,4,1];
+function statusFollows(vehicleId,code,statuses,log){
+  const current=Number(statuses?.[vehicleId]??2);code=Number(code);
+  if(code===current)return false;
+  if(!STATUS_ORDER.includes(code))return true;
+  let base=current;
+  for(let i=(log||[]).length-1;i>=0&&!STATUS_ORDER.includes(base);i--)if(log[i]?.type==='vehicle_status'&&log[i].vehicleId===vehicleId)base=Number(log[i].from);
+  if(!STATUS_ORDER.includes(base)||base===2)return true;
+  if(base===code)return true;
+  return code===2||STATUS_ORDER.indexOf(code)>STATUS_ORDER.indexOf(base);
+}
 function trainerStatusVehicleIds(session,org=readOrganization()){
   const connected=(role,targetId=null)=>{const holder=assignmentOfFunction(session,role,targetId);return !!holder&&!!connectedStudent(session,holder.senderId)};
   return[...new Set([...(session.vehicleIds||[]),...(session.pendingVehicleIds||[])])].filter(id=>{
@@ -1731,6 +1744,12 @@ wss.on('connection', (ws, req) => {
       const org=readOrganization(), vehicle=org.vehicles.find(v=>v.id===vehicleId); if(!vehicle){logSyncReject(session,ws,packet,'INVALID_STATUS',{vehicleId:vehicleId||null});return;}
       const actor = byTrainer ? 'Übungsleitung' : ws.meta.username;
       const previous=Number(session.vehicleStatuses[vehicleId]??2);
+      if(!statusFollows(vehicleId,code,session.vehicleStatuses,session.incidentLog)){
+        // Haben zwei fast gleichzeitig gesetzt, bekommt der Absender den gültigen Stand zurück.
+        logSyncReject(session,ws,packet,'STATUS_ORDER',{vehicleId});
+        if(code!==previous)send(ws,{kind:'ERROR',message:`${vehicle.callSign}: Status ${previous} bleibt, Status ${code} liegt im Einsatzablauf davor.`});
+        return send(ws,{kind:'SYNC',packet:{senderId:'server',senderRole:'server',senderName:'Server',messageId:`correction_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,type:'VEHICLE_STATUS_CHANGED',payload:{vehicleId,callSign:vehicle.callSign,code:previous,previous,initial:true,strength:session.vehicleStrengths[vehicleId]||null,vehicleStatuses:{...session.vehicleStatuses},vehicleStrengths:{...session.vehicleStrengths},incidentLog:[...(session.incidentLog||[])]},ts:Date.now()}});
+      }
       session.vehicleStatuses[vehicleId]=code;
        if(code===3&&!session.vehicleStrengths[vehicleId]){const raw=packet.payload?.strength||vehicle.defaultStrength||{};session.vehicleStrengths[vehicleId]={leaders:Math.max(0,Math.min(99,Number(raw.leaders)||0)),crew:Math.max(0,Math.min(99,Number(raw.crew)||0)),pa:Math.max(0,Math.min(99,Number(raw.pa)||0))};}
        const strength=session.vehicleStrengths[vehicleId]||null;

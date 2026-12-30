@@ -147,6 +147,7 @@ Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezie
 3. **Digitalfunk-Status (0–6) & Ausrückstärke:**
    - Führungskräfte setzen für ihre Fahrzeuge die Status `0` bis `6` (`0` = Prioritärer Sprechwunsch, `1` = Einsatzbereit über Funk, `2` = Einsatzbereit auf Wache, `3` = Einsatz übernommen / Anfahrt, `4` = Einsatzstelle erreicht, `5` = Sprechwunsch, `6` = Nicht einsatzbereit).
    - Bei **Status 3** wird die konkrete **Ausrückstärke** (`Führer/Mannschaft (PA-Träger)`, z. B. `1/8 (4PA)`) erfasst und für den Einsatz festgeschrieben. Wer mehrere Fahrzeuge führt, setzt den Status für alle in einem Schritt und gibt dabei je Fahrzeug eine eigene Stärke an.
+   - Der Status folgt dem Einsatzablauf `2` → `3` → `4` → `1` → `2` und geht nie zurück; `5`, `6` und `0` sind jederzeit möglich. Beim Setzen für alle bleiben Fahrzeuge unverändert, die schon weiter sind.
 
 ---
 

@@ -640,6 +640,9 @@ async function hauptprogramm() {
     ul.paket('FULL_SYNC', { ...lageStand, exerciseEnded: false }); await pause(150); const fortgesetzt = await status(3);
     ul.paket('FULL_SYNC', { ...lageStand, exerciseEnded: true }); await pause(150); ul.paket('ALARM_RECEIVED', { dispatch: lageStand.dispatch, timerSpeed: 1 }); await pause(150); const neuerAlarm = await status(4);
     pruefung('S-68', '–', 'Fortgesetzte Übung und neuer Alarm geben die Eingaben wieder frei', fortgesetzt === 'true,false' && neuerAlarm === 'true,false', JSON.stringify([fortgesetzt, neuerAlarm]));
+    // Zwei setzen fast gleichzeitig: Der spätere Status des Ablaufs 2, 3, 4, 1, 2 bleibt, der Absender bekommt den gültigen Stand.
+    const folge = []; for (const code of [3, 5, 3, 4, 1, 4, 2, 3]) { const ab = letzter.nachrichten.length; await status(code); await pause(100); const zurueck = letzter.nachrichten.slice(ab).find(m => m.kind === 'SYNC' && m.packet.senderId === 'server' && m.packet.type === 'VEHICLE_STATUS_CHANGED'); folge.push(zurueck ? `nein${zurueck.packet.payload.vehicleStatuses.s_v3}` : code); }
+    pruefung('S-69', '–', 'Fahrzeugstatus geht nur vorwärts (2, 3, 4, 1, 2), Rückschritte weist der Server ab und nennt dem Absender den gültigen Stand', folge.join() === 'nein4,5,nein5,4,1,nein1,2,3', folge.join());
     await Promise.all([neustartPruefungen(), vertretungPruefungen()]);
     pruefung('S-40', 'AT-10.05', 'Server trennt Verbindungen, deren Browser nicht mehr antwortet, andere bleiben', await Promise.race([stummGetrennt, pause(35000)]) === true && ul.ws.readyState === WebSocket.OPEN);
   } finally {

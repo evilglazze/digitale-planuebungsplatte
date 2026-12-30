@@ -2434,6 +2434,7 @@
                 <div id="vehicle-status-vehicle-row" class="text-xs font-bold text-slate-300">Fahrzeug<select id="vehicle-status-vehicle" class="hidden" aria-hidden="true"></select><div id="vehicle-status-choices" class="mt-1 flex flex-wrap gap-1.5"></div></div>
                 <div id="vehicle-status-current-modal" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-emerald-200">Aktuell: Status 2 · Einsatzbereit auf Wache</div>
                 <div id="vehicle-status-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <p id="vehicle-status-hint" class="hidden rounded-lg border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-100"></p>
                 <div id="vehicle-status-strength-all" class="hidden rounded-xl border border-amber-600/50 bg-amber-950/20 p-3"></div>
                 <div id="vehicle-status-strength" class="hidden rounded-xl border border-amber-600/50 bg-amber-950/20 p-3">
                     <div class="text-xs font-extrabold text-amber-200 mb-2">Ausrückstärke für Status 3</div>
@@ -9248,6 +9249,27 @@
         function vehicleStatusDefinition(code) {
             return VEHICLE_STATUS_OPTIONS.find(item => item.code === Number(code)) || VEHICLE_STATUS_OPTIONS[1];
         }
+        // Einsatzablauf 2 → 3 → 4 → 1 → 2: Ein Status wird nur durch einen späteren ersetzt, mit 2 beginnt der Ablauf von vorn.
+        // 5, 6 und 0 stehen außerhalb, danach zählt der letzte Status des Ablaufs. Gleichlautend in server/server.js (statusFollows).
+        const STATUS_ORDER=[2,3,4,1];
+        function statusFollows(vehicleId,code,statuses=state.vehicleStatuses,log=state.incidentLog){
+            const current=Number(statuses?.[vehicleId]??2);code=Number(code);
+            if(code===current)return false;
+            if(!STATUS_ORDER.includes(code))return true;
+            let base=current;
+            for(let i=(log||[]).length-1;i>=0&&!STATUS_ORDER.includes(base);i--)if(log[i]?.type==='vehicle_status'&&log[i].vehicleId===vehicleId)base=Number(log[i].from);
+            if(!STATUS_ORDER.includes(base)||base===2)return true;
+            if(base===code)return true;
+            return code===2||STATUS_ORDER.indexOf(code)>STATUS_ORDER.indexOf(base);
+        }
+        // „Für alle“ ändert nur, wofür der Status wirklich ein Schritt nach vorn ist: kein Notruf, keine nicht einsatzbereiten
+        // Fahrzeuge, und wer auf der Wache steht, rückt mit Status 3 aus.
+        function statusFollowsForAll(vehicleId,code){
+            const current=Number(state.vehicleStatuses[vehicleId]??2);
+            if(current===0||current===6&&code!==0)return false;
+            if(current===2&&(code===1||code===4&&state.vehicleStrengths?.[vehicleId]))return false;
+            return statusFollows(vehicleId,code);
+        }
         function organizationVehicle(vehicleId){
             // Live-Fahrzeugdaten duerfen nicht aus einem veralteten Einzelobjekt-Cache stammen.
             // Der aktuelle Organisationssnapshot ist fuer neue Alarmierungen, HUD und Statusanzeigen verbindlich.
@@ -9345,10 +9367,14 @@
             };
             // Ein bereits gewählter Status bleibt beim Wechsel des Fahrzeugs gewählt.
             choices.onclick=event=>{const choice=event.target.closest('[data-choice]')?.dataset.choice;if(!choice||choice===select.value)return;const code=pendingVehicleStatusCode;select.value=choice;select.onchange();if(code!=null)document.querySelector(`#vehicle-status-options [data-code="${code}"]`)?.click();};
+            const changing=code=>selectedStatusVehicleIds().filter(id=>statusFollowsForAll(id,code));
+            const hint=text=>{const el=document.getElementById('vehicle-status-hint');el.textContent=text;el.classList.toggle('hidden',!text);};
+            const unchangedText=code=>{const ids=changing(code),rest=selectedStatusVehicleIds().filter(id=>!ids.includes(id));return rest.length?`Unverändert ${rest.length===1?'bleibt':'bleiben'}: ${rest.map(id=>`${organizationVehicle(id)?.callSign||id} (Status ${state.vehicleStatuses[id]??2})`).join(', ')}`:'';};
             const renderStatusButtons=(current,vehicleId)=>{
                 pendingVehicleStatusCode=null;hideStatusStrength();
+                hint('');
                 const box=document.getElementById('vehicle-status-options'); box.innerHTML='';
-                VEHICLE_STATUS_OPTIONS.forEach(option=>{const active=option.code===current?.code,btn=document.createElement('button');btn.type='button';btn.dataset.code=option.code;btn.className=`${active?'border-emerald-400 bg-emerald-950/70':'border-slate-700 bg-slate-800 hover:bg-slate-700'} border rounded-xl px-3 py-2 text-left transition`;btn.innerHTML=`<span class="block text-sm font-extrabold ${option.code===0?'text-red-300':'text-white'}">Status ${option.code}</span><span class="block text-[11px] text-slate-300">${escapeHtml(option.label)}</span>`;btn.onclick=()=>{pendingVehicleStatusCode=option.code;box.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-amber-400'));btn.classList.add('ring-2','ring-amber-400');hideStatusStrength();if(option.code===3){if(vehicleId)showStatusThreeStrength(vehicleId);else showStatusThreeStrengths(selectedStatusVehicleIds());document.getElementById(vehicleId?'vehicle-status-strength':'vehicle-status-strength-all').scrollIntoView({block:'nearest'});}};box.appendChild(btn)});
+                VEHICLE_STATUS_OPTIONS.forEach(option=>{const active=option.code===current?.code,btn=document.createElement('button');btn.type='button';btn.dataset.code=option.code;btn.disabled=!(vehicleId?statusFollows(vehicleId,option.code):changing(option.code).length);btn.className=`${active?'border-emerald-400 bg-emerald-950/70':'border-slate-700 bg-slate-800 enabled:hover:bg-slate-700'} border rounded-xl px-3 py-2 text-left transition disabled:cursor-not-allowed ${active?'':'disabled:opacity-40'}`;btn.innerHTML=`<span class="block text-sm font-extrabold ${option.code===0?'text-red-300':'text-white'}">Status ${option.code}</span><span class="block text-[11px] text-slate-300">${escapeHtml(option.label)}</span>`;btn.onclick=()=>{pendingVehicleStatusCode=option.code;box.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-amber-400'));btn.classList.add('ring-2','ring-amber-400');hideStatusStrength();if(!vehicleId)hint(unchangedText(option.code));if(option.code===3){if(vehicleId)showStatusThreeStrength(vehicleId);else showStatusThreeStrengths(changing(3));document.getElementById(vehicleId?'vehicle-status-strength':'vehicle-status-strength-all').scrollIntoView({block:'nearest'});}};box.appendChild(btn)});
             };
             const renderOptions=()=>{
                 const chosen=selectedStatusVehicleIds();
@@ -9362,8 +9388,8 @@
         }
         function closeVehicleStatusModal(){document.getElementById('student-vehicle-status-modal')?.classList.add('hidden');pendingVehicleStatusCode=null}
         function sendSelectedVehicleStatus(){if(pendingVehicleStatusCode==null){showToast('Bitte zuerst einen Status auswählen.','info');return;}const chosen=selectedStatusVehicleIds();
-            if(chosen.length>1){const code=pendingVehicleStatusCode,strengths=code===3?new Map(chosen.map(id=>[id,enteredStrength(id)])):new Map();chosen.forEach(vehicleId=>setVehicleStatus(code,{vehicleId,quiet:true,strength:strengths.get(vehicleId)}));showToast(`${chosen.length} Fahrzeuge: Status ${code} – ${vehicleStatusDefinition(code).label} gesetzt.`,code===0?'error':'success');return;}
-            const vehicleId=chosen[0];const options={vehicleId};if(pendingVehicleStatusCode===3){const frozen=state.vehicleStrengths?.[vehicleId];options.strength=frozen||{leaders:normalizeStrengthValue(document.getElementById('vehicle-strength-leaders').value),crew:normalizeStrengthValue(document.getElementById('vehicle-strength-crew').value),pa:normalizeStrengthValue(document.getElementById('vehicle-strength-pa').value)}}setVehicleStatus(pendingVehicleStatusCode,options)}
+            if(chosen.length>1){const code=pendingVehicleStatusCode,ids=chosen.filter(id=>statusFollowsForAll(id,code)),rest=chosen.length-ids.length;if(!ids.length){showToast(`Kein Fahrzeug geändert: Status ${code} ist für keines der nächste Schritt.`,'info');return;}const strengths=code===3?new Map(ids.map(id=>[id,enteredStrength(id)])):new Map();ids.forEach(vehicleId=>setVehicleStatus(code,{vehicleId,quiet:true,strength:strengths.get(vehicleId)}));showToast(`${ids.length===1?'1 Fahrzeug':`${ids.length} Fahrzeuge`}: Status ${code} – ${vehicleStatusDefinition(code).label} gesetzt.${rest?` ${rest===1?'1 bleibt':`${rest} bleiben`} unverändert.`:''}`,code===0?'error':'success');return;}
+            const vehicleId=chosen[0];if(!statusFollows(vehicleId,pendingVehicleStatusCode)){showToast('Der Status wurde inzwischen geändert.','info');openVehicleStatusModal(vehicleId);return;}const options={vehicleId};if(pendingVehicleStatusCode===3){const frozen=state.vehicleStrengths?.[vehicleId];options.strength=frozen||{leaders:normalizeStrengthValue(document.getElementById('vehicle-strength-leaders').value),crew:normalizeStrengthValue(document.getElementById('vehicle-strength-crew').value),pa:normalizeStrengthValue(document.getElementById('vehicle-strength-pa').value)}}setVehicleStatus(pendingVehicleStatusCode,options)}
         function setVehicleStatus(code,options={}){
             const vehicleId=options.vehicleId||selectedStatusVehicleId(); if(!vehicleId)return;
             const next=vehicleStatusDefinition(code), previous=vehicleStatusDefinition(state.vehicleStatuses[vehicleId] ?? 2), actor=currentActorName(), vehicle=organizationVehicle(vehicleId);
