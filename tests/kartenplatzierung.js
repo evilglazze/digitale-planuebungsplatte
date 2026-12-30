@@ -1898,7 +1898,8 @@ async function dazugekommen(browser, basis, fehlerImBrowser) {
 const DEBRIEF_GERAETE = [['ipad11', 1194, 703, true], ['ipad_hoch', 834, 1040, true], ['ipad_tabs', 1024, 640, true], ['ipad13', 1366, 890, true], ['notebook', 1366, 650, false], ['pc', 1720, 950, false], ['handy', 390, 664, true], ['handy_quer', 844, 340, true]];
 async function debriefAnsicht(browser, basis, fehlerImBrowser, bild) {
   const { sessionCode, trainerToken } = await (await fetch(basis + '/api/sessions', { method: 'POST' })).json(), erg = { maengel: [], karte: {} };
-  await Promise.all(DEBRIEF_GERAETE.map(async ([name, width, height, hasTouch]) => {
+  // Vier Geräte auf einmal: Acht Fenster mit Karte überlasten den Rechner, Klicks bleiben dann hängen
+  for (const start of [0, 4]) await Promise.all(DEBRIEF_GERAETE.slice(start, start + 4).map(async ([name, width, height, hasTouch]) => {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch, isMobile: hasTouch, acceptDownloads: true }), ul = await context.newPage(), mangel = text => erg.maengel.push(`${name}: ${text}`);
     ul.setDefaultTimeout(15000); ul.on('pageerror', e => fehlerImBrowser.push(`Debriefing ${name}: ${e.message}`));
     await context.addInitScript(([k, v]) => localStorage.setItem(k, v), [`ffw_trainer_token_v1_${sessionCode}`, trainerToken]);
