@@ -12,7 +12,7 @@ let captureInProgress=false;
 const EVENT_FILTER_VALUES=new Set(['all','leadership','orders','messages','status','situation','alarm']),ORG_FILTER_VALUES=new Set(['all','incident_command','unit','vehicle']);
 let debriefFilterState={eventType:'all',organizationLevel:'all',organizationId:null,communicationOnly:false};
 let visibleDebriefEventIndexes=[];
-const STATUS={0:'Prioritärer Sprechwunsch',1:'Einsatzbereit über Funk',2:'Einsatzbereit auf Wache',3:'Einsatz übernommen / Anfahrt',4:'Einsatzstelle erreicht',5:'Sprechwunsch',6:'Nicht einsatzbereit'};
+const STATUS={0:'Prioritärer Sprechwunsch',1:'Einsatzbereit über Funk',2:'Einsatzbereit auf Wache',3:'Einsatz übernommen / Ausrücken',4:'Einsatzstelle an',5:'Sprechwunsch',6:'Nicht einsatzbereit'};
 function mapState(){const l=document.getElementById('map-layer-select')?.value||'buildings',c=state.mapAvailable&&state.map?state.map.getCenter():null;return{layer:l,center:c?{lat:c.lat,lng:c.lng}:null,zoom:state.mapAvailable&&state.map?state.map.getZoom():null,grid:!!document.getElementById('toggle-grid')?.checked,gridSize:Number(document.getElementById('grid-size-select')?.value||120)};}
 function currentOrganization(){return clone(window.planOrganizationDispatch?.organization?.()||window.planOrganization?.getOrganization?.()||state.organization||{formatVersion:3,incidentCommand:{enabled:false,leaderEnabled:false,vehicleId:null},vehicles:[],units:[]});}
 function currentRoleAssignments(){return clone(window.planRoleAssignments?.all?.()||window.planOrganization?.getAssignments?.()||[]);}

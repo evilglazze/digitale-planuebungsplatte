@@ -31,6 +31,7 @@
   th { background: var(--navy); color: #f3f4f6; text-align: left; padding: 2mm 2.5mm; font-weight: 700; }
   td { border-bottom: 1px solid var(--linie); padding: 2mm 2.5mm; vertical-align: top; }
   tr { break-inside: avoid; }
+  tr:first-child, tr:nth-last-child(2) { break-after: avoid; }
   td:first-child { font-weight: 600; color: #111827; width: 34%; }
   table.matrix td:first-child { width: 24%; }
   table.matrix td, table.matrix th { text-align: center; }
@@ -40,7 +41,9 @@
   .hinweis strong:first-child { display: block; margin-bottom: 1mm; color: var(--navy); }
   figure { margin: 3mm 0 5mm; break-inside: avoid; counter-increment: abb; }
   figure img { display: block; width: 100%; border: 1px solid #c9ced8; border-radius: 2mm; }
-  figure.schmal img { width: auto; max-width: 100%; max-height: 82mm; margin: 0 auto; }
+  figure > img { width: auto; max-width: 100%; max-height: 84mm; margin: 0 auto; }
+  .paar figure > img { width: 100%; max-height: none; }
+  figure.schmal img { width: auto; max-width: 100%; max-height: 74mm; margin: 0 auto; }
   figure.halb { display: inline-block; width: 48.5%; vertical-align: top; margin-right: 2%; }
   figure.halb:nth-of-type(2n) { margin-right: 0; }
   figcaption { font-size: 8.5pt; color: var(--grau); margin-top: 1.5mm; }
@@ -182,12 +185,12 @@
 <figure>
   <div class="marker">
     <img src="bilder/hauptansicht.jpg" alt="Hauptansicht der Übungsleitung mit nummerierten Bereichen">
-    <span style="left:19.5%;top:6.5%">1</span>
+    <span style="left:20.5%;top:9%">1</span>
     <span style="left:49%;top:3.5%">2</span>
     <span style="left:11%;top:62%">3</span>
     <span style="left:41%;top:11%">4</span>
     <span style="left:40%;top:75%">5</span>
-    <span style="left:24%;top:92%">6</span>
+    <span style="left:22%;top:89%">6</span>
     <span style="left:81%;top:66%">7</span>
     <span style="left:97%;top:90%">8</span>
   </div>
@@ -207,14 +210,14 @@
 <p><b>Seitenleisten einklappen:</b> <span class="ui">Zeichen</span> und <span class="ui">Lage</span> in der Knopfleiste klappen die linke und die rechte Seite einzeln ein und wieder aus, damit mehr von der Karte zu sehen ist. Die Einstellung bleibt im Browser gespeichert. Tippen Sie bei eingeklappter rechter Seite ein Zeichen an, erscheinen seine Eigenschaften vorübergehend über der Karte. Unter 1024 Bildpunkten Breite, zum Beispiel auf dem Tablet hochkant, stehen die Knöpfe oben in zwei Zeilen, und Sie wechseln über die Reiter am unteren Rand.</p>
 <figure><img src="bilder/leisten-zu.jpg" alt="Übungsleitungsansicht mit eingeklappten Seitenleisten"><figcaption>Eingeklappte Seiten: „Zeichen“ und „Lage“ rechts klappen sie wieder aus.</figcaption></figure>
 <p><b>Tablet im Querformat:</b> Der Aufbau ist derselbe, mit größeren Knöpfen und noch mehr Platz für die Karte. <span class="ui">Zeichen</span> öffnet die Auswahl links, <span class="ui">Lage</span> Einsatzdaten und Protokoll rechts über der Karte; erneutes Antippen schließt sie. Die Werkzeuge erscheinen über <span class="ui">Zeichnen</span>, alles Seltenere steht unter <span class="ui">Mehr</span>. Der Pfeil unten rechts auf der Karte macht den letzten eigenen Schritt rückgängig. Ein pulsierender Punkt an <span class="ui">Lage</span> zeigt neue Meldungen, Aufträge oder Nachalarme von anderen, bis man nachsieht; auf Smartphone und Notebook ebenso.</p>
-<figure class="schmal"><img style="max-height:110mm" src="bilder/tablet-quer.jpg" alt="Tablet im Querformat: Übungsleitung mit Zeichenauswahl und Einheitsführer"><figcaption>Tablet im Querformat: Übungsleitung mit geöffneter Zeichenauswahl, darunter ein Einheitsführer.</figcaption></figure>
+<figure class="schmal"><img style="max-height:98mm" src="bilder/tablet-quer.jpg" alt="Tablet im Querformat: Übungsleitung mit Zeichenauswahl und Einheitsführer"><figcaption>Tablet im Querformat: Übungsleitung mit geöffneter Zeichenauswahl, darunter ein Einheitsführer.</figcaption></figure>
 <p><b>Teilnehmende auf dem Smartphone:</b> Dort zeigt die Anwendung Teilnehmenden eine eigene, auf den Daumen zugeschnittene Ansicht. Oben stehen Führungsfunktion und Einsatzzeit, darunter in Rot der Einsatz; Antippen zeigt Alarmzeit, Einsatzmeldung, Wind und Wetter. Unten liegen die wichtigsten Knöpfe der jeweiligen Führungsfunktion, alles Weitere unter <span class="ui">Mehr</span>. Der laufende Auftrag mit <span class="ui">Erledigt</span> und die alarmierten Fahrzeuge stehen über der Leiste. Zum Zeichnen wechselt <span class="ui">Mehr</span> &rarr; <span class="ui">Zeichnen und messen</span> zu den Werkzeugen, <span class="ui">Fertig</span> beendet das. Im Querformat steht die Leiste rechts.</p>
 <figure><img src="bilder/smartphone.jpg" alt="Drei Ansichten der Teilnehmenden auf dem Smartphone"><figcaption>Smartphone-Ansicht für Teilnehmende: Karte mit laufendem Auftrag, „Mehr“ und „Zeichnen und messen“.</figcaption></figure>
 <p><b>Übungsleitung und Beobachtende auf dem Smartphone:</b> Die Übungsleitung behält unterwegs den Überblick: Karte, Lage und Protokoll, Teilnehmende mit Rollenzuweisung, Einsatzzeit anhalten, Wind und Wetter sowie Einsatzende. Einsätze vorbereiten und die Verwaltung gehen am Notebook oder Tablet deutlich bequemer. Beobachtende wählen über <span class="ui">Teilnehmer</span>, wem sie zusehen, und lesen Protokoll und Einsatzdaten mit.</p>
-<figure class="schmal"><img style="max-height:125mm" src="bilder/smartphone-rollen.jpg" alt="Übungsleitung und Beobachtende auf dem Smartphone, dazu das Querformat"><figcaption>Smartphone: Übungsleitung mit Karte und „Mehr“, Beobachtung mit Karte, darunter ein Einheitsführer im Querformat.</figcaption></figure>
+<figure class="schmal"><img style="max-height:100mm" src="bilder/smartphone-rollen.jpg" alt="Übungsleitung und Beobachtende auf dem Smartphone, dazu das Querformat"><figcaption>Smartphone: Übungsleitung mit Karte und „Mehr“, Beobachtung mit Karte, darunter ein Einheitsführer im Querformat.</figcaption></figure>
 <p><b>Dialoge schließen:</b> Alle Dialoge schließen Sie mit dem <b>×</b> oben rechts oder mit der <b>Esc</b>-Taste. Sind Eingaben noch nicht gespeichert, fragt die Anwendung vorher nach. Alarmierungen sowie eingehende Aufträge und Meldungen müssen bestätigt werden.</p>
 <figure><img src="bilder/kopfleiste.jpg" alt="Obere Steuerleiste und Kartenleiste der Übungsleitung"><figcaption>Kopfzeile der Übungsleitung mit Einsatzzeit, Einsatz, Wind und Wetter, darunter die alarmierten Fahrzeuge.</figcaption></figure>
-<figure><img src="bilder/ansicht-el.jpg" alt="Hauptansicht aus Sicht des Einsatzleiters"><figcaption>Ansicht des Einsatzleiters : Führungsfunktion oben links, eigene Knöpfe in der Leiste rechts, keine Verwaltungsfunktionen.</figcaption></figure>
+<figure><img src="bilder/ansicht-el.jpg" alt="Hauptansicht aus Sicht des Einsatzleiters"><figcaption>Ansicht des Einsatzleiters: Führungsfunktion oben links, eigene Knöpfe in der Leiste rechts, keine Verwaltungsfunktionen.</figcaption></figure>
 
 <h2 class="neu">5. Einheiten, Fahrzeugtypen, taktische Zeichen &amp; Führungsorganisation</h2>
 <p>Unter <span class="ui">Mehr</span> &rarr; <span class="ui">Verwaltung</span> verwalten Sie über <span class="ui">Fahrzeugtypen</span>, <span class="ui">Taktische Zeichen</span> sowie <span class="ui">Einheiten &amp; Führung</span> dauerhaft auf dem Server gespeicherte Typdefinitionen, Symbolkataloge und Organisationsstrukturen, die in allen Einsätzen und Szenarien bereitstehen.</p>
@@ -251,7 +254,7 @@
 <h3>5.5 Rollen im laufenden Betrieb zuweisen</h3>
 <p>Klicken Sie in der Knopfleiste auf <span class="ui">Teilnehmer</span>. Die Liste zeigt alle verbundenen Teilnehmenden mit ihrer aktuellen Funktion. Ein Klick auf einen Namen öffnet den Dialog „Führungsfunktion zuweisen“. Dort wählen Sie eine der aktivierten Rollen (Observer, Einsatzleiter, Einheitsführer einer Einheit oder Fahrzeugführer eines Fahrzeugs) und bestätigen mit <span class="ui">Übernehmen</span>. Danach steht wieder die Liste da, und Sie können gleich die nächste Person zuweisen. Jeder Rollenwechsel wird im Debriefing protokolliert.</p>
 <div class="paar">
-  <figure><img src="bilder/verbunden.jpg" alt="Menü Verbunden mit drei Teilnehmenden und ihren Funktionen"><figcaption>„Teilnehmer“: Übungscode, Verbindung und alle Teilnehmenden mit ihrer Funktion.</figcaption></figure>
+  <figure><img src="bilder/verbunden.jpg" alt="Liste der Teilnehmenden mit ihren Funktionen"><figcaption>„Teilnehmer“: Übungscode, Verbindung und alle Teilnehmenden mit ihrer Funktion.</figcaption></figure>
   <figure><img src="bilder/rolle.jpg" alt="Dialog Führungsfunktion zuweisen"><figcaption>Dialog „Führungsfunktion zuweisen“.</figcaption></figure>
 </div>
 
@@ -330,7 +333,7 @@
   <li><b>Ebenen ein- und ausblenden:</b> Über <span class="ui">Ebenen</span> oben rechts auf der Karte blendet jedes Fenster für sich aus, was gerade stört: Fahrzeuge, Einheiten &amp; Führung, Gefahren &amp; Lage, Wasser &amp; Material, Schlauchleitungen, Zeichnungen &amp; Notizen oder Beschriftungen. Die Lage selbst ändert sich nicht, und Szenario, Debriefing und Exporte enthalten immer alles. Ausgeblendetes lässt sich nicht antippen oder verschieben. Der Knopf ist orange und nennt die Anzahl, solange etwas fehlt; <span class="ui">Alles einblenden</span> oder das Neuladen der Seite zeigt wieder die ganze Lage. Wird ein verdecktes Zeichen aufgedeckt oder stellen Sie selbst etwas auf oder zeichnen es ein, erscheint die zugehörige Ebene von selbst wieder. Stellen andere etwas auf oder zeichnen es ein, bleibt Ihre Auswahl bestehen; ein pulsierender Punkt am Knopf und an der betroffenen Ebene weist darauf hin, bis Sie sie einblenden.</li>
   <li><b>Beschriftungen bei dichter Lage:</b> Auf der 2D-Karte weichen Beschriftungen einander aus. Reicht der Platz nicht, entfällt zuerst die Notiz, dann die ganze Beschriftung; sie erscheint wieder, sobald Sie heranzoomen oder das Zeichen antippen. Vorrang haben das ausgewählte Zeichen und Fahrzeuge. In 3D, im Debriefing und in Lagebildern stehen alle Beschriftungen unter dem Symbol.</li>
 </ul>
-<figure><img style="width:55%;display:block;margin:0 auto" src="bilder/ebenen.jpg" alt="Karte mit geöffneter Ebenenliste, zwei Ebenen ausgeblendet"><figcaption>Ebenenliste: Beschriftungen sind in diesem Fenster ausgeblendet.</figcaption></figure>
+<figure><img style="width:55%;display:block;margin:0 auto" src="bilder/ebenen.jpg" alt="Karte mit geöffneter Ebenenliste, Beschriftungen ausgeblendet"><figcaption>Ebenenliste: Beschriftungen sind in diesem Fenster ausgeblendet.</figcaption></figure>
 <figure><img src="bilder/ansicht-3d.jpg" alt="3D-Ansicht der Lage mit Gebäuden"><figcaption>3D-Ansicht: Fahrzeuge als Körper, Zeichen als Schilder, dazu Schläuche und Brand zwischen den Gebäuden.</figcaption></figure>
 
 <h2 class="neu">8. Taktische Zeichen &amp; Zeichnungen</h2>
@@ -351,7 +354,7 @@
 
 <h3>8.2 Taktische Zeichnungen und Notizen</h3>
 <figure><img src="bilder/werkzeugleiste.jpg" alt="Untere Werkzeugleiste mit Zeichenwerkzeugen"><figcaption>Untere Werkzeugleiste mit Zeichenwerkzeugen und Farbauswahl.</figcaption></figure>
-<p>In der 2D- und in der 3D-Ansicht stehen folgende Werkzeuge bereit (in 3D liegt jeder Punkt am Boden, auch wenn Sie auf ein Dach tippen): Auswahl, B-Leitung (blau), C-Leitung (rot), Pfeil, Bereich, Stift (Freihand) und Notiz. <span class="ui">Bereich</span> öffnet die Auswahl Arbeitsbereich (roter Kreis), Absperrbereich (gelber Kreis) und Äußerer Bereich (grüner Kreis). „Alle Zeichnungen löschen“ fragt vorher nach. Leitungen und Bereiche werden mit gedrückter Maustaste gezogen. Über „Auswahl“ lassen sich einzelne Zeichnungen anklicken (bei Überlagerungen mehrfach klicken zum Durchschalten) und gezielt löschen. In Abb. 4 sind eine B-Leitung, eine C-Leitung und ein Absperrbereich eingezeichnet.</p>
+<p>In der 2D- und in der 3D-Ansicht stehen folgende Werkzeuge bereit (in 3D liegt jeder Punkt am Boden, auch wenn Sie auf ein Dach tippen): Auswahl, B-Leitung (blau), C-Leitung (rot), Pfeil, Bereich, Stift (Freihand) und Notiz. <span class="ui">Bereich</span> öffnet die Auswahl Arbeitsbereich (roter Kreis), Absperrbereich (gelber Kreis) und Äußerer Bereich (grüner Kreis). „Alle Zeichnungen löschen“ fragt vorher nach. Leitungen und Bereiche werden mit gedrückter Maustaste gezogen. Über „Auswahl“ lassen sich einzelne Zeichnungen anklicken (bei Überlagerungen mehrfach klicken zum Durchschalten) und gezielt löschen.</p>
 <p><b>Schlauchlängen:</b> An jeder B- und C-Leitung stehen schon beim Zeichnen die Länge und die Anzahl der Schläuche, z. B. „B · 87 m · 5 Schläuche“. Gerechnet wird mit 20 m je B- und 15 m je C-Schlauch, aufgerundet und ohne Reserve. Höhenunterschiede und Stockwerke sind nicht enthalten. Die Leitungen sind als Schläuche gezeichnet, mit Kupplungen an beiden Enden und nach jeder Schlauchlänge; der letzte Abschnitt ist entsprechend kürzer. Die Schlauchbreite ist nicht maßstäblich. Weit herausgezoomt entfallen die Kupplungen. Bei sehr kurzen Leitungen erscheint die Angabe erst beim Antippen in der Auswahlleiste.</p>
 <p><b>Zeichnungen bearbeiten:</b> Wählen Sie über „Auswahl“ eine Zeichnung an (in 2D und 3D), erscheinen Griffe zum Ziehen mit Maus oder Finger. Helle Griffe verschieben Enden und Knicke, kleine gelbe Griffe fügen dazwischen einen Knick ein, der gelbe Griff mit Kreuz verschiebt die ganze Zeichnung. Bei Bereichen ändert der Griff am Rand den Radius. Leitungsenden rasten an Zeichen ein oder lassen sich dort abziehen; Länge und Anzahl der Schläuche rechnen sofort mit. Eine angeschlossene Leitung lässt sich nicht als Ganzes verschieben. Bei Notizen ändern Sie über <span class="ui">Text</span> (in 3D <span class="ui">Text ändern</span>) den Inhalt. Die Übungsleitung kann alle Zeichnungen bearbeiten, Teilnehmende nur eigene. Jede Änderung lässt sich mit „Rückgängig“ zurücknehmen.</p>
 <p><b>Leitungen anschließen:</b> Beginnt oder endet eine Leitung an einem Fahrzeug, einer Wasserentnahmestelle, einem Verteiler, einer Tragkraftspritze, einem Strahl- oder Schaumrohr oder einem Trupp, rastet das Ende dort ein; das Zeichen ist dabei grün umrandet. Angeschlossene Fahrzeuge und Wasserentnahmestellen bleiben stehen, bis die Leitung abgezogen oder entfernt ist, auch für die Übungsleitung. Verteiler, Rohre und Trupps bleiben beweglich und nehmen das Leitungsende mit. Wer ein Fahrzeug bewegen darf, kann auch Leitungen anderer Personen an diesem Fahrzeug auswählen und löschen.</p>
@@ -359,7 +362,7 @@
 <p><b>Maßstäblicher Umriss:</b> Ab Zoomstufe 20 zeigt die Karte Fahrzeuge in wirklicher Größe von oben. Damit lassen sich Aufstellung und Abstände zu Gebäuden beurteilen. Straßen erscheinen ab Stufe 18 mit der Breite aus den Kartendaten; fehlt sie, was bei Gemeindestraßen häufig ist, mit einem Richtwert (Gemeindestraße 5,5 m). Ob ein Fahrzeug durch eine enge Straße passt, lässt sich daran nicht sicher ablesen.</p>
 
 <h3>8.3 Platzbedarf der Drehleiter</h3>
-<figure><img src="bilder/drehleiter.jpg" alt="Drehleiter mit Abstützung, Drehbereich, Freiraum und Abstandskreisen"><figcaption>Drehleiter mit eingeblendetem Platzbedarf und Abstandskreisen, vor der Front der Drehgriff.</figcaption></figure>
+<figure class="schmal"><img src="bilder/drehleiter.jpg" alt="Drehleiter mit Abstützung, Drehbereich, Freiraum und Abstandskreisen"><figcaption>Drehleiter mit eingeblendetem Platzbedarf und Abstandskreisen, vor der Front der Drehgriff.</figcaption></figure>
 <p>Wählen Sie die Drehleiter aus und stellen Sie im Objekt-Inspektor <span class="ui">Anleitern nach links</span> oder <span class="ui">Anleitern nach rechts</span> ein (in Fahrtrichtung). Ab Zoomstufe 20 zeigt die Karte:</p>
 <table>
   <tr><th>Anzeige</th><th>Bedeutung</th></tr>
@@ -372,7 +375,7 @@
 <p>Alle Teilnehmenden sehen die Anzeige; sie erscheint auch in Debriefing und Export. Quelle der Richtwerte ist die HAUS-Regel, Ausgabe 9 vom 15.03.2022 (Jan Ole Unger, Nils Beneke, DREHLEITER.info), für Drehleitern der Leiterklasse 30 m. Hubarbeitsbühnen, Gelenkdrehleitern und andere Leiterklassen haben abweichende Werte. Stützenposition und Lage des Drehkranzes sind vereinfacht dargestellt. Maßgeblich bleibt die Bedienungsanleitung des Fahrzeugs.</p>
 
 <h3>8.4 Leiterpark der Drehleiter ausfahren</h3>
-<figure><img src="bilder/leiterpark.jpg" alt="Drehleiter mit ausgefahrenem Leiterpark schräg nach vorn links"><figcaption>Ausgefahrener Leiterpark mit eingeblendetem Platzbedarf.</figcaption></figure>
+<figure class="schmal"><img src="bilder/leiterpark.jpg" alt="Drehleiter mit ausgefahrenem Leiterpark schräg nach vorn links"><figcaption>Ausgefahrener Leiterpark mit eingeblendetem Platzbedarf.</figcaption></figure>
 <p>Wählen Sie die Drehleiter aus und klicken Sie im Objekt-Inspektor unter „Leiterpark“ auf <span class="ui">Ausfahren</span>. Mit <span class="ui">-45°</span> und <span class="ui">+45°</span> schwenken Sie ihn um den Drehkranz, <span class="ui">Einfahren</span> legt ihn wieder ab. Zu sehen ist er wie der Platzbedarf ab Zoomstufe 20, in 2D und 3D, bei allen Beteiligten sowie in Debriefing und Export.</p>
 <ul>
   <li><b>Reichweite:</b> Gezeichnet ist die Nennausladung einer DLK 23/12, also 12 m ab dem äußersten Punkt der Abstützung. Die 23 m stehen für die Nennrettungshöhe, nicht für die waagerechte Reichweite.</li>
@@ -394,7 +397,7 @@
 
 <h2 class="neu">10. Kommunikation, Befehlskette und Funkstatus</h2>
 <p>Die Knöpfe für Kommunikation erscheinen in der Knopfleiste jeweils nur bei den Rollen, die sie nutzen dürfen.</p>
-<figure><img src="bilder/hud-el.jpg" alt="Knopfleiste des Einsatzleiters"><figcaption>Knopfleiste des Einsatzleiters mit „Melden“, „Auftrag“, „Status“ und „Nachalarm“.</figcaption></figure>
+<figure class="schmal"><img style="max-height:55mm" src="bilder/hud-el.jpg" alt="Knopfleiste des Einsatzleiters neben dem Einsatzprotokoll"><figcaption>Knopfleiste des Einsatzleiters mit „Melden“, „Auftrag“, „Status“ und „Nachalarm“.</figcaption></figure>
 
 <h3>10.1 Hierarchische Aufträge und Meldungen (Befehlskette)</h3>
 <ul>
@@ -457,13 +460,15 @@
   <li><b>Präsentationsmodus:</b> <span class="ui">Mehr</span> &rarr; <span class="ui">Präsentation</span> zeigt die Lagekarte so groß wie möglich, darüber nur Stichwort, Adresse und Einsatzzeit. Verdeckte Zeichen erscheinen dort nicht. <span class="ui">Beenden</span> oben rechts führt zurück.</li>
   <li><b>Kartenausschnitt übertragen:</b> <span class="ui">Mehr</span> &rarr; <span class="ui">Kartenausschnitt übertragen</span> stellt bei allen Teilnehmenden den Kartenausschnitt der Übungsleitung ein.</li>
 </ul>
-<figure><img src="bilder/observer.jpg" alt="Observer-Fenster mit Live-Beobachtung des Einsatzleiters"><figcaption>Observer-Fenster: Live-Beobachtung des Einsatzleiters.</figcaption></figure>
-<figure><img src="bilder/praesentation.jpg" alt="Präsentationsmodus ohne Seitenleisten"><figcaption>Präsentation: Lagekarte mit Stichwort, Adresse und Einsatzzeit.</figcaption></figure>
+<div class="paar">
+  <figure><img src="bilder/observer.jpg" alt="Observer-Fenster mit Live-Beobachtung des Einsatzleiters"><figcaption>Observer-Fenster: Live-Beobachtung des Einsatzleiters.</figcaption></figure>
+  <figure><img src="bilder/praesentation.jpg" alt="Präsentationsmodus ohne Seitenleisten"><figcaption>Präsentation: Lagekarte mit Stichwort, Adresse und Einsatzzeit.</figcaption></figure>
+</div>
 
 <h2 class="neu">12. Übung beenden und Debriefing</h2>
 <h3>12.1 Auswahl beim Beenden</h3>
 <p>Ein Klick auf <span class="ui">Einsatz beenden</span> (unter <span class="ui">Mehr</span> oder im Reiter „Einsatz“) hält den Timer an und bietet zwei Optionen: <span class="ui">Debriefing starten</span> (friert den Zeitstand ein, bettet alle Erkundungs- und Leitstellenbilder ein, speichert das Debriefing im Archiv und öffnet die Auswertung) oder <span class="ui">Platte leeren und zurückkehren</span>. Mit dem Debriefing ist die Übung beendet: Alle anderen Fenster zeigen „Übung beendet“, Eingaben der Teilnehmenden werden nicht mehr angenommen. Wer nach dem Schließen des Debriefings die Uhr wieder startet, setzt die Übung fort.</p>
-<figure class="schmal"><img src="bilder/beenden.jpg" alt="Dialog Übung beenden"><figcaption>Dialog „Übung beenden“.</figcaption></figure>
+<figure class="schmal"><img style="max-height:50mm" src="bilder/beenden.jpg" alt="Dialog Übung beenden"><figcaption>Dialog „Übung beenden“.</figcaption></figure>
 
 <h3>12.2 Timeline, Filter und 2D/3D-Replay</h3>
 <figure><img src="bilder/debriefing.jpg" alt="Debriefing mit Timeline, Kartenrekonstruktion und Ereignisdetails"><figcaption>Debriefing: links die chronologische Timeline mit Filtern, in der Mitte der rekonstruierte Lagezustand, rechts die Ereignisdetails des gewählten Eintrags, unten die Wiedergabe.</figcaption></figure>
@@ -478,7 +483,7 @@
   <figure><img src="bilder/debriefing-3d.jpg" alt="Debriefing in der 3D-Ansicht"><figcaption>Replay in der 3D-Ansicht.</figcaption></figure>
   <figure><img src="bilder/debriefing-tn.jpg" alt="Debriefing als Live-Ansicht beim Teilnehmer"><figcaption>Live-Übertragung auf ein Teilnehmergerät.</figcaption></figure>
 </div>
-<figure class="schmal"><img src="bilder/debriefing-archiv.jpg" alt="Archiv der gespeicherten Debriefings"><figcaption>Archiv „Gespeicherte Debriefings“.</figcaption></figure>
+<figure class="schmal"><img style="max-height:52mm" src="bilder/debriefing-archiv.jpg" alt="Archiv der gespeicherten Debriefings"><figcaption>Archiv „Gespeicherte Debriefings“.</figcaption></figure>
 
 <h2 class="neu">13. Empfohlene Praxisabläufe</h2>
 <h3>13.1 Netzwerkübung mit Führungsstruktur</h3>
