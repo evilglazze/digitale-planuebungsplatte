@@ -69,13 +69,14 @@ Vor oder zwischen Übungen pflegt die Übungsleitung dauerhaft gespeicherte Grun
    - Zusammenfassen von Fahrzeugen zu **taktischen Einheiten** (z. B. Löschzug, Option *Einheitsführer*).
    - Optionale Aktivierung einer übergeordneten **Einsatzleitung** samt Führungsfahrzeug (z. B. KdoW / ELW).
 
-**Updates:** Die Übungsleitung erfährt in der Anwendung von neuen Versionen, liest die Neuerungen und stößt das Update an. Bei laufendem Einsatz ist es gesperrt. Eigene Daten bleiben unverändert, und schlägt der Start der neuen Version fehl, läuft die bisherige weiter.
-
----
 4. **Alarmstichworte (`alarm-keywords.json`):**
    - Kategorien (z. B. F – Brand) mit Stufen von niedrig nach hoch (Kürzel und optional ein vorgeschlagenes Alarmstichwort, das beim Wählen der Stufe übernommen wird), per Ziehen sortierbar, weil sich die Stichworte je nach Bundesland unterscheiden. Die Reihenfolge bestimmt, was als Alarmstufenerhöhung gilt.
    - Schnellwahl für den Einsatzdialog (Stufe, Stichwort, Gefahrensymbol).
    - Ohne eigene Datei gilt die mitgelieferte Liste. Szenarien und Debriefings behalten ihr Stichwort als Text.
+
+**Updates:** Die Übungsleitung erfährt in der Anwendung von neuen Versionen, liest die Neuerungen und stößt das Update an. Bei laufendem Einsatz ist es gesperrt. Eigene Daten bleiben unverändert, und schlägt der Start der neuen Version fehl, läuft die bisherige weiter.
+
+---
 
 ## 5. Einsatzvorbereitung, Szenarien & Alarmierung
 
@@ -103,7 +104,7 @@ Die Übungsleitung erfasst:
 1. **Kartenebenen & Umgebung:**
    - **2D-Karten:** Straßenkarte mit Gebäuden und Hausnummern sowie Topografische Karte mit Höhenlinien, beide von basemap.de. Außerhalb Deutschlands und bei einem Ausfall von basemap.de springt automatisch OpenFreeMap ein (dort ohne Hausnummern).
    - **3D-Gebäudeansicht:** Bei aktiver Straßenkarte umschaltbar auf dreh- und neigbare 3D-Gebäudekörper; Fahrzeuge stehen als maßstäbliche Körper, übrige Zeichen als Schilder auf Pfosten, Schläuche liegen als Rohre am Boden, Brände erscheinen als Flammen mit Rauch in Windrichtung. Aufstellen, Zeichnen, Messen und Bearbeiten gehen wie in 2D (Punkte liegen am Boden). „Körper“ schaltet im eigenen Fenster auf die flache Darstellung um.
-   - **Orientierung & Rahmenbedingungen:** Definierbares Heimat-Gerätehaus (Startpunkt), Planquadrat-Raster (`A1–H8` in drei Größen), Kartenausschnitt fixieren (*Platte fixieren*), synchronisierte **Windrichtung** (45°-Schritte) und **Wetterlage**.
+   - **Orientierung & Rahmenbedingungen:** Definierbares Heimat-Gerätehaus (Startpunkt), Planquadrat-Raster (`A1–H8` in drei Größen), Kartenausschnitt fixieren (*Fixieren*), synchronisierte **Windrichtung** (45°-Schritte), **Windstärke**, **Temperatur** und **Wetterlage**.
    - **Ebenen:** Fahrzeuge, Einheiten & Führung, Gefahren & Lage, Wasser & Material, Schlauchleitungen, Zeichnungen & Notizen und Beschriftungen lassen sich je Fenster ausblenden (2D und 3D, alle Rollen). Die Lage bleibt unverändert; Aufgedecktes und selbst Aufgestelltes oder Gezeichnetes blendet seine Ebene wieder ein. Ergänzen andere etwas, bleibt der Filter bestehen und ein pulsierender Punkt weist darauf hin.
    - **Beschriftungen ohne Überdeckung (2D):** Stehen Zeichen dicht beieinander, weicht eine Beschriftung aus oder tritt zurück, bis herangezoomt oder das Zeichen ausgewählt wird. Vorrang haben das ausgewählte Zeichen, dann Fahrzeuge, Einheiten & Führung, Gefahren, Wasser & Material. 3D, Wiedergabe und Lagebilder zeigen immer alle Beschriftungen unter dem Symbol.
    - **Große Ansicht (Notebook, Monitor, Beamer, ab 1024 Punkten Breite):** Eine Kopfzeile mit Rolle, Einsatzzeit und Einsatz, rechts eine Knopfleiste mit den häufigen Funktionen der Rolle, alles Weitere unter „Mehr“. Zeichenauswahl links und Lage rechts (Reiter „Lage“, „Kräfte“, „Einsatz“) lassen sich einklappen, Werkzeuge bleiben sichtbar. Alarmierte Fahrzeuge, laufender Nachalarm und offener Auftrag stehen auf der Karte. Die Präsentation zeigt nur Stichwort, Adresse, Zeit und Karte, verdeckte Zeichen fehlen dort.
@@ -111,10 +112,10 @@ Die Übungsleitung erfasst:
    - **Smartphone (hoch und quer):** Eine eigene Ansicht ordnet dieselben Funktionen für den Daumen: Einsatz als eine Zeile oben, laufender Auftrag und alarmierte Fahrzeuge auf der Karte, eine Leiste unten (quer: rechts) mit den wichtigsten Knöpfen der Rolle, alles Weitere unter „Mehr“. Die Übungsleitung behält damit den Überblick (Teilnehmende und Rollen, Einsatzzeit, Wind und Wetter, Lage und Protokoll, Einsatzende), vorbereitet wird am Notebook oder Tablet. Beobachtende wählen, wem sie zusehen, und lesen Protokoll und Einsatzdaten. Rechte und Abläufe sind dieselben.
    - **Einweisung:** „Bedienung kennenlernen“ auf der Startseite öffnet eine erfundene Lage zum Mitmachen (Übungsleitung sieben, Teilnehmende acht Aufgaben), ohne Übungscode, ohne Verbindung zur laufenden Übung und ohne Speicherung. Der Rundgang unter „Hilfe“ zeigt in der laufenden Übung die Stellen der eigenen Ansicht, ändert nichts und endet mit Alarm, Auftrag oder Meldung. Beides startet nie von selbst.
 2. **Taktische Zeichen:**
-   - Alarmierte Fahrzeuge werden über Schnellzugriff-Chips im Einsatz-HUD auf der Platte positioniert (jeweils einmalig).
+   - Alarmierte Fahrzeuge werden über Knöpfe auf der Karte aufgestellt (jeweils einmalig).
    - Freie taktische Zeichen werden per Klick oder Drag & Drop aus der linken Palette gesetzt und im **Objekt-Inspektor** bearbeitet (Funkrufname/Bezeichnung, Auftrag/Zusatzinfo, Drehung, Größe außer bei Fahrzeugen, Verdeckt-Status). Fahrzeuge lassen sich auch auf der Karte am Drehgriff drehen. Für Drehleitern der 30-m-Klasse zeigt die Karte auf Wunsch den Platzbedarf nach der HAUS-Regel (Abstützung, Drehbereich, Freiraum, Abstandskreise 7 m und 9 m). Der Leiterpark lässt sich mit 12 m Nennausladung ausfahren und in 45°-Schritten schwenken; das Fahrzeug steht so lange fest.
    - Der letzte eigene Schritt (Aufstellen, Verschieben, Drehen, Löschen, Zeichnen) lässt sich zurücknehmen, auch mehrmals nacheinander.
-3. **Taktische Zeichnungen (in 2D):**
+3. **Taktische Zeichnungen (in 2D und 3D):**
    - *B-Leitung* (blau) und *C-Leitung* (rot) als Schläuche mit Kupplungen im Abstand der Schlauchlängen, *Angriffs-/Vornahmepfeil*, *Bereich* mit *Arbeitsbereich* (rot), *Absperrbereich* (gelb), *Äußerer Bereich* (grün), *Freihand-Stift* und *Textnotiz*.
    - Vorhandene Zeichnungen lassen sich nachträglich ändern: verschieben, Punkte und Knicke ziehen, Radius und Notiztext ändern, Leitungen an- und abkuppeln.
    - **Schlauchlängen:** An jeder B- und C-Leitung stehen Länge und Anzahl der Schläuche, z. B. „B · 87 m · 5 Schläuche“ (B 20 m, C 15 m, aufgerundet). Gemessen wird in der Ebene, ohne Reserve, Höhenunterschiede und Stockwerke. Sehr kurze Leitungen zeigen die Angabe erst beim Antippen.
@@ -138,14 +139,14 @@ Um eine realistische Lageerkundung abzubilden, können Gefahrenpunkte und spezie
 ## 8. Funk, Befehlskette & Einsatzprotokoll
 
 1. **Hierarchische Auftragskommunikation (Befehlskette):**
-   - **Abwärts (Aufträge):** Einsatzleiter erteilen Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Aufträge erscheinen beim Empfänger als bestätigungspflichtiges Pop-up sowie als *Aktueller Auftrag* und werden über **Erledigt melden** abgeschlossen.
+   - **Abwärts (Aufträge):** Einsatzleiter erteilen Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Aufträge erscheinen beim Empfänger als bestätigungspflichtiges Pop-up sowie als *Aktueller Auftrag* und werden über **Erledigt** abgeschlossen.
    - **Aufwärts (Meldungen):** Fahrzeugführer melden an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter.
    - **Fehlt eine Ebene:** Aufträge und Meldungen überspringen einen unbesetzten Vorgesetzten. Endet die Kette, tritt die Übungsleitung ein. Was auf sie wartet, steht in der Liste „Offen“ über dem Einsatzprotokoll.
 2. **Leitstellenkommunikation:**
    - **Meldung der Leitstelle:** Die Übungsleitung sendet Funksprüche oder Lagebilder entweder als Broadcast an alle oder gezielt an ausgewählte Teilnehmende (mit Empfangsbestätigung).
    - **Lagemeldung & Nachalarm:** Berechtigte Führungskräfte senden Lagemeldungen (optional mit Alarmstufenerhöhung) und fordern Kräfte per **Nachalarm** an (60-Sekunden-Anfahrtscountdown bis zur Freigabe auf der Platte; ihn führt der Server, er läuft auch ohne den Anforderer weiter, das Eintreffen steht im Debriefing). Zusätzlich kann die Übungsleitung per Funk eingegangene Meldungen direkt im Einsatzprotokoll erfassen.
 3. **Digitalfunk-Status (0–6) & Ausrückstärke:**
-   - Führungskräfte setzen für ihre Fahrzeuge die Status `0` bis `6` (`0` = Prioritärer Sprechwunsch, `1` = Einsatzbereit über Funk, `2` = Einsatzbereit auf Wache, `3` = Einsatz übernommen / Anfahrt, `4` = Einsatzstelle erreicht, `5` = Sprechwunsch, `6` = Nicht einsatzbereit).
+   - Führungskräfte setzen für ihre Fahrzeuge die Status `0` bis `6` (`0` = Notruf, `1` = Einsatzbereit über Funk, `2` = Einsatzbereit auf Wache, `3` = Einsatz übernommen / Ausrücken, `4` = Einsatzstelle an, `5` = Sprechwunsch, `6` = Nicht einsatzbereit).
    - Bei **Status 3** wird die konkrete **Ausrückstärke** (`Führer/Mannschaft (PA-Träger)`, z. B. `1/8 (4PA)`) erfasst und für den Einsatz festgeschrieben. Wer mehrere Fahrzeuge führt, setzt den Status für alle in einem Schritt und gibt dabei je Fahrzeug eine eigene Stärke an.
    - Der Status folgt dem Einsatzablauf `2` → `3` → `4` → `1` → `2` und geht nie zurück; `5`, `6` und `0` sind jederzeit möglich. Beim Setzen für alle bleiben Fahrzeuge unverändert, die schon weiter sind.
 

@@ -1,6 +1,6 @@
 # To-do-Liste Weiterentwicklung
 
-Stand: 30.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
+Stand: 01.01.2027. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Commit versehen.
 
 ## Fahrplan (Vorschlag vom 24.12.2026, ab „Test mit mehreren Geräten“ noch nicht freigegeben)
 
@@ -131,6 +131,7 @@ Stand: 30.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 - [x] Übung vollständig durchgespielt (Übungsleitung, vier Führungskräfte, Beamer) und die Fehler behoben: Übungsende bei allen, Auswertung schließt sich überall, „Platte leeren“ mit Rückfrage und Rückgängig, Status für alle mit Ausrückstärke je Fahrzeug, Rollen und Kräfteauswahl ohne Umwege, Protokoll mit dem Neuesten oben (K-158 bis K-161, S-67, S-68)
 - [x] Fahrzeugstatus nur vorwärts (2 → 3 → 4 → 1 → 2), auch bei „Status für alle“ (K-162, S-69)
 - [x] Langer Lagetext: Alarm, Leitstellenmeldung, Auftrag und Meldung bleiben bestätigbar; der nächste Einsatz übernimmt nur die Meldung ohne Kopf der vorherigen Alarmierung; der Beamer zeigt fremde Fahrzeuge mit richtigem Status (K-163)
+- [x] Hilfen, Handbuch und Dokumentation auf Aktualität geprüft; Installationsanleitung neu gefasst, Quelle in `docs/handbuch/`
 - [ ] Status 5 löst bei der Übungsleitung (Leitstelle) einen Sprechwunsch aus; Status 0 (Notruf) mit eigenem Ablauf erst später
 - [ ] Aus dem Übungstest, noch zu planen: Tablet im Hochformat als eigene Ansicht statt der gestauchten Kopfleiste
 - [ ] Aus dem Übungstest, noch zu planen: Fahrzeugleiste bei vielen Fahrzeugen begrenzen, höchstens drei Hinweise gleichzeitig, Auswertung auf dem Beamer gut lesbar, Adresse unter „Teilnehmer“, Rückfrage vor einem neuen Übungscode, Nachträge zu offenen Aufträgen, einheitliche Worte, Farben und Reihenfolge der Knöpfe
@@ -143,7 +144,7 @@ Stand: 30.12.2026. Reihenfolge = Priorität. Erledigte Punkte abhaken und mit Co
 
 Ideen für die Zukunft, keine beschlossenen Vorhaben und ohne Priorität.
 
-- Fahrzeuge als einfache 3D-Körper in der herangezoomten 3D-Ansicht, erzeugt aus den vorhandenen Seiten- und Draufsichten. Machbarkeit geprüft, Plan: `docs/plan-3d-fahrzeuge.md`
+Derzeit keine offenen Ideen.
 
 ## Bewusst nicht geplant
 

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Installations- und Betriebsanleitung Digitale Planübungsplatte</title>
+<style>
+  @page { size: A4; margin: 22mm 18mm 20mm 18mm; }
+  :root { --rot:#c8102e; --navy:#0b1220; --text:#1f2937; --grau:#5b6472; --linie:#d9dce3; --flaeche:#f4f5f7; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: Inter, "Segoe UI", Arial, sans-serif; color: var(--text); font-size: 10pt; line-height: 1.5; margin: 0; }
+  .seite { max-width: 175mm; margin: 0 auto; }
+  h1, h2, h3 { color: var(--navy); line-height: 1.25; }
+  h2 { font-size: 17pt; margin: 0 0 3mm; padding-top: 1mm; border-bottom: 2px solid var(--rot); padding-bottom: 2mm; break-after: avoid; }
+  h2.neu { margin-top: 9mm; }
+  h2.seitenumbruch { break-before: page; margin-top: 0; }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1.4mm; }
+  b, strong { color: #111827; }
+  .ui { font-weight: 600; color: #111827; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; break-inside: auto; }
+  th { background: var(--navy); color: #f3f4f6; text-align: left; padding: 2mm 2.5mm; font-weight: 700; }
+  td { border-bottom: 1px solid var(--linie); padding: 2mm 2.5mm; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; color: #111827; width: 34%; }
+  table.matrix td:first-child { width: 24%; }
+  table.matrix td, table.matrix th { text-align: center; }
+  table.matrix td:first-child, table.matrix th:first-child { text-align: left; }
+  .hinweis { background: #fdf2f3; border-left: 4px solid var(--rot); padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .hinweis.info { background: #eef4fb; border-left-color: #1d6fb8; }
+  .hinweis strong:first-child { display: block; margin-bottom: 1mm; color: var(--navy); }
+  figure { margin: 3mm 0 5mm; break-inside: avoid; counter-increment: abb; }
+  figure img { display: block; width: 100%; border: 1px solid #c9ced8; border-radius: 2mm; }
+  figure.schmal img { width: auto; max-width: 100%; max-height: 82mm; margin: 0 auto; }
+  figure.halb { display: inline-block; width: 48.5%; vertical-align: top; margin-right: 2%; }
+  figure.halb:nth-of-type(2n) { margin-right: 0; }
+  figcaption { font-size: 8.5pt; color: var(--grau); margin-top: 1.5mm; }
+  figcaption::before { content: "Abb. " counter(abb) ": "; font-weight: 700; color: var(--rot); }
+  body { counter-reset: abb; }
+  .paar { display: flex; gap: 4mm; align-items: flex-start; break-inside: avoid; }
+  .paar figure { flex: 1; margin-top: 0; }
+  .marker { position: relative; }
+  .marker span { position: absolute; width: 7mm; height: 7mm; margin: -3.5mm 0 0 -3.5mm; border-radius: 50%; background: var(--rot); color: #fff; font-weight: 800; font-size: 10pt; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+  .nr { display: inline-flex; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: var(--rot); color: #fff; font-weight: 800; font-size: 8pt; align-items: center; justify-content: center; margin-right: 1.5mm; vertical-align: 0.2mm; }
+  /* Titelseite */
+  .titel { height: 297mm; background: var(--navy); color: #f3f4f6; position: relative; overflow: hidden; break-after: page; }
+  .titel .band { position: absolute; left: 0; top: 0; width: 6mm; height: 100%; background: var(--rot); }
+  .titel .inhalt { position: absolute; left: 24mm; right: 20mm; top: 38mm; }
+  .titel .augenbraue { font-size: 10pt; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #f87171; }
+  .titel h1 { color: #fbfbf8; font-size: 34pt; margin: 4mm 0 2mm; font-weight: 800; letter-spacing: -.01em; }
+  .titel .unter { font-size: 13pt; color: #c7d0de; max-width: 140mm; }
+  .titel img { position: absolute; left: 24mm; right: 20mm; bottom: 46mm; width: calc(100% - 44mm); border-radius: 3mm; border: 1px solid #24304a; }
+  .titel .fuss { position: absolute; left: 24mm; bottom: 20mm; font-size: 9.5pt; color: #8b97ab; }
+  .ziel { background: var(--flaeche); border-radius: 2mm; padding: 4mm 5mm; margin: 0 0 6mm; }
+  .ziel h3 { margin-top: 0; }
+  table.inhalt td:first-child { width: 22%; }
+  @media screen { body { background: #e5e7eb; } .seite { background: #fff; padding: 15mm 18mm; margin: 10mm auto; box-shadow: 0 2px 12px rgba(0,0,0,.15); } .titel { max-width: 210mm; margin: 0 auto; } }
+  .kopf { background: var(--navy); color: #c7d0de; border-left: 4px solid var(--rot); padding: 6mm 7mm; margin-bottom: 6mm; }
+  .kopf h1 { color: #fbfbf8; font-size: 22pt; margin: 1mm 0 2mm; }
+  .kopf .augenbraue { color: #f87171; font-weight: 700; font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; }
+  .kopf p { margin: 0; }
+  pre { background: #f4f5f7; border: 1px solid var(--linie); border-radius: 2mm; padding: 2.5mm 3.5mm; font-size: 8.5pt; line-height: 1.45; white-space: pre-wrap; break-inside: avoid; }
+</style>
+</head>
+<body>
+<main class="seite">
+<div class="kopf">
+  <div class="augenbraue">Digitale Planübungsplatte</div>
+  <h1>Installations- und Betriebsanleitung</h1>
+  <p>Einrichtung und Start unter Windows, Linux und macOS, Netzwerk, Datensicherung, Aktualisierung und Fehlerbehebung. Stand: 01.01.2027</p>
+</div>
+
+<div class="hinweis info"><strong>Kurzüberblick</strong>Die Planübungsplatte kommt als fertiges ZIP-Archiv. Nur der Server-Rechner (Laptop oder PC der Übungsleitung) braucht Node.js. Die Geräte der Teilnehmenden brauchen keine Installation, ein aktueller Browser genügt. Alle Geräte brauchen während der Übung Internet.</div>
+
+<h2>1. Voraussetzungen</h2>
+<table>
+  <tr><th></th><th>Server-Rechner</th><th>Geräte der Teilnehmenden</th></tr>
+  <tr><td>Betriebssystem</td><td>Windows 10/11, Linux oder macOS</td><td>beliebig (Windows, macOS, Linux, iPadOS, iOS, Android)</td></tr>
+  <tr><td>Node.js</td><td>Version 20 oder neuer</td><td>nicht nötig</td></tr>
+  <tr><td>Browser</td><td>aktueller Chrome, Edge, Firefox oder Safari</td><td>aktueller Chrome, Edge, Firefox oder Safari</td></tr>
+  <tr><td>Netzwerk</td><td>WLAN oder LAN, Port 8099 (Windows) bzw. 8080 (Linux, macOS)</td><td>dasselbe WLAN oder LAN</td></tr>
+  <tr><td>Internet</td><td>erforderlich</td><td>erforderlich: Karten, Kartentechnik und Teile der Oberfläche werden online geladen</td></tr>
+</table>
+
+<h2 class="neu">2. Node.js installieren</h2>
+<p>Laden Sie die aktuelle LTS-Version von <b>https://nodejs.org/de/download</b>.</p>
+<ul>
+  <li><b>Windows:</b> Installationspaket (.msi) ausführen und den Vorgaben folgen, „Add to PATH“ aktiviert lassen.</li>
+  <li><b>macOS:</b> Installationspaket (.pkg) ausführen oder im Terminal <code>brew install node</code>.</li>
+  <li><b>Linux:</b> über die Paketverwaltung oder die Pakete von nodejs.org. Achten Sie auf Version 20 oder neuer.</li>
+</ul>
+<p>Prüfen Sie danach in einem neuen Terminal die Version:</p>
+<pre>node -v</pre>
+
+<h2 class="neu">3. Archiv entpacken</h2>
+<p>Entpacken Sie das ZIP-Archiv vollständig in einen Ordner mit Schreibrechten, zum Beispiel <code>C:\Planuebungsplatte</code> oder <code>~/Planuebungsplatte</code>. Starten Sie nichts direkt aus der ZIP-Vorschau, sonst kann der Server nicht speichern. Alles Nötige liegt bei, <code>npm install</code> ist nicht erforderlich.</p>
+<table>
+  <tr><th>Datei oder Ordner</th><th>Bedeutung</th></tr>
+  <tr><td>start-windows.cmd, start-linux.sh, start-macos.command</td><td>Startskripte</td></tr>
+  <tr><td>Quick-Start.html</td><td>Kurzanleitung mit Bildern, ohne laufenden Server lesbar</td></tr>
+  <tr><td>public/, server/, node_modules/</td><td>Anwendung, nicht ändern</td></tr>
+  <tr><td>data/</td><td>Ihre Daten: Fahrzeuge und Einheiten, Fahrzeugtypen, Zeichen, Alarmstichworte, Szenarien, Bilder, Debriefings und laufende Übungen</td></tr>
+</table>
+
+<h2 class="neu">4. Server starten</h2>
+<h3>Windows</h3>
+<ol>
+  <li><b>start-windows.cmd</b> doppelklicken.</li>
+  <li>Erscheint ein SmartScreen-Hinweis: „Weitere Informationen“, dann „Trotzdem ausführen“.</li>
+  <li>Fragt die Firewall nach Node.js, den Zugriff in <b>privaten Netzwerken</b> zulassen.</li>
+</ol>
+<h3>Linux</h3>
+<pre>chmod +x start-linux.sh
+./start-linux.sh</pre>
+<p>Der erste Befehl ist nur einmal nötig. Bei aktiver UFW-Firewall geben Sie den Port mit <code>sudo ufw allow 8080/tcp</code> frei.</p>
+<h3>macOS</h3>
+<p><b>start-macos.command</b> doppelklicken. Blockiert macOS den Start, mit gedrückter Ctrl-Taste anklicken und „Öffnen“ wählen. Falls nötig, vorher einmalig im Terminal:</p>
+<pre>chmod +x start-macos.command</pre>
+<div class="hinweis"><strong>Fenster geöffnet lassen</strong>Der Browser öffnet die Startseite von selbst. Falls nicht: unter Windows <b>http://localhost:8099</b>, unter Linux und macOS <b>http://localhost:8080</b> aufrufen. Das Terminalfenster muss während der ganzen Übung geöffnet bleiben.</div>
+
+<h2 class="neu">5. Netzwerk und Port</h2>
+<ul>
+  <li><b>Adresse für Teilnehmende:</b> Die Startseite zeigt sie oben an, zum Beispiel <code>http://192.168.178.42:8099</code>. Die Adresse mit <code>localhost</code> gilt nur am Server-Rechner.</li>
+  <li><b>Gleiches Netz:</b> Alle Geräte müssen im selben WLAN oder LAN sein. Gast-WLANs trennen Geräte oft voneinander und eignen sich nicht.</li>
+  <li><b>Anderer Port unter Windows:</b> in <code>start-windows.cmd</code> die Zeile <code>set PORT=8099</code> ändern.</li>
+  <li><b>Anderer Port unter Linux und macOS:</b> beim Start angeben, zum Beispiel <code>PORT=3000 ./start-linux.sh</code>.</li>
+  <li><b>Hinter einem Reverse-Proxy auf demselben Rechner:</b> den Server mit der Umgebungsvariable <code>PLAN_LOKAL_VERTRAUEN=0</code> starten. Sonst erhalten alle Zugriffe die Rechte der Übungsleitung.</li>
+</ul>
+<p>Die Anwendung ist für das eigene, vertrauenswürdige Netz gedacht. Benutzerkonten gibt es nicht.</p>
+
+<h2 class="neu">6. Beenden, sichern, aktualisieren</h2>
+<ul>
+  <li><b>Beenden:</b> im Terminalfenster Strg+C drücken. Die laufende Übung ist gespeichert und lässt sich bis 24 Stunden nach der letzten Änderung fortsetzen.</li>
+  <li><b>Sichern:</b> den Ordner <code>data/</code> regelmäßig kopieren, am besten bei beendetem Server.</li>
+  <li><b>Aktualisieren ab Version 0.18:</b> Die Startseite und bei der Übungsleitung der Knopf „Mehr“ melden neue Versionen. „Jetzt aktualisieren“ lädt die Version, prüft sie und startet den Server neu. <code>data/</code> und die Startskripte bleiben unverändert. Startet die neue Version nicht, kommt die bisherige zurück.</li>
+  <li><b>Aktualisieren von Hand (bis Version 0.17):</b> Server beenden, das neue Archiv in einen neuen Ordner entpacken, den Inhalt des bisherigen Ordners <code>data/</code> übernehmen, Server starten und alle Browserfenster mit Strg+F5 neu laden.</li>
+</ul>
+
+<h2 class="neu">7. Fehlerbehebung</h2>
+<table>
+  <tr><th>Problem</th><th>Lösung</th></tr>
+  <tr><td>„node“ wird nicht erkannt</td><td>Node.js installieren, danach das Terminal neu öffnen oder den Rechner neu starten.</td></tr>
+  <tr><td>Port bereits belegt (EADDRINUSE)</td><td>Meist läuft der Server schon in einem anderen Fenster. Dieses schließen oder einen anderen Port einstellen (Kapitel 5).</td></tr>
+  <tr><td>Teilnehmende erreichen die Startseite nicht</td><td>Angezeigte Netzwerkadresse statt localhost verwenden, Firewall-Freigabe für Node.js prüfen, kein Gast-WLAN benutzen.</td></tr>
+  <tr><td>Karte oder Gestaltung fehlt</td><td>Internetverbindung des betroffenen Geräts prüfen.</td></tr>
+  <tr><td>Änderungen werden nicht gespeichert</td><td>Prüfen, ob das Archiv entpackt wurde, ob Schreibrechte auf <code>data/</code> bestehen und ob genug Speicherplatz frei ist.</td></tr>
+  <tr><td>Cannot find module 'ws'</td><td>Archiv erneut vollständig entpacken. Alternativ einmalig <code>npm install</code> im Programmordner ausführen.</td></tr>
+</table>
+<p>Die Bedienung beschreibt das Benutzerhandbuch, aufrufbar auf der Startseite über „Handbuch“.</p>
+</main>
+</body>
+</html>

@@ -76,7 +76,7 @@
     <div class="unter">Funktionen, Führungsorganisation, Befehlskette und Praxisbetrieb für Übungsleitung, Teilnehmende und Observer – mit Bildschirmansichten zu jedem Arbeitsschritt.</div>
   </div>
   <img src="bilder/hauptansicht.jpg" alt="Hauptansicht der Übungsleitung mit Lagekarte, Fahrzeugen und Zeichnungen">
-  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 28.12.2026</div>
+  <div class="fuss">Ausbildung Freiwillige Feuerwehr · Stand: 01.01.2027</div>
 </section>
 
 <main class="seite">
@@ -200,7 +200,7 @@
   <tr><td><span class="nr">3</span>Zeichenauswahl</td><td>Taktische Zeichen nach Kategorien (Fahrzeuge, Einheiten, Führung, Wasser, Material, Gefahren) mit Suchfilter. Darunter klappt „Karte und Startpunkt“ Kartenebene, Gerätehaus und Planquadrate auf.</td></tr>
   <tr><td><span class="nr">4</span>Alarmierte Fahrzeuge</td><td>Knöpfe zum Aufstellen mit aktuellem Status; blass ist, was schon steht. Darunter erscheinen ein laufender Nachalarm und der offene Auftrag.</td></tr>
   <tr><td><span class="nr">5</span>Karte</td><td>2D-/3D-Karte mit Zeichen und Zeichnungen. Oben rechts 2D/3D und Ebenen, unten rechts der Zoom, unten links Zoomstufe und Maßstab.</td></tr>
-  <tr><td><span class="nr">6</span>Werkzeugleiste</td><td>Auswahl, Messen, B-Leitung, C-Leitung, Pfeil, Bereich (Arbeits-, Absperr- oder äußerer Bereich), Stift, Notiz, Farbauswahl sowie Rückgängig und Löschen. Gezeichnet wird nur in 2D, Rückgängig gilt auch für Zeichen und in 3D.</td></tr>
+  <tr><td><span class="nr">6</span>Werkzeugleiste</td><td>Auswahl, Messen, B-Leitung, C-Leitung, Pfeil, Bereich (Arbeits-, Absperr- oder äußerer Bereich), Stift, Notiz, Farbauswahl sowie Rückgängig und Löschen. Alles geht in 2D und 3D, Rückgängig gilt auch für Zeichen.</td></tr>
   <tr><td><span class="nr">7</span>Lage</td><td>Reiter „Lage“ mit Einsatzprotokoll (Meldung der Leitstelle, Lagemeldung erfassen) und Einsatzmeldung, „Kräfte“ mit allen alarmierten Fahrzeugen, ihrem Status und einem laufenden Nachalarm, „Einsatz“ mit Einsatzdaten, Platte leeren und Einsatz beenden. Nach dem Anklicken eines Zeichens stehen hier dessen Objekt-Eigenschaften.</td></tr>
   <tr><td><span class="nr">8</span>Knopfleiste</td><td>Übungsleitung: Neuer Einsatz, Zeichen, Lage, Teilnehmer, Sicht, Fixieren, Suchen. Teilnehmende je nach Führungsfunktion: Melden, Auftrag, Status, Nachalarm und mehr. <span class="ui">Mehr</span> enthält alles Übrige, zum Beispiel Einsatzzeit, Wind und Wetter, Szenario, Teilnehmer beobachten, Lagebild, Präsentation, Debriefings, Verwaltung und Hilfe.</td></tr>
 </table>
@@ -283,7 +283,7 @@
 <ol>
   <li><b>Alarmstufe &amp; Stichwort:</b> Zuerst die Alarmstufe wählen (mitgeliefert: B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4; eigene siehe 5.6). Ist für die Stufe ein Alarmstichwort hinterlegt, steht es sofort im Feld darunter und lässt sich ändern; eigener Text wird nicht überschrieben. Die Schnellwahl (z. B. „B3 Wohnhausbrand“) füllt beides auf einmal aus. Stichwort und Alarmstufe sind Pflichtangaben – ohne sie lässt sich nicht alarmieren.</li>
   <li><b>Zeit &amp; Einsatzadresse:</b> Datum/Uhrzeit festlegen (<span class="ui">Jetzt</span> übernimmt die aktuelle Zeit) und die Einsatzadresse über <span class="ui">Suchen</span> oder „Einsatzort wählen“ auf der Vorschaukarte ansteuern.</li>
-  <li><b>Einsatzmeldung / Lage:</b> Optional eine initiale Lagemeldung erfassen. Sie erscheint im Alarm-Popup der Teilnehmenden und rechts unter „Lage“.</li>
+  <li><b>Einsatzmeldung / Lage:</b> Optional eine initiale Lagemeldung erfassen. Sie erscheint im Alarm-Popup der Teilnehmenden und rechts unter „Lage“. Lief zuvor schon ein Einsatz, steht dessen Meldung noch im Feld.</li>
   <li><b>Umweltbedingungen &amp; Kartenebene:</b> Wetterlage, Temperatur, Windrichtung und Windstärke sowie die Kartenebene festlegen.</li>
   <li><b>Gefahrensymbol &amp; Erkundung:</b> Auf der Vorschaukarte das Gefahrensymbol setzen, optional „Gefahrensymbol zunächst verdeckt“ aktivieren, den Aufdeckungsmodus und den Umkreis wählen und bei Bedarf ein Erkundungsbild verknüpfen.</li>
   <li><b>Kräfte auswählen:</b> Ganze Einheiten/Züge oder Einzelfahrzeuge aus den Stammdaten auswählen, direkt unter dem Stichwort. Ist nichts ausgewählt, fragt die Anwendung vor dem Alarmieren nach.</li>
@@ -398,9 +398,9 @@
 
 <h3>10.1 Hierarchische Aufträge und Meldungen (Befehlskette)</h3>
 <ul>
-  <li><b>Aufträge erteilen (abwärts):</b> Einsatzleiter erteilen über <span class="ui">Auftrag erteilen</span> Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Im Dialog wählen Sie den Empfänger, legen fest, ob eine Bestätigung erforderlich ist, und formulieren den Auftrag.</li>
+  <li><b>Aufträge erteilen (abwärts):</b> Einsatzleiter erteilen über <span class="ui">Auftrag</span> Aufträge an Einheitsführer; Einheitsführer erteilen Aufträge an unterstellte Fahrzeugführer. Im Dialog wählen Sie den Empfänger, legen fest, ob eine Bestätigung erforderlich ist, und formulieren den Auftrag.</li>
   <li><b>Auftrag empfangen:</b> Der Empfänger erhält ein Popup „Neuer Auftrag“ und quittiert mit <span class="ui">Auftrag bestätigen</span>. Danach steht der Auftrag mit Absender auf der Karte und wird nach Durchführung mit <span class="ui">Erledigt</span> abgeschlossen. Der Auftraggeber erhält jeweils eine Rückmeldung. Fehlt der Einheitsführer, beauftragt der Einsatzleiter dessen Fahrzeugführer unmittelbar. Je Führungskraft ist nur ein offener Auftrag möglich, auch wenn er von jemand anderem stammt; bis zum Abschluss ist sie als Empfänger gesperrt.</li>
-  <li><b>Meldungen abgeben (aufwärts):</b> Fahrzeugführer senden über <span class="ui">Meldung abgeben</span> Rückmeldungen an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter. Der Empfänger bestätigt mit <span class="ui">Gelesen</span>.</li>
+  <li><b>Meldungen abgeben (aufwärts):</b> Fahrzeugführer senden über <span class="ui">Melden</span> Rückmeldungen an ihren Einheitsführer; Einheitsführer melden an den Einsatzleiter. Der Empfänger bestätigt mit <span class="ui">Gelesen</span>.</li>
 </ul>
 <div class="paar">
   <figure><img src="bilder/auftrag-erteilen.jpg" alt="Dialog Auftrag erteilen"><figcaption>Einsatzleiter: „Auftrag erteilen“ an den Einheitsführer.</figcaption></figure>
@@ -421,7 +421,7 @@
 
 <h3>10.3 Lagemeldungen, Nachalarm &amp; Digitalfunk-Status</h3>
 <ul>
-  <li><b>Lagemeldung an Leitstelle:</b> Über <span class="ui">Neue Lagemeldung</span> melden berechtigte Führungskräfte an die Leitstelle, optional mit Alarmstufenerhöhung.</li>
+  <li><b>Lagemeldung an Leitstelle:</b> Über <span class="ui">Melden</span> (Dialog „Neue Lagemeldung“) melden berechtigte Führungskräfte an die Leitstelle, optional mit Alarmstufenerhöhung.</li>
   <li><b>Lagemeldung erfassen (Übungsleitung):</b> Per Funk eingegangene Meldungen dokumentiert die Übungsleitung über <span class="ui">Lagemeldung erfassen</span> mit meldender Stelle, Auslöser (Leitstelle oder Übungsleitung), optionaler Alarmstufenerhöhung und optional direkter Nachalarmierung.</li>
   <li><b>Nachalarm (60 Sekunden):</b> Über <span class="ui">Nachalarm</span> werden ganze Einheiten oder Einzelfahrzeuge angefordert. Sie treffen nach einem 60-sekündigen Countdown ein (Anzeige „Nachalarm unterwegs … s“ auf der Karte bei allen Beteiligten; das Alarmfenster erhalten nur die Führungskräfte der nachalarmierten Fahrzeuge) und erscheinen anschließend als Knöpfe zum Aufstellen.</li>
   <li><b>Digitalfunk-Status &amp; Ausrückstärke:</b> Über <span class="ui">Status</span> übermitteln Führungskräfte den Status ihrer Fahrzeuge: 1 Einsatzbereit über Funk, 2 Einsatzbereit auf Wache, 3 Einsatz übernommen / Ausrücken, 4 Einsatzstelle an, 5 Sprechwunsch, 6 Nicht einsatzbereit, 0 Notruf. Bei Status 3 wird zusätzlich die Ausrückstärke (Führungskräfte / Mannschaft / PA-Träger, z. B. 1/5 (4PA)) erfasst und in der Fahrzeugübersicht angezeigt. Der Status folgt dem Einsatzablauf 2 → 3 → 4 → 1 → 2 und geht nie zurück; 5, 6 und 0 sind jederzeit möglich. Im Reiter „Kräfte“ lassen sich die eigenen Fahrzeuge direkt antippen. Bei einem Status für alle bleiben Fahrzeuge unverändert, die schon weiter sind. <span class="ui">Status für alle</span> setzt den Status aller selbst geführten Fahrzeuge einer Einheit in einem Schritt; bei Status 3 trägt man die Ausrückstärke für jedes Fahrzeug einzeln ein.</li>
@@ -455,6 +455,7 @@
   <li><b>Wind &amp; Wetter:</b> Windrichtung, Windstärke, Temperatur und Wetterlage werden unter <span class="ui">Mehr</span> &rarr; <span class="ui">Wind und Wetter</span> eingestellt und für alle Teilnehmenden synchronisiert. Änderungen während der Übung stehen im Debriefing; die Ereignisdetails zeigen, welche Bedingungen bis dahin galten und von wann bis wann.</li>
   <li><b>Teilnehmer beobachten (Observer-Fenster):</b> Über <span class="ui">Teilnehmer beobachten</span> öffnet die Übungsleitung ein passives, schreibgeschütztes Beobachtungsfenster (z. B. für den Beamer). Über <span class="ui">Teilnehmer</span> wird ausgewählt, wem zugesehen wird; dessen Kartenausschnitt (2D/3D), Aufträge, Nachalarm-Countdowns und geöffnete Popups werden live gespiegelt. Über <span class="ui">?</span> stehen auch dort Hilfe, Handbuch und Rundgang bereit.</li>
   <li><b>Präsentationsmodus:</b> <span class="ui">Mehr</span> &rarr; <span class="ui">Präsentation</span> zeigt die Lagekarte so groß wie möglich, darüber nur Stichwort, Adresse und Einsatzzeit. Verdeckte Zeichen erscheinen dort nicht. <span class="ui">Beenden</span> oben rechts führt zurück.</li>
+  <li><b>Kartenausschnitt übertragen:</b> <span class="ui">Mehr</span> &rarr; <span class="ui">Kartenausschnitt übertragen</span> stellt bei allen Teilnehmenden den Kartenausschnitt der Übungsleitung ein.</li>
 </ul>
 <figure><img src="bilder/observer.jpg" alt="Observer-Fenster mit Live-Beobachtung des Einsatzleiters"><figcaption>Observer-Fenster: Live-Beobachtung des Einsatzleiters.</figcaption></figure>
 <figure><img src="bilder/praesentation.jpg" alt="Präsentationsmodus ohne Seitenleisten"><figcaption>Präsentation: Lagekarte mit Stichwort, Adresse und Einsatzzeit.</figcaption></figure>
@@ -495,7 +496,7 @@
   <tr><th>Problem / Frage</th><th>Lösung / Prüfung</th></tr>
   <tr><td>Teilnehmer erreicht Startseite nicht</td><td>Auf dem Teilnehmergerät die auf der Startseite angezeigte IPv4-Netzwerkadresse verwenden (nicht localhost) und WLAN/LAN-Verbindung prüfen.</td></tr>
   <tr><td>Übungsleitung lässt sich nicht öffnen („nur aus dem Browser möglich, in dem die Übung erstellt wurde“)</td><td>Die Übungsleitung im Browser öffnen, in dem „Netzwerkübung starten“ geklickt wurde, oder dort eine neue Netzwerkübung starten (siehe 2.4).</td></tr>
-  <tr><td>Button „Auftrag erteilen“ oder „Meldung abgeben“ fehlt</td><td>Prüfen, ob dem Teilnehmer unter „Teilnehmer“ eine Führungsfunktion zugewiesen wurde und ob Kräfte aus dem eigenen Bereich alarmiert sind. Bei der Übungsleitung erscheint „Auftrag“ nur, solange kein Einsatzleiter besetzt ist (siehe 10.4).</td></tr>
+  <tr><td>Knopf „Auftrag“ oder „Melden“ fehlt</td><td>Prüfen, ob dem Teilnehmer unter „Teilnehmer“ eine Führungsfunktion zugewiesen wurde und ob Kräfte aus dem eigenen Bereich alarmiert sind. Bei der Übungsleitung erscheint „Auftrag“ nur, solange kein Einsatzleiter besetzt ist (siehe 10.4).</td></tr>
   <tr><td>Fahrzeug kann nicht aufgestellt werden</td><td>Prüfen, ob das Fahrzeug im Einsatz alarmiert wurde, dem Führungsbereich des Teilnehmers zugeordnet ist und nicht bereits einem eigenen Fahrzeugführer untersteht.</td></tr>
   <tr><td>Fahrzeugtyp oder taktisches Zeichen lässt sich nicht löschen</td><td>Prüfen, ob es sich um ein geschütztes Systemzeichen handelt oder der Eintrag noch in „Einheiten &amp; Führung“ bzw. einem gespeicherten Szenario referenziert wird; ggf. zuerst dort bereinigen.</td></tr>
   <tr><td>Fahrzeug oder Hydrant lässt sich nicht verschieben</td><td>Eine Schlauchleitung ist angeschlossen. Leitung über „Auswahl“ anklicken und löschen.</td></tr>
@@ -526,7 +527,7 @@
   <tr><td>Meldung abgeben (aufwärts)</td><td>Nein</td><td>Nein</td><td>An EL**</td><td>An EinFü**</td><td>Nein</td></tr>
   <tr><td>Lagemeldung &amp; Nachalarm</td><td>Erfassen</td><td>Ja</td><td>Nur ohne EL</td><td>Nur ohne EL/EinFü</td><td>Nein</td></tr>
   <tr><td>Leitstellenmeldung senden</td><td>Ja</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
-  <tr><td>Debriefing steuern</td><td>Ja</td><td>Folgt</td><td>Folgt</td><td>Folgt</td><td>Nein</td></tr>
+  <tr><td>Debriefing steuern</td><td>Ja</td><td>Folgt</td><td>Folgt</td><td>Folgt</td><td>Folgt</td></tr>
 </table>
 <p style="font-size:8.5pt;color:var(--grau)">* Soweit das jeweilige Fahrzeug nicht einem eigenen Fahrzeugführer zugewiesen ist.<br>** Ist die Funktion unbesetzt, an die nächste besetzte Ebene, zuletzt an die Übungsleitung (siehe 10.4).</p>
 

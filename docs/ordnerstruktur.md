@@ -27,8 +27,11 @@ Digitale Planübungsplatte/
 │   │   └── quelle/                     # Seiten, Bilder, IIS-Einstellungen, Demo-Schicht
 │   ├── handbuch/                       # Quelle des Benutzerhandbuchs (HTML, Bildschirmfotos, PDF-Skript)
 │   │   ├── Benutzerhandbuch.html
+│   │   ├── Installationsanleitung.html # Quelle der Installationsanleitung in Support/
 │   │   ├── bilder/                     # Bildschirmansichten aus dem Beispielszenario
-│   │   └── pdf-erzeugen.js             # Erzeugt public/Benutzerhandbuch … .pdf (Playwright + pdfunite)
+│   │   └── pdf-erzeugen.js             # Erzeugt beide PDF (Playwright + pdfunite)
+│   ├── plan-*.md                       # Umsetzungspläne der einzelnen Vorhaben
+│   ├── todo.md                         # Priorisierte To-do-Liste
 │   └── ordnerstruktur.md               # Diese Übersicht
 ├── node_modules/                       # Installierte Node.js-Abhängigkeiten (z. B. WebSocket-Bibliothek ws)
 ├── public/                             # Web-Frontend, JavaScript-Module & Anwenderhilfen
@@ -43,7 +46,7 @@ Digitale Planübungsplatte/
 │   ├── organization.js                 # Stammdaten-UI, Rollenzuweisung & Rechteprüfung
 │   ├── map_layers.js                   # Kartenhintergründe (basemap.de, Ersatzkarte OpenFreeMap)
 │   ├── map_rendering.js                # Gemeinsame Darstellung von Zeichen & Zeichnungen (2D, 3D, Einsatzdialog, Debriefing)
-│   ├── drawing_edit.js                 # Griffe zum nachträglichen Bearbeiten von Zeichnungen (2D)
+│   ├── drawing_edit.js                 # Griffe zum nachträglichen Bearbeiten von Zeichnungen (2D und 3D)
 │   ├── layers.js                       # Ebenen der Karte im eigenen Fenster ein- und ausblenden
 │   ├── label_placement.js              # Beschriftungen auf der 2D-Karte ohne gegenseitige Überdeckung
 │   ├── phone_view.js                   # Anordnung der Oberfläche auf Smartphone, Tablet quer und großen Bildschirmen
@@ -94,7 +97,7 @@ Im obersten Verzeichnis liegen die Startskripte, Paketdefinitionen und Einstiegs
 * **`package.json` & `package-lock.json`:** Definieren die Projektkonfiguration (`npm start`) und die benötigte WebSocket-Abhängigkeit (`ws`).
 * **`Quick-Start.html`:** Schnellstartanleitung: Installation, Serverstart, Ansichten, Beitritt, Netzwerk und Fehlersuche. Bilder sind eingebettet, sie lässt sich ohne laufenden Server öffnen.
 * **`readme.md` & `LICENSE`:** Überblick über Funktionsumfang, Installation und die *CC BY-NC-SA 4.0*-Lizenz.
-* **`CLAUDE.md` & `docs/`:** Arbeitsanweisungen für Claude Code sowie Entwickler-Dokumentation (Funktionsbeschreibung, Ordnerstruktur).
+* **`CLAUDE.md` & `docs/`:** Arbeitsanweisungen für Claude Code sowie Entwickler-Dokumentation (Funktionsbeschreibung, Ordnerstruktur, Pläne, To-do-Liste).
 
 ### 2. `public/` – Browser-Anwendung & Anwenderhilfen
 Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefert:
@@ -104,7 +107,7 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`communication.js`:** Abbildung der Befehlskette (Aufträge von oben nach unten, Meldungen auf dem Dienstweg nach oben).
 * **`map_layers.js`:** Kartenquellen, Ersatzkarte und Quellenangaben an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog und Debriefing.
 * **`map_rendering.js`:** Aussehen von taktischen Zeichen und Zeichnungen an einer Stelle, genutzt von Hauptkarte, 3D-Ansicht, Einsatzdialog, Debriefing-Wiedergabe und HTML-Export.
-* **`drawing_edit.js`:** Nachträgliches Bearbeiten ausgewählter Zeichnungen in 2D (Griffe für Punkte, Knicke, Radius und Verschieben, Notiztext).
+* **`drawing_edit.js`:** Nachträgliches Bearbeiten ausgewählter Zeichnungen in 2D und 3D (Griffe für Punkte, Knicke, Radius und Verschieben, Notiztext).
 * **`layers.js`:** Ein- und Ausblenden der Kartenebenen (Fahrzeuge, Einheiten, Gefahren, Leitungen, Beschriftungen usw.) je Fenster.
 * **`label_placement.js`:** Platz der Beschriftungen auf der 2D-Hauptkarte: ausweichen, bei Platzmangel zurücktreten.
 * **`phone_view.js`:** Anordnung der Oberfläche für alle Rollen auf dem Smartphone, dem Tablet im Querformat und großen Bildschirmen: die vorhandenen Knöpfe werden ausgelöst.
@@ -112,11 +115,17 @@ Alle Dateien in `public/` werden vom Webserver direkt an den Browser ausgeliefer
 * **`tour_uebung.js`:** Einweisung zum Mitmachen mit erfundener Lage und gespielter Gegenseite; trennt das Fenster von Server und Browserspeicher.
 * **`poi_features.js`:** Logik für verdeckte Lageobjekte, Erkundungspunkte (POI), Erkundungsbilder und die automatische Aufdeckung bei Annäherung.
 * **`dialogs.js`:** Gleiches ×, Esc-Taste und Rückfrage bei ungespeicherten Eingaben für alle Dialoge.
+* **`alarm_keywords.js`:** Alarmstichworte: mitgelieferte Liste, Auswahl, Erkennen der Stufe und Verwaltungsdialog.
+* **`update.js`:** Hinweis auf neue Versionen, Neuerungen und Aktualisieren.
+* **`vehicle_top_views.js` & `vehicle_models_3d.js`:** Draufsichten für den maßstäblichen Umriss sowie Körper, Schilder, Schläuche und Brände in 3D.
 * **`debriefing.js`:** Chronologische Aufzeichnung aller Übungsereignisse, 2D/3D-Replay, Live-Übertragung an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Exporte.
 * **`Benutzerhandbuch Digitale Planübungsplatte.pdf` & `Hilfe *.html`:** Direkt aus der Anwendung heraus aufrufbare Hilfeseiten und das vollständige Handbuch.
 
 ### 3. `server/` – Backend & Schnittstellen
 * **`server/server.js`:** Der zentrale Node.js-Server. Er stellt alle statischen Dateien bereit, verwaltet WebSocket-Verbindungen für die Echtzeit-Synchronisierung, prüft Berechtigungen sowie SVG-/Bild-Uploads und speichert Änderungen atomar im Ordner `data/`.
+* **`server/starter.js` & `server/update.js`:** Starten den Server, suchen und prüfen neue Versionen und tauschen sie ein; bei Fehlschlag kommt die bisherige zurück.
+* **`server/session_storage.js`:** Speichert laufende Übungen und löscht sie 24 Stunden nach der letzten Änderung.
+* **`server/alarm_keywords.js`:** Prüft und speichert eigene Alarmstichworte.
 * **Kartendienste:** Die Browser laden Karten direkt von basemap.de (Ersatz: OpenFreeMap), der Server leitet keine Karten durch. Die Pfade unter `/api/` sind Routen in `server/server.js`; ein eigenes Verzeichnis `api/` existiert nicht.
 
 ### 4. `data/` – Persistente Daten & Übungsstände

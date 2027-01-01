@@ -294,10 +294,10 @@
       <li>In der Leiste rechts auf <b>Neuer Einsatz</b> klicken.</li>
       <li><b>Alarmstufe</b> wählen (mitgeliefert: B1–B4, H1–H4, G1–G4, W1–W4, S1–S4, U1–U3, D1–D4; eigene siehe <a href="#sec-2d">Alarmstichworte verwalten</a>) und das <b>Alarmstichwort</b> darunter ergänzen oder ändern; die Schnellwahl füllt beides aus.</li>
       <li><b>Datum/Uhrzeit</b> festlegen (Schaltfläche <b>Jetzt</b> übernimmt die aktuelle Zeit) und die <b>Einsatzadresse</b> suchen.</li>
-      <li>Optional eine initiale <b>Einsatzmeldung / Lage</b> eingeben – diese wird beim Alarmieren direkt im Alarm-Popup der Teilnehmenden angezeigt und in das Lagefeld übernommen.</li>
+      <li>Optional eine initiale <b>Einsatzmeldung / Lage</b> eingeben – diese wird beim Alarmieren direkt im Alarm-Popup der Teilnehmenden angezeigt und in das Lagefeld übernommen. Lief zuvor schon ein Einsatz, steht dessen Meldung noch im Feld; überschreiben oder löschen Sie sie.</li>
       <li><b>Alarmierte Einheiten / Fahrzeuge</b> auswählen: Sind Stammdaten gepflegt, können ganze Züge/Einheiten oder einzelne Fahrzeuge gezielt ausgewählt werden; andernfalls stehen Fahrzeugtypen nach Stückzahl bereit.</li>
       <li>Auf der Vorschaukarte rechts den Einsatzort prüfen, das passende <b>Gefahrensymbol</b> wählen, optional als <b>verdeckt</b> markieren, den <b>Aufdeckungsmodus</b> (<i>automatisch bei Annäherung</i> oder <i>nur manuell</i>) festlegen und bei Bedarf ein <b>Erkundungsbild</b> verknüpfen.</li>
-      <li>Mit <b>Alarmieren</b> den Einsatz auslösen.</li>
+      <li>Über <b>Weiter</b> bei Bedarf weitere Zeichen setzen, in Schritt 3 alles prüfen und mit <b>Einsatz alarmieren</b> auslösen.</li>
     </ol>
     <div class="info"><b>Wirkung der Alarmierung:</b> Alle alarmierten Teilnehmenden erhalten ein bestätigungspflichtiges Alarm-Popup mit Stichwort, Ort, Lagebeschreibung und den jeweils für ihren Führungsbereich relevanten Fahrzeugen. Gleichzeitig startet der Einsatz-Timer automatisch.</div>
   </div>
@@ -323,7 +323,7 @@
       <li><b>Platzieren per Klick oder Drag &amp; Drop:</b> Die Zeichenpalette links bietet <i>Fahrzeuge, Einheiten, Führung, Wasser, Material</i> und <i>Gefahren</i> (inkl. <b>POI – Erkundungspunkt</b>). Ein Klick auf ein Symbol aktiviert den Platzierungsmodus („Hier platzieren“ auf der Karte anklicken; <code>ESC</code> bricht ab), alternativ ziehen Sie Symbole direkt auf die Karte.</li>
       <li><b>Objekt-Inspektor (rechte Seite):</b> Ein Klick auf ein gesetztes Symbol öffnet dessen Eigenschaften: <i>Funkrufname/Bezeichnung</i>, <i>Auftrag/Zusatzinfo</i>, <i>Drehung</i>, <i>Größe</i> (nicht bei Fahrzeugen), <i>Platzbedarf</i> (Drehleiter), <i>Verdeckt-Status</i>, <i>Aufdeckungsmodus</i> sowie ein verknüpftes <i>Erkundungsbild</i>.</li>
       <li><b>Dialoge schließen:</b> Alle Dialoge schließen Sie mit dem <b>×</b> oben rechts oder mit der <b>Esc</b>-Taste. Sind Eingaben noch nicht gespeichert, fragt die Anwendung vorher nach.</li>
-      <li><b>Zeichenwerkzeuge (unten in 2D):</b> <i>Auswahl</i>, <i>B-Leitung</i> (blau), <i>C-Leitung</i> (rot), <i>Pfeil</i>, <i>Bereich</i> (öffnet die Auswahl <i>Arbeitsbereich</i> rot, <i>Absperrbereich</i> gelb, <i>Äußerer Bereich</i> grün), <i>Freihand-Stift</i> und <i>Textnotiz</i>. „Alle Zeichnungen löschen“ fragt vorher nach. Angeklickte Zeichnungen können über die Kontextleiste gezielt gelöscht werden.</li>
+      <li><b>Zeichenwerkzeuge (unten, in 2D und 3D):</b> <i>Auswahl</i>, <i>B-Leitung</i> (blau), <i>C-Leitung</i> (rot), <i>Pfeil</i>, <i>Bereich</i> (öffnet die Auswahl <i>Arbeitsbereich</i> rot, <i>Absperrbereich</i> gelb, <i>Äußerer Bereich</i> grün), <i>Freihand-Stift</i> und <i>Textnotiz</i>. „Alle Zeichnungen löschen“ fragt vorher nach. Angeklickte Zeichnungen können über die Kontextleiste gezielt gelöscht werden.</li>
       <li><b>Zeichnungen bearbeiten:</b> Zeichnung mit <i>Auswahl</i> antippen und an den Griffen ziehen: helle Griffe verschieben Enden und Knicke, kleine gelbe Griffe fügen einen Knick ein, der gelbe Griff mit Kreuz verschiebt das Ganze. Bei Bereichen ändert der Griff am Rand den Radius. Leitungsenden rasten an Fahrzeugen ein oder lassen sich dort abziehen. Bei Notizen ändert <i>Text</i> den Inhalt.</li>
       <li><b>Rückgängig:</b> Der Pfeil in der Werkzeugleiste oder <i>Strg+Z</i> (Mac: <i>Cmd+Z</i>) nimmt Ihren letzten eigenen Schritt zurück: Aufstellen, Verschieben, Drehen und Löschen von Zeichen sowie Einzeichnen und Löschen von Zeichnungen, auch in 3D und bis zu 30 Schritte. Schritte anderer bleiben unberührt. Hat jemand das Zeichen inzwischen selbst bewegt, bleibt es stehen. Aufdeckungen bei Erkundung werden nicht zurückgenommen. Bei der Drehleiter gilt das auch für Leiterbewegungen und den Platzbedarf. <i>Platte leeren</i> fragt vorher nach und lässt sich als letzter Schritt ebenfalls zurücknehmen, samt Uhr. Nach Neuladen oder neuem Einsatz beginnt der Verlauf von vorn.</li>
       <li><b>Messen:</b> Punkte nacheinander anklicken, angezeigt werden Strecke und Schlauchbedarf („87 m · 5 B oder 6 C“). Ziehen verschiebt dabei die Karte, <i>Esc</i> beendet. Die Messung sehen nur Sie; sie erscheint nicht im Debriefing.</li>
@@ -361,7 +361,7 @@
     <p>Teilnehmende mit Führungsfunktion kommunizieren entlang der realen Führungsstruktur:</p>
     <ul>
       <li><b>Aufträge erteilen (von oben nach unten):</b> Der <i>Einsatzleiter</i> erteilt Aufträge an <i>Einheitsführer</i>; <i>Einheitsführer</i> erteilen Aufträge an die ihnen unterstellten <i>Fahrzeugführer</i>. Aufträge können optional bestätigungspflichtig gesendet und nach Ausführung mit einer <b>Erledigtmeldung</b> abgeschlossen werden.</li>
-      <li><b>Meldungen abgeben (von unten nach oben):</b> <i>Fahrzeugführer</i> melden an ihren <i>Einheitsführer</i>; <i>Einheitsführer</i> melden an den <i>Einsatzleiter</i>.</li>
+      <li><b>Meldungen abgeben (von unten nach oben):</b> <i>Fahrzeugführer</i> melden an ihren <i>Einheitsführer</i>; <i>Einheitsführer</i> melden an den <i>Einsatzleiter</i>. Fehlt eine Ebene, geht es an die nächste, zuletzt an Sie.</li>
     </ul>
 
     <h3>Unbesetzte Führungsfunktionen vertreten Sie</h3>
@@ -381,7 +381,7 @@
   <div class="card">
     <p>Neben Meldungen, die Teilnehmende selbst digital eingeben, kann die Übungsleitung per Funk eingegangene Meldungen direkt dokumentieren:</p>
     <ul>
-      <li><b>Lagemeldung erfassen (rechte Sidebar):</b> Wählen Sie die <b>meldende Stelle</b> (Einsatzleiter, Einheitsführer, Fahrzeugführer oder einzelne Fahrzeuge), erfassen Sie den Meldetext und legen Sie fest, ob die Dokumentation durch die <i>Leitstelle</i> oder die <i>Übungsleitung</i> erfolgt.</li>
+      <li><b>Lagemeldung erfassen (unter Lage):</b> Wählen Sie die <b>meldende Stelle</b> (Einsatzleiter, Einheitsführer, Fahrzeugführer oder einzelne Fahrzeuge), erfassen Sie den Meldetext und legen Sie fest, ob die Dokumentation durch die <i>Leitstelle</i> oder die <i>Übungsleitung</i> erfolgt.</li>
       <li><b>Alarmstufenerhöhung &amp; Nachalarm:</b> Im selben Dialog lässt sich direkt eine <b>Alarmstufenerhöhung</b> dokumentieren sowie eine <b>Nachalarmierung</b> zusätzlicher Einheiten oder Fahrzeuge auslösen. Nachalarmierte Kräfte werden nach einer 60-sekündigen Anfahrtszeit automatisch für die Platzierung freigegeben, auch wenn die anfordernde Person inzwischen nicht mehr verbunden ist. Mehrere Nachalarme laufen unabhängig voneinander.</li>
       <li><b>Laufender Nachalarm:</b> Unter <b>Kräfte</b> steht über der Fahrzeugliste, wer nachalarmiert hat. Die angeforderten Fahrzeuge sind bis zum Eintreffen mit <b>Anfahrt</b> gekennzeichnet, die Restzeit steht auf der Karte. Sind keine Fahrzeuge angelegt, zählen Sie dort stattdessen die alarmierten Fahrzeugtypen mit + und −.</li>
     </ul>
@@ -392,7 +392,7 @@
     <div class="grid-2">
       <div class="subcard">
         <h3>Schnell-Umschalter im eigenen Fenster</h3>
-        <p>Über <b>Sicht</b> in der Leiste rechts prüfen Sie im eigenen Fenster sofort, wie die Lagekarte ohne verdeckte Objekte für Teilnehmende aussieht.</p>
+        <p>Über <b>Sicht</b> in der Leiste rechts prüfen Sie im eigenen Fenster sofort, wie die Lagekarte ohne verdeckte Objekte für Teilnehmende aussieht. <b>Mehr → Kartenausschnitt übertragen</b> stellt bei allen Teilnehmenden Ihren Kartenausschnitt ein.</p>
       </div>
       <div class="subcard">
         <h3>Separates Beobachtungsfenster</h3>
@@ -427,9 +427,9 @@
   <div class="card">
     <h3>Szenario-Verwaltung &amp; automatische Hydranten</h3>
     <ul>
-      <li><b>Szenario speichern &amp; laden</b> (Menü <b>Szenario</b>): Übungen lassen sich benennen, serverseitig dauerhaft speichern, aktualisieren, filtern sowie als JSON-Datei ex- und importieren.</li>
+      <li><b>Szenario speichern &amp; laden</b> (unter <b>Mehr → Szenario</b>): Übungen lassen sich benennen, serverseitig dauerhaft speichern, aktualisieren, filtern sowie als JSON-Datei ex- und importieren.</li>
       <li><b>Vorschau &amp; Alarm / Bearbeiten:</b> Gespeicherte Szenarien öffnen sich immer im Einsatzdialog. <i>Vorschau &amp; Alarm</i> zeigt die Übersicht mit Kartenvorschau und alarmiert erst nach Klick auf <i>Einsatz alarmieren</i> (bei laufendem Einsatz mit Rückfrage; Aufträge, Fahrzeugstatus und Protokoll beginnen dann neu). <i>Bearbeiten</i> öffnet den Bearbeitungsmodus ohne Alarmierung; Änderungen werden nur im Szenario gespeichert, die laufende Übung bleibt unverändert.</li>
-      <li><b>OSM-Hydranten:</b> Beim Laden eines Szenarios fragt die Anwendung automatisch real erfasste Hydranten im Umkreis von 250 Metern über OpenStreetMap ab und platziert sie auf der Karte.</li>
+      <li><b>OSM-Hydranten:</b> Beim Alarmieren eines Szenarios fragt die Anwendung bis zu zwei real erfasste Hydranten im Umkreis von 250 Metern über OpenStreetMap ab und setzt sie auf die Karte.</li>
     </ul>
 
     <h3>Übung beenden &amp; Debriefing</h3>
@@ -440,12 +440,12 @@
       <li><b>Tablet und Smartphone:</b> Timeline und Details scrollen einzeln, die Karte bleibt sichtbar. Im Hochformat liegt sie oben.</li>
       <li><b>Chronologische Timeline &amp; Replay:</b> Alle Ereignisse (Alarmierung, Aufträge, Meldungen, Statuswechsel, Rollenwechsel, Aufdeckungen, Bewegungen, Zeichnungen, Wind und Wetter) werden mit Übungszeit-Zeitstempel aufgezeichnet und können per Zeitleiste oder Play-Taste (<code>▶</code>) Schritt für Schritt in <b>2D und 3D</b> abgespielt werden. Verschieben oder zoomen Sie die Karte, bleibt Ihr Ausschnitt beim Wechsel der Ereignisse stehen. <i>Aufgezeichneter Ausschnitt</i> führt zu dem Ausschnitt zurück, der in der Übung eingestellt war.</li>
       <li><b>Filterung:</b> Filtern Sie die Timeline nach <i>Ereignisart</i> (Führung, Aufträge, Meldungen, Status, Lage, Alarmierung), nach <i>Organisationsbezug</i> (Einsatzleitung, konkrete Einheit oder einzelnes Fahrzeug) sowie über <i>Nur Kommunikation</i>.</li>
-      <li><b>Live-Übertragung &amp; Export:</b> Über <b>An Teilnehmer senden</b> übertragen Sie Ihre Debriefing-Ansicht inklusive Kameraposition live auf die Bildschirme aller Teilnehmenden. Zusätzlich stehen Exporte als <b>PNG</b>, <b>JSON</b>, eigenständige <b>HTML-Datei</b> und <b>PDF / Druckansicht</b> sowie das dauerhafte <b>Debriefings-Archiv</b> in der Kopfzeile zur Verfügung.</li>
+      <li><b>Live-Übertragung &amp; Export:</b> Über <b>An Teilnehmer senden</b> übertragen Sie Ihre Debriefing-Ansicht inklusive Kameraposition live auf die Bildschirme aller Teilnehmenden. Zusätzlich stehen Exporte als <b>PNG</b>, <b>JSON</b>, eigenständige <b>HTML-Datei</b> und <b>PDF / Druckansicht</b> bereit. Gespeicherte Auswertungen finden Sie unter <b>Mehr → Debriefings</b>.</li>
     </ul>
   </div>
 
   <div class="tip">
-    <b>Empfohlener Ablauf für Netzwerkübungen:</b> Zuerst unter <i>Einheiten &amp; Führung</i> die eigenen Fahrzeuge und Züge anlegen → Teilnehmende beitreten lassen und über die Schaltfläche <i>Verbunden</i> die Führungsfunktionen zuweisen → anschließend über <i>Neuer Einsatz</i> oder <i>Szenario laden</i> alarmieren.
+    <b>Empfohlener Ablauf für Netzwerkübungen:</b> Zuerst unter <i>Einheiten &amp; Führung</i> die eigenen Fahrzeuge und Züge anlegen → Teilnehmende beitreten lassen und unter <i>Teilnehmer</i> die Führungsfunktionen zuweisen → anschließend über <i>Neuer Einsatz</i> oder <i>Mehr → Szenario</i> alarmieren.
   </div>
 
   <div class="warn">

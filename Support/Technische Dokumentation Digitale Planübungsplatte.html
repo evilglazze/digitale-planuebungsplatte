@@ -178,7 +178,7 @@ ul{padding-left:22px}
 <header class="hero">
   <div class="eyebrow">Code-Level Referenz</div>
   <h1>Digitale Planübungsplatte</h1>
-  <p class="lead">Technische System- und Architekturreferenz auf Basis des aktuellen Quellcodes: Zustandsmodell, Karten- und 3D-Rendering, Fahrzeugtypen- (v2) und Zeichenverwaltung (v1), historisch stabile Szenario-Symbolsnapshots (v1), Stammdaten-Organisation (v3), hierarchische Auftragskommunikation, passiver Observer-Modus, WebSocket-Synchronisierung, Debriefing (Format v19) und Server-Persistenz.</p>
+  <p class="lead">Technische System- und Architekturreferenz auf Basis des aktuellen Quellcodes: Zustandsmodell, Karten- und 3D-Rendering, Fahrzeugtypen- (v4) und Zeichenverwaltung (v1), historisch stabile Szenario-Symbolsnapshots (v1), Stammdaten-Organisation (v3), hierarchische Auftragskommunikation, passiver Observer-Modus, WebSocket-Synchronisierung, Debriefing (Format v21) und Server-Persistenz.</p>
   <div>
     <span class="badge">Browser-Frontend</span>
     <span class="badge">Node.js &ge; 20</span>
@@ -193,7 +193,7 @@ ul{padding-left:22px}
   <h2>1. Zweck und Scope</h2>
   <p>Die Anwendung realisiert eine netzwerkfähige digitale Planübungsplatte für die taktische Feuerwehrausbildung. Das Browser-Frontend vereint georeferenzierte 2D- und 3D-Kartenansichten, taktische Zeichen, Freihand- und Vektorzeichnungen, verwaltbare Fahrzeugtypen und taktische Nicht-Fahrzeugzeichen inklusive eigener SVG-Darstellungen, historisch stabile Szenario-Symbolsnapshots, Stammdaten für Fahrzeuge und taktische Einheiten, hierarchische Führungsrollen, Befehlsketten-Kommunikation, Digitalfunk-Status inklusive Ausrückstärken, passive Teilnehmerbeobachtung (Observer) sowie ein historisches Debriefing mit 2D/3D-Replay.</p>
   <p>Ein schlanker Node.js-HTTP/WebSocket-Server (<code>server/server.js</code>, Standardport <code>8080</code>, unter Windows durch <code>start-windows.cmd</code> <code>8099</code>) liefert die statischen Dateien aus, initialisiert und persistiert Fahrzeugtypen, taktische Zeichen, Stammdaten, Szenarien, Medien und Debriefings atomar auf dem Dateisystem und autorisiert sämtliche Netzwerkaktionen.</p>
-  <div class="note"><b>Dokumentationsprinzip:</b> Diese Referenz beschreibt die tatsächliche Implementierung der bereitgestellten Dateien (<code>index.html</code>, <code>start.html</code>, <code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>, <code>server.js</code>, <code>vehicle-types.json</code>, <code>tactical-symbol-types.json</code> sowie die JSON-Dateien). Sie ersetzt keine Benutzerhilfe oder End-to-End-Tests.</div>
+  <div class="note"><b>Dokumentationsprinzip:</b> Diese Referenz beschreibt die tatsächliche Implementierung in <code>public/</code> und <code>server/</code> sowie die JSON-Dateien in <code>data/</code>. Sie ersetzt keine Benutzerhilfe oder End-to-End-Tests.</div>
 </section>
 
 <section id="architektur">
@@ -211,12 +211,17 @@ index.html  ──────────────── Hauptanwendung, Fah
    ├── communication.js ──── Hierarchische Aufträge (Down) &amp; Meldungen (Up)
    ├── map_layers.js ─────── Kartenhintergründe (basemap.de, Ersatz OpenFreeMap)
    ├── map_rendering.js ──── Gemeinsame Darstellung von Zeichen und Zeichnungen
+   ├── vehicle_top_views.js, vehicle_models_3d.js ─ Draufsichten und 3D-Körper der Fahrzeuge
+   ├── layers.js, label_placement.js, drawing_edit.js ─ Ebenen, Beschriftungen, Griffe
+   ├── phone_view.js ─────── Anordnung auf Smartphone, Tablet und großen Bildschirmen
+   ├── tour.js, tour_uebung.js ─ Rundgang und Einweisung
+   ├── alarm_keywords.js, update.js ─ Alarmstichworte, Hinweis auf neue Versionen
    ├── poi_features.js ───── POI-Symbol, Erkundungsbilder &amp; Auto-/Manual-Reveal
    ├── dialogs.js ────────── Einheitliches Schließen der Dialoge &amp; Rückfragen
-   ├── debriefing.js ─────── Event-Recorder, Snapshots (v19), 2D/3D-Replay &amp; Exporte
+   ├── debriefing.js ─────── Event-Recorder, Snapshots (v21), 2D/3D-Replay &amp; Exporte
    │
    └── HTTP + WebSocket ──── server/server.js
-          ├─ data/vehicle-types.json       (Fahrzeugtypen v3 inkl. Maße und SVG, atomar + Migration v1/v2&rarr;v3)
+          ├─ data/vehicle-types.json       (Fahrzeugtypen v4 inkl. Maße, Abstützung und SVG, atomar + Migration v1 bis v3)
           ├─ data/tactical-symbol-types.json (Nicht-Fahrzeugzeichen v1 inkl. SVG, atomar)
           ├─ data/alarm-keywords.json (eigene Alarmstichworte v1, optional, atomar)
           ├─ data/organization.json        (Stammdaten v3, atomar)
@@ -224,6 +229,7 @@ index.html  ──────────────── Hauptanwendung, Fah
           ├─ data/images/library.json      (Permanente Bildbibliothek + Dateien)
           ├─ data/debriefings/*.json       (Abgeschlossene Übungsverläufe)
           ├─ data/logs/server-YYYY-MM-DD.log (Strukturierte Sync-/Observer-Logs)
+          ├─ data/sessions/&lt;CODE&gt;/uebung.json (laufende Übungen, 24 Stunden)
           └─ In-Memory-Sessions            (Clients, Tokens, Rollen, Snapshots, Subscriptions)</div>
   <p>Die Zusatzmodule (<code>organization.js</code>, <code>communication.js</code>, <code>poi_features.js</code>, <code>debriefing.js</code>) sind entkoppelt aufgebaut: Sie kommunizieren über definierte globale Schnittstellen (<code>window.planOrganization</code>, <code>window.planOrganizationDispatch</code>, <code>window.planRoleAssignments</code>, <code>window.planPermissions</code>, <code>window.planCommunication</code>, <code>window.Debriefing</code>, <code>window.planDebriefData</code>), Custom Events (<code>plan-role-message</code>, <code>plan-organization-loaded</code>, <code>plan-vehicle-types-loaded</code>, <code>plan-tactical-symbol-types-loaded</code>, <code>participant-observer-ui-changed</code>) sowie gezieltes Funktions-Wrapping (z.&nbsp;B. für <code>broadcastLiveSync</code>, <code>handleIncomingSyncMessage</code>, <code>renderAllTokens</code> und <code>updateInspectorPanel</code>).</p>
 </section>
@@ -244,10 +250,14 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="file">map_rendering.js</td><td>Gemeinsame Darstellung von Zeichen (<code>tokenElement()</code>, <code>fillTokenElement()</code>, <code>tokenLeafletIcon()</code>) und Zeichnungen (<code>drawingShapes()</code> mit Ausgabe auf Canvas, SVG oder als Leaflet-Ebene) für Hauptkarte, 3D-Ansicht, die Karten im Einsatzdialog sowie Wiedergabe, Kartenbilder und HTML-Export des Debriefings. Die Wiedergabe übergibt das damalige Symbol und den damaligen Fahrzeugstatus; der HTML-Export erhält fertige Zeichen, <code>tokenStyleRules()</code> und den Quelltext der Zeichnungsfunktionen (<code>drawingExportSource()</code>). Wird vor dem Hauptskript geladen.</td></tr>
     <tr><td class="file">poi_features.js</td><td>Registriert das <code>trainerOnly</code>-Symbol <code>poi</code> (Erkundungspunkt), erweitert Inspektor und Einsatzdialog um <code>revealMode</code> (<code>auto</code> / <code>manual</code>) und <code>linkedImage</code>, verwaltet den Bildbestand und rendert das Bild-Badge (<code>▣</code>) inklusive Großansicht.</td></tr>
     <tr><td class="file">debriefing.js</td><td>Ereignisrekorder, Full-State-Snapshots (<code>FORMAT_VERSION = 21</code>), Ereignisverdichtung (<code>queueTokenEdit</code>), Mehrkriterien-Filterung, 2D- und 3D-Replay, Live-Übertragung des Debriefings an Teilnehmende sowie PNG-, JSON-, HTML- und PDF-Druckexporte.</td></tr>
+    <tr><td class="file">drawing_edit.js</td><td>Griffe und Entwurf zum nachträglichen Bearbeiten von Zeichnungen in 2D und 3D.</td></tr>
+    <tr><td class="file">layers.js</td><td>Ebenen ein- und ausblenden, nur im eigenen Fenster.</td></tr>
+    <tr><td class="file">vehicle_top_views.js</td><td>Draufsichten der mitgelieferten Fahrzeugtypen für den maßstäblichen Umriss (<code>VEHICLE_TOP_VIEWS</code>).</td></tr>
+    <tr><td class="file">vehicle_models_3d.js</td><td>Eigene MapLibre-Ebene der 3D-Ansicht für Fahrzeugkörper, Schilder, Schläuche und Brände (<code>window.planVehicleModels</code>).</td></tr>
     <tr><td class="file">dialogs.js</td><td>Tabelle <code>DIALOGS</code> aller schließbaren Dialoge: einheitliches ×, Esc schließt den obersten Dialog, Rückfrage bei ungespeicherten Eingaben (<code>eingabe: true</code>). Dialoge ohne Eintrag (Alarmierung, eingehende Aufträge und Meldungen) sind bestätigungspflichtig. <code>planDialogs.ask()</code> liefert Rückfragen im Stil der Anwendung.</td></tr>
     <tr><td class="file">server.js</td><td>Node.js-HTTP- und WebSocket-Server (<code>ws</code>): REST-Endpunkte (inkl. <code>/api/vehicle-types</code> und <code>/api/tactical-symbol-types</code>), Initialisierung und Migration von <code>vehicle-types.json</code> sowie <code>tactical-symbol-types.json</code>, atomare Dateispeicherung, serverseitige Autorisierung aller Rollen-, Fahrzeug-, Kommunikations- und Observer-Aktionen sowie rotierendes JSONL-Diagnose-Logging.</td></tr>
     <tr><td class="file">starter.js</td><td>Startprogramm (Aufruf durch Startskripte und <code>npm start</code>): betreibt <code>server.js</code> als Kindprozess und tauscht ein vorbereitetes Update ein, siehe Abschnitt „Updates“.</td></tr>
-    <tr><td class="file">update.js</td><td>Sucht neue Releases auf GitHub, lädt, prüft und entpackt sie nach <code>.update/</code>.</td></tr>
+    <tr><td class="file">update.js</td><td>In <code>public/</code>: Hinweis auf neue Versionen, Neuerungen und Dialog zum Aktualisieren, auch auf <code>start.html</code>. In <code>server/</code>: sucht neue Releases auf GitHub, lädt, prüft und entpackt sie nach <code>.update/</code>.</td></tr>
     <tr><td class="file">session_storage.js</td><td>Speichert laufende Übungen in <code>data/sessions/</code>, lädt sie beim Start und löscht sie 24 Stunden nach der letzten Änderung.</td></tr>
     <tr><td class="file">vehicle-types.json</td><td>Persistierte Fahrzeugtypen-Definitionen (<code>formatVersion: 4</code>) mit <code>id</code>, <code>label</code>, <code>defaultStrength</code>, <code>dimensions</code> (<code>length</code>/<code>width</code> in Metern, <code>support</code> = Abstützung je Seite oder <code>null</code>; ohne Maße insgesamt <code>null</code>) und optionalem <code>svg</code> (oder <code>null</code> für Vorlagen-/Generik-Fallback).</td></tr>
     <tr><td class="file">tactical-symbol-types.json</td><td>Persistierte Nicht-Fahrzeugzeichen (<code>formatVersion: 1</code>) über die fünf Kategorien <code>units</code>, <code>command</code>, <code>water</code>, <code>material</code> und <code>hazards</code> mit <code>id</code>, <code>category</code>, <code>name</code>, <code>defaultLabel</code> und optionalem <code>svg</code>.</td></tr>
@@ -297,7 +307,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <li><b>Einzelne Kacheln:</b> Bricht der Abruf einer Kachel ab, fordert <code>attachTileRetry()</code> sie nach 2, 5, 15, 30 und 60 Sekunden erneut an und gibt danach auf, bis die Karte bewegt wird. Verweigerte Abrufe (4xx außer 429) werden nicht wiederholt. Die Funktion nutzt interne Teile von MapLibre 4.7 (<code>sourceCaches</code>, <code>_reloadTile()</code>) und gilt für alle Karten einschließlich HTML-Export.</li>
     <li><b>Zoomstufen:</b> MapLibre zählt eine Stufe niedriger als Leaflet. Gespeichert und übertragen wird die Leaflet-Stufe; für 3D rechnen <code>toGlZoom()</code> und <code>fromGlZoom()</code> um. Ausnahme: Zwischen zwei 3D-Ansichten (Beobachtung, Debriefing-Kamera) wird die MapLibre-Stufe unverändert übertragen.</li>
     <li><b>Altbestand <code>osm</code> / <code>satellite</code>:</b> Die früheren Esri-Karten sind entfallen. <code>normalizeMapLayer()</code> und <code>migrateDebrief()</code> ersetzen sie beim Laden durch <code>buildings</code>.</li>
-    <li><b>Kartenausfall:</b> Sind Kacheln nicht erreichbar, fehlt nur der Hintergrund. <code>watchMapOutage()</code> zeigt einen Hinweis; Zeichen, Zeichnungen und Koordinaten bleiben nutzbar.</li>
+    <li><b>Kartenausfall:</b> Sind Kacheln nicht erreichbar, fehlt nur der Hintergrund. <code>notifyMapOutage()</code> zeigt einen Hinweis; Zeichen, Zeichnungen und Koordinaten bleiben nutzbar.</li>
     <li><b>Altbestand <code>blank</code>:</b> Das frühere Taktik-Brett ist entfallen. <code>normalizeMapLayer()</code> ersetzt die Ebene durch <code>buildings</code>, <code>withGeoCoordinates()</code> legt Elemente ohne Koordinaten beim Laden eines Szenarios um den Einsatzort. Ältere Debriefings werden ohne Kartenhintergrund wiedergegeben.</li>
   </ul>
 
@@ -384,10 +394,10 @@ index.html  ──────────────── Hauptanwendung, Fah
 <section id="mission">
   <h2>10. Einsatzablauf, Digitalfunk-Status und Timer</h2>
   <h3>10.1 Einsatzanlage &amp; Alarmierung</h3>
-  <p>Über das Modal <i>Neuer Einsatz</i> werden Stichwort, Alarmstufe, Einsatzzeit, Adresse (Geocoding via Photon Komoot API mit Nominatim-Fallback), Einsatzmeldung, alarmierte Einheiten/Fahrzeuge sowie das initiale Gefahrensymbol (inklusive <code>revealMode</code> und optionalem Erkundungsbild) festgelegt. Mit Klick auf <b>Alarmieren</b> wird <code>ALARM_RECEIVED</code> gesendet.</p>
+  <p>Über das Modal <i>Neuer Einsatz</i> werden Stichwort, Alarmstufe, Einsatzzeit, Adresse (Geocoding via Photon Komoot API mit Nominatim-Fallback), Einsatzmeldung, alarmierte Einheiten/Fahrzeuge sowie das initiale Gefahrensymbol (inklusive <code>revealMode</code> und optionalem Erkundungsbild) festgelegt. Mit Klick auf <b>Einsatz alarmieren</b> (Schritt 3) wird <code>ALARM_RECEIVED</code> gesendet. Im Lagefeld steht danach ein Kopf mit Zeit, Stichwort und Ort vor der Einsatzmeldung; <code>plainMissionNotes()</code> entfernt ihn, wenn der nächste Einsatz oder ein Szenario den Text übernimmt.</p>
 
   <h3>10.2 Digitalfunk-Status &amp; Ausrückstärke</h3>
-  <p>Für jedes Fahrzeug wird ein Statuscode (<code>0</code> = Prioritärer Sprechwunsch, <code>1</code> = Einsatzbereit über Funk, <code>2</code> = Einsatzbereit auf Wache, <code>3</code> = Einsatz übernommen / Anfahrt, <code>4</code> = Einsatzstelle erreicht, <code>5</code> = Sprechwunsch, <code>6</code> = Nicht einsatzbereit) geführt. Beim erstmaligen Setzen von <b>Status 3</b> erfasst der Client die Ausrückstärke (<code>leaders</code>, <code>crew</code>, <code>pa</code>), die serverseitig in <code>session.vehicleStrengths[vehicleId]</code> bis zum Einsatzende festgeschrieben wird. Der Status folgt dem Ablauf 2 → 3 → 4 → 1 → 2 (<code>statusFollows()</code>, im Server und im Fenster gleich): Rückschritte weist der Server ab und schickt dem Absender den gültigen Stand. 5, 6 und 0 stehen außerhalb, danach zählt der letzte Status des Ablaufs. Die Übungsleitung setzt den Status alarmierter Fahrzeuge, für die kein Teilnehmer zuständig ist (<code>trainerStatusVehicleIds()</code>, im Server und im Fenster gleich). Bei <i>Status für alle</i> sendet sie je Fahrzeug ein Paket.</p>
+  <p>Für jedes Fahrzeug wird ein Statuscode (<code>0</code> = Notruf, <code>1</code> = Einsatzbereit über Funk, <code>2</code> = Einsatzbereit auf Wache, <code>3</code> = Einsatz übernommen / Ausrücken, <code>4</code> = Einsatzstelle erreicht, <code>5</code> = Sprechwunsch, <code>6</code> = Nicht einsatzbereit) geführt. Beim erstmaligen Setzen von <b>Status 3</b> erfasst der Client die Ausrückstärke (<code>leaders</code>, <code>crew</code>, <code>pa</code>), die serverseitig in <code>session.vehicleStrengths[vehicleId]</code> bis zum Einsatzende festgeschrieben wird. Der Status folgt dem Ablauf 2 → 3 → 4 → 1 → 2 (<code>statusFollows()</code>, im Server und im Fenster gleich): Rückschritte weist der Server ab und schickt dem Absender den gültigen Stand. 5, 6 und 0 stehen außerhalb, danach zählt der letzte Status des Ablaufs. Die Übungsleitung setzt den Status alarmierter Fahrzeuge, für die kein Teilnehmer zuständig ist (<code>trainerStatusVehicleIds()</code>, im Server und im Fenster gleich). Bei <i>Status für alle</i> sendet sie je Fahrzeug ein Paket.</p>
 
   <h3>10.3 Nachalarmierung</h3>
   <p>Sowohl Übungsleitung als auch berechtigte Führungskräfte können weitere Einheiten oder Einzelfahrzeuge nachalarmieren (<code>REALARM_REQUESTED</code>). Der Server verteilt den Countdown (<code>REALARM_ALERT</code> mit <code>remainingMs</code>) an alle und führt die Anfahrtszeit von 60 Sekunden selbst: Jeder Nachalarm steht mit eigener Eintreffzeit in <code>session.pendingRealarms</code> und übersteht Neuladen, Verbindungsabbruch und Neustart. Ist sie abgelaufen, gibt <code>completeRealarm()</code> die Kräfte frei und verteilt <code>REALARM_ARRIVED</code> (<code>senderRole: 'server'</code>), im Debriefing ein eigener Eintrag. Ein beitretendes Fenster erhält den laufenden Nachalarm als <code>JOIN_ACK.pendingRealarm</code>. Nur im Ein-PC-Betrieb ohne Server beendet das anfordernde Fenster den Countdown.</p>
@@ -450,7 +460,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   <p>Für Ausbilder-Zweitbildschirme, Beamer oder zugewiesene Observer existiert ein zweistufiges, vollständig schreibgeschütztes Beobachtungssystem:</p>
   <ul>
     <li><b>Kamera-Synchronisierung (<code>PARTICIPANT_VIEW_SUBSCRIBE</code> / <code>PARTICIPANT_VIEW_STATE</code>):</b> Der beobachtete Teilnehmer sendet bei Kartenbewegungen in 2D und 3D (inkl. <code>baseLayer</code>, <code>center</code>, <code>zoom</code>, <code>pitch</code>, <code>bearing</code>, <code>revision</code>) seinen View-State über den Server an abonnierte Observer.</li>
-    <li><b>UI- &amp; Inhalts-Spiegelung (<code>PARTICIPANT_OBSERVER_STATE_SUBSCRIBE</code> / <code>PARTICIPANT_OBSERVER_STATE</code>):</b> Überträgt einen validierten Snapshot (<code>formatVersion: 1</code>, max. 512&nbsp;KB) der lokalen Teilnehmer-Oberfläche: sichtbare Tokens, Zeichnungen, Fahrzeugstatus, laufender Nachalarm-Countdown, aktiver Auftrag (<code>assignment</code>) sowie aktuell geöffnete Popups (<code>alarm</code>, <code>assignment</code>, <code>communication_report</code>, <code>control_center_message</code>).</li>
+    <li><b>UI- &amp; Inhalts-Spiegelung (<code>PARTICIPANT_OBSERVER_STATE_SUBSCRIBE</code> / <code>PARTICIPANT_OBSERVER_STATE</code>):</b> Überträgt einen validierten Snapshot (<code>formatVersion: 1</code>, max. 512&nbsp;KB) der lokalen Teilnehmer-Oberfläche: sichtbare Tokens, Zeichnungen, Fahrzeugstatus (eigene Fahrzeuge und alle, die auf der Karte stehen), laufender Nachalarm-Countdown, aktiver Auftrag (<code>assignment</code>) sowie aktuell geöffnete Popups (<code>alarm</code>, <code>assignment</code>, <code>communication_report</code>, <code>control_center_message</code>).</li>
   </ul>
 </section>
 
@@ -565,7 +575,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <tr><td class="api">GET /api/network-info</td><td>Liefert <code>localhost</code>-URL sowie alle externen IPv4-Adressen des Hosts.</td></tr>
     <tr><td class="api">POST /api/sessions</td><td>Erzeugt einen 6-stelligen Sitzungscode und ein geheimes Übungsleitungs-Token (<code>{ sessionCode, trainerToken }</code>) und initialisiert den Session-Container.</td></tr>
     <tr><td class="api">GET /api/sessions/&lt;CODE&gt;</td><td>Auskunft für „Übung fortsetzen“ auf der Startseite: <code>{ sessionCode, empty, keyword, changedAt, trainerConnected }</code>. Mit <code>empty: true</code> (kein Einsatz, keine Zeichen, Zeichnungen, Rollen oder Teilnehmenden) bietet die Startseite die Übung nicht an. Nur mit dem Übungsleitungs-Token genau dieser Übung, sonst 404 (auch am Server-Rechner).</td></tr>
-    <tr><td class="api">GET / PUT /api/vehicle-types</td><td>Liest bzw. legt einen neuen Fahrzeugtyp an (<code>POST</code>) und speichert <code>data/vehicle-types.json</code> atomar (max. 500 Typen).</td></tr>
+    <tr><td class="api">GET / POST /api/vehicle-types</td><td>Liest bzw. legt einen neuen Fahrzeugtyp an und speichert <code>data/vehicle-types.json</code> atomar (max. 500 Typen).</td></tr>
     <tr><td class="api">PUT / DELETE /api/vehicle-types/:id</td><td>Aktualisiert einen Fahrzeugtyp (unveränderliche <code>id</code>) bzw. löscht ihn nach Referenzprüfung gegen Organisation und Szenarien (HTTP 409 bei Verwendung).</td></tr>
     <tr><td class="api">GET / POST /api/tactical-symbol-types</td><td>Liest bzw. legt ein neues taktisches Nicht-Fahrzeugzeichen an und speichert <code>data/tactical-symbol-types.json</code> atomar.</td></tr>
     <tr><td class="api">PUT / DELETE /api/tactical-symbol-types/:id</td><td>Aktualisiert ein taktisches Zeichen (unveränderliche <code>id</code> und <code>category</code>) bzw. löscht es nach Referenz- und Systemzeichenprüfung (HTTP 409 bei Verwendung in Szenarien).</td></tr>
@@ -587,7 +597,7 @@ index.html  ──────────────── Hauptanwendung, Fah
     <li><b>Unangetastet:</b> <code>data/</code>, alle <code>start-*</code>-Skripte und eigene Dateien. Entfernt wird nur, was ein früheres Update angelegt hat und was es nicht mehr gibt (<code>.update/dateien.json</code>). Hat eine nicht startende Version JSON-Dateien direkt in <code>data/</code> umgestellt, werden diese zurückgesetzt.</li>
     <li><b>Ohne Startprogramm oder mit <code>.git</code></b> bleibt es beim Hinweis mit Link. Prüfung: <code>npm run test:update</code>.</li>
   </ul>
-  <p><b>Zugriffsschutz (<code>requiresTrainer()</code>):</b> Alle schreibenden Anfragen (<code>POST</code>, <code>PUT</code>, <code>DELETE</code>) unter <code>/api/</code> – außer <code>POST /api/sessions</code> – sowie das Lesen von <code>/api/scenarios</code>, <code>/api/images</code> und <code>/api/debriefings</code> erfordern den Header <code>X-Uebungsleitung-Token</code> mit dem Token einer bestehenden Sitzung oder eine Anfrage vom Server-Rechner selbst. Andernfalls antwortet der Server mit HTTP&nbsp;403 und <code>code: 'TRAINER_REQUIRED'</code>. Frei lesbar bleiben u.&nbsp;a. <code>/api/health</code>, <code>/api/network-info</code>, <code>/api/organization</code>, <code>/api/vehicle-types</code>, <code>/api/tactical-symbol-types</code>, die Karten-Proxys und <code>/media/…</code>.</p>
+  <p><b>Zugriffsschutz (<code>requiresTrainer()</code>):</b> Alle schreibenden Anfragen (<code>POST</code>, <code>PUT</code>, <code>DELETE</code>) unter <code>/api/</code> – außer <code>POST /api/sessions</code> – sowie das Lesen von <code>/api/scenarios</code>, <code>/api/images</code> und <code>/api/debriefings</code> erfordern den Header <code>X-Uebungsleitung-Token</code> mit dem Token einer bestehenden Sitzung oder eine Anfrage vom Server-Rechner selbst. Andernfalls antwortet der Server mit HTTP&nbsp;403 und <code>code: 'TRAINER_REQUIRED'</code>. Frei lesbar bleiben u.&nbsp;a. <code>/api/health</code>, <code>/api/network-info</code>, <code>/api/organization</code>, <code>/api/vehicle-types</code>, <code>/api/tactical-symbol-types</code>, <code>/api/alarm-keywords</code>, <code>/api/version</code> und <code>/media/…</code>.</p>
 </section>
 
 <section id="data">
@@ -833,7 +843,7 @@ index.html  ──────────────── Hauptanwendung, Fah
   </div>
 </section>
 
-<div class="footer">Technische Bestandsdokumentation zur aktuellen Version der Digitalen Planübungsplatte (Stand: Codebasis v19 / Fahrzeugtypen v2 / Taktische Zeichen v1 / Organisation v3).</div>
+<div class="footer">Technische Bestandsdokumentation zur aktuellen Version der Digitalen Planübungsplatte (Stand: 01.01.2027, nach Version 0.19 / Debriefing v21 / Fahrzeugtypen v4 / Taktische Zeichen v1 / Organisation v3).</div>
 </main>
 </div>
 </body>
