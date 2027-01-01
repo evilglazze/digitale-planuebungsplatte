@@ -294,13 +294,6 @@
       "name": "POI – Erkundungspunkt",
       "defaultLabel": "POI",
       "svg": null
-    },
-    {
-      "id": "s4d-haz",
-      "category": "hazards",
-      "name": "s4d test",
-      "defaultLabel": "s4d test",
-      "svg": null
     }
   ]
 }
