@@ -1,4 +1,5 @@
-// Erzeugt public/Benutzerhandbuch Digitale Planübungsplatte.pdf aus docs/handbuch/Benutzerhandbuch.html.
+// Erzeugt public/Benutzerhandbuch Digitale Planübungsplatte.pdf aus docs/handbuch/Benutzerhandbuch.html
+// und Support/Installationsanleitung Digitale Planübungsplatte.pdf aus docs/handbuch/Installationsanleitung.html.
 // Voraussetzungen (keine Projektabhängigkeiten): Playwright mit Chromium
 // (z. B. einmalig `npx playwright install chromium`) und `pdfunite` (Paket poppler-utils)
 // zum Zusammenfügen von Titelseite und Inhalt.
@@ -11,7 +12,7 @@ const os = require('os');
 
 const QUELLE = path.join(__dirname, 'Benutzerhandbuch.html');
 const ZIEL = path.join(__dirname, '..', '..', 'public', 'Benutzerhandbuch Digitale Planübungsplatte.pdf');
-const STAND = '28.12.2026';
+const STAND = '01.01.2027';
 
 (async () => {
   const browser = await chromium.launch();
@@ -27,17 +28,20 @@ const STAND = '28.12.2026';
   // Inhalt mit Kopf- und Fußzeile (Titelseite ausgeblendet, Seitenzählung beginnt beim Inhalt)
   await page.addStyleTag({ content: '.titel{display:none!important}' });
   const stil = 'font-family:Arial,sans-serif;font-size:7.5pt;color:#5b6472;width:100%;padding:0 18mm;';
-  await page.pdf({
-    path: inhalt,
+  const seiten = (path, name) => page.pdf({
+    path,
     format: 'A4',
     printBackground: true,
     preferCSSPageSize: true,
     displayHeaderFooter: true,
-    headerTemplate: `<div style="${stil}text-align:right;letter-spacing:.08em;">DIGITALE PLANÜBUNGSPLATTE | BENUTZERHANDBUCH</div>`,
+    headerTemplate: `<div style="${stil}text-align:right;letter-spacing:.08em;">DIGITALE PLANÜBUNGSPLATTE | ${name}</div>`,
     footerTemplate: `<div style="${stil}display:flex;justify-content:space-between;"><span>Ausbildung Freiwillige Feuerwehr · Stand: ${STAND}</span><span>Seite <span class="pageNumber"></span> von <span class="totalPages"></span></span></div>`
   });
+  await seiten(inhalt, 'BENUTZERHANDBUCH');
   execFileSync('pdfunite', [titel, inhalt, ZIEL]);
+  await page.goto('file://' + path.join(__dirname, 'Installationsanleitung.html'));
+  await seiten(path.join(__dirname, '..', '..', 'Support', 'Installationsanleitung Digitale Planübungsplatte.pdf'), 'INSTALLATIONS- UND BETRIEBSANLEITUNG');
   fs.rmSync(tmp, { recursive: true, force: true });
   await browser.close();
-  console.log('PDF erzeugt:', ZIEL);
+  console.log('Benutzerhandbuch und Installationsanleitung erzeugt');
 })();
